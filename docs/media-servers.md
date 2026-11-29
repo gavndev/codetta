@@ -10,6 +10,12 @@ that read files straight from disk.
 A server shows your edits only after it scans the library again. The **Music
 server** connection asks for that scan for you.
 
+**Tested with real servers** (November 2026: Navidrome 0.64, Jellyfin 12.4, Lyrion 9.1, on
+166 songs from 12 albums): every title, album, album artist, artist, year, track number,
+genre and MusicBrainz ID showed up exactly as Codetta wrote it, and an edit made in Codetta
+appeared in each server within about 10 seconds. Emby and Plex use the same tags and scans
+but haven't been tried against a real server yet.
+
 ## Connect your server
 
 Open **Settings → Music apps & server** and turn on **Music server**. New installs (and
