@@ -3,8 +3,8 @@
 # Listen in your music apps
 
 Codetta can serve your library to music apps that speak the **Subsonic / OpenSubsonic API**,
-the same one Navidrome serves: Symfonium, Narjo, Arpeggi, Feishin, DSub, Substreamer, Eclipse
-and many more. They can browse, search and play your music, show covers and lyrics, and offer
+the same one Navidrome serves: Symfonium, Narjo, Arpeggi, Feishin, DSub, Substreamer, Eclipse,
+ARVIO (on Android TV and Fire TV) and many more. They can browse, search and play your music, show covers and lyrics, and offer
 "similar songs" (from [Autoplay](autoplay.md)). They can't change your files.
 
 **Music app support is new.** Everything below works, but every app talks to servers a little

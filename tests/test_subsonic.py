@@ -447,3 +447,28 @@ def test_one_odd_track_number_never_freezes_the_library():
             break
         time.sleep(0.01)
     assert cache._sig == 3
+
+
+def test_arvio_music_tab(client):
+    """Every call ARVIO's Music tab makes (its SubsonicSource.kt, token sign-in, JSON), read the way it reads them."""
+    pw = turn_on(client)
+    ok = lambda method, **p: call(client, method, pw, **p)[1]  # noqa: E731
+    assert ok("ping")["status"] == "ok"
+    for shelf in ("newest", "recent", "frequent", "random", "alphabeticalByName"):
+        assert ok("getAlbumList2", type=shelf, size="50")["status"] == "ok"
+    albums = ok("getAlbumList2", type="newest", size="50")["albumList2"]["album"]
+    assert albums and all(a["id"] and a["name"] and a["artist"] for a in albums)
+    artists = [a for i in ok("getArtists")["artists"]["index"] for a in i["artist"]]
+    assert artists and all(a["id"] and a["name"] for a in artists)
+    their_albums = ok("getArtist", id=albums[0]["artistId"])["artist"]["album"]
+    assert any(a["id"] == albums[0]["id"] for a in their_albums)
+    songs = ok("getAlbum", id=albums[0]["id"])["album"]["song"]
+    assert songs and all(s["id"] and s["title"] and s["duration"] >= 0 and s["albumId"] for s in songs)
+    found = ok("search3", query="opening", artistCount="12", albumCount="24", songCount="40")["searchResult3"]
+    assert found["song"]
+    assert ok("getSimilarSongs", id=songs[0]["id"], count="50")["status"] == "ok"
+    assert ok("scrobble", id=songs[0]["id"], submission="true")["status"] == "ok"
+    r, body = call(client, "getCoverArt", pw, id=songs[0].get("coverArt") or songs[0]["albumId"], size="600")
+    assert r.status_code == 200 and (r.headers["content-type"].startswith("image/") or body["error"]["code"] == 70)
+    r, _ = call(client, "stream", pw, id=songs[0]["id"])
+    assert r.status_code == 200 and r.headers["content-type"].startswith("audio/")
