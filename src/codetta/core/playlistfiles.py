@@ -26,6 +26,8 @@ import urllib.parse
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
+from codetta.core.atomicwrite import atomic_write
+
 MARK = "#CODETTA"  # first line after #EXTM3U in every file Codetta writes
 PLAYLIST_EXT = (".m3u", ".m3u8")
 MAX_FILE_BYTES = 4 * 1024 * 1024  # a playlist file bigger than this isn't a playlist
@@ -215,15 +217,7 @@ class PlaylistFiles:
 
     def save(self) -> None:
         with self.lock:
-            self.file.parent.mkdir(parents=True, exist_ok=True)
-            fd, tmp = tempfile.mkstemp(prefix=".playlist-files-", dir=self.file.parent)
-            try:
-                with os.fdopen(fd, "w", encoding="utf-8") as f:
-                    json.dump({"folder": self.folder, "written": self.written, "imported": self.imported}, f)
-                os.replace(tmp, self.file)
-            except BaseException:
-                Path(tmp).unlink(missing_ok=True)
-                raise
+            atomic_write(self.file, json.dumps({"folder": self.folder, "written": self.written, "imported": self.imported}))
 
     def sync(self, root: Path, playlists: list, info: Callable[[str], tuple[int, str] | None] = lambda p: None) -> int:
         """Write every playlist into the folder (only files whose text changed), and remove files
