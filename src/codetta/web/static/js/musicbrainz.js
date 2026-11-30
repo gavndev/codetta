@@ -43,26 +43,34 @@ function mbTarget() {
   return { body: { folder: state.path }, label: "this folder" };
 }
 
-export async function openMusicBrainz({ source = "auto" } = {}) {
+export async function openMusicBrainz({ source = "auto", refresh = false } = {}) {
   if (!(await confirmDiscard())) return;
-  openMusicBrainzFor(mbTarget(), { source });
+  openMusicBrainzFor(mbTarget(), { source, refresh });
 }
 
 const SOURCE_NAMES = { auto: "MusicBrainz", deezer: "Deezer", itunes: "iTunes", discogs: "Discogs" };
 const sourceName = () => (mb.source === "auto" && !connectionOn("musicbrainz") ? "Deezer and iTunes" : SOURCE_NAMES[mb.source || "auto"]);
 
-/** Open the match dialog for any set of files; ``release`` jumps straight to its review. */
-export function openMusicBrainzFor(target, { release = null, recordings = {}, onWritten = null, source = "auto" } = {}) {
+/** Open the match dialog for any set of files; ``release`` jumps straight to its review.
+ *  ``refresh``: the files' own release fetched again, showing only what changed on MusicBrainz since. */
+export function openMusicBrainzFor(target, { release = null, recordings = {}, onWritten = null, source = "auto", refresh = false } = {}) {
   Object.assign(mb, {
     target, source, query: { album: "", artist: "", link: "" }, results: null, error: null,
-    release: null, proposal: null, pairs: {}, fields: null, mode: "overwrite", cover: "missing",
+    release: null, proposal: null, pairs: {}, fields: null, mode: "overwrite", cover: refresh ? "none" : "missing",
     openGroups: new Set(), openFiles: new Set(), recordings: recordings || {}, sound: null, onWritten,
+    refresh, replaceHand: false,
   });
-  $("#mb-title").textContent = source !== "auto" ? `Find in ${SOURCE_NAMES[source]}`
+  $("#mb-title").textContent = refresh ? "Updates from MusicBrainz" : source !== "auto" ? `Find in ${SOURCE_NAMES[source]}`
     : connectionOn("musicbrainz") ? "Match on MusicBrainz" : "Find album details";
   openDialog($("#mb-dialog"));
-  if (release) mbPick(release);
+  if (refresh) mbPick("");
+  else if (release) mbPick(release);
   else mbSearch({});
+}
+
+/** Whether the open folder's tracks were matched on MusicBrainz (so there's something to update). */
+export function folderMatched() {
+  return (state.folder?.tracks || []).some((t) => (t.tags?.musicbrainz_albumid || []).some((v) => v.trim()));
 }
 
 async function mbSearch(extra) {
@@ -326,6 +334,7 @@ function mbBody(extra = {}) {
     pairs: Object.fromEntries(Object.entries(mb.pairs).map(([p, t]) => [p, t || null])),
     recordings: mb.recordings,
     fields: mb.fields ? [...mb.fields] : null,
+    refresh: mb.refresh, replace_hand: mb.replaceHand,
     ...extra,
   };
 }
@@ -338,9 +347,10 @@ function mbPreview(delay = 200) {
   mb.timer = setTimeout(async () => {
     const token = ++mb.token;
     try {
-      const p = await api("POST", "/api/musicbrainz/preview", mbBody());
+      const p = await api("POST", "/api/musicbrainz/preview", mbBody({ fresh: mb.refresh && !mb.proposal }));
       if (token !== mb.token) return;
       mb.proposal = p;
+      if (mb.refresh) mb.release = p.release.id;
       mb.error = null;
       mb.needsAcoustID = false;
       if (!mb.fields) mb.fields = new Set(p.fields);
@@ -360,9 +370,10 @@ function mbValue(values) {
 function renderMbReview() {
   const body = $("#mb-body");
   const p = mb.proposal;
-  const back = h("button", { class: "btn", type: "button", onclick: () => { mb.release = null; mb.busy = false; renderMbSearch(); } }, "Back");
+  const back = mb.refresh ? null : h("button", { class: "btn", type: "button", onclick: () => { mb.release = null; mb.busy = false; renderMbSearch(); } }, "Back");
   if (!p) {
-    setKids(body, mb.error ? h("div", { class: "error-box" }, mb.error) : h("p", { class: "loading" }, "Reading the release from MusicBrainz…"));
+    setKids(body, mb.error ? h("div", { class: "error-box" }, mb.error)
+      : h("p", { class: "loading" }, mb.refresh ? "Asking MusicBrainz what's new…" : "Reading the release from MusicBrainz…"));
     setKids($("#mb-foot"), back, h("span", { class: "spacer" }), h("button", { class: "btn", type: "button", "data-close": true }, "Cancel"));
     return;
   }
@@ -445,14 +456,20 @@ function renderMbReview() {
         select),
       f.notes?.length && state_ !== "ok" ? h("div", { class: "note" }, f.notes.join(" · ")) : null,
       f.unsupported?.length ? h("div", { class: "note" }, `This format can't store: ${f.unsupported.map((k) => labels.get(k) || k).join(", ")}`) : null,
-      diff || (f.track ? h("div", { class: "note" }, "Already matches") : null));
+      diff || (f.track ? h("div", { class: "note" }, mb.refresh ? "Up to date" : "Already matches") : null));
   });
   const spare = p.tracks.filter((t) => !used.has(t.id)).length;
 
   const summary = [];
+  const fresh = p.refresh;
+  if (fresh && !fresh.seen) summary.push("Codetta hasn't tagged this album from MusicBrainz before, so this shows every difference.");
+  else if (fresh && !fresh.changed.length) summary.push("Nothing has changed on MusicBrainz since Codetta last tagged this album.");
+  else if (fresh) summary.push(`Changed on MusicBrainz since Codetta last tagged this album: ${fresh.changed.map((k) => labels.get(k) || k).join(", ")}.`);
   const what = covers ? `${plural(tagTotal, "tag")}, cover on ${covers}` : plural(tagTotal, "tag");
   if (changing.length) summary.push(changing.length === 1 ? `1 track will change (${what}).` : `${plural(changing.length, "track")} will change (${what}).`);
-  else summary.push("Nothing to change with these settings.");
+  else if (!fresh) summary.push("Nothing to change with these settings.");
+  else if (fresh.held) summary.push("Only tags you changed by hand differ, and they're kept.");
+  else if (!fresh.seen || fresh.changed.length) summary.push("Nothing to update.");
   if (check) summary.push(`${plural(check, "file")} to check.`);
   if (spare) summary.push(spare === 1 ? "1 track on this release has no file here." : `${plural(spare, "track")} on this release have no file here.`);
 
@@ -464,15 +481,16 @@ function renderMbReview() {
         h("div", { class: "mb-cand-artist", dir: "auto" }, r.artist),
         h("div", { class: "mb-cand-meta" }, mbMeta(r)),
         h("div", { class: "mb-release-links" },
-          h("button", { class: "link-btn", type: "button", onclick: () => { mb.release = null; mb.busy = false; renderMbSearch(); } }, "Choose another release"),
-          r.source === "musicbrainz" && connectionOn("musicbrainz") ? h("button", { class: "link-btn", type: "button", "aria-expanded": String(!!mb.showEditions),
+          mb.refresh ? null : h("button", { class: "link-btn", type: "button", onclick: () => { mb.release = null; mb.busy = false; renderMbSearch(); } }, "Choose another release"),
+          r.source === "musicbrainz" && connectionOn("musicbrainz") && !mb.refresh ? h("button", { class: "link-btn", type: "button", "aria-expanded": String(!!mb.showEditions),
             onclick: () => { mb.showEditions = !mb.showEditions; renderMbReview(); if (mb.showEditions) loadEditions(r.id); } }, "Other editions") : null,
           h("a", { href: r.url, target: "_blank", rel: "noopener noreferrer" }, "View on MusicBrainz")))),
     mb.showEditions ? editionsList(r.id) : null,
     mb.error ? h("div", { class: "error-box" }, mb.error) : null,
     h("div", { class: "field" }, h("span", { class: "field-label" }, "Include"), groups),
+    fresh?.held || mb.replaceHand ? handChoice(fresh?.held || 0) : null,
     h("div", { class: "mb-options" },
-      h("fieldset", { class: "field" }, h("legend", { class: "field-label" }, "Existing values"),
+      mb.refresh ? null : h("fieldset", { class: "field" }, h("legend", { class: "field-label" }, "Existing values"),
         segmented("mb-mode", mb.mode, [["overwrite", "Replace"], ["fill", "Only fill empty"]], (v) => { mb.mode = v; })),
       h("fieldset", { class: "field" }, h("legend", { class: "field-label" }, "Cover art"),
         segmented("mb-cover", r.has_cover === false ? "none" : mb.cover,
@@ -488,7 +506,19 @@ function renderMbReview() {
     h("span", { class: "spacer" }),
     h("button", { class: "btn", type: "button", "data-close": true }, "Cancel"),
     h("button", { class: "btn primary", type: "button", id: "mb-go", disabled: mb.busy || !changing.length, onclick: mbApply },
-      changing.length ? `Write to ${plural(changing.length, "track")}` : "Write"));
+      changing.length ? (mb.refresh ? `Update ${plural(changing.length, "track")}` : `Write to ${plural(changing.length, "track")}`)
+        : mb.refresh ? "Update" : "Write"));
+}
+
+/** A refresh keeps tags changed by hand since the album was tagged; this lets them be replaced too. */
+function handChoice(held) {
+  const box = h("input", { type: "checkbox", role: "switch", checked: mb.replaceHand });
+  box.addEventListener("change", () => { mb.replaceHand = box.checked; mbPreview(0); });
+  return h("label", { class: "switch-row mb-hand" },
+    h("span", { class: "switch-text" }, h("span", { class: "switch-title" }, "Also replace tags you changed by hand"),
+      h("span", { class: "switch-sub" }, mb.replaceHand ? "Your own changes will be replaced too."
+        : held === 1 ? "1 tag you changed since is kept as it is." : `${held} tags you changed since are kept as they are.`)),
+    box);
 }
 
 async function mbApply() {
@@ -500,7 +530,8 @@ async function mbApply() {
     closeDialog($("#mb-dialog"));
     const failed = res.results.filter((r) => !r.ok);
     if (failed.length) toast(`Tagged ${plural(res.updated, "track")}; ${failed.length} failed: ${failed[0].error}`, "error");
-    else toast(`Tagged ${plural(res.updated, "track")} from MusicBrainz. Undo is in the activity log.`, "success");
+    else toast(mb.refresh ? `Updated ${plural(res.updated, "track")} from MusicBrainz. Undo is in the activity log.`
+      : `Tagged ${plural(res.updated, "track")} from MusicBrainz. Undo is in the activity log.`, "success");
     if (res.cover_error) toast(`Cover art wasn't added: ${res.cover_error}`, "error");
     if (mb.onWritten) { const done = mb.onWritten; mb.onWritten = null; done(mb.release); }
     refreshActivity();

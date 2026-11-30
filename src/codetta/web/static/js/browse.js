@@ -10,7 +10,7 @@ import { bang, filterPlaceholder, roll, selectButtons, showMbLoading, syncRoll }
 import { openToolsMenu, renderFolderHead, renderFolders, renderTracks } from "./tools.js";
 import { closeEditor, confirmDiscard, fieldLabel, listParts, renderEditor } from "./editor.js";
 import { connectionOn } from "./setup.js";
-import { openMusicBrainz } from "./musicbrainz.js";
+import { folderMatched, openMusicBrainz } from "./musicbrainz.js";
 import { syncSelectionTools } from "./selection.js";
 import { fetchYours, syncTabbar } from "./yours.js";
 import { renderAlbumsLike } from "./similar.js";
@@ -419,6 +419,8 @@ export function mbFindButton(where) {
     title: "Find in another catalogue instead, or add the album to MusicBrainz with Harmony",
     onclick: (e) => openToolsMenu(e.currentTarget, [
       mbOn ? { icon: "musicbrainz", label: "Find in MusicBrainz", run: () => openMusicBrainz() } : null,
+      mbOn && folderMatched() ? { icon: "refresh", label: "Check for updates", run: () => openMusicBrainz({ refresh: true }),
+        title: "See what changed on MusicBrainz since this album was tagged, and update it" } : null,
       ...others.map(([s, label]) => ({ icon: s, label, run: () => openMusicBrainz({ source: s }) })),
       { icon: "upload", label: "Open in Harmony", group: "Not on MusicBrainz?", run: openInHarmony,
         title: "Harmony gathers the album from Deezer, Apple Music, Spotify and others so you can add it to MusicBrainz" },

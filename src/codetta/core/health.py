@@ -78,6 +78,11 @@ CHECKS: tuple[Check, ...] = (
           "Audio files Codetta couldn't read (damaged, or not what their name says)."),
     Check("mixed_quality", "tags", "Mixed quality",
           "An album that mixes lossless files (FLAC, ALAC...) with lossy ones (MP3, AAC...)."),
+    # Not from the index: found by core/mbrefresh.py's background check (needs MusicBrainz on).
+    Check("mb_updates", "tags", "Updates on MusicBrainz",
+          "Matched albums whose details changed on MusicBrainz since they were tagged: a fixed title, "
+          "a corrected date, new credits. Codetta checks each album about once a month, slowly, "
+          "and never touches tags you changed by hand unless you ask."),
 )
 BY_ID = {c.id: c for c in CHECKS}
 

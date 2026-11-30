@@ -210,10 +210,10 @@ class MusicBrainz:
         self._cache: OrderedDict[str, object] = OrderedDict()
         self._cache_lock = threading.Lock()
 
-    def _get(self, path: str, params: dict[str, str]) -> object:
+    def _get(self, path: str, params: dict[str, str], fresh: bool = False) -> object:
         url = f"{self.base}/{path}?{urllib.parse.urlencode({**params, 'fmt': 'json'})}"
         with self._cache_lock:
-            if url in self._cache:
+            if url in self._cache and not fresh:
                 self._cache.move_to_end(url)
                 return self._cache[url]
         with self._rate_lock:  # one request at a time, at most one per min_interval
@@ -280,10 +280,12 @@ class MusicBrainz:
         releases = data.get("releases") if isinstance(data, dict) else None
         return [r for r in releases or [] if isinstance(r, dict) and r.get("id") in ids]
 
-    def release(self, mbid: str) -> dict:
+    def release(self, mbid: str, fresh: bool = False) -> dict:
+        """A release with everything Codetta writes; ``fresh`` asks MusicBrainz again even when
+        it was fetched a moment ago (a refresh wants today's answer)."""
         if not MBID_RE.match(mbid or ""):
             raise ProviderError("That isn't a MusicBrainz release ID.")
-        data = self._get(f"release/{mbid}", {"inc": RELEASE_INC})
+        data = self._get(f"release/{mbid}", {"inc": RELEASE_INC}, fresh)
         if data is None:
             raise ProviderError("MusicBrainz doesn't have that release (it may have been merged or removed).")
         if not isinstance(data, dict) or not isinstance(data.get("media"), list):

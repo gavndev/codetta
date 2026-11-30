@@ -595,7 +595,7 @@ class MBSearchIn(MBTarget):
 
 
 class MBProposalIn(MBTarget):
-    release: str = Field(max_length=500)
+    release: str = Field("", max_length=500)  # empty with refresh: the release the files are tagged with
     pairs: dict[str, str | None] = Field(default={}, max_length=MAX_PATHS_PER_REQUEST)  # path -> track id (None: skip)
     fields: list[str] | None = Field(default=None, max_length=200)  # None: the default set
     # From Identify by sound: recording IDs heard in each file (pairs files exactly).
@@ -603,6 +603,11 @@ class MBProposalIn(MBTarget):
     mode: Literal["overwrite", "fill"] = "overwrite"  # fill: only tags that are empty now
     cover: Literal["missing", "all", "none"] = "missing"
     cover_image: str = Field("", pattern=r"^\d{0,20}$")  # a Cover Art Archive image instead of the release's front
+    # Refresh: the files' own release, fetched again; only what changed on MusicBrainz since
+    # Codetta last wrote it, and never tags changed by hand since then unless replace_hand.
+    refresh: bool = False
+    replace_hand: bool = False
+    fresh: bool = False  # refresh: ask MusicBrainz again rather than reuse its answer from a moment ago
 
 
 # --- App ----------------------------------------------------------------------------
@@ -728,7 +733,7 @@ def _log_preset(activity: ActivityLog, name: str, mode: str, results: list[Apply
 
 
 def _log_musicbrainz(activity: ActivityLog, release: dict, files: list[dict], results: list[dict],
-                     covers: bool, undo: dict | None) -> None:
+                     covers: bool, undo: dict | None, refresh: bool = False) -> None:
     ok = [r for r in results if r["ok"]]
     failed = [r for r in results if not r["ok"]]
     changed = {f["path"]: f["changes"] for f in files if f["path"] in {r["path"] for r in ok}}
@@ -745,11 +750,12 @@ def _log_musicbrainz(activity: ActivityLog, release: dict, files: list[dict], re
     what = f"“{release.get('title')}” by {release.get('artist')}" + (f" ({detail})" if detail else "")
     target = _name(ok[0]["path"]) if len(ok) == 1 else f"{len(ok)} tracks"
     if not ok:
-        message = f"Couldn't tag from MusicBrainz: {what}"
+        message = f"Couldn't update from MusicBrainz: {what}" if refresh else f"Couldn't tag from MusicBrainz: {what}"
     elif failed:
-        message = f"Tagged {len(ok)} of {len(results)} tracks from MusicBrainz: {what}"
+        message = (f"Updated {len(ok)} of {len(results)} tracks from MusicBrainz: {what}" if refresh
+                   else f"Tagged {len(ok)} of {len(results)} tracks from MusicBrainz: {what}")
     else:
-        message = f"Tagged {target} from MusicBrainz: {what}"
+        message = f"Updated {target} from MusicBrainz: {what}" if refresh else f"Tagged {target} from MusicBrainz: {what}"
     activity.add(
         "musicbrainz", message, ok=not failed,
         files=[r["path"] for r in results], changes=diff if ok else [],

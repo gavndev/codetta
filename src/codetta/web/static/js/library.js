@@ -264,7 +264,15 @@ function healthItem(issue, ignored = false) {
   const actions = [];
   if (!ignored) {
     if (issue.fix) actions.push(btn(issue.fix.label, () => healthFix(issue), true));
-    actions.push(btn("Open", () => open(issue.folder), !issue.fix));
+    const refresh = issue.actions.includes("refresh") && connectionOn("musicbrainz");
+    if (refresh) {
+      actions.push(btn("Review updates", () => {
+        closeDialog($("#health-dialog"));
+        openMusicBrainzFor({ body: { folder: issue.folder }, label: `“${issue.album}”` },
+          { refresh: true, onWritten: () => { health.at = 0; updateHealthSlot(true); } });
+      }, true));
+    }
+    actions.push(btn("Open", () => open(issue.folder), !issue.fix && !refresh));
     if (issue.actions.includes("musicbrainz") && connectionOn("musicbrainz")) {
       actions.push(btn("Find in MusicBrainz", () => {
         closeDialog($("#health-dialog"));

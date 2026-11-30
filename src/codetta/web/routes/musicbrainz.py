@@ -19,6 +19,9 @@ from codetta.core.editions import FORMATS as EDITION_FORMATS
 from codetta.core.editions import edition_fit, padded_date
 from codetta.core.engine import MetadataError, TrackMetadata
 from codetta.core.library import LibraryPathError
+from codetta.core.health import MB_RELEASE_KEYS
+from codetta.core.library import is_special
+from codetta.core.mbrefresh import RefreshChecker, RefreshStore, changed_keys, fingerprint, hand_edits
 from codetta.core.musicbrainz import (
     ALL_FIELDS as MB_FIELDS,
 )
@@ -84,6 +87,7 @@ def register(app, shared) -> None:
     mb = shared.mb
     require_connection = shared.require_connection
     require_library = shared.require_library
+    refresh_store = RefreshStore(shared.settings.config_dir / "musicbrainz-refresh.sqlite3")
 
     def mb_targets(body: MBTarget) -> list[str]:
         if body.folder is not None:
@@ -439,34 +443,58 @@ def register(app, shared) -> None:
             "candidates": candidates[:15],
         }
 
+    def release_album(release: dict) -> dict[str, list[str]]:
+        """The album-wide tags Codetta writes for a release (with the edition settings)."""
+        album = album_tags(release)
+        if editions.prefs.original_year and (album.get("originaldate") or [""])[0]:
+            album["date"] = list(album["originaldate"])  # the album's own year, not a reissue's
+        return album
+
+    def release_fingerprint(release: dict) -> dict[str, str]:
+        album = release_album(release)
+        return fingerprint((t.id, track_tags(release, t, album)) for t in release_tracks(release))
+
+    def refresh_release(infos: list[FileInfo], given: str, fresh: bool) -> dict:
+        """The release these files are tagged with; ``fresh`` asks MusicBrainz again (the dialog
+        does when it opens; its later previews and the write reuse that answer)."""
+        mbid = parse_release_id(given) if given else most_common(f.albumid for f in infos)
+        if not mbid or not MBID_RE.match(mbid):
+            raise HTTPException(422, "These tracks haven't been matched on MusicBrainz yet, so there's nothing "
+                                     "to update. Use Find in MusicBrainz instead.")
+        require_connection("musicbrainz")
+        return mb.release(mbid, fresh=fresh)
+
     def mb_proposal(body: MBProposalIn) -> tuple[dict, dict]:
         """What applying this release would change, per file. Returns (proposal, release)."""
         require_matching()
         require_library()
         rels = mb_targets(body)
-        mbid = mb_release_id(body.release)
+        infos, metas, errors = mb_read(rels)
         try:
-            release = get_release(mbid)
+            release = refresh_release(infos, body.release, body.fresh) if body.refresh else get_release(mb_release_id(body.release))
         except ProviderError as exc:
             raise HTTPException(502, str(exc)) from exc
         tracks = release_tracks(release)
         if not tracks:
             raise HTTPException(422, "This release has no track list on MusicBrainz yet.")
-        infos, metas, errors = mb_read(rels)
         heard = {p: [r for r in ids[:20] if MBID_RE.match(r)] for p, ids in body.recordings.items() if p in metas}
         pairs = pair_files(infos, tracks, {p: t for p, t in body.pairs.items() if p in metas}, heard)
-        album = album_tags(release)
-        if editions.prefs.original_year and (album.get("originaldate") or [""])[0]:
-            album["date"] = list(album["originaldate"])  # the album's own year, not a reissue's
+        album = release_album(release)
         wanted = set(mb_default_fields() if body.fields is None else body.fields) & set(MB_FIELDS)
         summary = summarize(release)
+        since, hand, held_total = None, {}, 0
+        if body.refresh:
+            seen = refresh_store.seen(release["id"])
+            now = fingerprint((t.id, track_tags(release, t, album)) for t in tracks)
+            since = changed_keys(seen, now) if seen is not None else None
+            hand = hand_edits(*activity.history(), rels)
         files = []
         for rel in rels:
             if rel in errors:
                 files.append({"path": rel, "error": errors[rel], "track": None, "changes": {}})
                 continue
             meta, pairing = metas[rel], pairs[rel]
-            changes, unsupported = {}, []
+            changes, unsupported, held = {}, [], {}
             if pairing.track:
                 for key, new in track_tags(release, pairing.track, album).items():
                     if key not in wanted:
@@ -477,8 +505,13 @@ def register(app, shared) -> None:
                     old = meta.tags.get(key, [])
                     if body.mode == "fill" and any(v.strip() for v in old):
                         continue
-                    if old != new:
-                        changes[key] = {"old": old, "new": new}
+                    if old == new or (since is not None and key not in since):
+                        continue  # a refresh offers only what MusicBrainz changed since
+                    if key in hand.get(rel, ()) and not body.replace_hand:
+                        held[key] = {"old": old, "new": new}  # changed by hand since: kept unless asked
+                        continue
+                    changes[key] = {"old": old, "new": new}
+            held_total += len(held)
             target = library.resolve(rel)
             try:
                 mtime = target.stat().st_mtime_ns
@@ -490,7 +523,7 @@ def register(app, shared) -> None:
                 "track": pairing.track.to_dict() if pairing.track else None,
                 "confidence": pairing.confidence, "notes": pairing.notes,
                 "duration": meta.duration, "title": (meta.tags.get("title") or [""])[0],
-                "changes": changes, "unsupported": unsupported, "has_art": has_art,
+                "changes": changes, "held": held, "unsupported": unsupported, "has_art": has_art,
                 "cover": bool(pairing.track) and summary["has_cover"] is not False
                          and (body.cover == "all" or (body.cover == "missing" and not has_art)),
             })
@@ -507,12 +540,21 @@ def register(app, shared) -> None:
             "groups": groups,
             "fields": sorted(wanted),
             "mode": body.mode, "cover": body.cover,
+            # Refresh: seen (Codetta wrote this release before), what changed on MusicBrainz since
+            # (None: never seen, so every difference shows) and how many hand-made changes are kept.
+            "refresh": {"seen": since is not None, "changed": sorted(since & wanted) if since is not None else None,
+                        "held": held_total} if body.refresh else None,
         }, release
 
     @app.post("/api/musicbrainz/preview")
     def mb_preview(body: MBProposalIn) -> dict:
-        """Pair the files with a release's tracks and show what would change. Writes nothing."""
-        return mb_proposal(body)[0]
+        """Pair the files with a release's tracks and show what would change. Writes nothing
+        (except, for a refresh with nothing left to write, that the album is up to date)."""
+        proposal, release = mb_proposal(body)
+        if body.refresh and proposal["refresh"]["seen"] and not body.fields and not body.pairs \
+                and not any(f["changes"] or f["held"] for f in proposal["files"]):
+            refresh_store.remember(release["id"], release_fingerprint(release))
+        return proposal
 
     cover_cache: OrderedDict[tuple[str, int | None, str], bytes | None] = OrderedDict()
     cover_lock = threading.Lock()
@@ -683,7 +725,9 @@ def register(app, shared) -> None:
         parts = [p for p in ({"type": "tags", "files": tag_undo}, {"type": "art", "files": art_undo}) if p["files"]]
         undo = parts[0] if len(parts) == 1 else {"type": "multi", "parts": parts} if parts else None
         if results:
-            _log_musicbrainz(activity, summary, proposal["files"], results, bool(art_undo), undo)
+            _log_musicbrainz(activity, summary, proposal["files"], results, bool(art_undo), undo, body.refresh)
+        if summary.get("source") == "musicbrainz" and (not results or any(r["ok"] for r in results)):
+            refresh_store.remember(summary["id"], release_fingerprint(release))  # what "since" means next time
         # Every file that changed, including one whose tags saved but cover didn't.
         lib_index.mark_dirty({r["path"] for r in results if r["ok"]} | set(tag_undo) | set(art_undo))
         return {
@@ -694,7 +738,49 @@ def register(app, shared) -> None:
             "cover_error": art_error,
         }
 
+    # --- Updates on MusicBrainz: matched albums checked in the background (see core/mbrefresh.py) ---
+
+    album_list: dict = {"version": None, "folders": []}
+
+    def matched_albums() -> list[str]:
+        """Folders holding files with a MusicBrainz release ID (worked out again only when the library changes)."""
+        if album_list["version"] != lib_index.version:
+            paths = lib_index.paths_with_any(MB_RELEASE_KEYS)
+            album_list.update(version=lib_index.version, folders=sorted(
+                {p.rsplit("/", 1)[0] for p in paths if "/" in p and not is_special(p)}))
+        return album_list["folders"]
+
+    def check_album(folder: str) -> dict | None:
+        """What a refresh of this album would write now (None: nothing to check there)."""
+        try:
+            proposal, release = mb_proposal(MBProposalIn(folder=folder, refresh=True, fresh=True, cover="none"))
+        except HTTPException as exc:
+            if exc.status_code >= 500:
+                raise  # MusicBrainz busy or unreachable: the checker tries again later
+            return None
+        except (LibraryPathError, OSError):
+            return None
+        changing = [f for f in proposal["files"] if f["changes"]] if proposal["refresh"]["seen"] else []
+        if not changing:  # never seen (now it is), or nothing new: up to date as of today
+            refresh_store.remember(release["id"], release_fingerprint(release))
+        summary = proposal["release"]
+        return {"release": release["id"], "changes": len(changing),
+                "keys": sorted({k for f in changing for k in f["changes"]}),
+                "album": summary.get("title") or "", "artist": summary.get("artist") or "",
+                "tracks": len(proposal["files"])}
+
+    def checking_on() -> bool:
+        health = getattr(shared, "health_store", None)  # shared by routes/health.py
+        return (connections.enabled("musicbrainz") and library.exists() and lib_index.status().ready
+                and health is not None and health.enabled and "mb_updates" not in health.disabled)
+
+    refresh_checker = RefreshChecker(refresh_store, matched_albums, check_album, checking_on)
+    app.state.mbrefresh = refresh_checker
+    app.state.mbrefresh_start = refresh_checker.start
+    app.state.mbrefresh_stop = refresh_checker.stop
+
     shared.share(
+        refresh_store=refresh_store, refresh_checker=refresh_checker,
         catalogs=catalogs, mb_apply=mb_apply, mb_identify=mb_identify, mb_preview=mb_preview,
         mb_read=mb_read, mb_search=mb_search, most_common=most_common,
     )

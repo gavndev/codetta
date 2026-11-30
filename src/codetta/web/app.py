@@ -293,6 +293,7 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
         watcher.start()  # sleeps; only looks at the inbox if "check every 15 minutes" is on
         app.state.soulseek_start()  # carries on with downloads that were under way
         app.state.care_start()  # Library care carries on where it left off (if it's switched on)
+        app.state.mbrefresh_start()  # matched albums checked for updates on MusicBrainz, slowly
         if lidarr.active:  # what Lidarr is set up like (folders, renaming, tag writing)
             threading.Thread(target=lidarr.check, name="codetta-lidarr-check", daemon=True).start()
         if media_server.active:
@@ -301,6 +302,7 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
         lidarr.stop()
         media_server.stop()
         app.state.care_stop()
+        app.state.mbrefresh_stop()
         app.state.inbox_stop()
         app.state.soulseek_stop()
         try:

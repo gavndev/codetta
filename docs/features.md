@@ -227,6 +227,15 @@ recording, whatever its name or track number says. From January 1, 2027
 AcoustID needs your own free account: **Connect AcoustID** in Settings →
 Connections links it in a minute, with nothing to copy.
 
+**Keep matched albums up to date.** MusicBrainz keeps improving: someone fixes a
+typo in a title, corrects a date or adds the producer. On a matched album,
+**Check for updates** (the chevron next to Find in MusicBrainz) asks MusicBrainz
+again and shows only what changed there since Codetta tagged the album, file by
+file, before anything is written. Tags you changed by hand since then stay as
+they are unless you switch on **Also replace tags you changed by hand**. The
+update is one undoable entry, like a match. You don't have to remember to look:
+Library health checks matched albums in the background (see below).
+
 Running your own MusicBrainz mirror? Point `CODETTA_MUSICBRAINZ_URL` at it and
 lookups stay on your network with no rate limit.
 
@@ -435,6 +444,11 @@ A card at the top of the Library page says how many things are worth a look
 - **Tags & files:** tracks without a title, artist, album or track number, the
   same album in two folders, the same song twice, unreadable files, and lossy
   files (MP3, AAC) inside an otherwise lossless album.
+- **Updates on MusicBrainz** (with the MusicBrainz connection on): matched
+  albums whose details changed on MusicBrainz since they were tagged.
+  **Review updates** shows exactly what changes. Codetta checks each album
+  about once a month in the background, one every few seconds, well within
+  MusicBrainz's limits.
 
 Where the fix is obvious there's a button for it ("Use “Kehlani”" as the album
 artist, "Number from file names", "Number from disc folders"). You see what
@@ -444,7 +458,8 @@ reverts it. Everything else has **Open**, and **Find in MusicBrainz** or
 with, and **Checks** switches any check off (and back on).
 
 It reads Codetta's search index, so no music file is opened and a library of
-thousands of albums is checked in well under a second.
+thousands of albums is checked in well under a second. (Updates on MusicBrainz
+is the exception: it asks MusicBrainz, slowly, in the background.)
 
 ## Tidy up your library
 

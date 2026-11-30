@@ -14,10 +14,14 @@ from codetta.core.health import (
     CHECKS as HEALTH_CHECKS,
 )
 from codetta.core.health import (
+    MAX_DETAIL,
     MB_RELEASE_KEYS,
     HealthStore,
     folder_has_image,
+    issue_id,
 )
+from codetta.core.musicbrainz import ID_LABELS as MB_ID_LABELS
+from codetta.core.tagmap import FIELDS
 from codetta.core.health import (
     run as health_run,
 )
@@ -34,6 +38,28 @@ def register(app, shared) -> None:
     apply_per_file = shared.later("apply_per_file")  # defined in routes/activity.py
 
     health_store = HealthStore(settings.config_dir / "health.json")
+    shared.share(health_store=health_store)
+    refresh_store = shared.refresh_store  # Updates on MusicBrainz (routes/musicbrainz.py)
+    field_labels = {f.key: f.label for f in FIELDS} | MB_ID_LABELS
+
+    def update_issues() -> list[dict]:
+        """Albums the background check found updates for on MusicBrainz."""
+        if not connections.enabled("musicbrainz"):
+            return []
+        out = []
+        for u in refresh_store.updates():
+            n = u["changes"]
+            labels = list(dict.fromkeys(field_labels.get(k, k) for k in u["keys"]))
+            out.append({
+                # A new kind of change shows again even after the last one was ignored.
+                "id": issue_id("mb_updates", u["folder"] + "|" + ",".join(u["keys"])), "check": "mb_updates",
+                "category": "tags", "folder": u["folder"],
+                "album": u["album"] or u["folder"].rsplit("/", 1)[-1], "artist": u["artist"], "tracks": u["tracks"],
+                "message": "Updates for 1 track" if n == 1 else f"Updates for {n} tracks",
+                "detail": labels[:MAX_DETAIL], "more": max(0, len(labels) - MAX_DETAIL),
+                "fix": None, "actions": ["open", "refresh"],
+            })
+        return out
     health_cache: dict = {"key": None, "data": None, "at": 0.0, "fixed": {}, "complete": False}
     health_lock = threading.Lock()
 
@@ -77,7 +103,10 @@ def register(app, shared) -> None:
         # A fixed issue stays hidden until a check made after the fix confirms it's gone.
         fixed = {i for i, v in health_cache["fixed"].items() if (health_cache["key"] or 0) <= v}
         shown, ignored = [], []
-        for issue in data["issues"]:
+        order = list(HEALTH_CATEGORIES)
+        issues = sorted(data["issues"] + update_issues(),
+                        key=lambda i: (order.index(i["category"]), i["folder"].casefold(), i["check"]))
+        for issue in issues:
             if issue["check"] in health_store.disabled or issue["id"] in fixed:
                 continue
             (ignored if issue["id"] in health_store.ignored else shown).append(issue)
@@ -136,6 +165,7 @@ def register(app, shared) -> None:
             health_store.save()
         except OSError as exc:
             raise HTTPException(500, f"Could not save to the config folder: {exc}") from exc
+        shared.refresh_checker.nudge()  # Updates on MusicBrainz may have just been switched on
         return get_health()
 
     @app.post("/api/library-health/ignore")

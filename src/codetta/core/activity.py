@@ -101,6 +101,11 @@ class ActivityLog:
                     return dict(e)
         return None
 
+    def history(self) -> tuple[list[dict[str, Any]], set[int]]:
+        """Every kept entry, oldest first and with its undo record, plus the ids now undone."""
+        with self._lock:
+            return [dict(e) for e in self._entries], self._undone_ids()
+
     def is_undone(self, entry_id: int) -> bool:
         with self._lock:
             return entry_id in self._undone_ids()
