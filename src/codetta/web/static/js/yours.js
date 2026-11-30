@@ -12,6 +12,7 @@ import { togglePlay } from "./player.js";
 import { currentLanguage, t as tr } from "./i18n.js";
 import { markSongs } from "./hearts.js";
 import { artistAvatar } from "./artists.js";
+import { openPlaylistImport } from "./playlistfiles.js";
 
 export const yoursKey = (view = "", id = "") => YOURS + (view === "playlist" || view === "genre" ? `${view}:${id}` : view);
 const parse = (key) => {
@@ -530,7 +531,10 @@ export function renderYoursBody(f) {
     section("songs", "Songs", y.songs || 0, y.recent_songs || [], NO_SONGS),
     genreSection(y.genres || 0, y.top_genres || []),
     h("div", { class: "yours-pl-head" }, h("h2", {}, "Playlists"),
-      h("button", { class: "btn small", type: "button", onclick: () => newPlaylist([]) }, icon("plus"), "New playlist")),
+      h("span", { class: "yours-pl-actions" },
+        h("button", { class: "btn small", type: "button", "aria-haspopup": "menu",
+          onclick: (e) => openPlaylistImport(e.currentTarget, () => { yours.summary = null; changed(null); }) }, icon("download"), "Import"),
+        h("button", { class: "btn small", type: "button", onclick: () => newPlaylist([]) }, icon("plus"), "New playlist"))),
     y.playlists.length ? h("div", { class: "yours-playlists" }, y.playlists.map((p) => h("a", {
       class: "folder yours-pl", href: hashFor(yoursKey("playlist", p.id)), "data-path": yoursKey("playlist", p.id) },
     h("span", { class: "folder-cover" }, p.first

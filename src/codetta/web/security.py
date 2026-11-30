@@ -31,6 +31,7 @@ BODY_LIMITS = {
     "/api/art": MAX_ART_BYTES,
     "/api/account/avatar": MAX_AVATAR_BYTES,
     "/api/import": MAX_IMPORT_BYTES,  # one music file per request, streamed to disk
+    "/api/playlists/spotify": 16 * MB,  # every playlist in a Spotify export, as artist/title/album
 }
 DEFAULT_LIMIT = 1 * MB  # JSON: tag edits, presets, sign-in...
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}

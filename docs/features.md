@@ -251,6 +251,29 @@ out, and **Reorder** lets you drag songs into a new order (or move them with the
 arrow keys). Each list plays, selects and edits like any folder. None of this touches
 your files: it's kept in `listening.sqlite3` in the config folder.
 
+**Playlists for your other players.** Switch on **Save playlists as files** in
+Settings → Listening and pick a folder in your music folder (`Playlists` unless
+you change it). Each playlist becomes an `.m3u8` file there, with paths relative
+to that folder, so Navidrome, Jellyfin, Plex and other players that read your
+music folder show your playlists too. Codetta rewrites a file a few seconds after
+its playlist changes, and removes it when the playlist goes. It only ever changes
+or removes files it wrote itself; switching it off removes them.
+
+**Bring playlists with you.** **Import** (next to New playlist) has two ways in:
+
+- **Playlist files in your library:** `.m3u` and `.m3u8` files from other players
+  become playlists. Paths written on another computer or container
+  (`/mnt/nas/music/...`, `C:\Music\...`, `file://` links) are matched by their
+  ending. Importing the same file again updates its playlist instead of making a
+  second one.
+- **From Spotify:** ask Spotify for your data (Account → Privacy settings →
+  Download your data), then choose `Playlist1.json` and `YourLibrary.json` from
+  the download. Codetta matches each song with your library by artist and title
+  ("Dreams - 2004 Remaster" still finds Dreams), shows how many it found per
+  playlist before making anything, and lists the songs you don't have yet, to
+  copy or look for on Soulseek when that's on. Your liked songs come in as a
+  playlist called Liked Songs.
+
 **Genres** gathers your songs by their genre tag, the genres with the most songs
 first, each on a coloured tile. "Hip Hop" and "hip hop" count as one genre, and a
 song tagged with several genres (like `Rock; Electronic`) is in each of them.

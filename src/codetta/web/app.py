@@ -137,6 +137,7 @@ from codetta.web.routes import (
     autoplay as autoplay_routes,
     artists as artists_routes,
     listening as listening_routes,
+    playlists as playlists_routes,
     subsonic as subsonic_routes,
     musicbrainz,
     onboarding,
@@ -152,7 +153,7 @@ from codetta.web.security import GuardMiddleware, SelectiveGZip
 
 # The order matters a little: an area can use what earlier areas share right away,
 # and reaches later ones through shared.later(...).
-ROUTES = (status, library, musicbrainz, tags, organize, onboarding, inbox, care, soulseek, lidarr_routes, mediaserver_routes, replaygain_routes, discogs_routes, acoustid_routes, autoplay_routes, artists_routes, listening_routes, subsonic_routes, explore, health, tools,
+ROUTES = (status, library, musicbrainz, tags, organize, onboarding, inbox, care, soulseek, lidarr_routes, mediaserver_routes, replaygain_routes, discogs_routes, acoustid_routes, autoplay_routes, artists_routes, listening_routes, playlists_routes, subsonic_routes, explore, health, tools,
           files, support, activity, presets)
 # Also importable from here, as before the split.
 __all__ = ["ACTIVITY_VALUE_CHARS", "VERSION", "Settings", "_is_public_address", "_to_track_out", "app", "create_app"]
@@ -293,7 +294,8 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
         watcher.start()  # sleeps; only looks at the inbox if "check every 15 minutes" is on
         app.state.soulseek_start()  # carries on with downloads that were under way
         app.state.care_start()  # Library care carries on where it left off (if it's switched on)
-        app.state.mbrefresh_start()  # matched albums checked for updates on MusicBrainz, slowly
+        app.state.mbrefresh_start()
+        app.state.playlist_files_start()  # playlists saved as .m3u8 files (if that's switched on)  # matched albums checked for updates on MusicBrainz, slowly
         if lidarr.active:  # what Lidarr is set up like (folders, renaming, tag writing)
             threading.Thread(target=lidarr.check, name="codetta-lidarr-check", daemon=True).start()
         if media_server.active:
@@ -303,6 +305,7 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
         media_server.stop()
         app.state.care_stop()
         app.state.mbrefresh_stop()
+        app.state.playlist_files_stop()
         app.state.inbox_stop()
         app.state.soulseek_stop()
         try:

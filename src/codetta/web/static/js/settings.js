@@ -15,13 +15,14 @@ import { confidenceChooser, connectionOn, loadConnections, renderConnections } f
 import { careSettings, healthSettings, patternSettings } from "./library.js";
 import { editionSettings } from "./musicbrainz.js";
 import { inboxSettings } from "./inbox.js";
+import { playlistFileSettings } from "./playlistfiles.js";
 
 const SECTIONS = [
   { id: "general", title: "General", icon: "gear", sub: "Theme, language, your account" },
   { id: "notifications", title: "Notifications", icon: "bell", sub: "When Codetta lets you know" },
   { id: "library", title: "Library", icon: "folder", sub: "File names, Tidy up, editions, health" },
   { id: "inbox", title: "Inbox", icon: "inbox", sub: "Where new music lands, automatic filing" },
-  { id: "listening", title: "Listening", icon: "autoplay", sub: "Autoplay, folder view, ListenBrainz" },
+  { id: "listening", title: "Listening", icon: "autoplay", sub: "Autoplay, folder view, playlists, ListenBrainz" },
   { id: "apps", title: "Music apps & server", icon: "note", sub: "Subsonic apps like Symfonium, and your Navidrome, Jellyfin or Plex" },
   { id: "connections", title: "Connections", icon: "spark", sub: "Tags, covers, lyrics and downloads from online" },
   { id: "about", title: "About", icon: "info", sub: "Version, updates, help" },
@@ -95,6 +96,7 @@ function drawListening() {
     row("Folders", "How folders are shown when you browse your library.",
       segmented("Folders", [["list", "List"], ["grid", "Grid"]], folderView(), setFolderView),
       { keys: "view list grid folders layout", local: true }));
+  return fill("#set-playlist-files", playlistFileSettings);
 }
 
 async function notificationSettings() {

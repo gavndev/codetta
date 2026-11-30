@@ -3457,6 +3457,25 @@ dialog.confirm.wipe-final-step .sheet-head h2 { width: 100%; }
 .yours-pl-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .yours-pl-head h2 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
 .yours-pl-head .btn { display: inline-flex; align-items: center; gap: 6px; }
+.yours-pl-actions { display: flex; gap: 8px; }
+.pl-import-list { display: flex; flex-direction: column; max-height: min(52vh, 460px); overflow-y: auto; margin-top: 12px;
+  border-top: 1px solid var(--border); }
+.pl-import-row { display: block; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.pl-import-row.check, .pl-import-row .check { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; }
+.pl-import-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pl-import-name { font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.pl-import-text .hint { margin: 0; overflow-wrap: anywhere; }
+.pl-missing { margin: 6px 0 0 30px; font-size: 13px; color: var(--muted); }
+.pl-missing summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; }
+.pl-missing ul { margin: 6px 0 0; padding-left: 18px; }
+.pl-missing li { margin: 2px 0; overflow-wrap: anywhere; }
+.pl-missing li .link-btn { margin-left: 8px; }
+.pl-missing > .link-btn { display: inline-flex; align-items: center; gap: 6px; }
+.pl-missing svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.set-pl-folder .field { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+.set-inline { display: flex; gap: 8px; align-items: center; }
+.set-inline input { flex: 1; min-width: 0; }
+.set-pl-folder .hint { margin: 8px 0 0; }
 .yours-pl-head .btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; }
 .yours-playlists { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 24px 22px; }
 .yours-empty { margin: 0; }

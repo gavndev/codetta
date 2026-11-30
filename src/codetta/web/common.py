@@ -473,6 +473,30 @@ class PlaylistIn(BaseModel):
     paths: list[Annotated[str, Field(max_length=MAX_PATH_CHARS)]] = Field(default=[], max_length=MAX_PATHS_PER_REQUEST)
 
 
+class PlaylistFolderIn(BaseModel):
+    folder: str | None = Field(default=None, max_length=MAX_PATH_CHARS)  # None: don't save playlists as files
+
+
+class PlaylistFilesIn(BaseModel):
+    paths: list[Annotated[str, Field(max_length=MAX_PATH_CHARS)]] = Field(min_length=1, max_length=500)
+
+
+class SpotifySong(BaseModel):
+    title: str = Field(max_length=500)
+    artist: str = Field("", max_length=500)
+    album: str = Field("", max_length=500)
+
+
+class SpotifyPlaylist(BaseModel):
+    name: str = Field("", max_length=200)
+    tracks: list[SpotifySong] = Field(default=[], max_length=10_000)
+
+
+class SpotifyImportIn(BaseModel):
+    playlists: list[SpotifyPlaylist] = Field(min_length=1, max_length=500)
+    preview: bool = True
+
+
 class PlaylistChangeIn(BaseModel):
     name: str | None = Field(default=None, max_length=200)
     add: list[Annotated[str, Field(max_length=MAX_PATH_CHARS)]] = Field(default=[], max_length=MAX_PATHS_PER_REQUEST)
