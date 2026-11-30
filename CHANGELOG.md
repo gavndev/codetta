@@ -2,7 +2,8 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.17.0 (2026-11-30)
+Notifications only when they matter, albums kept up to date with MusicBrainz, playlists as files and from Spotify, cue sheets split into tracks, and over thirty fixes from Bilal Amjad, several of them security fixes.
 
 - **Notifications only when they matter:** the bell now speaks up only when something needs you or stopped working. Albums the inbox files by itself no longer notify you one by one (that's what you asked it to do). When a round of lookups ends, one notification says which albums are waiting: "“Rumours” is ready to file", or "Your inbox has 3 albums that need a look". Soulseek's messages are shorter and clearer too.
 - **Told when something stops working:** if your music server or Lidarr stops answering, so your edits don't show up there, Codetta tells you once (after trying again two minutes later, in case it was only restarting), and not again until it has worked once more. The same goes for a ListenBrainz token that's no longer accepted. Your plays are kept in the meantime.
