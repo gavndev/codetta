@@ -451,6 +451,26 @@ small menu of what you can do with just that item:
 With several tracks selected, right-click one of them to move, run an action on, or delete them all.
 Moves and renames never overwrite anything, and each one can be undone.
 
+## Albums in one file with a cue sheet
+
+CD rips are sometimes one long file for the whole album (FLAC, WAV, APE,
+WavPack...) plus a `.cue` sheet saying where each track starts. Most players show
+that as a single 70-minute track. Open such an album and Codetta says so, with
+**Split into tracks**:
+
+- Lossless files become **FLAC tracks cut at the exact sample**, so nothing is
+  lost and live albums stay gapless. The bit depth and sample rate stay as they
+  were (a 24-bit/96 kHz rip stays 24-bit/96 kHz).
+- MP3, AAC and Ogg files are cut **without converting**, at the nearest frame.
+- Each track is tagged from the cue sheet (title, artist, composer, ISRC, year,
+  genre, track number), with the album's other tags and cover from the big file.
+- The original file and its cue sheet go to **Recently deleted**, and one Undo
+  in Activity puts everything back.
+
+Afterwards the album is ordinary tracks, ready for Find in MusicBrainz. Cue sheets
+written in an old Windows encoding, and ones that still name a `.wav` after the
+album was converted to FLAC, both work. Library health lists these albums too.
+
 ## Library health
 
 A card at the top of the Library page says how many things are worth a look
@@ -461,7 +481,7 @@ A card at the top of the Library page says how many things are worth a look
   artist (so Navidrome shows one album as several).
 - **Tracks:** missing tracks (gaps, or fewer than the album's track total),
   the same track number twice, a multi-disc album with tracks missing their
-  disc number.
+  disc number, and albums kept as one long file with a `.cue` sheet (see below).
 - **Covers:** no cover at all (embedded or a cover image in the folder), or
   one smaller than 500 pixels.
 - **Tags & files:** tracks without a title, artist, album or track number, the

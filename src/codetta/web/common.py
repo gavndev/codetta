@@ -473,6 +473,11 @@ class PlaylistIn(BaseModel):
     paths: list[Annotated[str, Field(max_length=MAX_PATH_CHARS)]] = Field(default=[], max_length=MAX_PATHS_PER_REQUEST)
 
 
+class CueSplitIn(BaseModel):
+    folder: str = Field(max_length=MAX_PATH_CHARS)
+    cue: str = Field(max_length=500)  # the .cue file's name in that folder
+
+
 class PlaylistFolderIn(BaseModel):
     folder: str | None = Field(default=None, max_length=MAX_PATH_CHARS)  # None: don't save playlists as files
 

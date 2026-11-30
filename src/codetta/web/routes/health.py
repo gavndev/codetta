@@ -17,6 +17,7 @@ from codetta.core.health import (
     MAX_DETAIL,
     MB_RELEASE_KEYS,
     HealthStore,
+    folder_has_cue,
     folder_has_image,
     issue_id,
 )
@@ -73,7 +74,8 @@ def register(app, shared) -> None:
             inbox_folder = inbox.settings.folder
             skip = [inbox_folder] if inbox_folder and not is_special(inbox_folder) else []
             data = health_run(lib_index.iter_tracks(), folder_has_image(library.resolve),
-                              lib_index.paths_with_any(MB_RELEASE_KEYS), skip)
+                              lib_index.paths_with_any(MB_RELEASE_KEYS), skip,
+                              folder_has_cue(library.resolve))
             with health_lock:
                 health_cache.update(data=data, key=key, at=time.time(), complete=complete)
 

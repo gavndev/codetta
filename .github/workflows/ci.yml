@@ -58,6 +58,12 @@ jobs:
               -nostdin -hide_banner -loglevel error -i /f/sample.flac -map 0:a:0 -c:a "$1" -b:a 128k -f "$2" pipe:1 | wc -c \
               | awk -v enc="$1" '$1 < 100 { print "ffmpeg produced nothing with " enc; exit 1 }'
           done
+      - name: ffmpeg splits a cue album in the image (FLAC out, cut at the sample)
+        run: |
+          docker run --rm -v "$PWD/tests/fixtures:/f:ro" --entrypoint ffmpeg codetta:ci \
+            -nostdin -hide_banner -loglevel error -i /f/sample.wav -map 0:a:0 \
+            -af atrim=start_sample=100:end_sample=4510,asetpts=PTS-STARTPTS -c:a flac -sample_fmt s16 -f flac pipe:1 | wc -c \
+            | awk '$1 < 100 { print "ffmpeg could not cut a FLAC track"; exit 1 }'
       - name: Pillow resizes covers in the image
         run: docker run --rm --entrypoint python codetta:ci -c "from PIL import Image; import io; b=io.BytesIO(); Image.new('RGB',(800,800)).save(b,'JPEG'); from codetta.core.covers import resize; print(len(resize(b.getvalue(), 150)))"
       - name: Start it and wait until healthy

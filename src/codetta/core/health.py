@@ -62,6 +62,9 @@ CHECKS: tuple[Check, ...] = (
           "Two tracks on the same disc share a track number."),
     Check("disc_numbers", "tracks", "Disc numbers missing",
           "A multi-disc album where some tracks have no disc number."),
+    Check("cue_album", "tracks", "One file with a cue sheet",
+          "A whole album kept as one long file, with a .cue sheet listing where each track starts. Most "
+          "players show it as one track; open it and choose Split into tracks."),
     Check("no_cover", "covers", "No cover",
           "No embedded cover and no cover image in the folder."),
     Check("small_cover", "covers", "Small cover",
@@ -89,6 +92,7 @@ BY_ID = {c.id: c for c in CHECKS}
 LOSSLESS = {"flac", "wav", "aiff", "aif", "ape", "wv", "wavpack", "dsf", "dff", "tta", "alac", "oggflac"}
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
 SMALL_COVER = 500
+CUE_LONG = 15 * 60  # seconds: one "track" this long next to a .cue is a whole album
 MB_RELEASE_KEYS = ("musicbrainz_albumid", "musicbrainz album id")
 MAX_PATHS = 1000
 MAX_DETAIL = 12
@@ -229,11 +233,17 @@ def _differs(album: Album, key: str) -> list[str]:
     return list(seen.values()) if len(seen) > 1 else []
 
 
-def check_album(album: Album, has_folder_image: Callable[[str], bool]) -> list[dict]:
+def check_album(album: Album, has_folder_image: Callable[[str], bool],
+                has_cue: Callable[[str], bool] = lambda folder: False) -> list[dict]:
     out: list[dict] = []
     tracks = album.tracks
     paths = [p for p, _ in tracks]
     is_album = album.is_album
+
+    # --- One long file with a cue sheet (only folders of one to three very long tracks are looked at) ---
+    if len(tracks) <= 3 and any((t.get("duration") or 0) >= CUE_LONG for _, t in tracks) and has_cue(album.folder):
+        out.append(_issue("cue_album", album, "One long file with a cue sheet: split it into tracks", paths,
+                          None, None, ("open",)))
 
     # --- Shows up split in your player ---
     if is_album:
@@ -466,7 +476,8 @@ def _album_folder(path: str) -> str:
 
 
 def run(tracks: Iterable[tuple[str, dict]], has_folder_image: Callable[[str], bool],
-        matched_paths: set[str] = frozenset(), skip: Iterable[str] = ()) -> dict:
+        matched_paths: set[str] = frozenset(), skip: Iterable[str] = (),
+        has_cue: Callable[[str], bool] = lambda folder: False) -> dict:
     """Every issue (whatever the settings), plus a few numbers.
 
     Streams: ``tracks`` in path order (as the index gives them) is checked one album at a
@@ -481,7 +492,7 @@ def run(tracks: Iterable[tuple[str, dict]], has_folder_image: Callable[[str], bo
 
     def finish(album: Album) -> None:
         stats["folders"] += 1
-        issues.extend(check_album(album, has_folder_image))
+        issues.extend(check_album(album, has_folder_image, has_cue))
         if album.is_album:
             stats["albums"] += 1
             if not any(p in matched_paths for p, _ in album.tracks):
@@ -527,6 +538,17 @@ def folder_has_image(root: Callable[[str], Path]) -> Callable[[str], bool]:
         except OSError:
             pass
         return False
+    return check
+
+
+def folder_has_cue(root: Callable[[str], Path]) -> Callable[[str], bool]:
+    """A .cue sheet in the album folder."""
+    def check(folder: str) -> bool:
+        try:
+            with os.scandir(root(folder)) as entries:
+                return any(e.is_file() and e.name.lower().endswith(".cue") for e in entries)
+        except (OSError, ValueError):
+            return False
     return check
 
 

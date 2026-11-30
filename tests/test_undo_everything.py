@@ -49,7 +49,16 @@ def _index_ready(c):
 
 
 # (name, how to set the stage first or None, the request: method, url or a function of the client, body)
+def _cue_album(c):
+    """The FLAC as one "album" of two tracks, with its cue sheet."""
+    name = next(f for f in _files(c) if f.endswith(".flac")).rsplit("/", 1)[1]
+    (c.music / F / "album.cue").write_text(f'PERFORMER "Some Artist"\nTITLE "Some Album"\nFILE "{name}" WAVE\n'
+                                           '  TRACK 01 AUDIO\n    TITLE "One"\n    INDEX 01 00:00:00\n'
+                                           '  TRACK 02 AUDIO\n    TITLE "Two"\n    INDEX 01 00:00:30\n')
+
+
 STEPS = [
+    ("split a cue album", _cue_album, ("POST", "/api/cue/split", {"folder": F, "cue": "album.cue"})),
     ("edit tags", None, ("PATCH", "/api/tracks", lambda c: {"paths": _files(c), "changes": {
         "title": "X", "genre": ["Pop", "Jazz"], "comment": None, "date": "2001"}})),
     ("add a cover", None, ("ART", None, None)),
@@ -129,8 +138,8 @@ def snapshot(c) -> dict:
 
 @pytest.mark.parametrize(("name", "stage", "request_"), STEPS, ids=[s[0] for s in STEPS])
 def test_undo_puts_every_file_back(client, name, stage, request_):
-    if name == "replaygain" and not FFMPEG:
-        pytest.skip("ReplayGain needs ffmpeg")
+    if name in ("replaygain", "split a cue album") and not FFMPEG:
+        pytest.skip("needs ffmpeg")
     if stage:
         stage(client)
     before = snapshot(client)

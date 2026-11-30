@@ -11,6 +11,7 @@ import { openToolsMenu, renderFolderHead, renderFolders, renderTracks } from "./
 import { closeEditor, confirmDiscard, fieldLabel, listParts, renderEditor } from "./editor.js";
 import { connectionOn } from "./setup.js";
 import { folderMatched, openMusicBrainz } from "./musicbrainz.js";
+import { cueBanner } from "./cue.js";
 import { syncSelectionTools } from "./selection.js";
 import { fetchYours, syncTabbar } from "./yours.js";
 import { renderAlbumsLike } from "./similar.js";
@@ -342,6 +343,7 @@ export function visibleTracks() {
 function renderBrowser() {
   renderCrumbs();
   renderFolderHead();
+  cueBanner();
   renderFilterChips();
   renderFolders();
   renderTracks();

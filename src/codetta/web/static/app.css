@@ -3816,3 +3816,19 @@ dialog.cover-view.closing::backdrop { animation: fade-out 160ms ease forwards; }
   :root:not([data-theme="light"]) .notice-bar .notice-close:hover { background: rgba(253, 230, 138, 0.12); }
 }
 @media (prefers-reduced-motion: reduce) { .notice-bar.opening { animation: none; } }
+
+/* ---- An album as one file with a .cue sheet (js/cue.js) ---------------------------------- */
+
+.cue-banner { display: flex; align-items: center; gap: 14px; margin: -4px auto 18px; padding: 12px 16px; /* auto: in the page column */
+  border: 1px solid var(--border); border-radius: 14px; background: var(--surface, var(--bg)); }
+.cue-ico svg { width: 22px; height: 22px; color: var(--accent); }
+.cue-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.cue-text strong { color: var(--text); }
+.cue-text span { font-size: 13px; color: var(--muted); }
+.cue-banner .btn { flex: none; }
+.cue-list { max-height: min(40vh, 360px); overflow-y: auto; margin: 12px 0 0; padding-left: 28px; }
+.cue-list li { margin: 3px 0; }
+@media (max-width: 640px) {
+  .cue-banner { flex-wrap: wrap; }
+  .cue-banner .btn { width: 100%; min-height: 44px; }
+}
