@@ -629,13 +629,15 @@ class Soulseek:
             note = ("No one shares a lossless copy that matches." if self.store.settings.lossless_only else
                     "No one shares anything that matches. Try fewer words, or a * wildcard for a filtered name.")
             self.store.update(job, status=NOTHING, note=note)
-            self.notify(f"Soulseek: nothing for “{job.query}”", note, {"open": "soulseek"})
+            self.notify(f"Nothing found for “{job.query}”", note, {"open": "soulseek"})
             return
         self.store.update(job, candidates=cands)
         if self.store.settings.choose:
             note = f"Found {len(cands)} {'source' if len(cands) == 1 else 'sources'}: pick one to download"
             self.store.update(job, status=CHOOSING, note=note)
-            self.notify(f"Soulseek: pick a source for “{job.query}”", note, {"open": "soulseek", "job": job.id})
+            self.notify(f"Pick a download for “{job.query}”",
+                        "Soulseek found one source." if len(cands) == 1 else f"Soulseek found {len(cands)} sources.",
+                        {"open": "soulseek", "job": job.id})
             return
         self.start(job, 0)
 
@@ -679,7 +681,7 @@ class Soulseek:
                 except SlskdError:
                     job.tried.append(i)
         self.store.update(job, status=FAILED, note=f"{reason} No other candidates left: search again, maybe with other words.")
-        self.notify(f"Soulseek: couldn't get “{job.query}”", job.note, {"open": "soulseek"})
+        self.notify(f"Couldn't download “{job.query}”", job.note, {"open": "soulseek"})
         return False
 
     def _transfers(self, job: Job) -> list[dict]:
@@ -750,7 +752,7 @@ class Soulseek:
             self.store.update(job, status=FAILED, note=(
                 "slskd finished the download, but it never showed up in Codetta's inbox. "
                 "Is slskd's downloads folder mounted at /inbox (and set as the inbox)?"))
-            self.notify(f"Soulseek: “{job.query}” didn't reach the inbox", job.note, {"open": "soulseek"})
+            self.notify(f"“{job.query}” downloaded but didn't reach the inbox", job.note, {"open": "soulseek"})
 
     def blocklist(self, username: str, folder: str) -> None:
         with self.store.lock:

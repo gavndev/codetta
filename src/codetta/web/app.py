@@ -238,6 +238,28 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
                     settings.music_dir, lambda: connections.enabled("lidarr"), request=lidarr_request or lidarr_http_request)
     media_server = MediaServer(ServerStore(settings.config_dir / "mediaserver.json", settings.media_server_env),
                                lambda: connections.enabled("mediaserver"), request=server_request or server_http_request)
+    # Something that stopped working in the background: one notification, until it works again.
+    def full_stop(text: str) -> str:
+        return text if text.endswith((".", "!", "?")) else f"{text}."
+
+    def server_problem(error: str | None) -> None:
+        if error is None:
+            notices.fixed("mediaserver")
+        else:
+            notices.problem("mediaserver", "Your music server isn't picking up your edits",
+                            f"Codetta couldn't ask it to rescan: {full_stop(error)} Check it in Settings → Music apps & server.",
+                            {"open": "settings", "section": "apps"})
+
+    def lidarr_problem(error: str | None) -> None:
+        if error is None:
+            notices.fixed("lidarr")
+        else:
+            notices.problem("lidarr", "Lidarr isn't picking up your edits",
+                            f"Codetta couldn't ask it to rescan: {full_stop(error)} Check it in Settings → Connections.",
+                            {"open": "settings", "section": "connections"})
+
+    media_server.on_problem = server_problem
+    lidarr.on_problem = lidarr_problem
     index_mark_dirty = lib_index.mark_dirty
 
     def mark_dirty(rels) -> None:

@@ -44,6 +44,7 @@ NAMES_CODETTA = "codetta"  # Codetta's Organize pattern everywhere, Lidarr's ren
 WRITES_ALL = ("allFiles", "sync")  # Lidarr's Write Audio Tags values that rewrite existing files
 SYNC_QUIET_SECONDS = 3.0  # wait for changes to settle before asking Lidarr to rescan
 CHECK_EVERY_SECONDS = 3600  # re-read Lidarr's settings this often (and whenever the page asks)
+RETRY_SECONDS = 120.0  # a rescan that failed is tried once more after this; failing twice notifies
 MAX_FOLDERS = 40  # more changed folders than this: rescan Lidarr's whole root folders instead
 SAMPLE_ARTISTS = 30  # artists looked at to find where Lidarr's folders are in the library
 
@@ -245,6 +246,9 @@ class Lidarr:
         self._thread: threading.Thread | None = None
         self._stop = False
         self.last_sync: dict = {"at": 0.0, "folders": 0, "error": ""}
+        self.on_problem: Callable[[str | None], None] = lambda error: None  # error, or None once it works
+        self.retry: float | None = None  # None: RETRY_SECONDS
+        self._failures = 0
 
     @property
     def active(self) -> bool:
@@ -367,6 +371,10 @@ class Lidarr:
                 pending, self._pending = self._pending, set()
             if pending:
                 self.flush(pending)
+                if self._failures == 1 and self.active:
+                    with self._cv:  # once more in a while, in case Lidarr was only restarting
+                        self._pending |= pending
+                        self._last_change = time.monotonic() + (RETRY_SECONDS if self.retry is None else self.retry)
             else:
                 self.fresh_check()
 
@@ -390,7 +398,14 @@ class Lidarr:
         folders = sorted(targets)
         try:
             self.client().rescan(folders)
-            self.last_sync = {"at": time.time(), "folders": len(folders), "error": ""}
         except LidarrError as exc:
             self.last_sync = {"at": time.time(), "folders": 0, "error": str(exc)}
+            self._failures += 1
+            if self._failures >= 2:  # not Lidarr restarting: it really stopped working
+                self.on_problem(str(exc))
+            return folders
+        self.last_sync = {"at": time.time(), "folders": len(folders), "error": ""}
+        if self._failures:
+            self._failures = 0
+            self.on_problem(None)
         return folders

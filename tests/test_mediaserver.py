@@ -348,3 +348,44 @@ def test_something_else_at_the_address_isnt_taken_for_lyrion(music, tmp_path):
     c = make(music, tmp_path, missing, settings={"kind": "lyrion", "url": "jellyfin:8096"})
     assert "No Lyrion at that address" in c.get("/api/mediaserver").json()["check"]["error"]
     c.__exit__(None, None, None)
+
+
+def test_a_server_that_stops_answering_notifies_once(music, tmp_path, monkeypatch):
+    """One failed scan is tried again (a server restarting); failing twice notifies, once, until it works again."""
+    monkeypatch.setattr(ms, "RETRY_SECONDS", 0.2)
+    fake = FakeSubsonic()
+    c = make(music, tmp_path, fake)
+    problems = lambda: [n for n in c.get("/api/notifications").json()["items"] if n["kind"] == "problem"]  # noqa: E731
+    fake.down = True
+    edit(c)
+    assert wait_for(lambda: c.get("/api/mediaserver").json()["last_scan"]["error"])
+    assert problems() == []  # just once: maybe it's restarting
+    assert wait_for(lambda: problems())
+    n = problems()[0]
+    assert n["title"] == "Your music server isn't picking up your edits"
+    assert "connection refused." in n["body"] and n["action"] == {"open": "settings", "section": "apps"}
+    edit(c)
+    time.sleep(0.6)
+    assert len(problems()) == 1  # still broken: not again
+    fake.down = False
+    edit(c)
+    assert wait_for(lambda: fake.scans >= 1)
+    c.post("/api/notifications/read", json={})
+    fake.down = True
+    edit(c)
+    assert wait_for(lambda: len(problems()) == 2, 4)  # it broke again after working (and you'd read the first): news
+    # (while the first is still unread, a server that keeps flapping doesn't pile them up)
+    c.__exit__(None, None, None)
+
+
+def test_problem_notifications_can_be_switched_off(music, tmp_path, monkeypatch):
+    monkeypatch.setattr(ms, "RETRY_SECONDS", 0.1)
+    fake = FakeSubsonic()
+    c = make(music, tmp_path, fake)
+    c.put("/api/notifications/settings", json={"on": {"problem": False}})
+    fake.down = True
+    edit(c)
+    time.sleep(0.8)
+    assert c.get("/api/mediaserver").json()["last_scan"]["error"]
+    assert c.get("/api/notifications").json()["items"] == []
+    c.__exit__(None, None, None)

@@ -211,13 +211,8 @@ def register(app, shared) -> None:
             if untagged:
                 notes.append(f"{untagged} file(s) have no artist or album tags yet, so they stayed in the inbox")
         status = FILED if not notes else INBOX_ERROR
-        if automatic:
-            name = " by ".join(x for x in (f"“{g.title}”" if g.title else g.key.rsplit("/", 1)[-1], g.artist) if x)
-            if status == FILED:
-                notices.add("inbox", f"Filed {name}", f"Matched on MusicBrainz and moved to {moved_to or 'your library'}.",
-                            {"open": "folder", "path": moved_to} if moved_to else {"open": "inbox"})
-            else:
-                notices.add("inbox", f"Couldn't file {name}", "; ".join(notes), {"open": "inbox"})
+        # Filed by itself: no notification (that's what you asked for). One that couldn't be filed
+        # is in the summary at the end of the round (inbox_summary).
         inbox.update(key, status=status, dest=moved_to or "",
                      note="; ".join(notes) or (f"Filed in {moved_to}" if moved_to else "Tagged"),
                      # Another edition than the suggestion: keep its full summary (title, labels…), not
@@ -275,21 +270,31 @@ def register(app, shared) -> None:
                         inbox.update(nxt, status=INBOX_ERROR, note="Something went wrong looking this up")
 
     def inbox_summary(keys: list[str]) -> None:
-        """One notification when a round of lookups ends (auto-filed albums have their own)."""
-        groups = [g for k in keys if (g := inbox.groups.get(k))]
+        """One notification when a round of lookups ends, only if albums are waiting for you. Albums
+        that filed themselves don't count, nor Soulseek downloads (those have their own)."""
+        groups = [g for k in keys if (g := inbox.groups.get(k)) and not g.source]
         ready = [g for g in groups if g.status in (READY, LOCAL)]
         look = [g for g in groups if g.status in (REVIEW, NO_MATCH, INBOX_ERROR)]
-        if not ready and not look:
+        waiting = ready + look
+        if not waiting:
             return
-        parts = []
-        if ready:
-            parts.append(f"{len(ready)} ready to file")
-        if look:
-            parts.append(f"{len(look)} need{'s' if len(look) == 1 else ''} a look")
-        names = ", ".join(g.title or g.key.rsplit("/", 1)[-1] for g in (ready + look)[:3])
-        more = len(ready) + len(look) - 3
-        notices.add("inbox", f"Inbox: {' · '.join(parts)}", names + (f" and {more} more" if more > 0 else ""),
-                    {"open": "inbox"})
+        names = [g.title or g.key.rsplit("/", 1)[-1] for g in waiting]
+        if len(waiting) == 1:
+            g, name = waiting[0], names[0]
+            if ready:
+                title, body = f"“{name}” is ready to file", "Check it and file it from the inbox."
+            else:
+                title, body = f"“{name}” needs a look", g.note or "Codetta couldn't match it with confidence."
+        else:
+            shown = ", ".join(f"“{n}”" for n in names[:3])
+            body = f"Among them {shown}." if len(names) > 3 else shown
+            if not look:
+                title = f"Your inbox has {len(ready)} albums ready to file"
+            elif not ready:
+                title = f"Your inbox has {len(look)} albums that need a look"
+            else:
+                title = f"Your inbox has {len(waiting)} albums waiting for you"
+        notices.add("inbox", title, body, {"open": "inbox"})
 
     def inbox_start() -> None:
         t = inbox_worker["thread"]

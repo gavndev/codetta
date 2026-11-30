@@ -258,7 +258,7 @@ def test_inbox_round_sends_one_notification(make_client):
     c.put("/api/inbox/settings", json={"folder": "Downloads"})
     settle(c)
     n = c.get("/api/notifications").json()
-    assert n["unread"] == 1 and n["items"][0]["title"] == "Inbox: 1 ready to file"
+    assert n["unread"] == 1 and n["items"][0]["title"] == "“Fixture Album” is ready to file"
     assert n["items"][0]["action"] == {"open": "inbox"}
     last = n["last_id"]
     assert c.get("/api/notifications", params={"after_id": last}).json()["items"] == []
@@ -266,14 +266,23 @@ def test_inbox_round_sends_one_notification(make_client):
     assert c.delete("/api/notifications").json()["items"] == []
 
 
-def test_auto_filed_album_is_announced(make_client):
+def test_an_album_that_files_itself_stays_quiet(make_client):
+    """It did what you asked: no notification (only albums waiting for you notify)."""
     c = make_client()
     c.put("/api/inbox/settings", json={"folder": "Downloads", "auto": True})
     settle(c)
-    titles = [x["title"] for x in c.get("/api/notifications").json()["items"]]
-    assert "Filed “Fixture Album” by Coda Tester" in titles
-    filed = next(x for x in c.get("/api/notifications").json()["items"] if x["title"].startswith("Filed"))
-    assert filed["action"] == {"open": "folder", "path": "Coda Tester/Fixture Album (2024)"}
+    assert c.get("/api/inbox").json()["groups"][0]["status"] == "filed"
+    assert c.get("/api/notifications").json()["items"] == []
+
+
+def test_inbox_notifications_can_be_switched_off(make_client):
+    c = make_client()
+    assert c.get("/api/notifications/settings").json()["on"] == {"inbox": True, "soulseek": True, "problem": True}
+    assert c.put("/api/notifications/settings", json={"on": {"inbox": False}}).json()["on"]["inbox"] is False
+    assert c.put("/api/notifications/settings", json={"on": {"update": False}}).status_code == 422  # always shown
+    c.put("/api/inbox/settings", json={"folder": "Downloads"})
+    settle(c)
+    assert c.get("/api/notifications").json()["items"] == []
 
 
 def test_update_is_announced_once(tmp_path):
@@ -570,3 +579,18 @@ def test_confidence_setting_is_shared_and_kept(make_client, tmp_path):
     assert c.put("/api/matching", json={"confidence": "reckless"}).status_code == 422
     from codetta.core.matching import MatchingStore
     assert MatchingStore(tmp_path / "config" / "matching.json").level == "balanced"
+
+
+def test_a_problem_notifies_once_across_restarts(tmp_path):
+    from codetta.core.notifications import Notifications
+
+    n = Notifications(tmp_path / "n.json")
+    assert n.problem("lidarr", "Lidarr isn't picking up your edits", "x")
+    assert n.problem("lidarr", "Lidarr isn't picking up your edits", "x") is None
+    again = Notifications(tmp_path / "n.json")
+    assert again.problem("lidarr", "Lidarr isn't picking up your edits", "x") is None  # still broken after a restart
+    again.mark_read()
+    assert again.problem("lidarr", "Lidarr isn't picking up your edits", "x") is None  # read, but never fixed
+    again.fixed("lidarr")
+    assert again.problem("lidarr", "Lidarr isn't picking up your edits", "y")  # broke again after working
+    assert not list(tmp_path.glob(".n-*"))  # no temp files left behind

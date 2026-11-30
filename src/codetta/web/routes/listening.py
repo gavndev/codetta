@@ -115,6 +115,16 @@ def register(app, shared) -> None:
                           env_token=settings.listenbrainz_token, version=VERSION,
                           **({"post": shared.listenbrainz_post} if shared.listenbrainz_post else {}))
 
+    def scrobble_problem(error: str | None) -> None:
+        if error is None:
+            shared.notices.fixed("listenbrainz")
+        else:
+            shared.notices.problem("listenbrainz", "ListenBrainz no longer accepts your token",
+                                   "Your plays are kept and sent once you add a new token in Settings → Listening.",
+                                   {"open": "settings", "section": "listening"})
+
+    scrobbler.on_problem = scrobble_problem
+
     def follow_moves(entry: dict) -> None:
         pairs = moves_in(entry.get("undo"))
         if pairs:

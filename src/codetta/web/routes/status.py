@@ -9,7 +9,7 @@ from codetta.core.matchtags import TRACK_KEYS
 from codetta.core.connections import BY_ID as CONNECTION_BY_ID
 from codetta.core.presets import PLACEHOLDERS
 from codetta.core.tagmap import FIELDS
-from codetta.web.common import VERSION, ConnectionsIn, NotificationsReadIn, log
+from codetta.web.common import VERSION, ConnectionsIn, NotificationChoicesIn, NotificationsReadIn, log
 
 
 def register(app, shared) -> None:
@@ -42,6 +42,18 @@ def register(app, shared) -> None:
     def read_notifications(body: NotificationsReadIn) -> dict:
         notices.mark_read(body.ids)
         return notices.recent()
+
+    @app.get("/api/notifications/settings")
+    def get_notification_choices() -> dict:
+        """Which kinds of notification are on (updates and warnings always are)."""
+        return {"on": notices.choices()}
+
+    @app.put("/api/notifications/settings")
+    def put_notification_choices(body: NotificationChoicesIn) -> dict:
+        try:
+            return {"on": notices.choose(body.on)}
+        except OSError as exc:
+            raise HTTPException(500, f"Could not save to the config folder: {exc}") from exc
 
     @app.delete("/api/notifications")
     def clear_notifications() -> dict:

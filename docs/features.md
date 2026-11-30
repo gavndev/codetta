@@ -105,13 +105,27 @@ covers straight from your photo library (HEIC included).
 ## Settings
 
 Every setting is in one place: open the person icon, then **Settings**. It is
-split into General, Library, Inbox, Listening, Music apps & server, Connections
-and About, and the search box finds any setting by name (try "naming"). Settings
+split into General, Notifications, Library, Inbox, Listening, Music apps & server,
+Connections and About, and the search box finds any setting by name (try "naming"). Settings
 marked **This browser** (theme, language, Advanced, Autoplay, folder view) are
 kept in that browser only, so each device can differ; everything else applies to
 the whole server. Each online service's switch sits right above its own settings:
 ListenBrainz and AudioMuse-AI under Listening, your Navidrome, Jellyfin, Emby,
 Plex or Lyrion under Music apps & server, everything else under Connections.
+
+### Notifications
+
+The bell only speaks up when something needs you or stopped working:
+
+- **Inbox:** albums waiting for you when a round of lookups ends ("“Rumours” is ready to
+  file", "Your inbox has 3 albums that need a look"). Albums that file themselves don't notify.
+- **Soulseek:** a download to check, a source to pick, or a download that didn't work.
+- **Something stopped working:** your music server or Lidarr can't be reached (after one
+  retry two minutes later, in case it was only restarting), or ListenBrainz no longer accepts
+  your token. Once, and again only after it has worked in between.
+- **New versions** (with the update check on) and important warnings.
+
+**Settings → Notifications** switches the first three on or off.
 
 To clear a folder completely, **More → Wipe all tags** removes every tag from its
 tracks (the audio and the cover stay). It asks twice, and Activity can undo it.

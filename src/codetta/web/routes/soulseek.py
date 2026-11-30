@@ -122,9 +122,12 @@ def register(app, shared) -> None:
             return
         name = g.title or job.query
         soulseek_store.update(job, note="Downloaded: have a look")
-        notices.add("soulseek", f"Soulseek: “{name}” is here",
-                    f"{(job.current or {}).get('quality', '')} from {(job.current or {}).get('username', '')}. "
-                    "Import it, or blocklist it and try the next one.",
+        got = job.current or {}
+        quality, username = got.get("quality", ""), got.get("username", "")
+        body = (f"Downloaded {quality} from {username}. Check it, then import it or try another source." if quality and username
+                else f"Downloaded from {username}. Check it, then import it or try another source." if username
+                else "Check it, then import it or try another source.")
+        notices.add("soulseek", f"“{name}” has downloaded", body,
                     {"open": "soulseek", "job": job.id}, key=f"sk-review:{job.id}:{job.pick}")
 
     def sk_run() -> None:

@@ -13,11 +13,12 @@ import { openSettings } from "./settings.js";
 
 // ---- Notifications: the bell -------------------------------------------------------------------------
 //
-// Background news (the inbox finished, an album filed itself, an update is out).
+// Only what matters: something needs you (albums waiting in the inbox, a download to check), something
+// stopped working, or an update is out. Which kinds show is up to you (Settings → Notifications).
 // New ones pop out of the bell for a few seconds; the panel keeps the list.
 
 const notif = { lastId: null, items: [], unread: 0, timer: null };
-const notifIcon = (kind) => icon(kind === "inbox" ? "inbox" : kind === "update" ? "spark" : kind === "soulseek" ? "slskd" : kind === "warning" ? "alert" : "check");
+const notifIcon = (kind) => icon(kind === "inbox" ? "inbox" : kind === "update" ? "spark" : kind === "soulseek" ? "slskd" : kind === "warning" || kind === "problem" ? "alert" : "check");
 
 const relTime = (secs) => {
   const d = Math.max(0, Date.now() / 1000 - secs);
@@ -56,6 +57,7 @@ function runNotifAction(n) {
   if (a.open === "inbox") openInbox();
   else if (a.open === "soulseek") openSoulseek(a.job || null);
   else if (a.open === "about" || a.open === "account") openSettings("about");
+  else if (a.open === "settings") openSettings(a.section || null);
   else if (a.open === "news") openNews();
   else if (a.open === "folder" && a.path != null) navigate(a.path);
   api("POST", "/api/notifications/read", { ids: [n.id] }).then((res) => { notif.unread = res.unread; renderNotifBadge(); }).catch(() => {});
@@ -99,7 +101,7 @@ export function openNotifications(refreshOnly = false) {
           h("span", { class: "notif-icon" }, notifIcon(n.kind)),
           h("span", { class: "notif-text" }, h("strong", {}, n.title), n.body ? h("span", {}, n.body) : null,
             h("time", {}, relTime(n.time)))))))
-      : h("p", { class: "notif-empty" }, "Nothing yet. Codetta tells you here when the inbox finishes, an album files itself, or an update is out.");
+      : h("p", { class: "notif-empty" }, "Nothing yet. Codetta tells you here when something needs you, like albums waiting in the inbox, or when something stops working.");
     setKids(panel,
       h("div", { class: "notif-head" },
         h("strong", {}, "Notifications"),

@@ -177,7 +177,7 @@ def test_failed_download_moves_to_next_candidate(setup):
     assert job.status == DOWNLOADING and job.current["username"] == "mp3guy"
     fake.finish("mp3guy", "Completed, Errored")
     sk.tick(lambda j: None)
-    assert job.status == FAILED and notes and "couldn't get" in notes[-1]
+    assert job.status == FAILED and notes and "Couldn't download" in notes[-1]
 
 
 def test_an_earlier_failed_try_at_the_same_files_never_fails_a_new_download(setup):
@@ -284,7 +284,7 @@ def test_pick_the_source_first_then_download(setup):
     fake.searches[job.id]["done"] = True
     sk.tick(lambda j: None)
     assert job.status == "choosing" and len(job.candidates) == 2 and not fake.downloads  # nothing downloads yet
-    assert any("pick a source" in n for n in notes)
+    assert any(n.startswith("Pick a download for") for n in notes)
     c = job.candidates[1]
     assert {"username", "free_slot", "queue", "speed", "files"} <= set(c)
     sk.start(job, 1)

@@ -53,6 +53,7 @@ KINDS = {  # kind -> (name people know it by, what it signs in with)
 SCAN_QUIET_SECONDS = 8.0  # wait for changes to settle before asking for a scan
 SCAN_GAP_SECONDS = 60.0  # and ask at most this often (one scan picks up everything since the last)
 CHECK_EVERY_SECONDS = 3600
+RETRY_SECONDS = 120.0  # a scan that failed is tried once more after this; failing twice notifies
 CLIENT = "codetta"
 SUBSONIC_VERSION = "1.16.1"
 
@@ -400,6 +401,9 @@ class MediaServer:
         self.quiet, self.gap = quiet, gap  # None: the module constants (read when used, so tests can shorten them)
         self.check_result = Check()
         self.last_scan: dict = {"at": 0.0, "error": ""}
+        self.on_problem: Callable[[str | None], None] = lambda error: None  # error, or None once it works
+        self.retry: float | None = None  # None: RETRY_SECONDS
+        self._failures = 0
         self._pending = False
         self._last_change = 0.0
         self._last_scan_mono = -1e9
@@ -477,7 +481,10 @@ class MediaServer:
                     continue
                 self._pending = False
                 self._last_scan_mono = now
-            self.scan()
+            if not self.scan() and self._failures == 1 and self.active:
+                with self._cv:  # once more in a while, in case the server was only restarting
+                    self._pending = True
+                    self._last_change = time.monotonic() + (RETRY_SECONDS if self.retry is None else self.retry)
 
     def scan(self) -> bool:
         """Ask the server for a scan now. False (and last_scan says why) when it didn't work."""
@@ -485,8 +492,14 @@ class MediaServer:
             return False
         try:
             self.client().scan()
-            self.last_scan = {"at": time.time(), "error": ""}
-            return True
         except ServerError as exc:
             self.last_scan = {"at": time.time(), "error": str(exc)}
+            self._failures += 1
+            if self._failures >= 2:  # not a server restarting: it really stopped working
+                self.on_problem(str(exc))
             return False
+        self.last_scan = {"at": time.time(), "error": ""}
+        if self._failures:
+            self._failures = 0
+            self.on_problem(None)
+        return True

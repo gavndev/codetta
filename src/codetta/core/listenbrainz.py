@@ -70,6 +70,7 @@ class Scrobbler:
         self._token = ""
         self.user_name = ""
         self.last_error: str | None = None
+        self.on_problem: Callable[[str | None], None] = lambda error: None  # the token stopped working, or None again
         self.sent = 0
         try:
             data = json.loads(self.file.read_text("utf-8"))
@@ -188,8 +189,11 @@ class Scrobbler:
         if status == 200:
             self.last_error = None
             self.sent += len(body.get("payload") or [])
+            self.on_problem(None)
         else:
             self.last_error = f"ListenBrainz said {status}: {_json(raw).get('error', '')}".rstrip(": ")
+            if status in (401, 403):  # the token was revoked or changed: only you can fix that (plays are kept)
+                self.on_problem(self.last_error)
         return status
 
     # --- Listens that couldn't be sent yet ---------------------------------------------------------

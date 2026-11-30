@@ -3,6 +3,7 @@
 // Part of Codetta's page; app.js is the entry point (see the note at its top).
 
 import { $, closeDialog, h, icon, openDialog, setKids } from "./dom.js";
+import { api } from "./api.js";
 import { state, toast } from "./state.js";
 import { t as tr } from "./i18n.js";
 import { getTheme, setTheme } from "./theme.js";
@@ -10,13 +11,14 @@ import { isPhone, folderView, setFolderView } from "./tools.js";
 import { setAdvanced, stopLogPolling } from "./editor.js";
 import { autoplayOn, setAutoplay } from "./player.js";
 import { syncAccountSettings, syncAccountTiles } from "./account.js";
-import { confidenceChooser, loadConnections, renderConnections } from "./setup.js";
+import { confidenceChooser, connectionOn, loadConnections, renderConnections } from "./setup.js";
 import { careSettings, healthSettings, patternSettings } from "./library.js";
 import { editionSettings } from "./musicbrainz.js";
 import { inboxSettings } from "./inbox.js";
 
 const SECTIONS = [
   { id: "general", title: "General", icon: "gear", sub: "Theme, language, your account" },
+  { id: "notifications", title: "Notifications", icon: "bell", sub: "When Codetta lets you know" },
   { id: "library", title: "Library", icon: "folder", sub: "File names, Tidy up, editions, health" },
   { id: "inbox", title: "Inbox", icon: "inbox", sub: "Where new music lands, automatic filing" },
   { id: "listening", title: "Listening", icon: "autoplay", sub: "Autoplay, folder view, ListenBrainz" },
@@ -95,8 +97,26 @@ function drawListening() {
       { keys: "view list grid folders layout", local: true }));
 }
 
+async function notificationSettings() {
+  const { on } = await api("GET", "/api/notifications/settings");
+  const pick = (kind) => toggle(on[kind], async (v) => {
+    try {
+      Object.assign(on, (await api("PUT", "/api/notifications/settings", { on: { [kind]: v } })).on);
+    } catch (err) { toast(err.message, "error"); }
+  });
+  return [
+    row("Inbox", "When new albums are ready to file, or need a look. Albums that file themselves don't notify you.",
+      pick("inbox"), { keys: "notifications inbox albums ready review alert" }),
+    connectionOn("slskd") ? row("Soulseek downloads", "When a download is ready to check, needs you to pick a source, or didn't work.",
+      pick("soulseek"), { keys: "notifications soulseek slskd downloads alert" }) : null,
+    row("When something stops working", "Your music server or Lidarr can't be reached, or ListenBrainz no longer accepts your token. Once, until it works again.",
+      pick("problem"), { keys: "notifications problems errors broken connection music server lidarr listenbrainz alert" }),
+  ];
+}
+
 const DRAW = {
   general: drawGeneral,
+  notifications: () => fill("#set-notifications", notificationSettings),
   library: drawLibrary,
   inbox: () => fill("#set-inbox", inboxSettings),
   listening: drawListening,

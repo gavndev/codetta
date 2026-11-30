@@ -182,6 +182,22 @@ def test_one_listen_listenbrainz_refuses_never_costs_the_others(tmp_path):
     assert s.pending() == 0
 
 
+def test_only_a_refused_token_is_a_problem(tmp_path):
+    """ListenBrainz being down isn't news (plays are kept and sent later); a token it refuses is."""
+    fake, seen = FakeLB(status=503), []
+    s = Scrobbler(tmp_path, lambda: True, post=fake)
+    s.on_problem = seen.append
+    s.set_token("t" * 36)
+    s.listened({"artist": "A", "title": "One"}, when=1)
+    assert wait_for(lambda: s.pending() == 1) and seen == []
+    fake.status = 401
+    s.listened({"artist": "A", "title": "Two"}, when=2)
+    assert wait_for(lambda: seen) and "401" in seen[0]
+    fake.status = 200
+    s.listened({"artist": "A", "title": "Three"}, when=3)
+    assert wait_for(lambda: seen[-1] is None) and s.pending() == 0
+
+
 def test_the_env_token_is_locked(tmp_path):
     s = Scrobbler(tmp_path, lambda: True, env_token="e" * 36, post=FakeLB())
     s.set_token("other")

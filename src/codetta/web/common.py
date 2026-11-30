@@ -293,6 +293,10 @@ class NotificationsReadIn(BaseModel):
     ids: list[int] | None = Field(default=None, max_length=500)  # None: all
 
 
+class NotificationChoicesIn(BaseModel):
+    on: dict[Literal["inbox", "soulseek", "problem"], bool] = Field(default={}, max_length=10)
+
+
 class InboxActionIn(BaseModel):
     key: str = Field(max_length=2000)
     release: str | None = Field(default=None, max_length=500)  # file with this release instead of the found one
