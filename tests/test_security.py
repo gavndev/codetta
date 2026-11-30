@@ -847,3 +847,25 @@ def test_on_windows_a_path_never_reaches_another_drive_or_a_hidden_stream(tmp_pa
         with pytest.raises(LibraryPathError):
             lib.resolve(path)
     assert lib.resolve("A/song.flac") == tmp_path / "A" / "song.flac"
+
+
+# --- A damaged account file never reopens first-run setup -----------------------------------
+
+@pytest.mark.parametrize("damage", [b"", b"{not json", b'{"username": "x"}', b"\x00" * 4096])
+def test_a_damaged_account_file_keeps_setup_closed(music, tmp_path, damage):
+    """A power cut can leave auth.json empty (issue #10). Showing the setup screen then would let
+    anyone on the network claim the server, so setup stays shut until the owner sets a new password."""
+    with make_client(music, tmp_path) as c:
+        assert c.post("/api/auth/setup", json={"username": "listener", "password": "correct horse 1"}).status_code == 200
+        (tmp_path / "config" / "auth.json").write_bytes(damage)
+    with make_client(music, tmp_path) as c:
+        status = c.get("/api/auth/status").json()
+        assert status["setup_required"] is False and status["account_damaged"] is True
+        res = c.post("/api/auth/setup", json={"username": "intruder", "password": "a long password 2"})
+        assert res.status_code in (409, 422)
+        res = c.post("/api/auth/login", json={"username": "intruder", "password": "a long password 2"})
+        assert res.status_code == 503 and "set-password" in res.json()["detail"]
+        assert c.get("/api/browse").status_code == 401
+    store = AccountStore(tmp_path / "config" / "auth.json")
+    store.set_password("listener", "a new password 3")  # what codetta-admin set-password does
+    assert not store.damaged and store.check("listener", "a new password 3")

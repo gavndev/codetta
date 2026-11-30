@@ -38,6 +38,10 @@ MIN_PASSWORD_LENGTH = 8
 _SCRYPT_N, _SCRYPT_R, _SCRYPT_P = 2**15, 8, 1
 
 
+DAMAGED = ("The account file (auth.json in the config folder) is damaged, so nobody can sign in. "
+           "Set a new password with codetta-admin set-password (or put back a backup of auth.json).")
+
+
 class AuthError(Exception):
     """A sign-in problem the user should see (wrong password, invalid input...)."""
 
@@ -164,8 +168,22 @@ class AccountStore:
         return None
 
     @property
-    def setup_required(self) -> bool:
+    def damaged(self) -> bool:
+        """``auth.json`` is there but can't be read as an account (emptied by a power cut, edited by
+        hand, unreadable permissions). Setup stays closed then: reopening it would let anyone on the
+        network claim the server. ``codetta-admin set-password`` writes a new account."""
+        if self._env_account:
+            return False
+        try:
+            if not self.file.exists():
+                return False
+        except OSError:
+            return True
         return self.get() is None
+
+    @property
+    def setup_required(self) -> bool:
+        return self.get() is None and not self.damaged
 
     def create(self, username: str, password: str) -> Account:
         """First-run setup. Refused once an account exists."""
@@ -173,6 +191,8 @@ class AccountStore:
         with self._lock:
             if self.get() is not None:
                 raise AuthError("Codetta is already set up. Sign in instead.")
+            if self.damaged:
+                raise AuthError(DAMAGED)
             account = Account(username, hash_password(password))
             self._save(account)
         return account

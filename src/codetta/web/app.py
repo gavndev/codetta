@@ -69,6 +69,7 @@ from codetta.core.acoustid import (
 from codetta.core.activity import ActivityLog
 from codetta.core.artwork import MAX_ART_BYTES
 from codetta.core.auth import (
+    DAMAGED,
     SESSION_DAYS,
     AccountStore,
     AuthError,
@@ -273,6 +274,8 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
         media_server.changed(rels)
 
     lib_index.mark_dirty = mark_dirty
+    if settings.auth and accounts.damaged:
+        log.error(DAMAGED)
     if not settings.auth:
         log.warning("Sign-in is turned OFF (CODETTA_AUTH=off). Anyone who can reach Codetta can edit your music.")
 
@@ -387,6 +390,7 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
             "version": VERSION,
             "auth_enabled": settings.auth,
             "setup_required": settings.auth and accounts.setup_required,
+            "account_damaged": settings.auth and accounts.damaged,
             "signed_in": (not settings.auth) or user is not None,
             "username": user,
             "managed_by_env": accounts.managed_by_env,
@@ -455,6 +459,8 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
         if not settings.auth:
             return {"username": None}
         check_rate_limit(request)
+        if accounts.damaged:
+            raise HTTPException(503, DAMAGED)
         try:
             account = accounts.check(body.username, body.password)
         except BusyError as exc:

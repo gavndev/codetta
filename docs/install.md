@@ -162,6 +162,11 @@ docker exec -it codetta codetta-admin set-password
 You'll be asked for a new password, and every device is signed out. To sign
 out every device without changing the password, use `codetta-admin sign-out-all`.
 
+The same command helps if the account file (`auth.json` in the config folder)
+is ever damaged, say by a power cut. Codetta then says so on the sign-in screen
+instead of offering the first-run setup, so nobody else on your network can
+claim it.
+
 ## Removing Codetta
 
 ```sh
