@@ -36,6 +36,7 @@ class Notifications:
         self._items: list[dict] = []
         self._next = 1
         self.off: set[str] = set()
+        self.listeners: list = []  # called with each new notification (phone notifications, core/push.py)
         try:
             data = json.loads(self.settings_file.read_text("utf-8"))
             self.off = {k for k in data.get("off", []) if k in CHOOSABLE}
@@ -83,7 +84,12 @@ class Notifications:
             self._items.append(n)
             del self._items[:-KEEP]
             self._save()
-            return n
+        for listener in self.listeners:
+            try:
+                listener(dict(n))
+            except Exception:  # noqa: BLE001 - a listener never stops the notification itself
+                pass
+        return n
 
     def problem(self, name: str, title: str, body: str, action: dict | None = None) -> dict | None:
         """Something stopped working in the background: notify once, until ``fixed(name)``.

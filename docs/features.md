@@ -127,6 +127,21 @@ The bell only speaks up when something needs you or stopped working:
 
 **Settings → Notifications** switches the first three on or off.
 
+**On your phone.** Under **Settings → Notifications → On your phone**, turn on **Send to your
+phone** and pick a service:
+
+- **ntfy:** install the free ntfy app (iPhone or Android, no account needed) and subscribe to
+  the topic Codetta suggests. It uses ntfy.sh unless you add your own ntfy server (and its access
+  token, if it needs one). Anyone who knows a topic's name can read it on ntfy.sh, which is why
+  Codetta suggests a hard-to-guess one.
+- **Gotify:** your own Gotify server's address and an application token.
+- **Webhook:** any address. Codetta posts JSON (`title`, `message`, `kind`, `time`, `link`) plus
+  `text` and `content`, so Discord, Slack, Mattermost and Home Assistant webhooks work as they are.
+
+Choose which kinds go to your phone (inbox, Soulseek, problems, new versions), and press **Send
+a test**. Tapping a notification opens Codetta. If the service stops answering, the bell says so
+once. Tokens and webhook addresses stay on your server and are never shown again.
+
 To clear a folder completely, **More → Wipe all tags** removes every tag from its
 tracks (the audio and the cover stay). It asks twice, and Activity can undo it.
 

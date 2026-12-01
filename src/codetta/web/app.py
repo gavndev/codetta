@@ -102,6 +102,7 @@ from codetta.core.discogs import DiscogsToken
 from codetta.core.loudness import Meter, find_ffmpeg
 from codetta.core.mediaserver import MediaServer, ServerStore
 from codetta.core.mediaserver import http_request as server_http_request
+from codetta.core.push import Push, PushStore
 from codetta.core.slskd import Soulseek, SoulseekStore
 from codetta.core.slskd import http_request as slskd_http_request
 from codetta.core.undo import ArtStore, art_hashes, sha256
@@ -134,6 +135,7 @@ from codetta.web.routes import (
     library,
     lidarr as lidarr_routes,
     mediaserver as mediaserver_routes,
+    push as push_routes,
     replaygain as replaygain_routes,
     acoustid as acoustid_routes,
     discogs as discogs_routes,
@@ -158,7 +160,7 @@ from codetta.web.security import GuardMiddleware, SelectiveGZip
 
 # The order matters a little: an area can use what earlier areas share right away,
 # and reaches later ones through shared.later(...).
-ROUTES = (status, library, musicbrainz, tags, organize, onboarding, inbox, care, soulseek, lidarr_routes, mediaserver_routes, replaygain_routes, discogs_routes, acoustid_routes, autoplay_routes, artists_routes, listening_routes, people_routes, playlists_routes, subsonic_routes, explore, health, tools,
+ROUTES = (status, push_routes, library, musicbrainz, tags, organize, onboarding, inbox, care, soulseek, lidarr_routes, mediaserver_routes, replaygain_routes, discogs_routes, acoustid_routes, autoplay_routes, artists_routes, listening_routes, people_routes, playlists_routes, subsonic_routes, explore, health, tools,
           files, cue_routes, support, activity, presets)
 # Also importable from here, as before the split.
 __all__ = ["ACTIVITY_VALUE_CHARS", "VERSION", "Settings", "_is_public_address", "_to_track_out", "app", "create_app"]
@@ -167,7 +169,8 @@ __all__ = ["ACTIVITY_VALUE_CHARS", "VERSION", "Settings", "_is_public_address", 
 def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_latest_release,
                fetch_json=None, fetch_mb=None, fetch_art=None, post_acoustid=None, acoustid_api=None, run_fpcalc=None,
                slskd_request=None, fetch_catalog=None, lidarr_request=None, fetch_discogs=None,
-               server_request=None, run_ffmpeg=None, audiomuse_request=None, listenbrainz_post=None, fetch_wiki=None) -> FastAPI:
+               server_request=None, run_ffmpeg=None, audiomuse_request=None, listenbrainz_post=None, fetch_wiki=None,
+               push_request=None) -> FastAPI:
     """``fetch_*`` replace the network in tests: LRCLIB and MusicBrainz take
     (url) -> parsed JSON or None, the Cover Art Archive (url) -> bytes or None,
     AcoustID (form) -> parsed JSON, and ``acoustid_api`` (url, form) for linking a
@@ -184,7 +187,7 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
         forced={"updates": settings.update_check, "lyrics": settings.lyrics_lookup, "musicbrainz": settings.musicbrainz,
                 "acoustid": settings.acoustid, "slskd": settings.slskd, "lidarr": settings.lidarr,
                 "discogs": settings.discogs, "audiomuse": settings.audiomuse, "listenbrainz": settings.listenbrainz,
-                "mediaserver": settings.media_server},
+                "mediaserver": settings.media_server, "push": settings.push},
     )
     updates = UpdateChecker(VERSION, settings.update_repo, lambda: connections.enabled("updates"), fetch_release)
     library = Library(settings.music_dir, settings.inbox_dir, settings.config_dir / "replaced", settings.config_dir / "deleted")
@@ -276,6 +279,19 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
                             {"open": "settings", "section": "connections"})
 
     media_server.on_problem = server_problem
+    push = Push(PushStore(settings.config_dir / "push.json"), lambda: connections.enabled("push"),
+                request=push_request or server_http_request)
+
+    def push_problem(error: str | None) -> None:
+        if error is None:
+            notices.fixed("push")
+        else:
+            notices.problem("push", "Notifications aren't reaching your phone",
+                            f"{full_stop(error)} Check it in Settings → Notifications.",
+                            {"open": "settings", "section": "notifications"})
+
+    push.on_problem = push_problem
+    notices.listeners.append(push.notify)
     lidarr.on_problem = lidarr_problem
     index_mark_dirty = lib_index.mark_dirty
 
@@ -353,6 +369,7 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
         dependencies=[Depends(role_guard)],
     )
     app.state.index = lib_index
+    app.state.notices = notices  # tests add notifications directly
 
     # Map Codetta's errors to HTTP status codes, with a readable message.
     def _error(status: int):
@@ -709,7 +726,7 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
         catalog_fetch=catalog_fetch, connections=connections, discogs_fetch=fetch_discogs or discogs_fetch,
         discogs_token=discogs_token, download_art=download_art, editions=editions,
         engine=engine, fetch_catalog=fetch_catalog, fingerprinter=fingerprinter, folder_out=folder_out, meter=meter,
-        lib_index=lib_index, library=library, lidarr=lidarr, lrclib=lrclib, media_server=media_server, mb=mb, mb_mirror=mb_mirror, notices=notices,
+        lib_index=lib_index, library=library, lidarr=lidarr, lrclib=lrclib, media_server=media_server, push=push, mb=mb, mb_mirror=mb_mirror, notices=notices,
         require_library=require_library, result_out=result_out, settings=settings, soulseek=soulseek,
         soulseek_store=soulseek_store, store=store, to_out=to_out, tracks_out=tracks_out, updates=updates,
         wiki_fetch=fetch_wiki or (lambda url: http_get_json(url, user_agent, max_bytes=MAX_MB_BYTES, service="Wikipedia")),

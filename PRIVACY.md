@@ -36,6 +36,7 @@ Out of the box Codetta never connects to the internet. Online features are
 | Soulseek (slskd) | your searches, to your own slskd (which asks other Soulseek users) | your slskd server |
 | Lidarr | which folders changed; Codetta also reads Lidarr's folders and settings | your Lidarr server |
 | Music server | only a request to scan, when files change | your Navidrome, Jellyfin, Emby or Plex |
+| Phone notifications | the title and text of each notification you chose to send (like an album name waiting in the inbox), and your token if the service needs one | ntfy.sh or your own ntfy, your Gotify server, or the webhook address you set |
 | Update check | nothing about you: it asks GitHub for the latest version, twice a day | api.github.com |
 
 `CODETTA_OFFLINE=on` blocks every connection, whatever else is set. Each

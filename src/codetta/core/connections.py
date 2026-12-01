@@ -126,6 +126,14 @@ CONNECTIONS: tuple[Connection, ...] = (
         ("www.wikidata.org", "query.wikidata.org", "wikipedia.org"), "WIKIPEDIA",
     ),
     Connection(
+        "push", "Phone notifications",
+        "Codetta's notifications on your phone's lock screen, through ntfy, Gotify or a webhook (set it up "
+        "in Settings → Notifications).",
+        "The title and text of each notification you chose to send (like an album name in the inbox), "
+        "to the ntfy, Gotify or webhook address you set.",
+        ("ntfy.sh or your own ntfy", "your Gotify server", "your webhook"), "PUSH",
+    ),
+    Connection(
         "updates", "Update check",
         "Tell you when a new version of Codetta is out.",
         "Nothing about you or your music: it asks GitHub for the latest release, twice a day.",

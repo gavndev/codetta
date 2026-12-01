@@ -53,6 +53,8 @@ CALLS = [
     ("POST", "/api/slskd/test", {}),
     ("POST", "/api/lidarr/test", {}),
     ("POST", "/api/mediaserver/test", {}),
+    ("PUT", "/api/push/settings", {"service": "ntfy", "topic": "tripwire"}),
+    ("POST", "/api/push/test", {}),
     ("POST", "/api/mediaserver/scan", {}),
     ("POST", "/api/discogs/test", {}),
     ("GET", "/api/update", None),

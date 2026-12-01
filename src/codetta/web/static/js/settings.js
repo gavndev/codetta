@@ -17,6 +17,7 @@ import { editionSettings } from "./musicbrainz.js";
 import { inboxSettings } from "./inbox.js";
 import { playlistFileSettings } from "./playlistfiles.js";
 import { myMusicApps, peopleSettings } from "./people.js";
+import { pushSettings } from "./push.js";
 
 const ALL_SECTIONS = [
   { id: "general", title: "General", icon: "gear", sub: "Theme, language, your account" },
@@ -123,7 +124,7 @@ async function notificationSettings() {
 
 const DRAW = {
   general: drawGeneral,
-  notifications: () => fill("#set-notifications", notificationSettings),
+  notifications: () => Promise.all([fill("#set-notifications", notificationSettings), fill("#set-push", pushSettings)]),
   library: drawLibrary,
   inbox: () => fill("#set-inbox", inboxSettings),
   listening: drawListening,

@@ -72,6 +72,7 @@ class Settings:
     lidarr_url: str | None = None  # CODETTA_LIDARR_URL / _API_KEY: set (and lock) the connection details
     lidarr_api_key: str | None = None
     media_server: bool | None = None  # rescans on the user's Navidrome / Jellyfin / Emby / Plex
+    push: bool | None = None  # phone notifications (ntfy, Gotify, webhook)
     media_server_env: dict | None = None  # CODETTA_MEDIA_SERVER_KIND/_URL/_USER/_PASSWORD/_TOKEN: set (and lock) details
     inbox_dir: Path | None = None  # a downloads folder outside the library (e.g. slskd's), used as "@inbox"
     inbox_settle_seconds: float = 120  # wait this long after a file changes (downloads still arriving)
@@ -116,6 +117,7 @@ class Settings:
             lidarr_url=(env("LIDARR_URL") or "").strip() or None,
             lidarr_api_key=(env("LIDARR_API_KEY") or "").strip() or None,
             media_server=parse_switch(env("MEDIA_SERVER")),
+            push=parse_switch(env("PUSH")),
             media_server_env={"kind": env("MEDIA_SERVER_KIND"), "url": env("MEDIA_SERVER_URL"),
                               "username": env("MEDIA_SERVER_USER"), "password": env("MEDIA_SERVER_PASSWORD"),
                               "token": env("MEDIA_SERVER_TOKEN")},
@@ -641,6 +643,15 @@ class PatternIn(BaseModel):
 
 class ConnectionsIn(BaseModel):
     enabled: dict[str, bool] = Field(default={}, max_length=50)  # connection id -> on/off
+
+
+class PushSettingsIn(BaseModel):
+    service: Literal["ntfy", "gotify", "webhook"] = "ntfy"
+    url: str = Field("", max_length=2000)
+    topic: str = Field("", max_length=300)  # ntfy: a topic name, or its whole address (https://ntfy.sh/mytopic)
+    token: str | None = Field(None, max_length=500)  # None keeps the saved one, "" removes it
+    link: str = Field("", max_length=500)
+    kinds: list[str] | None = Field(None, max_length=10)
 
 
 class MBTarget(BaseModel):

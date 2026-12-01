@@ -3489,6 +3489,15 @@ dialog.confirm.wipe-final-step .sheet-head h2 { width: 100%; }
 .set-inline { display: flex; gap: 8px; align-items: center; }
 .set-inline input { flex: 1; min-width: 0; }
 .set-pl-folder .hint { margin: 8px 0 0; }
+.set-card > .push-form { display: flex; flex-direction: column; gap: 14px; padding: 14px 0 12px; }
+.push-form .field, .push-fields .field { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+.push-fields { display: flex; flex-direction: column; gap: 14px; }
+.push-form .hint { margin: 0; }
+.push-kinds { display: flex; flex-direction: column; }
+.push-kind.check { margin: 0; min-height: 40px; color: var(--text); }
+.push-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.push-actions .btn { min-height: 36px; }
+.push-status:empty { display: none; }
 .yours-pl-head .btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; }
 .yours-playlists { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 24px 22px; }
 .yours-empty { margin: 0; }
