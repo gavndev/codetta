@@ -6,6 +6,7 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 - **Use the cover that's already in the folder:** when a song has no album art but its folder has a picture (cover.jpg, folder.png, front.jpg...), the editor shows it under the empty art square. One tap puts it on the song, or on every selected song, ready to save.
 - **Share Codetta with your household:** add people in the new **Settings → People**. Each one signs in with their own name and password, browses and plays the whole library, and keeps their own favourites, playlists, play history and ListenBrainz, in Codetta and in music apps (each gets their own app password). They can't change, move or delete anything, and you never see what they play. Removing someone (after a warning) deletes their account and everything of theirs.
+- **Fixed:** Open in Harmony on an iPhone said "Can't reach the Codetta server". The new tab now goes to Harmony with the album looked up, and if Codetta can't find a barcode or store link it opens Harmony empty, so you can paste one yourself.
 
 ## 0.17.0 (2026-11-30)
 Notifications only when they matter, albums kept up to date with MusicBrainz, playlists as files and from Spotify, cue sheets split into tracks, and over thirty fixes from Bilal Amjad, several of them security fixes.

@@ -1,6 +1,7 @@
 """Matching on MusicBrainz (and Deezer/iTunes): search, editions, identify by sound, apply."""
 from __future__ import annotations
 
+import logging
 import re
 import threading
 import urllib.parse
@@ -10,7 +11,7 @@ from dataclasses import asdict
 from typing import Literal
 
 from fastapi import HTTPException, Query
-from fastapi.responses import Response
+from fastapi.responses import RedirectResponse, Response
 
 from codetta.core.acoustid import FingerprintError, UserKeyNeeded, rank_releases
 from codetta.core.artwork import sniff_image_type
@@ -60,6 +61,7 @@ from codetta.core.providers import ProviderError
 from codetta.core.tagmap import FIELDS, is_tag_supported
 from codetta.web.common import (
     MAX_IDENTIFY,
+    MAX_PATH_CHARS,
     MAX_PATHS_PER_REQUEST,
     EditionPrefsIn,
     MBProposalIn,
@@ -68,6 +70,9 @@ from codetta.web.common import (
     _log_musicbrainz,
     _unique,
 )
+
+
+log = logging.getLogger("codetta")
 
 
 def register(app, shared) -> None:
@@ -269,6 +274,22 @@ def register(app, shared) -> None:
                 "candidates": candidates, "recordings": {}, "note": f"MusicBrainz didn't answer ({mb_error}), so these come from other sources." if mb_error else None}
 
     HARMONY = "https://harmony.pulsewidth.org.uk/release"
+    HARMONY_GET_PATHS = 60  # search results in a link: an album's worth
+
+    @app.get("/api/harmony/open")
+    def harmony_open(folder: str | None = Query(None, max_length=MAX_PATH_CHARS),
+                     path: list[str] = Query(default=[])) -> RedirectResponse:
+        """Open in Harmony, for the new tab itself: it goes straight to Harmony with the album looked
+        up. Done here rather than by the page because on iPhones the page behind a new tab is paused
+        and its request cut off. Anything that stops the lookup opens Harmony's own page, empty."""
+        try:
+            if len(path) > HARMONY_GET_PATHS:
+                raise ValueError("too many files for a link")
+            url = harmony_link(MBTarget(folder=folder, paths=path))["url"]
+        except Exception as exc:  # noqa: BLE001 - Harmony itself is the fallback
+            log.info("Open in Harmony: %s", getattr(exc, "detail", exc))
+            url = HARMONY
+        return RedirectResponse(url, status_code=303, headers={"Cache-Control": "no-store"})
 
     @app.post("/api/harmony")
     def harmony_link(body: MBTarget) -> dict:

@@ -28,6 +28,7 @@ CALLS = [
     ("GET", f"/api/albums/like?folder={FOLDER}", None),
     ("GET", f"/api/albums/elsewhere?folder={FOLDER}", None),
     ("POST", "/api/harmony", {"folder": FOLDER}),
+    ("GET", f"/api/harmony/open?folder={FOLDER}", None),
     ("PUT", "/api/listenbrainz", {"token": "l" * 36}),
     ("POST", "/api/listenbrainz/test", {}),
     ("POST", "/api/played", {"path": TRACK}),

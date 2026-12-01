@@ -387,23 +387,14 @@ export function renderSearchHead(f) {
 }
 
 /** Harmony (a MusicBrainz importer), with this album already looked up: by its barcode, or its
- *  Deezer / iTunes page. The tab opens on the tap itself (browsers block tabs opened later). */
-async function openInHarmony() {
-  const tab = window.open("", "_blank");
-  if (tab) {
-    tab.opener = null;
-    tab.document.title = "Harmony";
-    tab.document.body.textContent = tr("Finding the album for Harmony…");
-  }
-  try {
-    const target = isSearch() ? { paths: state.folder.tracks.map((t) => t.path) } : { folder: state.path };
-    const d = await api("POST", "/api/harmony", target);
-    if (tab) tab.location.replace(d.url); else window.open(d.url, "_blank", "noopener");
-    toast(d.how === "barcode" ? `Opened Harmony with the barcode ${d.found}` : `Opened Harmony with “${d.found}” from ${d.how === "deezer" ? "Deezer" : "iTunes"}`, "success");
-  } catch (err) {
-    tab?.close();
-    toast(err.message, "error");
-  }
+ *  Deezer / iTunes page. The new tab asks Codetta itself (/api/harmony/open answers with a redirect),
+ *  because on iPhones the page behind a new tab is paused and a request from it is cut off. When
+ *  nothing can be looked up, Harmony opens empty. */
+function openInHarmony() {
+  const q = new URLSearchParams();
+  if (isSearch()) for (const t of state.folder.tracks.slice(0, 60)) q.append("path", t.path);
+  else q.set("folder", state.path);
+  window.open(`/api/harmony/open?${q}`, "_blank", "noopener");
 }
 
 /** "Find in MusicBrainz" ("Find" on phones), with a chevron for Deezer, iTunes, Discogs and Harmony (a split button). */

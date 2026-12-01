@@ -304,3 +304,17 @@ def test_a_discogs_token_it_turned_down_never_hides_the_other_sources():
         cat.search("Fixture Album", "Coda Tester", only="discogs")  # asked for Discogs alone: say why
     # Everywhere else, it's handled like any source that's unavailable.
     assert issubclass(DiscogsTokenError, ProviderError)
+
+
+def test_the_harmony_tab_is_sent_straight_there_or_to_harmony_empty(album_dir, tmp_path):  # noqa: F811
+    """The new tab asks Codetta itself (on iPhones the page behind it is paused, so it can't ask)."""
+    c, fake, _ = make(album_dir, tmp_path, {})
+    res = c.get("/api/harmony/open", params={"folder": FOLDER}, follow_redirects=False)
+    assert res.status_code == 303 and res.headers["location"] == "https://harmony.pulsewidth.org.uk/release"  # nothing to look up with
+    c.patch("/api/tracks", json={"paths": [f"{FOLDER}/01.flac"], "changes": {"barcode": "0602557446376"}})
+    res = c.get("/api/harmony/open", params={"folder": FOLDER}, follow_redirects=False)
+    assert res.status_code == 303 and "gtin=0602557446376" in res.headers["location"]
+    res = c.get("/api/harmony/open", params={"path": [f"{FOLDER}/01.flac"]}, follow_redirects=False)
+    assert "gtin=0602557446376" in res.headers["location"]  # search results: the files themselves
+    res = c.get("/api/harmony/open", params={"folder": "../.."}, follow_redirects=False)
+    assert res.headers["location"] == "https://harmony.pulsewidth.org.uk/release"
