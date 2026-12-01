@@ -140,7 +140,9 @@ tracks (the audio and the cover stay). It asks twice, and Activity can undo it.
 - **Copy & paste tags** between tracks and folders, from the editor or the
   selection bar (Copy ticks the album tags for you).
 - **Album art everywhere.** A thumbnail on every track, and covers you can
-  add, replace or remove as part of a normal save.
+  add, replace or remove as part of a normal save. A song with no cover
+  offers the pictures saved in its folder (cover.jpg, folder.png...), one tap
+  away.
 - **Filter a folder by tag**, e.g. *Label: Independent*.
 - **Fast on big libraries.** Folders load one at a time, and search uses a
   small index that Codetta keeps up to date in the background, so even tens

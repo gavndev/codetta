@@ -1007,6 +1007,19 @@ button.chip:hover { border-color: var(--accent); color: var(--accent); }
 .art-meta:empty { display: none; }
 .art-actions { display: flex; gap: 6px; }
 .art-actions:empty { display: none; }
+.folder-art { display: flex; flex-direction: column; gap: 6px; width: min(100%, 280px); }
+.folder-art[hidden] { display: none; }
+.folder-art-label { font-size: 12px; color: var(--faint); }
+.folder-art-list { display: flex; flex-direction: column; gap: 4px; }
+.folder-art-pick {
+  display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 10px 4px 4px;
+  border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface-raised); color: var(--text);
+  font: inherit; font-size: 13px; font-weight: 500; text-align: left; cursor: pointer;
+}
+.folder-art-pick:hover { border-color: var(--accent); }
+.folder-art-pick:disabled { opacity: 0.6; cursor: progress; }
+.folder-art-pick img { width: 36px; height: 36px; flex: none; border-radius: 6px; object-fit: cover; background: var(--border); }
+.folder-art-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 
 /* ---- Activity log (bottom of the editor) ------------------------------------------------------ */
 

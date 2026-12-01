@@ -986,6 +986,8 @@ function artEl(tracks) {
   } else {
     placeholder(single ? "Add album art" : `Add art to ${tracks.length} tracks`);
   }
+  // No cover (or different ones): offer the pictures saved in the folder (cover.jpg, folder.png...).
+  const fromFolder = !pending && !shared ? folderArtEl(tracks) : null;
 
   // Drag and drop an image onto the square (desktop).
   square.addEventListener("dragover", (e) => { e.preventDefault(); square.classList.add("drag"); });
@@ -997,7 +999,63 @@ function artEl(tracks) {
     if (f) stageArt(f);
   });
 
-  return h("div", { class: "art" }, square, meta, actions, fileInput);
+  return h("div", { class: "art" }, square, meta, actions, fromFolder, fileInput);
+}
+
+const folderImages = new Map(); // folder -> { at, promise }: what /api/art/folder found there
+
+function folderImagesFor(path) {
+  const folder = path.slice(0, path.lastIndexOf("/") + 1);
+  const hit = folderImages.get(folder);
+  if (hit && Date.now() - hit.at < 30_000) return hit.promise;
+  const promise = api("GET", `/api/art/folder?path=${encodeURIComponent(path)}`)
+    .then((r) => r.images || [], () => []);
+  folderImages.set(folder, { at: Date.now(), promise });
+  return promise;
+}
+
+/** Pictures in the tracks' folder, each a tap away from being their art (when they share one folder). */
+function folderArtEl(tracks) {
+  const parent = (p) => p.slice(0, p.lastIndexOf("/") + 1);
+  if (new Set(tracks.map((t) => parent(t.path))).size !== 1) return null;
+  const list = h("div", { class: "folder-art-list" });
+  const box = h("div", { class: "folder-art", hidden: true },
+    h("div", { class: "folder-art-label" }, "Found in this folder"), list);
+  const ed = state.editor;
+  folderImagesFor(tracks[0].path).then((images) => {
+    if (!images.length || state.editor !== ed) return;
+    for (const img of images.slice(0, 6)) {
+      const pick = h("button", {
+        class: "folder-art-pick", type: "button", title: `Use ${img.name} as the album art`,
+        onclick: () => useFolderImage(img, pick),
+      },
+      h("img", { src: `/api/art/file?path=${encodeURIComponent(img.path)}`, alt: "", loading: "lazy", decoding: "async" }),
+      h("span", { class: "folder-art-name" }, `Use ${img.name}`));
+      list.append(pick);
+    }
+    box.hidden = false;
+  });
+  return box;
+}
+
+async function useFolderImage(img, button) {
+  const ed = state.editor;
+  button.disabled = true;
+  try {
+    const res = await fetch(`/api/art/file?path=${encodeURIComponent(img.path)}`);
+    if (res.status === 401) { showAuth("login", "Your session ended. Sign in again to carry on where you left off."); return; }
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      throw new Error((data && typeof data.detail === "string" && data.detail) || `Request failed (${res.status})`);
+    }
+    const blob = await res.blob();
+    if (state.editor !== ed) return;
+    await stageArt(new File([blob], img.name.replace(/^\.\.\//, ""), { type: blob.type }));
+  } catch (e) {
+    toast(e.message, "error");
+  } finally {
+    button.disabled = false;
+  }
 }
 
 /** Prepare a picked image as pending art. JPEG/PNG are kept as-is; anything

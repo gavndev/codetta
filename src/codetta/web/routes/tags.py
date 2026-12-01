@@ -1,7 +1,9 @@
 """Raw tags, library search, saving tags and album art."""
 from __future__ import annotations
 
+import os
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 from fastapi import HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
@@ -9,6 +11,8 @@ from fastapi.responses import Response
 
 from codetta.core.artwork import sniff_image_type
 from codetta.core.engine import MetadataError
+from codetta.core.health import IMAGE_EXT
+from codetta.core.inbox import DISC_FOLDER
 from codetta.core.index import parse_query
 from codetta.core.library import LibraryPathError
 from codetta.core.rawtags import read_raw
@@ -27,6 +31,19 @@ from codetta.web.common import (
     _to_track_out,
     _unique,
 )
+
+
+FOLDER_IMAGE_MAX = 20 * 1024 * 1024  # the same limit as art the page sends
+COVER_NAMES = ("cover", "folder", "front", "album", "albumart")
+
+
+def _cover_rank(stem: str) -> int:
+    """cover/folder/front come before scans and booklet pages."""
+    s = stem.casefold()
+    for i, name in enumerate(COVER_NAMES):
+        if s == name:
+            return i
+    return len(COVER_NAMES) + (0 if any(n in s for n in COVER_NAMES) else 1)
 
 
 def register(app, shared) -> None:
@@ -136,6 +153,49 @@ def register(app, shared) -> None:
             return Response(art.data, media_type=mime, headers={"Cache-Control": "private, max-age=31536000, immutable"})
         return Response(art.data, media_type="application/octet-stream", headers={
             "Content-Disposition": 'attachment; filename="cover.bin"', "Cache-Control": "no-store"})
+
+    @app.get("/api/art/folder")
+    def folder_images(path: str = Query(..., max_length=MAX_PATH_CHARS, description="A track, relative to the music folder")) -> dict:
+        """Pictures saved next to a track (cover.jpg, folder.png...), and in the album folder above a
+        disc folder, so the editor can offer one as the track's art. Usual cover names first."""
+        require_library()
+        song = library.resolve(path)
+        folders = [song.parent]
+        if DISC_FOLDER.match(song.parent.name) and song.parent != library.resolve(""):
+            folders.append(song.parent.parent)
+        found = []
+        for folder in folders:
+            try:
+                with os.scandir(folder) as entries:
+                    for e in entries:
+                        if (not e.name.startswith(".") and Path(e.name).suffix.lower() in IMAGE_EXT
+                                and e.is_file() and 0 < e.stat().st_size <= FOLDER_IMAGE_MAX):
+                            found.append((Path(e.path), e.stat().st_size))
+            except OSError:
+                continue
+        found.sort(key=lambda f: (_cover_rank(f[0].stem), f[0].name.casefold()))
+        return {"images": [{"name": f.name if f.parent == song.parent else f"../{f.name}",
+                            "path": library.relative(f), "size": size} for f, size in found[:12]]}
+
+    @app.get("/api/art/file", responses={200: {"content": {"image/jpeg": {}, "image/png": {}}}})
+    def folder_image(path: str = Query(..., max_length=MAX_PATH_CHARS, description="A picture, relative to the music folder")):
+        """A picture file from the library (one /api/art/folder listed), to preview or use as art."""
+        require_library()
+        file = library.resolve(path)
+        if Path(path).suffix.lower() not in IMAGE_EXT or Path(path).name.startswith("."):
+            raise HTTPException(404, "That isn't a picture")
+        try:
+            if file.stat().st_size > FOLDER_IMAGE_MAX:
+                raise HTTPException(413, "That picture is too large (max 20 MB)")
+            data = file.read_bytes()
+        except (FileNotFoundError, IsADirectoryError, NotADirectoryError) as exc:
+            raise HTTPException(404, "That picture isn't there any more") from exc
+        except OSError as exc:
+            raise HTTPException(500, library.message(exc)) from exc
+        mime = sniff_image_type(data)
+        if not mime:  # never sent as anything the browser might run
+            raise HTTPException(415, "That file isn't a picture Codetta can open")
+        return Response(data, media_type=mime, headers={"Cache-Control": "private, no-cache"})
 
     @app.put("/api/art", response_model=list[UpdateResult])
     async def set_art(request: Request, path: list[str] = Query(..., description="One or more files")):

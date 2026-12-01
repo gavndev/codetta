@@ -479,3 +479,31 @@ def test_errors_name_files_the_way_people_see_them(client, music):
     assert applied[0]["error"] and str(music) not in applied[0]["error"]
     missing = client.post("/api/presets/apply", json={"name": "Explicit", "folder": "Nope", "dry_run": False})
     assert missing.status_code == 404 and missing.json()["detail"] == "No such folder: Nope"
+
+
+def test_pictures_saved_in_the_folder_are_offered_as_art(client, music):
+    album = music / "Artist" / "Album"
+    (album / "scan-back.png").write_bytes(PNG)
+    (album / "cover.jpg").write_bytes(JPEG)  # the folder's own (a placeholder in the fixture)
+    (album / ".hidden.jpg").write_bytes(JPEG)
+    (album / "notes.txt").write_text("not a picture")
+    (album / "fake.jpg").write_text("<script>alert(1)</script>")
+    images = client.get("/api/art/folder", params={"path": "Artist/Album/01 - Intro.flac"}).json()["images"]
+    assert [i["name"] for i in images] == ["cover.jpg", "fake.jpg", "scan-back.png"]  # the usual cover name first
+    got = client.get("/api/art/file", params={"path": images[0]["path"]})
+    assert got.status_code == 200 and got.headers["content-type"] == "image/jpeg" and got.content == JPEG
+    assert client.get("/api/art/file", params={"path": "Artist/Album/fake.jpg"}).status_code == 415  # never served as a page
+    assert client.get("/api/art/file", params={"path": "Artist/Album/notes.txt"}).status_code == 404
+    assert client.get("/api/art/file", params={"path": "Artist/Album/.hidden.jpg"}).status_code == 404
+    assert client.get("/api/art/file", params={"path": "../../etc/passwd.jpg"}).status_code == 400
+    assert client.get("/api/art/folder", params={"path": "../x.flac"}).status_code == 400
+
+
+def test_a_disc_folder_also_offers_the_album_folders_cover(client, music):
+    disc = music / "Artist" / "Album" / "Disc 2"
+    disc.mkdir()
+    shutil.copy(music / "Artist" / "Album" / "01 - Intro.flac", disc / "01.flac")
+    (music / "Artist" / "Album" / "cover.jpg").unlink()
+    (music / "Artist" / "Album" / "folder.png").write_bytes(PNG)
+    images = client.get("/api/art/folder", params={"path": "Artist/Album/Disc 2/01.flac"}).json()["images"]
+    assert [(i["name"], i["path"]) for i in images] == [("../folder.png", "Artist/Album/folder.png")]
