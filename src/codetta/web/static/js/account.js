@@ -3,7 +3,7 @@
 
 import { $, ask, closeDialog, h, icon, openDialog, replay, setKids } from "./dom.js";
 import { api } from "./api.js";
-import { els, state, toast } from "./state.js";
+import { els, state, toast, isListener } from "./state.js";
 import { applyTheme, getTheme, THEME_ICON } from "./theme.js";
 import { isSearch, loadFolder, navigate, pathFromHash, renderFilterChips } from "./browse.js";
 import { bang, loadSearchIdeas, renderBangSuggestions, setBang, syncRoll } from "./search.js";
@@ -204,13 +204,14 @@ export function syncAccountSettings() {
   $("#account-name").textContent = a.username || "";
   $("#pw-username").value = a.username || "";
   $("#pw-tile").hidden = !signedIn || !!a.desktop;
-  $("#pw-toggle").hidden = !!a.managed_by_env;
+  const envPassword = !!a.managed_by_env && a.role !== "listener"; // the owner's password, from the environment
+  $("#pw-toggle").hidden = envPassword;
   setPasswordOpen(false);
-  $("#pw-env-note").hidden = !signedIn || !a.managed_by_env;
+  $("#pw-env-note").hidden = !signedIn || !envPassword;
   $("#pw-error").hidden = true;
   renderAvatar();
   renderAbout();
-  if (!state.update) refreshUpdate();
+  if (!state.update && !isListener()) refreshUpdate();
 }
 
 export function openAccount() {
@@ -218,7 +219,7 @@ export function openAccount() {
   // With sign-in off (behind a proxy that handles it) there's no account: straight to Settings.
   if (!a.auth_enabled) { openSettings(); return; }
   renderAvatar();
-  api("GET", "/api/library-health/summary").then((s) => { $("#health-toggle").checked = s.enabled !== false; }).catch(() => {});
+  if (!isListener()) api("GET", "/api/library-health/summary").then((s) => { $("#health-toggle").checked = s.enabled !== false; }).catch(() => {});
   // The desktop app signs its own window in: no signing out (there'd be no password to sign back
   // in with), and Quit Codetta instead, for when it opened in a browser tab.
   $("#sign-out").hidden = !!a.desktop;
@@ -345,6 +346,7 @@ function showVersion(version) {
 }
 
 export async function refreshUpdate(force = false) {
+  if (isListener()) return; // updates are the owner's to install
   const btn = $("#check-updates");
   if (force) { btn.disabled = true; btn.textContent = "Checking…"; }
   try {
@@ -414,6 +416,8 @@ export async function copyText(text) {
 
 async function startApp() {
   appStarted = true;
+  const listener = isListener();
+  document.documentElement.dataset.role = listener ? "listener" : "owner";
   loadSearchIdeas();
   document.addEventListener("visibilitychange", syncRoll);
   $("#app").hidden = false;
@@ -428,13 +432,14 @@ async function startApp() {
     state.trackKeys = fields.track_keys || [];
     $("#tag-keys").replaceChildren(...fields.fields.map((f) => h("option", { value: f.key }, f.label)));
     showStatus(status);
-    loadSlskd().then(() => renderFolderHead());
+    if (!listener) loadSlskd().then(() => renderFolderHead());
   } catch (err) {
     toast(`Can't reach the Codetta server: ${err.message}`, "error");
   }
   // First run (or first start after an update that adds a setup step).
-  runSetup();
+  if (!listener) runSetup(); // a listener has nothing to set up
   await loadFolder(pathFromHash());
+  if (listener) return; // no activity, inbox or update checks: those are the owner's
   refreshActivity();
   startActivityPolling();
   // Check for a new release in the background (and twice a day if left open),

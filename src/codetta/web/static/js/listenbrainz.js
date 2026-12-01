@@ -3,13 +3,15 @@
 
 import { $, h, icon, setKids } from "./dom.js";
 import { api } from "./api.js";
-import { toast } from "./state.js";
+import { isListener, toast } from "./state.js";
 import { connectionOn } from "./setup.js";
 
 export const listenbrainz = { data: null };
 
+const lbOn = () => isListener() || connectionOn("listenbrainz"); // a listener's own ListenBrainz isn't behind the owner's switch
+
 export async function loadListenBrainz() {
-  if (!connectionOn("listenbrainz")) { listenbrainz.data = null; return null; }
+  if (!lbOn()) { listenbrainz.data = null; return null; }
   try { listenbrainz.data = await api("GET", "/api/listenbrainz"); } catch { listenbrainz.data = null; }
   return listenbrainz.data;
 }
@@ -27,7 +29,7 @@ export function renderListenBrainzSettings() {
   const box = $("#listenbrainz-box");
   if (!box) return;
   const d = listenbrainz.data;
-  if (!connectionOn("listenbrainz") || !d) { box.replaceChildren(); return; }
+  if (!lbOn() || !d) { box.replaceChildren(); return; }
   const input = h("input", { type: "password", name: "lb-token", autocomplete: "off", maxlength: "200", disabled: d.locked,
     placeholder: d.has_token ? "Saved (type a new one to change it)" : "From listenbrainz.org → Settings → User token" });
   const slot = h("div", { class: "sk-check-slot" }, status(d));

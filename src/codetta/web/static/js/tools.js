@@ -3,7 +3,7 @@
 
 import { $, ask, closeDialog, coverRatio, drawInBatches, fitCover, h, icon, openDialog, replay, setKids } from "./dom.js";
 import { api } from "./api.js";
-import { changeLine, els, first, fmtDuration, fmtLabel, isSpecialPath, plural, runtime, state, toast, trackNo } from "./state.js";
+import { changeLine, els, first, fmtDuration, fmtLabel, isListener, isSpecialPath, plural, runtime, state, toast, trackNo } from "./state.js";
 import {
   discInfo, fold, folderCache, hashFor, loadFolder, mbFindButton, navigate, renderSearchHead,
   renderSelectionBar, selectAll, toggleSelect, updateRowStates, visibleTracks,
@@ -49,6 +49,7 @@ const isArtistFolder = (f) => !f.search && !f.mb && !f.yours && f.path && !f.pat
 
 /** The folder page's batch tools (icon buttons on computers, a "…" menu on phones). */
 function folderTools(f) {
+  if (isListener()) return []; // every folder tool changes files: the owner's
   const target = (f.search || f.yours) ? { paths: f.tracks.map((t) => t.path).slice(0, 1000) } : { folder: state.path };
   const label = (f.search || f.yours) ? plural(Math.min(f.tracks.length, 1000), f.yours ? "song" : "result") : "this folder";
   return [
@@ -417,8 +418,9 @@ export function renderFolderHead() {
     const set = new Set(f.tracks.filter((t) => !t.error).map(listOf).filter(Boolean));
     return set.size === 1 ? [...set][0] : "";
   })();
-  const canMatch = f.tracks.length && state.status?.matching;
-  const canSoulseek = f.tracks.length && skReady() && !isSpecialPath(state.path);
+  const owner = !isListener();
+  const canMatch = owner && f.tracks.length && state.status?.matching;
+  const canSoulseek = owner && f.tracks.length && skReady() && !isSpecialPath(state.path);
   const heading = coverTrack
     // A folder of tracks with a cover reads as the album's booklet spread.
     ? h("div", { class: "album-head" },
@@ -445,7 +447,7 @@ export function renderFolderHead() {
       // Phones (and folders without a cover): first in the action row, on the left.
       canMatch ? mbFindButton(coverTrack ? "in-actions phone-only" : "in-actions") : null,
       canSoulseek ? skFindButton(coverTrack ? "in-actions phone-only" : "in-actions") : null,
-      f.tracks.length || f.folders.length ? iconButton("preset", "Apply preset", () => openApply("folder"),
+      owner && (f.tracks.length || f.folders.length) ? iconButton("preset", "Apply preset", () => openApply("folder"),
         { title: "Apply a Tag Preset to this folder (you see every change first)", cls: "tool-labelled" }) : null,
       // Computers: the most-used tools as labelled buttons, the rest in a "More" menu. Phones: one "…" menu.
       ...folderTools(f).filter((t) => t.primary).map((t) => iconButton(t.icon, t.label, t.run, { title: t.title, cls: "tool-desktop tool-labelled" })),

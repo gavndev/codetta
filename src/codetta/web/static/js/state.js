@@ -84,6 +84,9 @@ export function relativeToFolder(path) {
 
 // ---- Toasts --------------------------------------------------------------------------------
 
+/** A listener plays music and keeps their own favourites and playlists, but changes nothing. */
+export const isListener = () => state.auth?.role === "listener";
+
 export function toast(message, kind = "") {
   // While the sign-in screen is up it already explains what's wrong.
   if (kind === "error" && !$("#auth").hidden) return;

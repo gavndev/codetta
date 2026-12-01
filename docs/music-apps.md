@@ -68,7 +68,9 @@ later.
 ## How it signs in
 
 Apps sign in on every request with the app password: the classic Subsonic token (a salted MD5
-hash), the password itself, or an OpenSubsonic API key. Wrong passwords are rate-limited like
+hash), the password itself, or an OpenSubsonic API key. Each person you add in Settings → People
+has their own app password (and their own favourites, playlists and plays); they sign in with their
+own name, can stream and download for offline listening, and can't start a library scan. Wrong passwords are rate-limited like
 Codetta's sign-in page. It's served at `/rest/` on Codetta's usual address, and nothing else
 there opens without Codetta's own sign-in. Use HTTPS (or a private network like Tailscale) when
 apps connect from outside your home.

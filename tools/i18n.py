@@ -33,7 +33,7 @@ def sentence(s: str) -> bool:
         return False
     if not re.search(r"\s", t):
         return False  # single words are mostly keys; the page has its labels
-    return bool(re.match(r"[A-Z“\"'(0-9]", t)) and not re.search(r"[{}]|\\[dws]|\$\(|SELECT |CREATE |PRAGMA |INSERT |UPDATE |DELETE ", t)
+    return bool(re.match(r"[A-Z“\"'(0-9]", t)) and not re.search(r"[{}]|\\[dws]|\$\(|SELECT |CREATE |PRAGMA |INSERT |UPDATE |DELETE |^BEGIN |^COMMIT|^ROLLBACK", t)
 
 
 def fstring_key(node: ast.JoinedStr) -> str:

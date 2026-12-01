@@ -314,6 +314,16 @@ class SessionStore:
             self._sessions = {k: v for k, v in self._sessions.items() if k == kept}
             self._persist()
 
+    def revoke_user(self, username: str, keep: str | None = None) -> None:
+        """Sign out every browser of one person (except, optionally, the one with token ``keep``)."""
+        name = username.casefold()
+        with self._lock:
+            self._reload_if_changed()
+            kept = _token_hash(keep) if keep else None
+            self._sessions = {k: v for k, v in self._sessions.items()
+                              if k == kept or str(v.get("username", "")).casefold() != name}
+            self._persist()
+
     def _persist(self) -> None:
         if self.file:
             try:

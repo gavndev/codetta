@@ -1,5 +1,6 @@
 """Security tests: each one guards against a specific attack."""
 
+import re
 import shutil
 
 import pytest
@@ -869,3 +870,52 @@ def test_a_damaged_account_file_keeps_setup_closed(music, tmp_path, damage):
     store = AccountStore(tmp_path / "config" / "auth.json")
     store.set_password("listener", "a new password 3")  # what codetta-admin set-password does
     assert not store.damaged and store.check("listener", "a new password 3")
+
+
+# --- A listener can play, and never change anything ------------------------------------------
+
+def test_listeners_reach_only_what_they_may(music, tmp_path):
+    """Every route outside LISTENER_ROUTES answers 403 to a listener, so a new route is the owner's
+    unless it's added to the list on purpose. The list itself is pinned here for the same reason."""
+    from fastapi.routing import APIRoute
+
+    from codetta.web.common import LISTENER_ROUTES
+    from tests.test_attacks import PUBLIC
+
+    assert LISTENER_ROUTES == {
+        ("GET", "/api/status"), ("GET", "/api/changelog"), ("GET", "/api/connections"), ("GET", "/api/browse"), ("GET", "/api/folders"),
+        ("GET", "/api/track"), ("GET", "/api/fields"), ("GET", "/api/tagnames"), ("GET", "/api/art"),
+        ("GET", "/api/stream"), ("GET", "/api/lyrics"), ("GET", "/api/lyrics/lookup"),
+        ("GET", "/api/search"), ("GET", "/api/search/ideas"),
+        ("GET", "/api/artists"), ("GET", "/api/artists/info"), ("GET", "/api/artists/picture"),
+        ("GET", "/api/albums/like"), ("GET", "/api/albums/elsewhere"), ("GET", "/api/genres/info"),
+        ("GET", "/api/yours"), ("GET", "/api/yours/starred"), ("POST", "/api/yours/star"),
+        ("POST", "/api/yours/favourite"), ("POST", "/api/yours/hearts"), ("POST", "/api/played"),
+        ("POST", "/api/autoplay/next"),
+        ("POST", "/api/playlists"), ("PUT", "/api/playlists/{pid}"), ("DELETE", "/api/playlists/{pid}"),
+        ("POST", "/api/playlists/spotify"),
+        ("GET", "/api/listenbrainz"), ("PUT", "/api/listenbrainz"), ("POST", "/api/listenbrainz/test"),
+        ("GET", "/api/account/avatar"), ("PUT", "/api/account/avatar"), ("DELETE", "/api/account/avatar"),
+        ("GET", "/api/me/music-apps"), ("POST", "/api/me/music-apps/password"),
+    }
+    with make_client(music, tmp_path) as owner:
+        owner.post("/api/auth/setup", json={"username": "listener-owner", "password": "correct horse 1"})
+        owner.post("/api/people", json={"username": "kid", "password": "kids password 1"})
+        kid = TestClient(owner.app)
+        assert kid.post("/api/auth/login", json={"username": "kid", "password": "kids password 1"}).status_code == 200
+        routes = {(m, r.path) for r in owner.app.routes if isinstance(r, APIRoute) for m in r.methods}
+        assert LISTENER_ROUTES <= routes  # no typo in the list
+        checked = 0
+        for method, path in sorted(routes - LISTENER_ROUTES - PUBLIC):
+            filled = re.sub(r"\{[^}]+\}", "1", path)
+            res = kid.request(method, filled, params={"path": "song.flac"}, json={})
+            assert res.status_code == 403, f"{method} {path} answered {res.status_code} to a listener"
+            checked += 1
+        assert checked > 100
+        # Never the inbox or Recently deleted, even through an allowed route
+        for where in ("@deleted", "@inbox", "/@deleted/x.flac"):
+            assert kid.get("/api/browse", params={"path": where}).status_code == 403
+        # Their own password only
+        res = kid.post("/api/auth/password", json={"current_password": "correct horse 1", "new_password": "stolen pw 99"})
+        assert res.status_code == 401
+        assert owner.get("/api/browse", params={"path": ""}).status_code == 200

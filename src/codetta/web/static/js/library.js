@@ -3,7 +3,7 @@
 
 import { $, ask, closeDialog, h, icon, openDialog, sentences, setKids } from "./dom.js";
 import { api } from "./api.js";
-import { els, plural, state, toast } from "./state.js";
+import { els, isListener, plural, state, toast } from "./state.js";
 import { folderCache, loadFolder, navigate, renderSelectionBar } from "./browse.js";
 import { setBang } from "./search.js";
 import { folderCovers } from "./tools.js";
@@ -24,6 +24,7 @@ const health = { summary: null, at: 0, data: null, filter: "all", view: "issues"
 const HEALTH_ICON = { splits: "rows", tracks: "disc", covers: "note", tags: "alert" };
 
 export async function updateHealthSlot(force = false) {
+  if (isListener()) return; // Library health and Tidy up are the owner's
   updateCareSlot();
   const slot = $("#health-slot");
   const atRoot = state.folder && !state.folder.search && state.path === "";

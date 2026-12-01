@@ -168,6 +168,7 @@ results like a folder. Start with a bang to search elsewhere from the same box: 
 - **Lidarr:** rescans after Codetta's edits, and Codetta warns about settings that would undo them. [More →](docs/lidarr.md)
 - **Autoplay:** when an album ends, similar songs from your library keep playing, picked by AudioMuse-AI, ListenBrainz or Deezer. [More →](docs/autoplay.md)
 - **Music apps:** Symfonium, Narjo, Arpeggi, Feishin, ARVIO (TV) and other Subsonic apps can play your library straight from Codetta (opt-in, read-only). [More →](docs/music-apps.md)
+- **Your household:** add the people you live with as listeners, each with their own favourites, playlists, plays and ListenBrainz, in the page and in music apps. They can play everything and change nothing. [More →](docs/features.md#sharing-with-your-household)
 - **Your phone:** big touch targets and a full-screen editor; add it to your home screen and it opens like an app.
 - **Optional:** Soulseek through your own slskd. [More →](docs/features.md#soulseek-through-slskd)
 

@@ -3,7 +3,7 @@
 
 import { $, h, openDialog, setKids } from "./dom.js";
 import { api } from "./api.js";
-import { state, toast } from "./state.js";
+import { state, toast, isListener } from "./state.js";
 import { renderSlskdSettings, renderSlskdStep } from "./search.js";
 import { loadLidarr, renderLidarrSettings, renderLidarrStep } from "./lidarr.js";
 import { loadAudioMuse, renderAudioMuseSettings, renderAutoplayStep } from "./autoplay.js";
@@ -115,6 +115,7 @@ export function renderConnections() {
     $("#conn-list").replaceChildren();
     return;
   }
+  if (isListener()) { loadListenBrainz().then(renderListenBrainzSettings); return; } // their own; the rest is the owner's
   intro.textContent = conn.offline_locked
     ? "This server is set to stay offline (CODETTA_OFFLINE), so these can't be turned on."
     : "Codetta never tracks you, and stays offline unless you turn these on. Only what's listed is sent, and only to these sites.";

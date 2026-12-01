@@ -8,7 +8,7 @@ import { finishStep, setupLogo, stepCount } from "./setup.js";
 
 export const APPS = "Symfonium, Narjo, Arpeggi, Feishin, DSub, Substreamer, Eclipse and other Subsonic apps";
 
-function copyField(label, value, secret = false) {
+export function copyField(label, value, secret = false) {
   const input = h("input", { type: secret ? "password" : "text", value, readonly: true, spellcheck: "false", autocapitalize: "off",
     "aria-label": label, onfocus: (e) => e.target.select() });
   const row = h("div", { class: "ss-copy" }, input);

@@ -4,7 +4,7 @@
 
 import { $, closeDialog, h, icon, openDialog, setKids } from "./dom.js";
 import { api } from "./api.js";
-import { state, toast } from "./state.js";
+import { isListener, state, toast } from "./state.js";
 import { t as tr } from "./i18n.js";
 import { getTheme, setTheme } from "./theme.js";
 import { isPhone, folderView, setFolderView } from "./tools.js";
@@ -16,18 +16,23 @@ import { careSettings, healthSettings, patternSettings } from "./library.js";
 import { editionSettings } from "./musicbrainz.js";
 import { inboxSettings } from "./inbox.js";
 import { playlistFileSettings } from "./playlistfiles.js";
+import { myMusicApps, peopleSettings } from "./people.js";
 
-const SECTIONS = [
+const ALL_SECTIONS = [
   { id: "general", title: "General", icon: "gear", sub: "Theme, language, your account" },
   { id: "notifications", title: "Notifications", icon: "bell", sub: "When Codetta lets you know" },
   { id: "library", title: "Library", icon: "folder", sub: "File names, Tidy up, editions, health" },
   { id: "inbox", title: "Inbox", icon: "inbox", sub: "Where new music lands, automatic filing" },
   { id: "listening", title: "Listening", icon: "autoplay", sub: "Autoplay, folder view, playlists, ListenBrainz" },
   { id: "apps", title: "Music apps & server", icon: "note", sub: "Subsonic apps like Symfonium, and your Navidrome, Jellyfin or Plex" },
+  { id: "people", title: "People", icon: "user", sub: "Others who can listen, with their own favourites" },
   { id: "connections", title: "Connections", icon: "spark", sub: "Tags, covers, lyrics and downloads from online" },
   { id: "about", title: "About", icon: "info", sub: "Version, updates, help" },
 ];
-const sectionOf = (id) => SECTIONS.find((s) => s.id === id);
+// A listener has their own account, listening and music-app sign-in; the rest is the owner's.
+const LISTENER_SECTIONS = new Set(["general", "listening", "apps", "about"]);
+let SECTIONS = ALL_SECTIONS;
+const sectionOf = (id) => ALL_SECTIONS.find((s) => s.id === id);
 
 const set = { current: null, depth: 0, drawn: new Set() };
 const dialog = () => $("#settings-dialog");
@@ -96,7 +101,7 @@ function drawListening() {
     row("Folders", "How folders are shown when you browse your library.",
       segmented("Folders", [["list", "List"], ["grid", "Grid"]], folderView(), setFolderView),
       { keys: "view list grid folders layout", local: true }));
-  return fill("#set-playlist-files", playlistFileSettings);
+  return isListener() ? null : fill("#set-playlist-files", playlistFileSettings); // the owner's playlists, as files
 }
 
 async function notificationSettings() {
@@ -122,6 +127,8 @@ const DRAW = {
   library: drawLibrary,
   inbox: () => fill("#set-inbox", inboxSettings),
   listening: drawListening,
+  people: () => fill("#set-people", peopleSettings),
+  apps: () => (isListener() ? myMusicApps() : null),
 };
 
 async function draw(id) {
@@ -156,7 +163,7 @@ async function showSection(id, target = null) {
   d.classList.toggle("in-section", !!id);
   $("#set-results").hidden = true;
   for (const sec of d.querySelectorAll(".set-section")) sec.hidden = sec.dataset.section !== id;
-  $("#set-title").textContent = id ? tr(sectionOf(id).title) : "";
+  $("#set-title").textContent = id ? tr((SECTIONS.find((s) => s.id === id) || sectionOf(id)).title) : "";
   for (const b of $("#set-nav-list").children) b.setAttribute("aria-current", b.dataset.section === id ? "page" : "false");
   if (!id) return;
   $("#set-body").scrollTop = 0;
@@ -183,6 +190,9 @@ export async function openSettings(section = null, target = null) {
     await new Promise((r) => setTimeout(r, 250));
   }
   if (!d.open) {
+    SECTIONS = isListener() ? ALL_SECTIONS.filter((s) => LISTENER_SECTIONS.has(s.id)).map((s) => (s.id === "apps"
+      ? { ...s, title: "Music apps", sub: "Listen in Subsonic apps like Symfonium" }
+      : s.id === "listening" ? { ...s, sub: "Autoplay, folder view, ListenBrainz" } : s)) : ALL_SECTIONS;
     set.drawn.clear();
     set.current = null;
     set.depth = 0;
@@ -194,7 +204,8 @@ export async function openSettings(section = null, target = null) {
     history.pushState({ settings: "root" }, "");
     set.depth = 1;
   }
-  const id = section || (isPhone() ? null : set.current || "general");
+  const wanted = section && SECTIONS.some((s) => s.id === section) ? section : null;
+  const id = wanted || (isPhone() ? null : set.current || "general");
   if (id && isPhone() && set.current !== id) {
     history.pushState({ settings: id }, "");
     set.depth += 1;
@@ -225,7 +236,8 @@ async function search(q) {
   if (!words.length) { showSection(set.current || (isPhone() ? null : "general")); return; }
   await Promise.all(SECTIONS.map((s) => draw(s.id)));
   const found = [];
-  for (const sec of d.querySelectorAll(".set-section")) {
+  const mine = new Set(SECTIONS.map((x) => x.id));
+  for (const sec of [...d.querySelectorAll(".set-section")].filter((x) => mine.has(x.dataset.section))) {
     const cands = [...sec.querySelectorAll("[data-keys], .switch-row, .conn-row, label.field")]
       .filter((el) => !el.closest("[hidden]:not(.set-section)") && el.textContent.trim());
     const hit = cands.filter((el) => {
@@ -253,7 +265,7 @@ async function search(q) {
   setKids(results, found.length ? h("div", { class: "set-card" }, found.slice(0, 30).map((f) => h("button", {
     type: "button", class: "set-result", onclick: () => { $("#set-search").value = ""; go(f.section, f.el); } },
   h("span", { class: "switch-text" }, h("span", { class: "switch-title" }, titleOf(f.el)),
-    h("span", { class: "switch-sub" }, tr(sectionOf(f.section).title))), icon("chevron"))))
+    h("span", { class: "switch-sub" }, tr((SECTIONS.find((x) => x.id === f.section) || sectionOf(f.section)).title))), icon("chevron"))))
     : h("p", { class: "hint set-lead" }, `Nothing in Settings matches “${q}”.`));
 }
 

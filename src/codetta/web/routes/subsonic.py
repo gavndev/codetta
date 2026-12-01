@@ -14,14 +14,15 @@ import re
 import time
 from urllib.parse import urlencode
 
-from fastapi import Request
+from fastapi import HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from starlette.background import BackgroundTask
 
 from codetta.core.artists import top_folders
 from codetta.core.artwork import sniff_image_type
-from codetta.core.auth import LoginRateLimiter
+from codetta.core.auth import AuthError, LoginRateLimiter
+from codetta.core.people import current_person
 from codetta.core.covers import CoverCache
 from codetta.core.index import sfold
 from codetta.core.library import LibraryPathError, is_special, read_lrc
@@ -81,20 +82,47 @@ def register(app, shared) -> None:
             except (LibraryPathError, ValueError):
                 return False
 
-        listening.relink({s.path for s in cat.songs.values()}, cat.by_fp(), gone)
+        known, by_fp = {s.path for s in cat.songs.values()}, cat.by_fp()
+        for store in listening.hub.all():  # everyone's stars and playlists find a moved song again
+            store.relink(known, by_fp, gone)
 
     cache = CatalogCache(lib_index.catalog_rows, lib_index.fingerprint, on_build=relink)
     shared.share(music_catalog=cache)  # Your music's Albums and Songs come from it too
 
-    def username() -> str:
+    people = shared.people
+
+    def owner_name() -> str:
         account = shared.accounts.get() if settings.auth else None
         return account.username if account else ""
+
+    def username() -> str:
+        """Whoever this request is for: the owner, or the listener a music app signed in as."""
+        pid = current_person.get()
+        person = people.by_id(pid) if pid else None
+        return person.username if person else owner_name()
+
+    def sign_in(params: dict) -> str | None:
+        """Check a music app's sign-in; returns the listener's id, or None for the owner.
+        The owner signs in with the app password in Settings → Music apps, each listener with
+        their own (Settings → Music apps, when they're signed in)."""
+        key = params.get("apiKey")
+        if key is not None and settings.auth and not (params.get("u") or params.get("p") or params.get("t")):
+            person = people.by_app_password(key)
+            if person is not None and not hmac.compare_digest(key.encode(), store.settings.password.encode()):
+                return person.id
+        user = params.get("u")
+        if user and settings.auth and user.casefold() != owner_name().casefold():
+            person = people.get(user)
+            check_login(params, person.username if person else user, person.app_password if person else "")
+            return person.id
+        check_login(params, owner_name(), store.settings.password)
+        return None
 
     # --- Settings (Codetta's own page, signed in as usual) --------------------------------------
 
     def settings_out() -> dict:
         s = store.settings
-        return {"enabled": s.enabled, "password": s.password if s.enabled else "", "username": username(), "path": "/rest",
+        return {"enabled": s.enabled, "password": s.password if s.enabled else "", "username": owner_name(), "path": "/rest",
                 "transcode": s.transcode, "format": s.format, "formats": transcoder.formats(),
                 "clients": [{"name": n, "last_seen": t} for n, t in listening.clients()]}
 
@@ -115,6 +143,30 @@ def register(app, shared) -> None:
             store.new_password()
         store.save()
         return settings_out()
+
+    def mine_out() -> dict:
+        person = people.by_id(current_person.get() or "")
+        if person is None:  # the owner's are in /api/subsonic
+            raise HTTPException(404, "Your music-app password is in Settings → Music apps & server.")
+        return {"enabled": store.settings.enabled, "username": person.username, "path": "/rest",
+                "password": person.app_password if store.settings.enabled else ""}
+
+    @app.get("/api/me/music-apps")
+    def my_music_apps() -> dict:
+        """A listener's own music-app sign-in (music app access itself is the owner's switch)."""
+        return mine_out()
+
+    @app.post("/api/me/music-apps/password")
+    def my_new_music_app_password() -> dict:
+        """A new music-app password for this listener: their apps sign in again."""
+        pid = current_person.get()
+        if not pid:
+            raise HTTPException(404, "Your music-app password is in Settings → Music apps & server.")
+        try:
+            people.new_app_password(pid)
+        except (AuthError, OSError) as exc:
+            raise HTTPException(500, f"Could not save the new password: {exc}") from exc
+        return mine_out()
 
     @app.post("/api/subsonic/password")
     def new_subsonic_password() -> dict:
@@ -526,11 +578,13 @@ def register(app, shared) -> None:
         if m == "getNowPlaying":
             now = time.time()
             entries = []
-            for client, (path, since) in list(listening.now_playing.items()):
+            names = [owner_name() or "codetta"] + [p.username for p in people.list()]
+            playing = [(name, kv) for name, st in zip(names, listening.hub.all(), strict=False) for kv in list(st.now_playing.items())]
+            for name, (client, (path, since)) in playing:
                 song = cat.songs.get(make_id("s", path))
                 if song is None or now - since > 20 * 60:
                     continue
-                entries.append({**cat.song_out(song, marks), "username": username() or "codetta",
+                entries.append({**cat.song_out(song, marks), "username": name,
                                 "minutesAgo": int((now - since) / 60), "playerId": 1, "playerName": client})
             return {"nowPlaying": {"entry": entries}}
         if m == "getPlaylists":
@@ -604,13 +658,16 @@ def register(app, shared) -> None:
                    "getNewestPodcasts": "newestPodcasts", "getShares": "shares"}[m]
             return {key: {}}
         if m == "getUser":
-            return {"user": {"username": params.get("u") or username() or "codetta", "scrobblingEnabled": scrobbler.ready,
-                             "adminRole": False, "settingsRole": False, "downloadRole": True, "uploadRole": False,
+            owner = current_person.get() is None
+            return {"user": {"username": username() or params.get("u") or "codetta", "scrobblingEnabled": scrobbler.ready,
+                             "adminRole": owner, "settingsRole": owner, "downloadRole": True, "uploadRole": False,
                              "playlistRole": True, "coverArtRole": True, "commentRole": False, "podcastRole": False,
                              "streamRole": True, "jukeboxRole": False, "shareRole": False, "videoConversionRole": False,
                              "folder": [1]}}
         if m in ("getScanStatus", "startScan"):
             if m == "startScan":
+                if current_person.get() is not None:
+                    raise SubsonicError(NOT_AUTHORIZED, "Only the owner of this Codetta can start a scan.")
                 lib_index.request_rescan(force=True)
             status = lib_index.status()
             return {"scanStatus": {"scanning": bool(status.scanning), "count": status.files}}
@@ -715,7 +772,7 @@ def register(app, shared) -> None:
                       and hmac.compare_digest(params["sig"].encode(), image_sig(params.get("id", ""), params.get("size", "")).encode()))
             try:
                 if not signed:  # a signed picture link opens that picture only, without signing in
-                    check_login(params, username(), store.settings.password)
+                    current_person.set(sign_in(params))
             except SubsonicError as exc:
                 if exc.code != MISSING:
                     limiter.failed(key)

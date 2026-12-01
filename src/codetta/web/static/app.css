@@ -3832,3 +3832,16 @@ dialog.cover-view.closing::backdrop { animation: fade-out 160ms ease forwards; }
   .cue-banner { flex-wrap: wrap; }
   .cue-banner .btn { width: 100%; min-height: 44px; }
 }
+
+/* ---- Listeners: they play and keep their own lists; what changes things is the owner's ---- */
+html[data-role="listener"] .owner-only,
+html:not([data-role="listener"]) .listener-only { display: none !important; }
+.people-row .switch-text { min-width: 0; }
+.people-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.people-add { display: grid; gap: 12px; padding: 14px 16px; }
+.people-add .people-add-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; }
+@media (max-width: 640px) { .people-add .people-add-row { grid-template-columns: 1fr; } }
+.my-apps { display: grid; gap: 12px; padding: 14px 16px; }
+.my-apps dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; }
+.my-apps dt { color: var(--muted); }
+.my-apps dd { margin: 0; overflow-wrap: anywhere; }

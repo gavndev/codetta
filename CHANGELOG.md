@@ -2,6 +2,10 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **Share Codetta with your household:** add people in the new **Settings → People**. Each one signs in with their own name and password, browses and plays the whole library, and keeps their own favourites, playlists, play history and ListenBrainz, in Codetta and in music apps (each gets their own app password). They can't change, move or delete anything, and you never see what they play. Removing someone (after a warning) deletes their account and everything of theirs.
+
 ## 0.17.0 (2026-11-30)
 Notifications only when they matter, albums kept up to date with MusicBrainz, playlists as files and from Spotify, cue sheets split into tracks, and over thirty fixes from Bilal Amjad, several of them security fixes.
 

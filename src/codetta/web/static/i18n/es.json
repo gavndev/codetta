@@ -102,6 +102,9 @@
   "Actions": "Acciones",
   "Actions: clean up titles, Title Case, trim spaces…": "Acciones: limpiar títulos, mayúsculas iniciales, quitar espacios…",
   "Actions…": "Acciones…",
+  "Active in the last hour": "Activo en la última hora",
+  "Active {x} d ago": "Activo hace {x} d",
+  "Active {x} h ago": "Activo hace {x} h",
   "Activity": "Actividad",
   "Activity can undo it.": "Actividad puede deshacerlo.",
   "Activity log": "Registro de actividad",
@@ -116,6 +119,7 @@
   "Add art to {tracks} tracks": "Añadir portada a {tracks} pistas",
   "Add filter": "Añadir filtro",
   "Add slskd's address, like http://slskd:5030": "Añade la dirección de slskd, como http://slskd:5030",
+  "Add someone": "Añadir a alguien",
   "Add tag": "Añadir etiqueta",
   "Add that folder to Codetta's Docker volumes as /inbox, then restart Codetta:": "Añade esa carpeta a los volúmenes Docker de Codetta como /inbox y reinicia Codetta:",
   "Add the artist and title first, so the right song can be found.": "Añade primero el artista y el título para encontrar la canción correcta.",
@@ -136,6 +140,7 @@
   "Add {what} to favourites": "Añadir {what} a favoritos",
   "Added {x} to favourites": "{x} añadidas a favoritos",
   "Added {x} to “{name}”": "{x} añadidas a “{name}”",
+  "Adding people needs sign-in, which is off on this Codetta (or this is the desktop app).": "Para añadir personas hace falta el inicio de sesión, que está desactivado en este Codetta (o esta es la app de escritorio).",
   "Advanced": "Avanzado",
   "Advanced mode off": "Modo avanzado desactivado",
   "Advanced mode on": "Modo avanzado activado",
@@ -250,6 +255,7 @@
   "Autoplay picks artists that people listen to together, from ListenBrainz, the open listening database by the MusicBrainz team. No account needed. Add your ListenBrainz token to also keep your listening history there (scrobbling).": "La reproducción automática elige artistas que la gente escucha junta, de ListenBrainz, la base de datos abierta de escuchas del equipo de MusicBrainz. No hace falta cuenta. Añade tu token de ListenBrainz para guardar también allí tu historial de escuchas (scrobbling).",
   "Autoplay picks similar songs from your library when this one ends.": "Cuando termine esta, la reproducción automática elegirá canciones parecidas de tu biblioteca.",
   "Autoplay picks songs that sound like the one playing, using your own AudioMuse-AI server's analysis of your library.": "La reproducción automática elige canciones que suenan como la que está sonando, con el análisis de tu biblioteca que hace tu propio servidor AudioMuse-AI.",
+  "Autoplay, folder view, ListenBrainz": "Reproducción automática, vista de carpetas, ListenBrainz",
   "Autoplay, folder view, playlists, ListenBrainz": "Reproducción automática, vista de carpetas, listas, ListenBrainz",
   "Autoplay: keep playing similar songs when the queue ends": "Reproducción automática: seguir con canciones parecidas cuando termine la cola",
   "BPM": "BPM",
@@ -360,6 +366,7 @@
   "Codetta goes through your music one album at a time. It only changes an album when it's sure it found the right one, and you can undo anything in Activity.": "Codetta repasa tu música álbum por álbum. Solo cambia un álbum cuando está seguro de haber encontrado el correcto, y puedes deshacer cualquier cosa en Actividad.",
   "Codetta goes through your whole library again, from the start: albums you've fixed get another look, and new ones are included. Dismissed albums stay dismissed.": "Codetta vuelve a repasar toda tu biblioteca desde el principio: los álbumes que arreglaste se revisan otra vez y se incluyen los nuevos. Los álbumes descartados siguen descartados.",
   "Codetta has closed": "Codetta se ha cerrado",
+  "Codetta has room for {MAX_PEOPLE} listeners.": "Codetta admite hasta {MAX_PEOPLE} oyentes.",
   "Codetta hasn't tagged this album from MusicBrainz before, so this shows every difference.": "Codetta no ha etiquetado este álbum desde MusicBrainz antes, así que se muestran todas las diferencias.",
   "Codetta is already set up. Sign in instead.": "Codetta ya está configurado. Inicia sesión.",
   "Codetta is looking for your music at": "Codetta busca tu música en",
@@ -456,6 +463,8 @@
   "Could not save preset: {exc}": "No se pudo guardar la plantilla: {exc}",
   "Could not save tags to {path}: {exc}": "No se pudieron guardar las etiquetas en {path}: {exc}",
   "Could not save the account to the config folder: {exc}": "No se pudo guardar la cuenta en la carpeta de configuración: {exc}",
+  "Could not save the list of listeners: {exc}": "No se pudo guardar la lista de oyentes: {exc}",
+  "Could not save the new password: {exc}": "No se pudo guardar la nueva contraseña: {exc}",
   "Could not save the picture: {exc}": "No se pudo guardar la imagen: {exc}",
   "Could not save to the config folder: {exc}": "No se pudo guardar en la carpeta de configuración: {exc}",
   "Could not write to {path}: {exc}": "No se pudo escribir en {path}: {exc}",
@@ -464,6 +473,7 @@
   "Couldn't delete it: {exc}": "No se pudo eliminar: {exc}",
   "Couldn't download “{query}”": "No se pudo descargar “{query}”",
   "Couldn't edit {target}": "No se pudo editar {target}",
+  "Couldn't find a free name for that file": "No se encontró un nombre libre para ese archivo",
   "Couldn't find it online": "No se encontró en internet",
   "Couldn't find this online. Tap Search to look for it yourself, or keep its own tags.": "No se encontró en internet. Toca Buscar para buscarlo tú, o conserva sus propias etiquetas.",
   "Couldn't find “{artist}” on {sources} to give Harmony a link. If you have a store link for it, paste it into Harmony yourself.": "No se encontró “{artist}” en {sources} para darle un enlace a Harmony. Si tienes un enlace de alguna tienda, pégalo tú en Harmony.",
@@ -501,6 +511,7 @@
   "Cover art": "Portada",
   "Cover art wasn't added: {cover_error}": "No se añadió la portada: {cover_error}",
   "Cover is only {biggest} px": "La portada solo tiene {biggest} px",
+  "Cover {n}": "Portada {n}",
   "Covers": "Portadas",
   "Create account": "Crear cuenta",
   "Create the account that protects your music library.": "Crea la cuenta que protege tu biblioteca de música.",
@@ -698,6 +709,7 @@
   "Finished {finished}": "Terminado {finished}",
   "Finished · all {x} checked": "Terminado · {x} revisados",
   "Firefox": "Firefox",
+  "First password": "Primera contraseña",
   "Fix": "Arreglar",
   "Fix garbled text": "Arreglar texto ilegible",
   "Fix tags": "Arreglar etiquetas",
@@ -772,6 +784,7 @@
   "Harmony": "Harmony",
   "Harmony gathers the album from Deezer, Apple Music, Spotify and others so you can add it to MusicBrainz": "Harmony reúne el álbum de Deezer, Apple Music, Spotify y otros para que puedas añadirlo a MusicBrainz",
   "Harmony looks albums up by barcode or by a store link. These files have no barcode: turn on Deezer or iTunes in Settings → Connections so Codetta can find the album's link.": "Harmony busca álbumes por código de barras o por enlace de tienda. Estos archivos no tienen código de barras: activa Deezer o iTunes en Ajustes → Conexiones para que Codetta encuentre el enlace del álbum.",
+  "Hasn't signed in yet": "Aún no ha iniciado sesión",
   "Have a look": "Échale un vistazo",
   "Here's how it will look": "Así es como quedará",
   "Hide": "Ocultar",
@@ -932,6 +945,7 @@
   "List": "Lista",
   "Listen": "Escuchar",
   "Listen again": "Escuchar de nuevo",
+  "Listen in Subsonic apps like Symfonium": "Escucha en apps Subsonic como Symfonium",
   "Listen in your music apps": "Escuchar en tus apps de música",
   "ListenBrainz": "ListenBrainz",
   "ListenBrainz and AudioMuse-AI are under Listening, your music server under Music apps & server.": "ListenBrainz y AudioMuse-AI están en Escuchar; tu servidor de música, en Apps de música y servidor.",
@@ -939,6 +953,7 @@
   "ListenBrainz no longer accepts your token": "ListenBrainz ya no acepta tu token",
   "ListenBrainz said {status}: {error}": "ListenBrainz respondió {status}: {error}",
   "ListenBrainz scrobbling": "Scrobbling en ListenBrainz",
+  "Listeners need sign-in, which is off on this Codetta.": "Los oyentes necesitan el inicio de sesión, que está desactivado en este Codetta.",
   "Listening": "Escuchar",
   "Listening to your tracks, then asking AcoustID… (a few seconds per track)": "Escuchando tus pistas y preguntando a AcoustID… (unos segundos por pista)",
   "Listening…": "Escuchando…",
@@ -981,6 +996,7 @@
   "Make": "Crear",
   "Make a new folder in here": "Crear una carpeta aquí dentro",
   "Make a new password (signs every app out)": "Crear una contraseña nueva (cierra la sesión en todas las apps)",
+  "Make a new password (signs your apps out)": "Crear una contraseña nueva (cierra la sesión de tus apps)",
   "Make folder": "Crear carpeta",
   "Make it": "Ponerlo en",
   "Make it with {x}": "Crearla con {x}",
@@ -1054,6 +1070,7 @@
   "Music app access is off. Turn it on in Codetta: Settings → Connections.": "El acceso para apps de música está desactivado. Actívalo en Codetta: Cuenta → Conexiones.",
   "Music apps": "Apps de música",
   "Music apps & server": "Apps de música y servidor",
+  "Music apps are switched off on this Codetta. Ask whoever runs it to turn them on.": "Las apps de música están desactivadas en este Codetta. Pide a quien lo gestiona que las active.",
   "Music folder not found": "No se encuentra la carpeta de música",
   "Music folder not found: {root}. Set CODETTA_MUSIC_DIR (or mount your music at /music in Docker).": "No se encuentra la carpeta de música: {root}. Pon CODETTA_MUSIC_DIR (o monta tu música en /music en Docker).",
   "Music goes to your inbox (or Imported) and is matched and placed like new music.": "La música va a tu bandeja de entrada (o a Imported) y se identifica y coloca como música nueva.",
@@ -1097,6 +1114,7 @@
   "MusicBrainz: {release}{x}": "MusicBrainz: {release}{x}",
   "MusicBrainz: {value}": "MusicBrainz: {value}",
   "Name": "Nombre",
+  "Name (they sign in with it)": "Nombre (con el que inicia sesión)",
   "Naming, Tidy up, inbox, music apps, connections and more": "Nombres, Poner en orden, bandeja de entrada, apps de música, conexiones y más",
   "Navidrome": "Navidrome",
   "Navidrome only lets admin users start scans. Works with any Subsonic server too: Gonic, Airsonic, Ampache and more.": "Navidrome solo deja iniciar escaneos a los administradores. También funciona con cualquier servidor Subsonic: Gonic, Airsonic, Ampache y más.",
@@ -1111,6 +1129,8 @@
   "New folder name": "Nombre de la nueva carpeta",
   "New name": "Nombre nuevo",
   "New password": "Contraseña nueva",
+  "New password for {username}": "Nueva contraseña para {username}",
+  "New password set for {username}": "Nueva contraseña puesta para {username}",
   "New playlist": "Nueva lista",
   "New playlist…": "Nueva lista…",
   "New preset": "Nueva plantilla",
@@ -1164,6 +1184,7 @@
   "No tracklist on MusicBrainz yet": "MusicBrainz aún no tiene lista de pistas",
   "No tracks in this folder match the tag filter.": "Ninguna pista de esta carpeta coincide con el filtro de etiquetas.",
   "No tracks match": "Ninguna pista coincide",
+  "Nobody else yet.": "Nadie más todavía.",
   "None": "Ninguna",
   "None of Lidarr's root folders (": "Ninguna de las carpetas raíz de Lidarr (",
   "None of these files can be read": "No se puede leer ninguno de estos archivos",
@@ -1259,6 +1280,9 @@
   "Only tags you changed by hand differ, and they're kept.": "Solo difieren etiquetas que cambiaste a mano, y se mantienen.",
   "Only the basics (title, artist, album, numbers, date, genre)": "Solo lo básico (título, artista, álbum, números, fecha, género)",
   "Only the fields you change are saved": "Solo se guardan los campos que cambias",
+  "Only the owner of this Codetta can do that.": "Solo el propietario de este Codetta puede hacer eso.",
+  "Only the owner of this Codetta can see that.": "Solo el propietario de este Codetta puede ver eso.",
+  "Only the owner of this Codetta can start a scan.": "Solo el propietario de este Codetta puede iniciar un escaneo.",
   "Only with password protection on": "Solo con la protección con contraseña activada",
   "Only you see this: it's kept on your Codetta server, never sent anywhere.": "Solo tú lo ves: se guarda en tu servidor de Codetta y nunca se envía a ningún sitio.",
   "Open": "Abrir",
@@ -1285,6 +1309,7 @@
   "Organized {x}. Undo is in the activity log.": "{x} organizado. Puedes deshacerlo en el registro de actividad.",
   "Original date": "Fecha original",
   "Other editions": "Otras ediciones",
+  "Others who can listen, with their own favourites": "Otras personas que pueden escuchar, con sus propios favoritos",
   "Overwrite": "Sobrescribir",
   "Part of the file": "Parte del archivo",
   "Password": "Contraseña",
@@ -1308,6 +1333,8 @@
   "Patterns…": "Patrones…",
   "Pause": "Pausar",
   "Paused · {of} checked": "En pausa · {of} revisados",
+  "People": "Personas",
+  "People you add can play your music here and in music apps, with their own favourites, playlists, play history and ListenBrainz. They can't change, move or delete anything, and you never see what they play.": "Las personas que añadas pueden escuchar tu música aquí y en apps de música, con sus propios favoritos, listas, historial y ListenBrainz. No pueden cambiar, mover ni borrar nada, y tú nunca ves lo que escuchan.",
   "Permanently deleted {gone} file{else} from Recently deleted": "{gone} archivo{else} eliminado(s) para siempre de Eliminado recientemente",
   "Pick a download for “{query}”": "Elige una descarga para “{query}”",
   "Pick a folder to zip up (not the whole library).": "Elige una carpeta para comprimir (no toda la biblioteca).",
@@ -1324,6 +1351,7 @@
   "Placeholders": "Marcadores",
   "Plain lyrics · {x}": "Letra normal · {x}",
   "Play": "Reproducir",
+  "Play the library in {APPS}. Your favourites, playlists and plays there are your own.": "Escucha la biblioteca en {APPS}. Tus favoritos, listas y reproducciones allí son solo tuyos.",
   "Play your library in Subsonic music apps like Symfonium, Narjo, Arpeggi or Eclipse. Codetta is the server, so nothing else is needed.": "Escucha tu biblioteca en apps de música Subsonic como Symfonium, Narjo, Arpeggi o Eclipse. Codetta es el servidor, así que no necesitas nada más.",
   "Play your library in {APPS}, over the Subsonic API. Already run Navidrome? You don't need this.": "Reproduce tu biblioteca en {APPS}, mediante la API de Subsonic. ¿Ya usas Navidrome? No necesitas esto.",
   "Play {name}": "Reproducir {name}",
@@ -1415,6 +1443,7 @@
   "Remove token": "Quitar token",
   "Remove your text": "Quitar tu texto",
   "Remove {name} from the queue": "Quitar {name} de la cola",
+  "Remove {username}?": "¿Quitar a {username}?",
   "Remove {what} from favourites": "Quitar {what} de favoritos",
   "Remove “(Official Video)”, “[Explicit]”, “(Lyrics)”, “(Free DL)” and similar from titles.": "Quita “(Official Video)”, “[Explicit]”, “(Lyrics)”, “(Free DL)” y similares de los títulos.",
   "Remove “{name}” from the inbox?": "¿Quitar “{name}” de la bandeja de entrada?",
@@ -1587,6 +1616,7 @@
   "Set on the server by CODETTA_LISTENBRAINZ_TOKEN.": "Configurado en el servidor con CODETTA_LISTENBRAINZ_TOKEN.",
   "Set on the server by CODETTA_SLSKD_URL / CODETTA_SLSKD_API_KEY.": "Fijado en el servidor con CODETTA_SLSKD_URL / CODETTA_SLSKD_API_KEY.",
   "Set on the server by {locked_by}.": "Fijado en el servidor con {locked_by}.",
+  "Set password": "Poner contraseña",
   "Set the disc number from its folder (“CD2” → 2) on {lacking} track{else}": "Poner el número de disco según su carpeta (“CD2” → 2) en {lacking} pista{else}",
   "Set track numbers too": "Poner también los números de pista",
   "Set up the inbox first: Soulseek downloads arrive there (Inbox button in the top bar).": "Configura primero la bandeja de entrada: las descargas de Soulseek llegan ahí (botón Bandeja de entrada en la barra superior).",
@@ -1648,6 +1678,7 @@
   "Some of these are set on the server (CODETTA_MEDIA_SERVER_…).": "Algunos de estos están fijados en el servidor (CODETTA_MEDIA_SERVER_…).",
   "Some of these aren't music": "Algunos no son música",
   "Some of those files aren't in your music folder": "Algunos de esos archivos no están en tu carpeta de música",
+  "Someone is already called “{username}”. Choose another name.": "Ya hay alguien llamado «{username}». Elige otro nombre.",
   "Something else now has the old name, so it was left alone": "Otra cosa tiene ahora el nombre antiguo, así que no se tocó",
   "Something not working? Tell us on GitHub": "¿Algo no funciona? Cuéntanoslo en GitHub",
   "Something went wrong looking this up": "Algo salió mal al buscarlo",
@@ -1738,6 +1769,7 @@
   "Tags, covers, lyrics and downloads from online": "Etiquetas, portadas, letras y descargas desde internet",
   "Take it off this list (the album stays in your library)": "Quitarlo de esta lista (el álbum se queda en tu biblioteca)",
   "Take the track number from the file name on {no_number} track{else} (“01 Title.flac” → 1)": "Tomar el número de pista del nombre de archivo en {no_number} pista{else} (“01 Title.flac” → 1)",
+  "Tell them the password; they can change it in their own Settings.": "Dile la contraseña; puede cambiarla en sus propios Ajustes.",
   "Tell you when a new version of Codetta is out.": "Te avisa cuando sale una versión nueva de Codetta.",
   "Test": "Probar",
   "Text outside the braces must be in the name as written. A / reaches into the folders above, so {artist}/{album}/{track} - {title} reads the artist and album from the folders too.": "El texto fuera de las llaves debe estar en el nombre tal cual. Una / llega a las carpetas de arriba, así que {artist}/{album}/{track} - {title} también lee el artista y el álbum de las carpetas.",
@@ -1788,18 +1820,21 @@
   "That password is too long": "Esa contraseña es demasiado larga",
   "That pattern doesn't work: {exc}": "Ese patrón no funciona: {exc}",
   "That pattern is too long.": "Ese patrón es demasiado largo.",
+  "That person isn't on the list any more.": "Esa persona ya no está en la lista.",
   "That playlist is gone": "Esa lista ya no existe",
   "That result is gone": "Ese resultado ya no existe",
   "That's a file, not a folder": "Eso es un archivo, no una carpeta",
   "That's an Emby server. Pick Emby as the kind of server.": "Es un servidor Emby. Elige Emby como tipo de servidor.",
   "That's more than {limit} files at once. Choose a smaller folder.": "Son más de {limit} archivos a la vez. Elige una carpeta más pequeña.",
   "That's one of Codetta's own folders": "Esa es una de las carpetas propias de Codetta",
+  "That's too many tags for one pattern (at most {MAX_TAGS}).": "Son demasiadas etiquetas para un patrón (como mucho {MAX_TAGS}).",
   "The API_TOKEN set on AudioMuse-AI (leave empty if its sign-in is off)": "El API_TOKEN configurado en AudioMuse-AI (déjalo vacío si su inicio de sesión está desactivado)",
   "The AcoustID key is set on the server (CODETTA_ACOUSTID_USER_KEY).": "La clave de AcoustID está definida en el servidor (CODETTA_ACOUSTID_USER_KEY).",
   "The Discogs token is set on the server (CODETTA_DISCOGS_TOKEN).": "El token de Discogs está fijado en el servidor (CODETTA_DISCOGS_TOKEN).",
   "The El La Los Las Le Les": "The El La Los Las Le Les",
   "The MusicBrainz ID of the artist playing, when Autoplay needs more songs. With your token: what you play (in Codetta and your music apps), sent to your ListenBrainz account.": "El ID de MusicBrainz del artista que suena, cuando la reproducción automática necesita más canciones. Con tu token: lo que escuchas (en Codetta y tus apps de música), enviado a tu cuenta de ListenBrainz.",
   "The Wikidata ID of the artist (from MusicBrainz) or genre, when you open it. Once a month, a request for Wikidata's list of music genres, which says nothing about your music.": "El ID de Wikidata del artista (de MusicBrainz) o del género, cuando lo abres. Una vez al mes, una petición de la lista de géneros musicales de Wikidata, que no dice nada de tu música.",
+  "The account file (auth.json in the config folder) is damaged, so nobody can sign in. Set a new password with codetta-admin set-password (or put back a backup of auth.json).": "El archivo de la cuenta (auth.json en la carpeta de configuración) está dañado, así que nadie puede iniciar sesión. Pon una contraseña nueva con codetta-admin set-password (o recupera una copia de auth.json).",
   "The address must start with http:// or https://": "La dirección debe empezar por http:// o https://",
   "The album and artist names you search for, and the IDs of albums you pick.": "Los nombres de álbum y artista que buscas, y los IDs de los álbumes que eliges.",
   "The album and artist names you search for, and the IDs of releases you pick.": "Los nombres de álbum y artista que buscas, y los IDs de los lanzamientos que eliges.",
@@ -1828,6 +1863,7 @@
   "The inbox folder ({folder}) isn't there any more{x} Choose another.": "La carpeta de entrada ({folder}) ya no está ahí{x} Elige otra.",
   "The last 100": "Las últimas 100",
   "The least to review: look through Activity now and then.": "Lo mínimo que revisar: echa un vistazo a Actividad de vez en cuando.",
+  "The listeners file (people.json in the config folder) is damaged, so listeners can't sign in. Remove it to start the list again (their listening data in the people folder is kept).": "El archivo de oyentes (people.json en la carpeta de configuración) está dañado, así que los oyentes no pueden iniciar sesión. Bórralo para empezar la lista de nuevo (sus datos de escucha en la carpeta people se conservan).",
   "The new passwords don't match.": "Las contraseñas nuevas no coinciden.",
   "The only cover is smaller than 500 pixels, which looks blurry on big screens.": "La única portada mide menos de 500 píxeles, y se ve borrosa en pantallas grandes.",
   "The password has characters that can't be sent.": "La contraseña tiene caracteres que no se pueden enviar.",
@@ -1890,6 +1926,7 @@
   "These tracks have no tags.": "Estas pistas no tienen etiquetas.",
   "These tracks haven't been matched on MusicBrainz yet, so there's nothing to update. Use Find in MusicBrainz instead.": "Estas pistas aún no se han emparejado en MusicBrainz, así que no hay nada que actualizar. Usa Buscar en MusicBrainz.",
   "They come off the list and stop counting. You can show any of them again from Ignored.": "Salen de la lista y dejan de contar. Puedes volver a mostrar cualquiera desde Ignorados.",
+  "They're signed out everywhere and sign in again with this one. Their favourites and playlists stay.": "Se cierra su sesión en todas partes y vuelve a entrar con esta. Sus favoritos y listas se quedan.",
   "This album is already being filed.": "Este álbum ya se está archivando.",
   "This album is one file of {x}": "Este álbum es un solo archivo de {x}",
   "This browser": "Este navegador",
@@ -1906,6 +1943,7 @@
   "This format can't store: {x}": "Este formato no puede guardar: {x}",
   "This one": "Este",
   "This one needs a look by hand.": "Este hay que revisarlo a mano.",
+  "This password only works in music apps, never for signing in here.": "Esta contraseña solo sirve en apps de música, nunca para iniciar sesión aquí.",
   "This password only works in music apps, never for signing in to Codetta. Apps can browse, search and play your library, but can't change anything.": "Esta contraseña solo sirve en apps de música, nunca para entrar en Codetta. Las apps pueden explorar, buscar y reproducir tu biblioteca, pero no pueden cambiar nada.",
   "This playlist": "Esta lista",
   "This playlist changed somewhere else (a music app?). Here it is as it is now: try again.": "Esta lista cambió en otra parte (¿una app de música?). Aquí está como es ahora: inténtalo de nuevo.",
@@ -2170,6 +2208,7 @@
   "Your music server": "Tu servidor de música",
   "Your music server isn't picking up your edits": "Tu servidor de música no está recogiendo tus cambios",
   "Your music server or Lidarr can't be reached, or ListenBrainz no longer accepts your token. Once, until it works again.": "No se puede contactar con tu servidor de música o Lidarr, o ListenBrainz ya no acepta tu token. Una sola vez, hasta que vuelva a funcionar.",
+  "Your music-app password is in Settings → Music apps & server.": "Tu contraseña para apps de música está en Ajustes → Apps de música y servidor.",
   "Your music: favourites, plays and playlists": "Tu música: favoritos, reproducciones y listas",
   "Your own changes will be replaced too.": "Tus propios cambios también se reemplazarán.",
   "Your own text": "Tu propio texto",
@@ -2354,6 +2393,9 @@
   "{track} - {title}": "{track} - {title}",
   "{track}. {title}": "{track}. {title}",
   "{unmatched_count} files don't fit the pattern and will be left alone": "{unmatched_count} archivos no encajan con el patrón y no se tocarán",
+  "{username} can sign in now": "{username} ya puede iniciar sesión",
+  "{username} is signed out everywhere, and their favourites, playlists, play history, music-app password and ListenBrainz token are deleted. This can't be undone.": "Se cierra la sesión de {username} en todas partes y se borran sus favoritos, listas, historial, contraseña de apps de música y token de ListenBrainz. No se puede deshacer.",
+  "{username} was removed": "Se quitó a {username}",
   "{verb} this change?": "¿{verb} este cambio?",
   "{verb} {file_count} files": "{verb} {file_count} archivos",
   "{v} in your music folder": "{v} en tu carpeta de música",
@@ -2433,119 +2475,5 @@
   "… {x} more lines": "… {x} líneas más",
   "…and {preview} more": "…y {preview} más",
   "…and {shown} more": "…y {shown} más"
- },
- "words": {
-  "album": [
-   "álbum",
-   "álbumes"
-  ],
-  "artist": [
-   "artista",
-   "artistas"
-  ],
-  "change": [
-   "cambio",
-   "cambios"
-  ],
-  "confident matches": [
-   "coincidencia segura",
-   "coincidencias seguras"
-  ],
-  "day": [
-   "día",
-   "días"
-  ],
-  "edition": [
-   "edición",
-   "ediciones"
-  ],
-  "file": [
-   "archivo",
-   "archivos"
-  ],
-  "filed album": [
-   "álbum archivado",
-   "álbumes archivados"
-  ],
-  "folder": [
-   "carpeta",
-   "carpetas"
-  ],
-  "issue": [
-   "problema",
-   "problemas"
-  ],
-  "item": [
-   "elemento",
-   "elementos"
-  ],
-  "line": [
-   "línea",
-   "líneas"
-  ],
-  "more song": [
-   "canción más",
-   "canciones más"
-  ],
-  "other file": [
-   "otro archivo",
-   "otros archivos"
-  ],
-  "release": [
-   "lanzamiento",
-   "lanzamientos"
-  ],
-  "result": [
-   "resultado",
-   "resultados"
-  ],
-  "selected track": [
-   "pista seleccionada",
-   "pistas seleccionadas"
-  ],
-  "song": [
-   "canción",
-   "canciones"
-  ],
-  "tag": [
-   "etiqueta",
-   "etiquetas"
-  ],
-  "thing": [
-   "cosa",
-   "cosas"
-  ],
-  "timed line": [
-   "línea con tiempo",
-   "líneas con tiempo"
-  ],
-  "track": [
-   "pista",
-   "pistas"
-  ],
-  "value": [
-   "valor",
-   "valores"
-  ],
-  "minute": [
-   "minuto",
-   "minutos"
-  ],
-  "second": [
-   "segundo",
-   "segundos"
-  ],
-  "pair": [
-   "pareja",
-   "parejas"
-  ],
-  "cover": [
-   "portada",
-   "portadas"
-  ],
-  "genre": [
-   "género",
-   "géneros"
-  ]
  }
 }

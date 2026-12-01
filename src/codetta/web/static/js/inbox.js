@@ -3,7 +3,7 @@
 
 import { $, ask, closeDialog, h, icon, openDialog, restoreWorking, setKids, working } from "./dom.js";
 import { api } from "./api.js";
-import { plural, toast } from "./state.js";
+import { plural, toast, isListener } from "./state.js";
 import { folderCache, navigate } from "./browse.js";
 import { openSoulseek } from "./search.js";
 import { folderCovers } from "./tools.js";
@@ -30,6 +30,7 @@ const inboxWaitingText = (d) => {
 };
 
 export async function refreshInboxBadge(data = null) {
+  if (isListener()) return; // the inbox is the owner's
   try { data = data || await api("GET", "/api/inbox"); } catch { return; }
   inboxState.data = data;
   const n = inboxPending(data);

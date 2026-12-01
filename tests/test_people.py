@@ -1,0 +1,191 @@
+"""Listeners: other people who play from Codetta with their own favourites, plays, playlists,
+queue and ListenBrainz, in the page and in music apps, and can't change anything."""
+
+import hashlib
+import json
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from codetta.web.app import Settings, create_app
+from tests.test_musicbrainz import PASSWORD, album_dir  # noqa: F401 (fixture)
+
+SONG = "Coda Tester/Fixture Album/01.flac"
+LISTENER_PW = "listener pass 1"
+
+
+class FakeLB:
+    def __init__(self):
+        self.calls = []
+
+    def __call__(self, url, headers, body):
+        self.calls.append((url, headers.get("Authorization"), body))
+        if url.endswith("/validate-token"):
+            return 200, json.dumps({"valid": True, "user_name": headers["Authorization"][-4:]}).encode()
+        return 200, b'{"status": "ok"}'
+
+
+@pytest.fixture
+def env(album_dir, tmp_path):  # noqa: F811
+    lb = FakeLB()
+    app = create_app(Settings(music_dir=album_dir, config_dir=tmp_path / "config"), listenbrainz_post=lb)
+    with TestClient(app) as owner:
+        owner.post("/api/auth/setup", json={"username": "owner", "password": PASSWORD})
+        for _ in range(200):  # the index scans in the background
+            if owner.get("/api/search", params={"q": "opening"}).json().get("tracks"):
+                break
+            time.sleep(0.05)
+        person = owner.post("/api/people", json={"username": "sam", "password": LISTENER_PW}).json()
+        sam = TestClient(app)
+        assert sam.post("/api/auth/login", json={"username": "sam", "password": LISTENER_PW}).status_code == 200
+        yield {"owner": owner, "sam": sam, "app": app, "person": person, "config": tmp_path / "config",
+               "music": album_dir, "lb": lb}
+
+
+def rest(c, method, user, pw, **extra):
+    salt = "s4lt"
+    params = {"u": user, "t": hashlib.md5((pw + salt).encode()).hexdigest(), "s": salt, "v": "1.16.1",
+              "c": "test", "f": "json", **extra}
+    r = c.get(f"/rest/{method}", params=params)
+    return r.json()["subsonic-response"] if r.headers["content-type"].startswith("application/json") else r
+
+
+def test_adding_and_signing_in(env):
+    owner, sam = env["owner"], env["sam"]
+    assert sam.get("/api/auth/status").json()["role"] == "listener"
+    assert owner.get("/api/auth/status").json()["role"] == "owner"
+    listed = owner.get("/api/people").json()
+    assert [p["username"] for p in listed["people"]] == ["sam"] and listed["available"]
+    assert "password_hash" not in listed["people"][0] and "app_password" not in listed["people"][0]
+    for name in ("Owner", "SAM"):  # nobody twice, the owner included
+        assert owner.post("/api/people", json={"username": name, "password": "whatever 12"}).status_code == 422
+    assert sam.get("/api/people").status_code == 403  # only the owner sees who's here
+    stored = json.loads((env["config"] / "people.json").read_text())
+    assert stored["people"][0]["password_hash"].startswith("scrypt$") and LISTENER_PW not in json.dumps(stored)
+    assert oct((env["config"] / "people.json").stat().st_mode & 0o777) == "0o600"
+    assert TestClient(env["app"]).post("/api/auth/login", json={"username": "sam", "password": "wrong one 1"}).status_code == 401
+
+
+def test_a_listener_plays_but_never_changes_anything(env):
+    sam = env["sam"]
+    assert sam.get("/api/browse", params={"path": "Coda Tester/Fixture Album"}).status_code == 200
+    assert sam.get("/api/stream", params={"path": SONG}).status_code == 200
+    assert sam.patch("/api/tracks", json={"paths": [SONG], "changes": {"title": "Mine"}}).status_code == 403
+    assert sam.post("/api/files/delete", json={"paths": [SONG]}).status_code == 403
+    assert sam.get("/api/browse", params={"path": "@deleted"}).status_code == 403
+    assert sam.get("/api/inbox").status_code == 403
+    assert sam.get("/api/subsonic").status_code == 403  # the owner's music-app password
+    assert (env["music"] / SONG).exists()
+
+
+def test_everyones_listening_is_their_own(env):
+    owner, sam = env["owner"], env["sam"]
+    assert sam.post("/api/yours/star", json={"paths": [SONG]}).status_code == 200
+    sam.post("/api/played", json={"path": SONG})
+    sam.post("/api/playlists", json={"name": "Sam's", "paths": [SONG]})
+    owner.post("/api/playlists", json={"name": "Owner's", "paths": [SONG]})
+    mine = owner.get("/api/yours").json()
+    theirs = sam.get("/api/yours").json()
+    assert [p["name"] for p in mine["playlists"]] == ["Owner's"]
+    assert [p["name"] for p in theirs["playlists"]] == ["Sam's"]
+    assert owner.get("/api/yours", params={"view": "starred"}).json()["tracks"] == []
+    assert [t["path"] for t in sam.get("/api/yours", params={"view": "starred"}).json()["tracks"]] == [SONG]
+    assert (env["config"] / "people" / env["person"]["id"] / "listening.sqlite3").exists()
+
+
+def test_a_moved_file_keeps_everyones_stars(env):
+    owner, sam = env["owner"], env["sam"]
+    sam.post("/api/yours/star", json={"paths": [SONG]})
+    (env["music"] / "Elsewhere").mkdir()
+    assert owner.post("/api/files/move", json={"paths": [SONG], "to": "Elsewhere"}).status_code == 200
+    assert [t["path"] for t in sam.get("/api/yours", params={"view": "starred"}).json()["tracks"]] == ["Elsewhere/01.flac"]
+
+
+def test_music_apps_sign_in_as_each_person(env):
+    owner, sam = env["owner"], env["sam"]
+    owner_pw = owner.put("/api/subsonic", json={"enabled": True}).json()["password"]
+    mine = sam.get("/api/me/music-apps").json()
+    assert mine["username"] == "sam" and mine["password"] and mine["password"] != owner_pw
+    pw = mine["password"]
+    assert rest(owner, "ping", "sam", pw)["status"] == "ok"
+    assert rest(owner, "ping", "sam", owner_pw)["error"]["code"] == 40  # not with the owner's password
+    assert rest(owner, "ping", "owner", pw)["error"]["code"] == 40
+    assert rest(owner, "ping", "nobody", pw)["error"]["code"] == 40
+    by_key = owner.get("/rest/ping", params={"apiKey": pw, "f": "json"}).json()["subsonic-response"]
+    assert by_key["status"] == "ok"
+    user = rest(owner, "getUser", "sam", pw)["user"]
+    assert user["username"] == "sam" and not user["adminRole"] and user["downloadRole"] and user["streamRole"]
+    assert rest(owner, "getUser", "owner", owner_pw)["user"]["adminRole"]
+    assert rest(owner, "startScan", "sam", pw)["error"]["code"] == 50
+    song_id = rest(owner, "search3", "sam", pw, query="opening")["searchResult3"]["song"][0]["id"]
+    assert rest(owner, "star", "sam", pw, id=song_id)["status"] == "ok"
+    assert rest(owner, "getStarred2", "sam", pw)["starred2"].get("song")
+    assert not rest(owner, "getStarred2", "owner", owner_pw)["starred2"].get("song")
+    assert rest(owner, "download", "sam", pw, id=song_id).status_code == 200  # offline in apps
+    new = sam.post("/api/me/music-apps/password").json()["password"]
+    assert new != pw and rest(owner, "ping", "sam", pw)["error"]["code"] == 40
+    assert owner.get("/api/me/music-apps").status_code == 404  # the owner's are in Music apps & server
+
+
+def test_their_own_listenbrainz(env):
+    owner, sam, lb = env["owner"], env["sam"], env["lb"]
+    out = sam.put("/api/listenbrainz", json={"token": "t" * 32 + "SAM1"}).json()
+    assert out["has_token"] and out["user_name"] == "SAM1"
+    assert not owner.get("/api/listenbrainz").json()["has_token"]
+    sam.post("/api/played", json={"path": SONG})
+    for _ in range(100):
+        if any("submit-listens" in u for u, _, _ in lb.calls):
+            break
+        time.sleep(0.05)
+    sent = [(auth, body) for u, auth, body in lb.calls if "submit-listens" in u]
+    assert sent and all(auth.endswith("SAM1") for auth, _ in sent)
+
+
+def test_passwords(env):
+    owner, sam, app = env["owner"], env["sam"], env["app"]
+    other = TestClient(app)
+    other.post("/api/auth/login", json={"username": "sam", "password": LISTENER_PW})
+    res = sam.post("/api/auth/password", json={"current_password": LISTENER_PW, "new_password": "a new one 22"})
+    assert res.status_code == 200
+    assert sam.get("/api/yours").status_code == 200 and other.get("/api/yours").status_code == 401
+    assert owner.get("/api/yours").status_code == 200  # the owner stays signed in
+    pid = env["person"]["id"]
+    assert sam.post(f"/api/people/{pid}/password", json={"password": "take over 1"}).status_code == 403
+    assert owner.post(f"/api/people/{pid}/password", json={"password": "reset by owner 1"}).status_code == 200
+    assert sam.get("/api/yours").status_code == 401  # signed out by the reset
+    assert TestClient(app).post("/api/auth/login", json={"username": "sam", "password": "reset by owner 1"}).status_code == 200
+
+
+def test_removing_someone_deletes_everything_of_theirs(env):
+    owner, sam = env["owner"], env["sam"]
+    owner.put("/api/subsonic", json={"enabled": True})
+    pw = sam.get("/api/me/music-apps").json()["password"]
+    sam.post("/api/yours/star", json={"paths": [SONG]})
+    folder = env["config"] / "people" / env["person"]["id"]
+    assert folder.exists()
+    assert owner.delete(f"/api/people/{env['person']['id']}").status_code == 200
+    assert sam.get("/api/yours").status_code == 401  # at once
+    assert not folder.exists()
+    assert rest(owner, "ping", "sam", pw)["error"]["code"] == 40
+    assert owner.get("/api/people").json()["people"] == []
+    assert owner.get("/api/yours").status_code == 200
+
+
+def test_a_damaged_people_file_never_locks_the_owner_out(env, tmp_path):
+    (env["config"] / "people.json").write_text("{not json")
+    app = create_app(Settings(music_dir=env["music"], config_dir=env["config"]))
+    with TestClient(app) as c:
+        assert c.post("/api/auth/login", json={"username": "sam", "password": LISTENER_PW}).status_code == 401
+        assert c.post("/api/auth/login", json={"username": "owner", "password": PASSWORD}).status_code == 200
+        out = c.get("/api/people").json()
+        assert out["damaged"] and out["people"] == []
+        assert c.post("/api/people", json={"username": "kim", "password": "another 123"}).status_code == 422
+    assert (env["config"] / "people.json").read_text() == "{not json"  # left for the owner to look at
+
+
+def test_no_listeners_without_sign_in(album_dir, tmp_path):  # noqa: F811
+    app = create_app(Settings(music_dir=album_dir, config_dir=tmp_path / "config", auth=False))
+    with TestClient(app) as c:
+        assert c.post("/api/people", json={"username": "sam", "password": LISTENER_PW}).status_code == 409
+        assert c.get("/api/people").json()["available"] is False

@@ -75,6 +75,10 @@ class Listening:
         self._snapshot: tuple[int, dict] | None = None
         self.now_playing: dict[str, tuple[str, float]] = {}  # client -> (path, since)
 
+    def close(self) -> None:
+        with self._lock:
+            self.db.close()
+
     @contextlib.contextmanager
     def _transaction(self):
         """All of a playlist change or none of it. The connection commits each statement on its own

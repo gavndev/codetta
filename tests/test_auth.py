@@ -199,7 +199,7 @@ def test_first_run_requires_setup(client):
     status = client.get("/api/auth/status").json()
     assert status.pop("version")  # shown on the sign-in screen
     assert status == {
-        "auth_enabled": True, "setup_required": True, "account_damaged": False, "signed_in": False,
+        "auth_enabled": True, "setup_required": True, "account_damaged": False, "signed_in": False, "role": None,
         "username": None, "managed_by_env": False, "avatar": None, "desktop": False,
     }
     assert client.get("/api/browse").status_code == 401

@@ -3,7 +3,7 @@
 
 import { $, closeDialog, fitCover, h, icon, openDialog, playOut, reducedMotion, replay, setKids } from "./dom.js";
 import { api } from "./api.js";
-import { els, first, fmtDuration, state, toast } from "./state.js";
+import { els, first, fmtDuration, state, toast, isListener } from "./state.js";
 import { discInfo, navigate, visibleTracks } from "./browse.js";
 import { artUrlFor, openEditor } from "./editor.js";
 import { artistButton } from "./artists.js";
@@ -511,5 +511,6 @@ function psProgress() {
 
 export function openTrack(track) {
   if (track.error) { toast(`Can't read this file: ${track.error}`, "error"); return; }
+  if (isListener()) { if (canPlay(track.format)) togglePlay(track); return; } // nothing to edit: play it
   openEditor([track.path]);
 }

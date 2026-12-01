@@ -48,7 +48,7 @@ from collections import OrderedDict
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -79,6 +79,7 @@ from codetta.core.auth import (
     needs_rehash,
 )
 from codetta.core.avatar import AvatarError, AvatarStore
+from codetta.core.people import People, current_person
 from codetta.core.connections import ConnectionStore
 from codetta.core.describe import describe_file, describe_many
 from codetta.core.editions import EditionStore
@@ -112,6 +113,7 @@ from codetta.web.common import (
     VERSION,
     ApplyResultOut,
     ArtInfo,
+    LISTENER_ROUTES,
     Credentials,
     FolderOut,
     PasswordChange,
@@ -138,6 +140,7 @@ from codetta.web.routes import (
     autoplay as autoplay_routes,
     artists as artists_routes,
     listening as listening_routes,
+    people as people_routes,
     playlists as playlists_routes,
     cue as cue_routes,
     subsonic as subsonic_routes,
@@ -155,7 +158,7 @@ from codetta.web.security import GuardMiddleware, SelectiveGZip
 
 # The order matters a little: an area can use what earlier areas share right away,
 # and reaches later ones through shared.later(...).
-ROUTES = (status, library, musicbrainz, tags, organize, onboarding, inbox, care, soulseek, lidarr_routes, mediaserver_routes, replaygain_routes, discogs_routes, acoustid_routes, autoplay_routes, artists_routes, listening_routes, playlists_routes, subsonic_routes, explore, health, tools,
+ROUTES = (status, library, musicbrainz, tags, organize, onboarding, inbox, care, soulseek, lidarr_routes, mediaserver_routes, replaygain_routes, discogs_routes, acoustid_routes, autoplay_routes, artists_routes, listening_routes, people_routes, playlists_routes, subsonic_routes, explore, health, tools,
           files, cue_routes, support, activity, presets)
 # Also importable from here, as before the split.
 __all__ = ["ACTIVITY_VALUE_CHARS", "VERSION", "Settings", "_is_public_address", "_to_track_out", "app", "create_app"]
@@ -192,6 +195,17 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
     avatars = AvatarStore(settings.config_dir / "avatars")
     accounts = AccountStore(settings.config_dir / "auth.json", settings.username, settings.password)
     sessions = SessionStore(settings.config_dir / "sessions.json")
+    people = People(settings.config_dir / "people.json", settings.config_dir / "people")
+
+    def whois(username: str | None):
+        """("owner", None), ("listener", person), or None for nobody (a removed listener too)."""
+        if username is None:
+            return None
+        account = accounts.get()
+        if account is not None and username.casefold() == account.username.casefold():
+            return ("owner", None)
+        person = people.get(username)
+        return ("listener", person) if person is not None else None
     limiter = LoginRateLimiter()
     user_agent = f"Codetta/{VERSION} (https://github.com/gavndev/codetta)"
     notices = Notifications(settings.config_dir / "notifications.json")
@@ -318,8 +332,25 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
             pass
         lib_index.stop()
 
+    async def role_guard(request: Request) -> None:
+        """Listeners may only use LISTENER_ROUTES (and never the inbox or Recently deleted).
+        Async on purpose: it runs in the request's own context, so ``current_person`` set here
+        reaches the endpoint (sync endpoints run in a thread pool that copies it)."""
+        person = getattr(request.state, "person", None)
+        current_person.set(person.id if person is not None else None)
+        if getattr(request.state, "role", "owner") != "listener":
+            return
+        route = request.scope.get("route")
+        method = "GET" if request.method == "HEAD" else request.method
+        if route is None or (method, getattr(route, "path", "")) not in LISTENER_ROUTES:
+            raise HTTPException(403, "Only the owner of this Codetta can do that.")
+        if any(v.lstrip("/").startswith("@") for v in request.query_params.values()):
+            raise HTTPException(403, "Only the owner of this Codetta can see that.")
+        people.touch(person.id)
+
     app = FastAPI(
-        title="Codetta", version=VERSION, docs_url="/docs", redoc_url=None, lifespan=lifespan
+        title="Codetta", version=VERSION, docs_url="/docs", redoc_url=None, lifespan=lifespan,
+        dependencies=[Depends(role_guard)],
     )
     app.state.index = lib_index
 
@@ -348,9 +379,12 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
     @app.middleware("http")
     async def require_sign_in(request: Request, call_next):
         path = request.url.path
+        request.state.role, request.state.person = "owner", None
         if settings.auth and not (path in PUBLIC_PATHS or path.startswith(PUBLIC_PREFIXES)):
-            if sessions.lookup(request.cookies.get(SESSION_COOKIE)) is None:
+            who = whois(sessions.lookup(request.cookies.get(SESSION_COOKIE)))
+            if who is None:  # not signed in, or a listener who was removed since
                 return JSONResponse(status_code=401, content={"detail": "Sign in required"})
+            request.state.role, request.state.person = who
         return await call_next(request)
 
     def client_key(request: Request) -> str:
@@ -386,12 +420,16 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
     @app.get("/api/auth/status")
     def auth_status(request: Request) -> dict:
         user = sessions.lookup(request.cookies.get(SESSION_COOKIE)) if settings.auth else None
+        who = whois(user) if settings.auth else ("owner", None)
+        if who is None:
+            user = None
         return {
             "version": VERSION,
             "auth_enabled": settings.auth,
             "setup_required": settings.auth and accounts.setup_required,
             "account_damaged": settings.auth and accounts.damaged,
             "signed_in": (not settings.auth) or user is not None,
+            "role": who[0] if who else None,
             "username": user,
             "managed_by_env": accounts.managed_by_env,
             "desktop": settings.desktop_token is not None,
@@ -463,8 +501,13 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
             raise HTTPException(503, DAMAGED)
         try:
             account = accounts.check(body.username, body.password)
+            person = people.check(body.username, body.password) if account is None else None
         except BusyError as exc:
             raise HTTPException(503, str(exc), headers={"Retry-After": "5"}) from exc
+        if person is not None:
+            limiter.succeeded(client_key(request))
+            start_session(request, response, person.username)
+            return {"username": person.username}
         if account is None:
             limiter.failed(client_key(request))
             # Never the typed username: people sometimes type their password into that box.
@@ -492,21 +535,33 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
         user = sessions.lookup(token)
         if not settings.auth or user is None:
             raise HTTPException(401, "Sign in required")
+        who = whois(user)
+        if who is None:
+            raise HTTPException(401, "Sign in required")
         check_rate_limit(request)
+        role, person = who
         try:
-            current_ok = accounts.check(user, body.current_password) is not None
+            if role == "listener":
+                current_ok = people.check(person.username, body.current_password) is not None
+            else:
+                current_ok = accounts.check(user, body.current_password) is not None
         except BusyError as exc:
             raise HTTPException(503, str(exc), headers={"Retry-After": "5"}) from exc
         if not current_ok:
             limiter.failed(client_key(request))
             raise HTTPException(401, "Your current password is wrong")
         try:
-            accounts.set_password(user, body.new_password)
+            if role == "listener":
+                people.set_password(person.id, body.new_password)
+            else:
+                accounts.set_password(user, body.new_password)
         except BusyError as exc:
             raise HTTPException(503, str(exc), headers={"Retry-After": "5"}) from exc
         except AuthError as exc:
             raise HTTPException(422, str(exc)) from exc
-        sessions.revoke_all(keep=token)
+        except OSError as exc:
+            raise HTTPException(500, f"Could not save the new password: {exc}") from exc
+        sessions.revoke_user(user, keep=token)
         log.info("Password changed for %r", user)
         return {"ok": True}
 
@@ -649,7 +704,7 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
 
     # --- The API, one area per module in codetta/web/routes ----------------------------------
     shared = Shared(
-        accounts=accounts, acoustid=acoustid, acoustid_account=acoustid_account, activity=activity, audiomuse_request=audiomuse_request,
+        accounts=accounts, people=people, sessions=sessions, whois=whois, avatars=avatars, acoustid=acoustid, acoustid_account=acoustid_account, activity=activity, audiomuse_request=audiomuse_request,
         listenbrainz_post=listenbrainz_post, art_cache=art_cache, art_info=art_info, art_store=art_store,
         catalog_fetch=catalog_fetch, connections=connections, discogs_fetch=fetch_discogs or discogs_fetch,
         discogs_token=discogs_token, download_art=download_art, editions=editions,

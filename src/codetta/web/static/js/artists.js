@@ -4,7 +4,7 @@
 
 import { h, icon, setKids } from "./dom.js";
 import { api } from "./api.js";
-import { plural, toast } from "./state.js";
+import { isListener, plural, toast } from "./state.js";
 import { currentLanguage } from "./i18n.js";
 import { openSettings } from "./settings.js";
 import { SEARCH, navigate } from "./browse.js";
@@ -140,7 +140,7 @@ export function artistHead(f, counts) {
         class: `artist-chip${a.folder ? " here" : ""}`, type: "button", onclick: () => goTo(a),
         title: a.folder ? "In your library" : "Songs they're on in your library",
       }, artistAvatar(a, 24), h("span", { dir: "auto" }, a.name))))) : null;
-    const hint = d.identified !== false && !d.can?.bio && !d.can?.similar ? h("button", { class: "link-btn artist-hint", type: "button",
+    const hint = !isListener() && d.identified !== false && !d.can?.bio && !d.can?.similar ? h("button", { class: "link-btn artist-hint", type: "button",
       onclick: () => openSettings("connections") }, icon("spark"), "Add a bio and similar artists (Settings → Connections)") : null;
     setKids(slot, bio, similar, hint);
   };

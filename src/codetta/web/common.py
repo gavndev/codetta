@@ -139,6 +139,39 @@ class PasswordChange(BaseModel):
     current_password: str = Field(max_length=2000)
     new_password: str = Field(max_length=2000)
 
+
+class PersonIn(BaseModel):
+    username: str = Field(max_length=200)
+    password: str = Field(max_length=2000)
+
+
+class PersonPasswordIn(BaseModel):
+    password: str = Field(max_length=2000)
+
+
+# What a listener may use: browsing and playing the library, their own listening, their own
+# account. Everything else (every new route too) is the owner's only. tests/test_security.py
+# walks every route against this list, and pins it, so widening it is always on purpose.
+LISTENER_ROUTES = frozenset({
+    # The library, to look at and play
+    ("GET", "/api/status"), ("GET", "/api/changelog"), ("GET", "/api/connections"), ("GET", "/api/browse"), ("GET", "/api/folders"),
+    ("GET", "/api/track"), ("GET", "/api/fields"), ("GET", "/api/tagnames"), ("GET", "/api/art"),
+    ("GET", "/api/stream"), ("GET", "/api/lyrics"), ("GET", "/api/lyrics/lookup"),
+    ("GET", "/api/search"), ("GET", "/api/search/ideas"),
+    ("GET", "/api/artists"), ("GET", "/api/artists/info"), ("GET", "/api/artists/picture"),
+    ("GET", "/api/albums/like"), ("GET", "/api/albums/elsewhere"), ("GET", "/api/genres/info"),
+    # Their own listening
+    ("GET", "/api/yours"), ("GET", "/api/yours/starred"), ("POST", "/api/yours/star"),
+    ("POST", "/api/yours/favourite"), ("POST", "/api/yours/hearts"), ("POST", "/api/played"),
+    ("POST", "/api/autoplay/next"),
+    ("POST", "/api/playlists"), ("PUT", "/api/playlists/{pid}"), ("DELETE", "/api/playlists/{pid}"),
+    ("POST", "/api/playlists/spotify"),
+    ("GET", "/api/listenbrainz"), ("PUT", "/api/listenbrainz"), ("POST", "/api/listenbrainz/test"),
+    # Their own account
+    ("GET", "/api/account/avatar"), ("PUT", "/api/account/avatar"), ("DELETE", "/api/account/avatar"),
+    ("GET", "/api/me/music-apps"), ("POST", "/api/me/music-apps/password"),
+})
+
 TagValueIn = str | list[str] | None
 MAX_PATH_CHARS = 4096  # longer than any real path (Linux allows 4096 bytes)
 

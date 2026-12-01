@@ -3,7 +3,7 @@
 
 import { $, ask, closeDialog, h, icon, replay, setKids } from "./dom.js";
 import { api } from "./api.js";
-import { els, first, fmtDuration, isSpecialPath, plural, state, toast } from "./state.js";
+import { els, first, fmtDuration, isListener, isSpecialPath, plural, state, toast } from "./state.js";
 import { folderCache, isSearch, loadFolder, navigate, renderSelectionBar, toggleSelect, trackByPath } from "./browse.js";
 import { setBang } from "./search.js";
 import { downloadFile, downloadSelection, downloadZip, folderCovers, isPhone, makeFolder, openActions, setSelectMode } from "./tools.js";
@@ -290,13 +290,13 @@ export function setupContextMenu() {
   for (const host of [els.tracks, els.folders]) {
     host.addEventListener("contextmenu", (e) => {
       const target = contextTarget(e.target);
-      if (!target || state.folder?.mb) return;
+      if (!target || state.folder?.mb || isListener()) return; // move, rename, delete: the owner's
       e.preventDefault();
       if (Date.now() - ctx.openedAt < 700) return; // a long press already opened it (Android fires both)
       openContextMenu(e.clientX, e.clientY, target.items());
     });
     host.addEventListener("pointerdown", (e) => {
-      if (e.pointerType === "mouse" || state.folder?.mb) return;
+      if (e.pointerType === "mouse" || state.folder?.mb || isListener()) return;
       const target = contextTarget(e.target);
       if (!target) return;
       const start = { x: e.clientX, y: e.clientY };
@@ -427,7 +427,7 @@ export function setupDropImport() {
   const veil = h("div", { class: "drop-veil", hidden: true }, h("div", {}, icon("upload"), h("strong", {}, "Drop to import"),
     h("span", {}, "Music goes to your inbox (or Imported) and is matched and placed like new music.")));
   document.body.append(veil);
-  document.addEventListener("dragenter", (e) => { if (!hasFiles(e) || !appStarted) return; depth += 1; veil.hidden = false; });
+  document.addEventListener("dragenter", (e) => { if (!hasFiles(e) || !appStarted || isListener()) return; depth += 1; veil.hidden = false; });
   document.addEventListener("dragleave", (e) => { if (!hasFiles(e)) return; depth = Math.max(0, depth - 1); if (!depth) veil.hidden = true; });
   document.addEventListener("dragover", (e) => { if (hasFiles(e)) e.preventDefault(); });
   document.addEventListener("drop", async (e) => {
@@ -435,7 +435,7 @@ export function setupDropImport() {
     e.preventDefault();
     depth = 0;
     veil.hidden = true;
-    if (!appStarted) return;
+    if (!appStarted || isListener()) return;
     importFiles(await droppedFiles(e.dataTransfer));
   });
 }

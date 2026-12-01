@@ -105,18 +105,18 @@
         <button class="icon-btn" id="yours-btn" type="button" aria-label="Your music: favourites, plays and playlists" title="Your music: favourites, plays and playlists">
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16.5s-6.5-3.9-6.5-8.6A3.6 3.6 0 0 1 10 6a3.6 3.6 0 0 1 6.5 1.9c0 4.7-6.5 8.6-6.5 8.6z"/></svg>
         </button>
-        <button class="icon-btn" id="inbox-btn" type="button" aria-label="Inbox: new music to file" title="Inbox: new music to file">
+        <button class="icon-btn owner-only" id="inbox-btn" type="button" aria-label="Inbox: new music to file" title="Inbox: new music to file">
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 11.5 5.6 5a1.5 1.5 0 0 1 1.4-1h6a1.5 1.5 0 0 1 1.4 1l2.1 6.5v3A1.5 1.5 0 0 1 15 16H5a1.5 1.5 0 0 1-1.5-1.5z"/><path d="M3.5 11.5h3.5l1 2h4l1-2h3.5"/></svg>
           <span class="badge-count" id="inbox-count" hidden></span>
         </button>
         <button class="icon-btn" id="tagfilter-btn" type="button" aria-label="Filter by tag" title="Filter by tag">
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4.5h14l-5.5 6.5v5l-3-1.5V11z"/></svg>
         </button>
-        <button class="icon-btn" id="manage-btn" type="button" aria-label="Manage presets" title="Manage presets">
+        <button class="icon-btn owner-only" id="manage-btn" type="button" aria-label="Manage presets" title="Manage presets">
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12M4 10h12M4 14h12"/><circle cx="7" cy="6" r="1.6"/><circle cx="13" cy="10" r="1.6"/><circle cx="9" cy="14" r="1.6"/></svg>
         </button>
         <button class="icon-btn" id="theme-btn" type="button" aria-label="Theme"></button>
-        <button class="icon-btn" id="notif-btn" type="button" aria-label="Notifications" title="Notifications" aria-expanded="false" aria-controls="notif-panel">
+        <button class="icon-btn owner-only" id="notif-btn" type="button" aria-label="Notifications" title="Notifications" aria-expanded="false" aria-controls="notif-panel">
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 13.5V9a4.5 4.5 0 0 1 9 0v4.5l1.5 2h-12z"/><path d="M8.5 17.5a1.6 1.6 0 0 0 3 0"/></svg>
           <span class="badge-count" id="notif-count" hidden></span>
         </button>
@@ -134,8 +134,8 @@
       <main class="browser" id="browser" tabindex="-1">
         <div class="banner" id="banner" hidden></div>
         <section class="folder-head" id="folder-head"></section>
-        <div class="health-slot" id="health-slot" hidden></div>
-        <div class="health-slot" id="care-slot" hidden></div>
+        <div class="health-slot owner-only" id="health-slot" hidden></div>
+        <div class="health-slot owner-only" id="care-slot" hidden></div>
         <div class="filter-chips" id="filter-chips" hidden></div>
         <div id="folders-head" class="sec-head" hidden></div>
         <section id="folders" class="folders" aria-label="Folders"></section>
@@ -150,7 +150,7 @@
       </footer>
       </main>
 
-      <aside class="editor" id="editor" aria-label="Tag editor" hidden>
+      <aside class="editor owner-only" id="editor" aria-label="Tag editor" hidden>
         <div class="editor-head">
           <button class="icon-btn editor-close" id="editor-close" type="button" aria-label="Close editor">
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
@@ -185,23 +185,23 @@
     <nav class="tabbar" id="tabbar" aria-label="Sections">
       <button type="button" id="tab-library" data-tab="library"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 5.5A1.5 1.5 0 0 1 5 4h3l1.5 1.5H15a1.5 1.5 0 0 1 1.5 1.5v7.5A1.5 1.5 0 0 1 15 16H5a1.5 1.5 0 0 1-1.5-1.5z"/></svg><span>Library</span></button>
       <button type="button" id="tab-yours" data-tab="yours"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16.5s-6.5-3.9-6.5-8.6A3.6 3.6 0 0 1 10 6a3.6 3.6 0 0 1 6.5 1.9c0 4.7-6.5 8.6-6.5 8.6z"/></svg><span>Your music</span></button>
-      <button type="button" id="tab-inbox" data-tab="inbox"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 11.5 5.6 5a1.5 1.5 0 0 1 1.4-1h6a1.5 1.5 0 0 1 1.4 1l2.1 6.5v3A1.5 1.5 0 0 1 15 16H5a1.5 1.5 0 0 1-1.5-1.5z"/><path d="M3.5 11.5h3.5l1 2h4l1-2h3.5"/></svg><span>Inbox</span><span class="badge-count" id="tab-inbox-count" hidden></span></button>
+      <button type="button" class="owner-only" id="tab-inbox" data-tab="inbox"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 11.5 5.6 5a1.5 1.5 0 0 1 1.4-1h6a1.5 1.5 0 0 1 1.4 1l2.1 6.5v3A1.5 1.5 0 0 1 15 16H5a1.5 1.5 0 0 1-1.5-1.5z"/><path d="M3.5 11.5h3.5l1 2h4l1-2h3.5"/></svg><span>Inbox</span><span class="badge-count" id="tab-inbox-count" hidden></span></button>
     </nav>
 
     <div class="selection-bar" id="selection-bar" hidden>
       <span id="selection-count"></span>
       <div class="selection-actions">
         <button class="btn" id="sel-clear" type="button">Clear</button>
-        <button class="btn" id="sel-copy" type="button" title="Copy tags from these tracks">Copy</button>
-        <button class="btn" id="sel-paste" type="button" hidden>Paste</button>
+        <button class="btn owner-only" id="sel-copy" type="button" title="Copy tags from these tracks">Copy</button>
+        <button class="btn owner-only" id="sel-paste" type="button" hidden>Paste</button>
         <button class="btn" id="sel-add" type="button" title="Add to favourites or a playlist">Add to…</button>
-        <button class="btn" id="sel-match" type="button" title="Give these tracks the album's tags so music players group them as one album">Match album…</button>
-        <button class="btn" id="sel-compare" type="button" title="See these tracks' tags side by side" hidden>Compare</button>
-        <button class="btn" id="sel-preset" type="button">Preset…</button>
-        <button class="btn" id="sel-replace" type="button" title="Find & replace in these tracks' tags">Replace…</button>
-        <button class="btn" id="sel-actions" type="button" title="Actions: clean up titles, Title Case, trim spaces…">Actions…</button>
-        <button class="btn" id="sel-download" type="button" title="Download the selected tracks (several come as one .zip)">Download</button>
-        <button class="btn primary" id="sel-edit" type="button">Edit</button>
+        <button class="btn owner-only" id="sel-match" type="button" title="Give these tracks the album's tags so music players group them as one album">Match album…</button>
+        <button class="btn owner-only" id="sel-compare" type="button" title="See these tracks' tags side by side" hidden>Compare</button>
+        <button class="btn owner-only" id="sel-preset" type="button">Preset…</button>
+        <button class="btn owner-only" id="sel-replace" type="button" title="Find & replace in these tracks' tags">Replace…</button>
+        <button class="btn owner-only" id="sel-actions" type="button" title="Actions: clean up titles, Title Case, trim spaces…">Actions…</button>
+        <button class="btn owner-only" id="sel-download" type="button" title="Download the selected tracks (several come as one .zip)">Download</button>
+        <button class="btn primary owner-only" id="sel-edit" type="button">Edit</button>
       </div>
     </div>
   </div>
@@ -294,8 +294,8 @@
 
       <div class="cc-grid" role="group" aria-label="Quick settings">
         <button class="cc-toggle" type="button" id="cc-theme"><span class="cc-ico" id="cc-theme-icon"></span><span class="cc-label">Theme</span><span class="cc-state" id="cc-theme-state"></span></button>
-        <label class="cc-toggle"><input type="checkbox" role="switch" id="health-toggle" checked><span class="cc-ico" id="cc-health-icon"></span><span class="cc-label">Library health</span><span class="cc-state cc-onoff"></span></label>
-        <label class="cc-toggle"><input type="checkbox" role="switch" id="advanced-toggle"><span class="cc-ico" id="cc-advanced-icon"></span><span class="cc-label">Advanced</span><span class="cc-state cc-onoff"></span></label>
+        <label class="cc-toggle owner-only"><input type="checkbox" role="switch" id="health-toggle" checked><span class="cc-ico" id="cc-health-icon"></span><span class="cc-label">Library health</span><span class="cc-state cc-onoff"></span></label>
+        <label class="cc-toggle owner-only"><input type="checkbox" role="switch" id="advanced-toggle"><span class="cc-ico" id="cc-advanced-icon"></span><span class="cc-label">Advanced</span><span class="cc-state cc-onoff"></span></label>
       </div>
 
       <div class="cc-tile cc-list">
@@ -431,16 +431,18 @@
 
           <section class="set-section" data-section="listening" hidden>
             <div class="set-card" id="set-listening"></div>
-            <h3 class="set-group">Playlists</h3>
-            <div class="set-card" id="set-playlist-files" data-keys="playlists files m3u m3u8 navidrome jellyfin plex export save"></div>
+            <h3 class="set-group owner-only">Playlists</h3>
+            <div class="set-card owner-only" id="set-playlist-files" data-keys="playlists files m3u m3u8 navidrome jellyfin plex export save"></div>
             <h3 class="set-group">Online</h3>
             <div class="set-card conn-group">
               <div class="conn-item" data-conn="listenbrainz"><div id="listenbrainz-box" data-keys="listenbrainz scrobble scrobbling history token"></div></div>
-              <div class="conn-item" data-conn="audiomuse"><div id="audiomuse-box" data-keys="audiomuse autoplay similar"></div></div>
+              <div class="conn-item owner-only" data-conn="audiomuse"><div id="audiomuse-box" data-keys="audiomuse autoplay similar"></div></div>
             </div>
           </section>
 
           <section class="set-section" data-section="apps" hidden>
+            <div class="listener-only" id="set-my-apps" data-keys="music apps subsonic symfonium app password"></div>
+            <div class="owner-only">
             <h3 class="set-group">Music apps</h3>
             <p class="hint set-lead">Play your library in Subsonic music apps like Symfonium, Narjo, Arpeggi or Eclipse. Codetta is the server, so nothing else is needed.</p>
             <div id="subsonic-box" data-keys="music apps subsonic opensubsonic symfonium narjo eclipse app password mobile data transcode convert"></div>
@@ -449,6 +451,12 @@
             <div class="set-card conn-group">
               <div class="conn-item" data-conn="mediaserver"><div id="mediaserver-box" data-keys="navidrome jellyfin emby plex music server scan"></div></div>
             </div>
+            </div>
+          </section>
+
+          <section class="set-section" data-section="people" hidden>
+            <p class="hint set-lead">People you add can play your music here and in music apps, with their own favourites, playlists, play history and ListenBrainz. They can't change, move or delete anything, and you never see what they play.</p>
+            <div class="set-card" id="set-people" data-keys="people listeners family household users accounts share add person"></div>
           </section>
 
           <section class="set-section" data-section="connections" hidden>
@@ -482,14 +490,14 @@
               <div class="about-head">
                 <h3 id="about-title" class="field-label">Codetta</h3>
                 <span class="badge" id="about-version"></span>
-                <button class="btn small" type="button" id="check-updates">Check for updates</button>
+                <button class="btn small owner-only" type="button" id="check-updates">Check for updates</button>
                 <button class="btn small" type="button" data-news>What's new</button>
               </div>
               <p class="about-status" id="update-status" aria-live="polite"></p>
               <div class="update-box" id="update-box" hidden></div>
             </section>
             </div>
-            <div class="set-card">
+            <div class="set-card owner-only">
               <div class="cc-row" data-keys="report problem bug github help">
               <button class="conn-toggle" id="report-toggle" type="button">
                 <span class="switch-text">
@@ -500,7 +508,7 @@
               </button>
               </div>
             </div>
-            <details class="set-card log-tile" id="log-tile" hidden>
+            <details class="set-card log-tile owner-only" id="log-tile" hidden>
               <summary>
                 <span class="switch-text">
                   <span class="switch-title">Server log</span>
@@ -745,6 +753,7 @@
   <link rel="modulepreload" href="/static/js/subsonic.js">
   <link rel="modulepreload" href="/static/js/theme.js">
   <link rel="modulepreload" href="/static/js/coverview.js">
+  <link rel="modulepreload" href="/static/js/people.js">
   <link rel="modulepreload" href="/static/js/tools.js">
   <link rel="modulepreload" href="/static/js/wiring.js">
   <script src="/static/app.js?v=70" type="module"></script>

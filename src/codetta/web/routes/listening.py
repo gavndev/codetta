@@ -10,6 +10,7 @@ from fastapi import HTTPException, Query
 from codetta.core.library import LibraryPathError
 from codetta.core.listenbrainz import ListenBrainzError, Scrobbler
 from codetta.core.listening import Listening, moves_in
+from codetta.core.people import ForPerson, PerPerson, current_person
 from codetta.web.common import VERSION, FavouriteIn, GenreRenameIn, HeartsIn, ListenBrainzIn, PlayedIn, PlaylistChangeIn, PlaylistIn, StarIn
 
 LIST_SIZE = 100  # most played / recently played
@@ -110,10 +111,31 @@ def register(app, shared) -> None:
     settings = shared.settings
     connections = shared.connections
     library = shared.library
-    listening = Listening(settings.config_dir / "listening.sqlite3")
-    scrobbler = Scrobbler(settings.config_dir, lambda: connections.enabled("listenbrainz"),
-                          env_token=settings.listenbrainz_token, version=VERSION,
-                          **({"post": shared.listenbrainz_post} if shared.listenbrainz_post else {}))
+    people = shared.people
+    post = {"post": shared.listenbrainz_post} if shared.listenbrainz_post else {}
+    owner_scrobbler = Scrobbler(settings.config_dir, lambda: connections.enabled("listenbrainz"),
+                                env_token=settings.listenbrainz_token, version=VERSION, **post)
+    # Each listener's own: their favourites, plays, playlists, queue and ListenBrainz, in people/<id>/.
+    # A listener's ListenBrainz is theirs to set up, so it isn't behind the owner's switch (only
+    # offline mode stops it).
+    listening_hub = PerPerson(Listening(settings.config_dir / "listening.sqlite3"),
+                              lambda pid: Listening(people.data_dir(pid) / "listening.sqlite3"),
+                              lambda: [p.id for p in people.list()])
+    scrobbler_hub = PerPerson(owner_scrobbler,
+                              lambda pid: Scrobbler(people.data_dir(pid), lambda: not settings.offline, version=VERSION, **post),
+                              lambda: [p.id for p in people.list()])
+    listening = ForPerson(listening_hub)
+    scrobbler = ForPerson(scrobbler_hub)
+
+    def is_owner() -> bool:
+        return current_person.get() is None
+
+    def lb_enabled() -> bool:
+        return connections.enabled("listenbrainz") if is_owner() else not settings.offline
+
+    def forget_person(pid: str) -> None:
+        listening_hub.forget(pid)
+        scrobbler_hub.forget(pid)
 
     def scrobble_problem(error: str | None) -> None:
         if error is None:
@@ -123,18 +145,19 @@ def register(app, shared) -> None:
                                    "Your plays are kept and sent once you add a new token in Settings → Listening.",
                                    {"open": "settings", "section": "listening"})
 
-    scrobbler.on_problem = scrobble_problem
+    owner_scrobbler.on_problem = scrobble_problem  # a listener sees theirs in their own Settings
 
     def follow_moves(entry: dict) -> None:
         pairs = moves_in(entry.get("undo"))
         if pairs:
-            listening.move(pairs)
+            for store in listening_hub.all():  # everyone's stars and playlists follow the file
+                store.move(pairs)
 
     shared.activity.listeners.append(follow_moves)
-    shared.share(listening=listening, scrobbler=scrobbler, song_meta=song_meta)
+    shared.share(listening=listening, scrobbler=scrobbler, song_meta=song_meta, forget_person=forget_person)
 
     def lb_out() -> dict:
-        return {"enabled": connections.enabled("listenbrainz"), "has_token": bool(scrobbler.token),
+        return {"enabled": lb_enabled(), "has_token": bool(scrobbler.token),
                 "locked": scrobbler.locked, "user_name": scrobbler.user_name, "error": scrobbler.last_error,
                 "pending": scrobbler.pending(), "sent": scrobbler.sent}
 
@@ -152,7 +175,7 @@ def register(app, shared) -> None:
             scrobbler.set_token(token)
         except OSError as exc:
             raise HTTPException(500, f"Could not save to the config folder: {exc}") from exc
-        if token and connections.enabled("listenbrainz"):  # off, or offline: nothing leaves the server
+        if token and lb_enabled():  # off, or offline: nothing leaves the server
             try:
                 scrobbler.validate()
                 scrobbler.last_error = None
@@ -162,7 +185,8 @@ def register(app, shared) -> None:
 
     @app.post("/api/listenbrainz/test")
     def test_listenbrainz() -> dict:
-        shared.require_connection("listenbrainz")
+        if not lb_enabled():
+            shared.require_connection("listenbrainz")
         try:
             scrobbler.validate()
             scrobbler.last_error = None

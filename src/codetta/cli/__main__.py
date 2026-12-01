@@ -50,8 +50,8 @@ def main(argv: list[str] | None = None) -> int:
     except AuthError as exc:
         print(exc, file=sys.stderr)
         return 1
-    sessions.revoke_all()
-    print(f"Password set for {username!r}. All browsers were signed out; sign in again with the new password.")
+    sessions.revoke_user(username)
+    print(f"Password set for {username!r}. Its browsers were signed out; sign in again with the new password.")
     return 0
 
 

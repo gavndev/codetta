@@ -300,6 +300,26 @@ On a phone, Library, Your music and the inbox sit in a pill at the bottom of
 the screen, like an iPhone app, which leaves the top bar for search, the tag
 filter, notifications and your account.
 
+## Sharing with your household
+
+Add the people you live with in **Settings → People**: a name and a first password you pass on.
+They sign in to Codetta like you do, and can also use music apps with their own app password
+(their Settings → Music apps shows it, while music apps are switched on).
+
+- **What they can do:** browse and search the whole library, play it (tapping a song plays it),
+  heart songs, albums and artists, make playlists, import playlists from Spotify, and send what
+  they play to their own ListenBrainz. Music apps can save songs for offline listening.
+- **What's theirs:** favourites, play counts, playlists, the play queue, bookmarks and ListenBrainz
+  are kept separately for each person. You never see what they play, and they never see yours.
+- **What they can't do:** change tags, covers or files, move, rename or delete anything, see the
+  Inbox, Recently deleted, Activity or Library health, or change any setting but their own. Codetta
+  checks this on the server for every request, not just by hiding buttons.
+
+**New password** signs them out everywhere. **Remove** signs them out and deletes their account,
+favourites, playlists, play history, music-app password and ListenBrainz token (Codetta asks first).
+When you move or rename files, everyone's favourites and playlists follow them. Sign-in has to be
+on for this (it is unless you set `CODETTA_AUTH=off`).
+
 ## Covers of every shape
 
 Not every cover is square, and Codetta doesn't pretend they are: a Japanese CD
