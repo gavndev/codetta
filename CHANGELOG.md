@@ -2,7 +2,8 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.18.0 (2026-12-02)
+Share Codetta with your household, notifications on your phone, covers picked straight from the folder, and Open in Harmony working on iPhones again.
 
 - **Notifications on your phone:** Settings → Notifications → On your phone sends the notifications you choose (albums waiting in the inbox, Soulseek downloads, something that stopped working, new versions) to your phone through ntfy, Gotify or a webhook (Discord, Slack and Home Assistant work as they are). There's a Send a test button, tapping a notification opens Codetta, and if the service stops answering the bell tells you once.
 - **Use the cover that's already in the folder:** when a song has no album art but its folder has a picture (cover.jpg, folder.png, front.jpg...), the editor shows it under the empty art square. One tap puts it on the song, or on every selected song, ready to save.
