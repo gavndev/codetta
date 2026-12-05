@@ -5,6 +5,7 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 ## Unreleased
 
 - **More of Codetta in Spanish:** Your music's pages (Favourites, Most played, Recently played, Albums, Genres) and their breadcrumbs, the "¡En favoritos!" heart, "Go to this artist" and the language picker's label now follow your language. Artist names, song titles and playlist names still stay exactly as they are.
+- **Fix: the activity log on phones.** After a save, the "Saved" message sat on top of the editor's activity log, right over the newest change and its Undo. On phones it now appears just under the editor's buttons instead, and the log's arrow points the way it opens.
 - **Fix: square switches in setup.** The switches on the first-run setup steps (Inbox, Soulseek, Lidarr, music apps, Autoplay) were stretched into squares, and turned white while focused. They're the usual rounded switches now.
 - **Bigger switches in Settings:** tapping anywhere on a switch's row now flips it, not only the small switch itself, and screen readers say what each switch is for.
 - **An empty library says where Codetta is looking:** if your whole music folder shows up empty (usually a Docker volume pointing at the wrong place), the Library page now names the folder Codetta reads and what to check, instead of just "No audio files here".

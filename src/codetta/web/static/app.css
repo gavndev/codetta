@@ -1051,8 +1051,9 @@ button.chip:hover { border-color: var(--accent); color: var(--accent); }
 .activity-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); flex: none; }
 .activity-dot.ok { background: var(--success); }
 .activity-dot.err { background: var(--danger); }
-.activity-chevron { width: 14px; height: 14px; color: var(--faint); transition: transform 0.15s; transform: rotate(180deg); }
-.activity.open .activity-chevron { transform: none; }
+/* The log opens upward: the arrow points up while it's closed, down once it's open. */
+.activity-chevron { width: 14px; height: 14px; color: var(--faint); transition: transform 0.15s; }
+.activity.open .activity-chevron { transform: rotate(180deg); }
 
 .activity-list {
   list-style: none;
@@ -1972,6 +1973,11 @@ dialog.sheet.wide { width: min(760px, calc(100vw - 32px)); }
 /* Make room: lift it above the selection bar, and lift toasts above it. */
 body:has(.selection-bar:not([hidden])) .now-playing { bottom: calc(max(18px, env(safe-area-inset-bottom)) + 72px); }
 body:has(.now-playing:not([hidden])) .toasts { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 150px); }
+/* Phones with the editor open: messages drop in just under the editor's buttons, not over the
+   activity log at the bottom (where they covered the newest entry and its Undo after every save). */
+@media (max-width: 760px) {
+  body:has(.editor:not([hidden])) .toasts { top: calc(env(safe-area-inset-top) + 142px); bottom: auto; }
+}
 body:has(.now-playing:not([hidden])) .browser { padding-bottom: 120px; }
 @media (max-width: 760px) {
   .np-time { display: none; }
