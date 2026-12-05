@@ -607,7 +607,15 @@ export function renderTracks() {
   }
   if (!f.tracks.length) {
     els.tracks.replaceChildren();
-    if (!f.folders.length) {
+    if (!f.folders.length && !f.path && !isListener() && state.status?.music_dir) {
+      // The whole library is empty: usually the music folder isn't the one mounted (a Docker volume, say).
+      els.folders.replaceChildren(h("div", { class: "empty empty-library" },
+        h("strong", {}, "Your music folder is empty"),
+        h("span", {}, "Codetta is looking in ", h("code", { translate: "no" }, state.status.music_dir), "."),
+        h("span", {}, "If your music is somewhere else, check the volume that mounts it at ",
+          h("code", { translate: "no" }, "/music"), " in Docker, or set ", h("code", { translate: "no" }, "CODETTA_MUSIC_DIR"), ", then restart Codetta."),
+        h("span", {}, "Codetta shows FLAC, MP3, M4A, OGG, Opus, WAV, AIFF, WMA, WavPack, DSF and more.")));
+    } else if (!f.folders.length) {
       els.folders.replaceChildren(h("div", { class: "empty" },
         h("strong", {}, "No audio files here"),
         "Codetta shows FLAC, MP3, M4A, OGG, Opus, WAV, AIFF, WMA, WavPack, DSF and more."));

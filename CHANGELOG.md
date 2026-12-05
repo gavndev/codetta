@@ -6,6 +6,7 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 - **More of Codetta in Spanish:** Your music's pages (Favourites, Most played, Recently played, Albums, Genres) and their breadcrumbs, the "¡En favoritos!" heart, "Go to this artist" and the language picker's label now follow your language. Artist names, song titles and playlist names still stay exactly as they are.
 - **Bigger switches in Settings:** tapping anywhere on a switch's row now flips it, not only the small switch itself, and screen readers say what each switch is for.
+- **An empty library says where Codetta is looking:** if your whole music folder shows up empty (usually a Docker volume pointing at the wrong place), the Library page now names the folder Codetta reads and what to check, instead of just "No audio files here".
 - **Long album names fit:** an album or artist name that runs on and on (long classical titles, "feat." lists) now stops after three lines with "…" instead of filling the whole screen. The full name shows when you hover over it.
 - **Tidier Settings on phones:** the language picker gets the full width (no more "Automatic (Engli…"), and Music apps sits in its own card like everything else.
 - **Phone notifications follow the bell:** a kind you switched off for the bell (say, the inbox) never reaches your phone either. On your phone now shows it as switched off, instead of looking ticked.
