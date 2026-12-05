@@ -1230,7 +1230,7 @@ dialog::backdrop { background: var(--backdrop); }
 .auth-sub { color: var(--muted); margin: 6px 0 20px; }
 .auth-sub:empty { margin-bottom: 12px; }
 .auth-card .field { margin-bottom: 12px; }
-.auth-card input { height: 40px; }
+.auth-card input:not([type="checkbox"]):not([type="radio"]) { height: 40px; }
 .auth-submit { height: 40px; margin-top: 6px; }
 .auth-foot { color: var(--muted); font-size: 12px; margin-top: 14px; }
 .auth-foot:empty { display: none; }
@@ -1591,8 +1591,8 @@ dialog.sheet.closing::backdrop { animation: fade-out 150ms ease forwards; }
 .auth-card input[type="text"], .auth-card input[type="password"] {
   border-color: transparent; border-bottom-color: var(--field-line); border-radius: 0; background: transparent; padding-left: 2px;
 }
-.editor .field input:hover, .auth-card input:hover { border-bottom-color: var(--text); }
-.editor .field input:focus, .auth-card input:focus {
+.editor .field input:not([role="switch"]):hover, .auth-card input:not([role="switch"]):hover { border-bottom-color: var(--text); }
+.editor .field input:not([role="switch"]):focus, .auth-card input:not([role="switch"]):focus { /* not a switch: it keeps its own look */
   border-color: var(--spot); border-radius: 4px; background: var(--input-bg); padding-left: 10px;
 }
 .editor .field.is-removed input { background: var(--danger-soft); }
@@ -2736,7 +2736,7 @@ dialog.player-sheet { width: min(480px, calc(100vw - 32px)); }
   input[type="text"], input:not([type]), input[type="password"], input[type="search"], select { height: 44px; }
   .search { height: 44px; }
   .search input { height: 100%; }                          /* the whole bar takes the tap, not a 25px strip */
-  .auth-card input, .auth-submit { height: 44px; }
+  .auth-card input:not([type="checkbox"]):not([type="radio"]), .auth-submit { height: 44px; }
   .credit-news { padding: 13px 6px; margin: -13px -6px; }  /* a small link with a full-size touch area */
   .crumbs a:nth-last-of-type(2) { min-height: 44px; }
   .view-toggle .icon-btn { width: 44px; height: 40px; }
