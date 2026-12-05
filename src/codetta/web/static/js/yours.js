@@ -21,7 +21,7 @@ const parse = (key) => {
   const rest = at < 0 ? "" : key.slice(at + 1);
   return { view, id: Number(rest) || 0, genre: rest };
 };
-const crumbs = () => [{ name: "Library", path: "" }, { name: "Your music", path: YOURS }]; // a function: YOURS isn't there yet while modules load
+const crumbs = () => [{ name: "Library", path: "" }, { name: "Your music", path: YOURS, ui: true }]; // a function: YOURS isn't there yet while modules load
 
 /** The folder-shaped answer browse.js shows for a Your music "path". */
 export async function fetchYours(path) {
@@ -34,19 +34,19 @@ export async function fetchYours(path) {
   const extra = view === "playlist" ? `&id=${id}` : view === "genre" ? `&genre=${encodeURIComponent(genre)}` : "";
   const d = await api("GET", `/api/yours?view=${encodeURIComponent(view)}${extra}`);
   if (view === "albums") {
-    return { path, name: d.name, breadcrumbs: [...crumbs(), { name: d.name, path }], folders: [], tracks: [], skipped: 0,
+    return { path, name: d.name, breadcrumbs: [...crumbs(), { name: d.name, path, ui: true }], folders: [], tracks: [], skipped: 0,
       yours: { view, albums: d.albums } };
   }
   if (view === "genres") {
-    return { path, name: d.name, breadcrumbs: [...crumbs(), { name: d.name, path }], folders: [], tracks: [], skipped: 0,
+    return { path, name: d.name, breadcrumbs: [...crumbs(), { name: d.name, path, ui: true }], folders: [], tracks: [], skipped: 0,
       yours: { view, genres: d.genres } };
   }
   if (view === "genre") {
     const all = yoursKey("genres");
-    return { path, name: d.name, breadcrumbs: [...crumbs(), { name: "Genres", path: all }, { name: d.name, path }], folders: [],
+    return { path, name: d.name, breadcrumbs: [...crumbs(), { name: "Genres", path: all, ui: true }, { name: d.name, path }], folders: [],
       tracks: d.tracks, skipped: 0, yours: { view, genre: d.name, albums: d.albums, plays: d.plays, starred: d.starred, total: d.total } };
   }
-  return { path, name: d.name, breadcrumbs: [...crumbs(), { name: d.name, path }], folders: [], tracks: d.tracks, skipped: 0,
+  return { path, name: d.name, breadcrumbs: [...crumbs(), { name: d.name, path, ui: view !== "playlist" }], folders: [], tracks: d.tracks, skipped: 0,
     yours: { view, id, plays: d.plays, starred: d.starred, total: d.total, albums: d.albums || [], artists: d.artists || [] } };
 }
 
@@ -123,7 +123,7 @@ export function yoursHead(f) {
       h("button", { class: "btn danger", type: "button", onclick: () => deletePlaylist(y.id, f.name) }, icon("trash"), "Delete"));
   }
   return h("div", { class: "yours-head" },
-    h("h1", { dir: "auto" }, f.name),
+    y.view === "playlist" ? h("h1", { dir: "auto" }, f.name) : h("h1", {}, f.name), // a playlist's name is the user's; Favourites, Most played are Codetta's
     h("p", {}, n ? plural(n, "song") : y.view === "playlist" ? "This playlist is empty. Select songs anywhere and use Add to…" : "Nothing played yet."),
     tools.length ? h("div", { class: "yours-tools" }, tools) : null);
 }

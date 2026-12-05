@@ -17,7 +17,7 @@ import { editionSettings } from "./musicbrainz.js";
 import { inboxSettings } from "./inbox.js";
 import { playlistFileSettings } from "./playlistfiles.js";
 import { myMusicApps, peopleSettings } from "./people.js";
-import { pushSettings } from "./push.js";
+import { bellChanged, pushSettings } from "./push.js";
 
 const ALL_SECTIONS = [
   { id: "general", title: "General", icon: "gear", sub: "Theme, language, your account" },
@@ -43,7 +43,9 @@ const dialog = () => $("#settings-dialog");
 const browserOnly = () => h("span", { class: "set-badge", title: tr("Saved in this browser only, so each device can differ") }, "This browser");
 
 function row(title, sub, control, { keys = "", local = false } = {}) {
-  return h("div", { class: "switch-row set-row", "data-keys": keys },
+  // A switch's row is its label: the whole row toggles it (a big target on phones) and names it for screen readers.
+  const tag = control?.tagName === "INPUT" ? "label" : "div";
+  return h(tag, { class: "switch-row set-row", "data-keys": keys },
     h("span", { class: "switch-text" },
       h("span", { class: "switch-title" }, title, local ? browserOnly() : null),
       sub ? h("span", { class: "switch-sub" }, sub) : null),
@@ -110,6 +112,7 @@ async function notificationSettings() {
   const pick = (kind) => toggle(on[kind], async (v) => {
     try {
       Object.assign(on, (await api("PUT", "/api/notifications/settings", { on: { [kind]: v } })).on);
+      bellChanged(on);
     } catch (err) { toast(err.message, "error"); }
   });
   return [

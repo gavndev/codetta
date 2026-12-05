@@ -88,7 +88,10 @@ function translateText(text) {
   return null;
 }
 
-const skip = (el) => !el || el.closest?.('[translate="no"], script, style, code, pre, textarea, [contenteditable="true"]');
+// translate="no" keeps names as they are (and everything inside), unless something inside says translate="yes"
+// again (a heart's label on a song row, say), the way the HTML standard has it.
+const kept = (el) => el.closest('[translate]')?.getAttribute("translate") === "no";
+const skip = (el) => !el || !el.closest || !!el.closest('script, style, code, pre, textarea, [contenteditable="true"]') || kept(el);
 
 function translateNode(node) {
   if (node.nodeType === Node.TEXT_NODE) {
@@ -97,18 +100,24 @@ function translateNode(node) {
     if (out != null && out !== node.data) node.data = out;
     return;
   }
-  if (node.nodeType !== Node.ELEMENT_NODE || skip(node)) return;
+  if (node.nodeType !== Node.ELEMENT_NODE) return;
+  if (skip(node)) {
+    if (node.closest && kept(node)) node.querySelectorAll('[translate="yes"]').forEach((el) => { if (!skip(el)) translateNode(el); });
+    return;
+  }
   translateAttrs(node);
   const walker = document.createTreeWalker(node, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
-    acceptNode: (n) => (n.nodeType === Node.ELEMENT_NODE && n.getAttribute("translate") === "no"
-      ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    acceptNode: (n) => {
+      if (n.nodeType !== Node.ELEMENT_NODE || n.getAttribute("translate") !== "no") return NodeFilter.FILTER_ACCEPT;
+      return n.querySelector('[translate="yes"]') ? NodeFilter.FILTER_SKIP : NodeFilter.FILTER_REJECT;
+    },
   });
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     if (n.nodeType === Node.TEXT_NODE) {
-      if (["SCRIPT", "STYLE", "TEXTAREA", "CODE", "PRE"].includes(n.parentElement?.tagName)) continue;
+      if (["SCRIPT", "STYLE", "TEXTAREA", "CODE", "PRE"].includes(n.parentElement?.tagName) || kept(n.parentElement)) continue;
       const out = translateText(n.data);
       if (out != null && out !== n.data) n.data = out;
-    } else translateAttrs(n);
+    } else if (!kept(n)) translateAttrs(n);
   }
 }
 

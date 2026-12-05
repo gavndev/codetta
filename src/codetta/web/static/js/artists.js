@@ -85,10 +85,10 @@ function addArtistPictures(el, credits, size = 22) {
 /** An artist name that can be tapped; ``pictures``: their pictures beside the name (a size in px). */
 export function artistButton(text, credits, { cls = "", before, pictures = 0 } = {}) {
   const btn = h("button", {
-    class: `artist-link ${cls}`.trim(), type: "button", dir: "auto", translate: "no",
+    class: `artist-link ${cls}`.trim(), type: "button", translate: "yes", // its label; the name inside stays as it is
     title: "Go to this artist",
     onclick: (e) => { e.stopPropagation(); openArtist(e.currentTarget, credits, before); },
-  }, h("span", { class: "artist-link-text" }, text));
+  }, h("span", { class: "artist-link-text", dir: "auto" }, text)); // the name: never translated
   if (pictures) addArtistPictures(btn, credits, pictures === true ? 22 : pictures);
   return btn;
 }

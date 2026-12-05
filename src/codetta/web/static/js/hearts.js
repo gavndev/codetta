@@ -89,7 +89,7 @@ function celebrate(btn, on) {
  * ``label`` names it for screen readers ("Frank Ocean"). An album's heart only shows once the server
  * says the folder is an album. */
 export function heartButton(kind, key, label = key, { cls = "" } = {}) {
-  const btn = h("button", { class: `heart-btn${cls ? ` ${cls}` : ""}`, type: "button", dataset: { kind, key, label },
+  const btn = h("button", { class: `heart-btn${cls ? ` ${cls}` : ""}`, type: "button", translate: "yes", dataset: { kind, key, label },
     onclick: (e) => { e.preventDefault(); e.stopPropagation(); toggle(e.currentTarget); } },
   icon("heart"), h("span", { class: "heart-say", "aria-hidden": "true" }, "Favourited!"));
   if (kind === "album") btn.hidden = true;

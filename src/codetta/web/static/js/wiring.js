@@ -162,7 +162,7 @@ export function bindEvents() {
   const lang = $("#lang-select");
   lang.replaceChildren(
     h("option", { value: "" }, `${tr("Automatic")} (${LANGUAGES[browserLanguage()]})`),
-    ...Object.entries(LANGUAGES).map(([code, name]) => h("option", { value: code }, name)));
+    ...Object.entries(LANGUAGES).map(([code, name]) => h("option", { value: code, translate: "no" }, name))); // each in its own language
   lang.value = chosenLanguage();
   lang.addEventListener("change", () => setLanguage(lang.value));
   if (currentLanguage() !== "en") {

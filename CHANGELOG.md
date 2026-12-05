@@ -2,6 +2,13 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **More of Codetta in Spanish:** Your music's pages (Favourites, Most played, Recently played, Albums, Genres) and their breadcrumbs, the "¡En favoritos!" heart, "Go to this artist" and the language picker's label now follow your language. Artist names, song titles and playlist names still stay exactly as they are.
+- **Bigger switches in Settings:** tapping anywhere on a switch's row now flips it, not only the small switch itself, and screen readers say what each switch is for.
+- **Tidier Settings on phones:** the language picker gets the full width (no more "Automatic (Engli…"), and Music apps sits in its own card like everything else.
+- **Phone notifications follow the bell:** a kind you switched off for the bell (say, the inbox) never reaches your phone either. On your phone now shows it as switched off, instead of looking ticked.
+
 ## 0.18.0 (2026-12-02)
 Share Codetta with your household, notifications on your phone, covers picked straight from the folder, and Open in Harmony working on iPhones again.
 

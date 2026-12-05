@@ -22,8 +22,27 @@ const ago = (t) => {
   return s < 60 ? "just now" : s < 3600 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`;
 };
 
+// The bell's own choices (above): a kind switched off there isn't made at all, so it can't reach the phone either.
+let bell = {};
+let kindRows = new Map();
+
+const showBell = (k) => {
+  const row = kindRows.get(k);
+  if (!row) return;
+  const off = bell[k] === false;
+  row.cb.disabled = off;
+  row.label.classList.toggle("off", off);
+  row.note.hidden = !off;
+};
+
+export function bellChanged(on) {
+  Object.assign(bell, on);
+  for (const k of kindRows.keys()) showBell(k);
+}
+
 export async function pushSettings() {
-  let d = await api("GET", "/api/push");
+  let d;
+  [d, { on: bell }] = await Promise.all([api("GET", "/api/push"), api("GET", "/api/notifications/settings")]);
   const redraw = () => setKids($("#set-push"), draw());
 
   const draw = () => {
@@ -36,7 +55,7 @@ export async function pushSettings() {
       } catch (err) { toast(err.message, "error"); sw.checked = !sw.checked; return; }
       redraw();
     });
-    const head = h("div", { class: "switch-row set-row", "data-keys": "phone push ntfy gotify webhook discord slack notifications mobile lock screen" },
+    const head = h("label", { class: "switch-row set-row", "data-keys": "phone push ntfy gotify webhook discord slack notifications mobile lock screen" },
       h("span", { class: "switch-text" },
         h("span", { class: "switch-title" }, "Send to your phone"),
         h("span", { class: "switch-sub" }, d.locked_by ? `Set on the server (${d.locked_by}).`
@@ -85,10 +104,15 @@ export async function pushSettings() {
     const link = h("input", { name: "push-link", type: "text", inputmode: "url", maxlength: "500", autocomplete: "off", spellcheck: "false",
       autocapitalize: "off", value: d.link || location.origin });
     const kinds = new Set(d.kinds);
+    kindRows = new Map();
     const kindBoxes = d.choosable.filter((k) => k !== "soulseek" || connectionOn("slskd")).map((k) => {
       const cb = h("input", { type: "checkbox", checked: kinds.has(k) });
       cb.addEventListener("change", () => { cb.checked ? kinds.add(k) : kinds.delete(k); });
-      return h("label", { class: "check push-kind" }, cb, h("span", {}, KIND_LABELS[k] || k));
+      const note = h("span", { class: "push-kind-note" }, "Switched off above");
+      const label = h("label", { class: "check push-kind" }, cb, h("span", {}, KIND_LABELS[k] || k), note);
+      kindRows.set(k, { cb, label, note });
+      showBell(k);
+      return label;
     });
     const status = h("p", { class: "hint push-status", role: "status" }, statusText(d));
 

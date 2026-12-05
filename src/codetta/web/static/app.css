@@ -3269,7 +3269,7 @@ dialog.settings::backdrop { background: var(--bg); }
   .set-row > .segmented { width: 100%; }
   .set-seg button { flex: 1; height: 36px; }
   .set-section .lang-row { flex-wrap: wrap; }
-  .set-section .lang-row select { flex: 1 1 100%; }
+  .set-section .lang-row select { flex: 1 1 100%; max-width: none; }
 }
 @media (prefers-reduced-motion: reduce) { .set-nav, .set-main { transition: none; } }
 
@@ -3308,6 +3308,7 @@ dialog.confirm.wipe-final-step .sheet-head h2 { width: 100%; }
 .conn-item > [id$="-box"]:empty { display: none; }
 .conn-item > [id$="-box"] > .sk-settings { margin-top: 0; padding: 0 0 14px 0; border-top: 0; }
 .conn-item .sk-head { display: none; }
+#subsonic-box > .sk-settings { padding-top: 12px; } /* its own card in Settings → Music apps: the group heading names it */
 .conn-group:not(:has(.conn-row)), .set-group:has(+ .conn-group:not(:has(.conn-row))) { display: none; }
 
 /* ---- The selection bar's buttons carry a small picture beside their names ---- */
@@ -3495,6 +3496,9 @@ dialog.confirm.wipe-final-step .sheet-head h2 { width: 100%; }
 .push-form .hint { margin: 0; }
 .push-kinds { display: flex; flex-direction: column; }
 .push-kind.check { margin: 0; min-height: 40px; color: var(--text); }
+.push-kind.check.off { color: var(--muted); }
+.push-kind-note { margin-left: auto; padding-left: 12px; font-size: 13px; color: var(--muted); }
+.push-kind-note[hidden] { display: none; }
 .push-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .push-actions .btn { min-height: 36px; }
 .push-status:empty { display: none; }
