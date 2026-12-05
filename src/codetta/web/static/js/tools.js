@@ -426,7 +426,8 @@ export function renderFolderHead() {
     ? h("div", { class: "album-head" },
       albumCover(coverTrack, common("album") || f.name),
       h("div", {},
-        h("h1", { dir: "auto", class: "title-with-heart" }, h("span", {}, common("album") || f.name),
+        h("h1", { dir: "auto", class: `title-with-heart${(common("album") || f.name).length > 60 ? " long-title" : ""}` },
+          h("span", { title: common("album") || f.name }, common("album") || f.name), // at most three lines; the whole name on hover
           isSpecialPath(state.path) ? null : heartButton("album", f.path, common("album") || f.name, { cls: "in-title" })),
         h("p", { class: "album-meta" },
           [common("albumartist") || common("artist"), common("date").slice(0, 4)].filter(Boolean).flatMap((v, i) => [i ? " · " : "",
