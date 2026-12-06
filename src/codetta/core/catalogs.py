@@ -209,14 +209,25 @@ class Catalogs:
                     found.setdefault(str(a["collectionId"]), a)
 
         enc = urllib.parse.quote
+        names = _credited(artist)
         if artist:
             people = self._itunes(f"/search?term={enc(artist)}&entity=musicArtist&attribute=artistTerm&limit=10")
             same = [p for p in people if p.get("artistId") and _norm(p.get("artistName") or "") == _norm(artist)]
-            for person in (same or [p for p in people if p.get("artistId") and _similar(p.get("artistName") or "", artist)])[:3]:
+            chosen = (same or [p for p in people if p.get("artistId") and _similar(p.get("artistName") or "", artist)])[:3]
+            if not chosen and len(names) > 1:
+                # Apple has no artist called "pisty & SARVIA" (#16): each credited artist on their own, whose
+                # albums include the ones they share. Only exact names, so "pisty" doesn't bring "Posty".
+                for name in names[:3]:
+                    people = self._itunes(f"/search?term={enc(name)}&entity=musicArtist&attribute=artistTerm&limit=10")
+                    chosen += [p for p in people if p.get("artistId") and _norm(p.get("artistName") or "") == _norm(name)][:1]
+            for person in chosen:
                 keep(self._itunes(f"/lookup?id={person['artistId']}&entity=album&limit=200"), need_artist=False)
         if len(found) < limit:
             term = enc(" ".join(p for p in (artist, album) if p))
             keep(self._itunes(f"/search?term={term}&entity=album&media=music&limit=50"), need_artist=bool(artist))
+        if len(found) < limit and album and len(names) > 1:  # the lead artist and the title, without the others
+            keep(self._itunes(f"/search?term={enc(names[0] + ' ' + album)}&entity=album&media=music&limit=50"),
+                 need_artist=True)
         if len(found) < limit and album:
             keep(self._itunes(f"/search?term={enc(album)}&entity=album&media=music&attribute=albumTerm&limit=50"),
                  need_artist=bool(artist))
@@ -401,7 +412,18 @@ def _norm(s: str) -> str:
     """For comparing names: "M.I.A." == "MIA" == "m i a"; "Kala (Deluxe Edition) - Single" -> "kala"."""
     s = re.sub(r"\s*[([](?:[^)\]]*(?:edition|version|remaster|deluxe|expanded|bonus|explicit|clean)[^)\]]*)[)\]]", "", s, flags=re.I)
     s = re.sub(r"\s+-\s+(single|ep)$", "", s, flags=re.I)
+    # Credits in a title aren't the title: "Abba Vater (feat. Sarvia)" == "Abba Vater" (issue #16).
+    s = re.sub(r"\s*[([](?:feat\.?|ft\.?|featuring|with)\s[^)\]]*[)\]]", "", s, flags=re.I)
+    s = re.sub(r"\s+(?:feat\.?|ft\.?|featuring)\s.*$", "", s, flags=re.I)
     return "".join(ch for ch in s.casefold() if ch.isalnum())
+
+
+_CREDIT_SPLIT = r"\s+(?:feat\.?|ft\.?|featuring|with|x|vs\.?)\s+|\s*[&,;/]\s*"
+
+
+def _credited(s: str) -> list[str]:
+    """Each credited artist: "pisty & SARVIA" -> ["pisty", "SARVIA"]; "Drake feat. Rihanna" -> ["Drake", "Rihanna"]."""
+    return [p.strip() for p in re.split(_CREDIT_SPLIT, s or "", flags=re.I) if p and p.strip()]
 
 
 def _lead_artist(s: str) -> str:

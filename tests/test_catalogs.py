@@ -318,3 +318,34 @@ def test_the_harmony_tab_is_sent_straight_there_or_to_harmony_empty(album_dir, t
     assert "gtin=0602557446376" in res.headers["location"]  # search results: the files themselves
     res = c.get("/api/harmony/open", params={"folder": "../.."}, follow_redirects=False)
     assert res.headers["location"] == "https://harmony.pulsewidth.org.uk/release"
+
+
+class FakeITunesForDuo:
+    """Apple as it answers for a duo (issue #16): no artist called "pisty & SARVIA", but "pisty" alone is one,
+    and their single is listed under "pisty & SARVIA". The combined free-text search finds nothing here,
+    as when the album title carries extra credits."""
+
+    def __init__(self):
+        self.urls = []
+
+    def __call__(self, url):
+        self.urls.append(url)
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
+        term, entity = q.get("term", [""])[0], q.get("entity", [""])[0]
+        single = {"wrapperType": "collection", "collectionId": 1700000001, "collectionName": "ABBA VATER - Single",
+                  "artistName": "pisty & SARVIA", "trackCount": 1}
+        if entity == "musicArtist":
+            if term == "pisty":
+                return {"results": [{"artistId": 11, "artistName": "Posty"}, {"artistId": 12, "artistName": "pisty"}]}
+            return {"results": []}
+        if "/lookup" in url and q.get("id") == ["12"]:
+            return {"results": [{"wrapperType": "artist", "artistId": 12}, single]}
+        return {"results": []}
+
+
+def test_a_duo_is_found_through_each_credited_artist():
+    for album in ("ABBA VATER", "ABBA VATER (feat. SARVIA)", "Abba Vater feat. SARVIA"):
+        fake = FakeITunesForDuo()
+        found = Catalogs(fake, lambda s: True).search(album, "pisty & SARVIA", only="itunes")
+        assert [r["title"] for r in found] == ["ABBA VATER"], album
+        assert not any("id=11" in u for u in fake.urls)  # "Posty" is someone else: never looked through
