@@ -2,7 +2,8 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.18.1 (2026-12-06)
+A quiet one: Codetta starts keeping a history of your plays, so the mixes coming in 0.19.0 know your listening habits from day one.
 
 - **Codetta now keeps a history of your plays:** each song you play, in Codetta or a music app, is noted with when you played it and where (Codetta, Symfonium, Amperfy…). It stays private on your server, in each person's own listening file. Nothing changes on screen yet: this is the groundwork for mixes built from how you listen (like "what you play in the morning"), coming in 0.19.0, so they know your habits from the day they arrive. A play a music app sends twice counts once, and the history follows songs you move or rename in Codetta.
 
