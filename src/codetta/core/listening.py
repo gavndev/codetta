@@ -38,6 +38,13 @@ CREATE TABLE IF NOT EXISTS bookmarks (
     path TEXT PRIMARY KEY, position INTEGER NOT NULL, comment TEXT NOT NULL DEFAULT '',
     created REAL NOT NULL, changed REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS clients (name TEXT PRIMARY KEY, last_seen REAL NOT NULL);
+-- Every play, with when and where (the page, or a music app's name): the history behind mixes like
+-- "what you play in the morning" or "on repeat this month". marks.plays stays the all-time count.
+-- A play sent twice (a music app resending its offline plays) is kept once: same song, same moment.
+CREATE TABLE IF NOT EXISTS plays (
+    id INTEGER PRIMARY KEY, path TEXT NOT NULL, at REAL NOT NULL, client TEXT NOT NULL DEFAULT '');
+CREATE UNIQUE INDEX IF NOT EXISTS plays_once ON plays (path, at);
+CREATE INDEX IF NOT EXISTS plays_at ON plays (at);
 """
 MAX_PLAYLIST = 10_000
 MAX_QUEUE = 5_000
@@ -114,15 +121,24 @@ class Listening:
         self._write("INSERT INTO marks (kind, key, rating, fp) VALUES (?, ?, ?, ?) "
                     "ON CONFLICT(kind, key) DO UPDATE SET rating = excluded.rating", (kind, key, value, fp))
 
-    def played(self, path: str, when: float | None = None, fp: str = "", also: Iterable[tuple[str, str]] = ()) -> None:
-        """One play of the song at ``path`` (and of its album and artist, given as (kind, id) in ``also``)."""
+    def played(self, path: str, when: float | None = None, fp: str = "", also: Iterable[tuple[str, str]] = (),
+               client: str = "") -> None:
+        """One play of the song at ``path`` (and of its album and artist, given as (kind, id) in ``also``),
+        also kept in the play history with when it was and where (``client``: "Codetta" or a music app)."""
         when = when or time.time()
         with self._lock:
+            self.db.execute("INSERT OR IGNORE INTO plays (path, at, client) VALUES (?, ?, ?)", (path, when, (client or "")[:100]))
             for kind, key, f in [("s", path, fp), *[(k, i, "") for k, i in also]]:
                 self.db.execute("INSERT INTO marks (kind, key, plays, last_played, fp) VALUES (?, ?, 1, ?, ?) "
                                 "ON CONFLICT(kind, key) DO UPDATE SET plays = plays + 1, "
                                 "last_played = MAX(COALESCE(last_played, 0), excluded.last_played)", (kind, key, when, f))
             self.version += 1
+
+    def play_history(self, since: float = 0, until: float | None = None) -> list[tuple[str, float, str]]:
+        """Plays from ``since`` up to ``until`` (now), oldest first: (path, when, client)."""
+        with self._lock:
+            return self.db.execute("SELECT path, at, client FROM plays WHERE at >= ? AND at <= ? ORDER BY at",
+                                   (since, until if until is not None else time.time() + 86400)).fetchall()
 
     def marks(self) -> dict[str, dict[str, Mark]]:
         """Every mark by kind: {"s": {path: Mark}, "a": {...}, "r": {...}} (cached until something changes)."""
@@ -157,6 +173,8 @@ class Listening:
                                 "(SELECT 1 FROM marks WHERE kind = 's' AND key = ?)", (old, new))
                 self.db.execute("UPDATE marks SET key = ? WHERE kind = 's' AND key = ?", (new, old))
                 self.db.execute("UPDATE playlist_entries SET path = ? WHERE path = ?", (new, old))
+                self.db.execute("UPDATE OR IGNORE plays SET path = ? WHERE path = ?", (new, old))  # the history follows too
+                self.db.execute("DELETE FROM plays WHERE path = ?", (old,))  # (a play both names already had)
                 self.db.execute("DELETE FROM bookmarks WHERE path = ? AND EXISTS (SELECT 1 FROM bookmarks WHERE path = ?)", (new, old))
                 self.db.execute("UPDATE bookmarks SET path = ? WHERE path = ?", (new, old))
             row = self.db.execute("SELECT entries FROM queue WHERE id = 1").fetchone()
