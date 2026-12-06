@@ -3222,6 +3222,7 @@ dialog.settings::backdrop { background: var(--bg); }
 .set-group:first-child { margin-top: 0; }
 .set-subgroup { margin: 14px 0 2px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .set-mix-list[hidden] { display: none; }
+.set-failed { display: grid; gap: 10px; justify-items: start; color: var(--muted); }
 .set-card { padding: 0 16px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); }
 .set-card:empty { display: none; }
 .set-card > .cc-row, .set-card > .set-row, .set-card > .conn-row { padding: 8px 0; }

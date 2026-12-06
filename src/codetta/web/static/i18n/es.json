@@ -508,6 +508,7 @@
   "Couldn't import “{x}”: the connection to Codetta dropped.": "No se pudo importar “{x}”: se cortó la conexión con Codetta.",
   "Couldn't load the connection settings.": "No se pudieron cargar los ajustes de conexión.",
   "Couldn't load the lyrics.": "No se pudo cargar la letra.",
+  "Couldn't load this.": "No se pudo cargar.",
   "Couldn't make the folder: {exc}": "No se pudo crear la carpeta: {exc}",
   "Couldn't open this folder": "No se pudo abrir esta carpeta",
   "Couldn't organize the tracks": "No se pudieron organizar las pistas",

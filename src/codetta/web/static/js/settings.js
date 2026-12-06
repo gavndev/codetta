@@ -85,11 +85,18 @@ function drawGeneral() {
   syncAccountSettings();
 }
 
+/** Draw one part of a section. If the server can't be reached (offline, a tab left on an old address),
+ *  it says so with a Try again button, never an endless "Loading…". */
 async function fill(sel, build) {
   const box = $(sel);
   setKids(box, h("p", { class: "loading set-pad" }, "Loading…"));
-  const el = await build();
-  setKids(box, el);
+  try {
+    setKids(box, await build());
+  } catch (err) {
+    setKids(box, h("div", { class: "set-pad set-failed" },
+      h("p", {}, err?.message || "Couldn't load this."),
+      h("button", { class: "btn small", type: "button", onclick: () => fill(sel, build) }, "Try again")));
+  }
 }
 
 function drawLibrary() {

@@ -5,6 +5,7 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 ## Unreleased
 
 - **Copy and paste tags from the menu:** right-click a song or folder (long-press on a phone) for **Copy tags…**, then **Paste N tags…** on any other songs or folder. A folder's ⋯ menu has both too. You pick which tags to copy, see what will change before pasting, and Activity can undo it.
+- **Fix: Settings loading forever when the server can't be reached.** If Codetta's server was offline, or a tab was left open on an old address, a Settings section showed "Loading…" forever. It now says it can't reach the server, with a **Try again** button.
 - **Fix: a line starting with "·" on phones.** When an album's details (artist · year · songs · length) wrapped onto a second line, the new line could start with the dot. The dot now stays at the end of the first line, here and in every other details line.
 - **Fix: "Library health: All good" on an empty library.** With no music yet, the Library page showed the health card saying all was well. It's hidden until there's something to check.
 - **The Full Credits preset is gone:** it was only a list of blank credit fields, which did nothing until you filled them in yourself. New installs don't get it, and an existing copy is removed when you update, unless you changed it (then it's yours and stays).
