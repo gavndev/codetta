@@ -6,9 +6,9 @@
 </p>
 
 <p align="center">
-  <strong>Your music library, looked after. On your own server.</strong><br>
-  Fix tags, match albums on MusicBrainz, organize your files and bring in new music,<br>
-  from any browser, including your phone. FLAC, MP3, M4A, OGG, WAV, AIFF, WMA and more.
+  <strong>Your music library, looked after. And played. On your own server.</strong><br>
+  Fix tags, match albums on MusicBrainz, organize your files and bring in new music.<br>
+  Then listen in your browser or any Subsonic app, with mixes made from how you listen.
 </p>
 
 <p align="center">
@@ -18,13 +18,14 @@
   <img alt="Python 3.14" src="https://img.shields.io/badge/python-3.14-3776ab">
   <a href="https://github.com/gavndev/codetta/actions/workflows/ci.yml"><img alt="Tests" src="https://github.com/gavndev/codetta/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://github.com/gavndev/codetta/pkgs/container/codetta"><img alt="Docker image on ghcr.io" src="https://img.shields.io/badge/docker-ghcr.io-2496ed"></a>
+  <img alt="Plays in Subsonic apps" src="https://img.shields.io/badge/plays%20in-Subsonic%20apps-e8590c">
   <img alt="Works great with Navidrome" src="https://img.shields.io/badge/works%20with-Navidrome-6c5ce7">
 </p>
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/media/hero-dark.gif">
-    <img src="docs/media/hero-light.gif" alt="Codetta: your music library, looked after. Fix tags, match albums on MusicBrainz and organize your files, from any browser." width="900">
+    <img src="docs/media/hero-light.gif" alt="Codetta: your music library, looked after. And played. A wall of album covers and Codetta's own mixes: Morning Mix, Hip Hop Mix, Night Mix." width="900">
   </picture>
 </p>
 
@@ -34,7 +35,8 @@
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
-  <a href="#what-codetta-does">Features</a> ·
+  <a href="#look-after-your-library">Features</a> ·
+  <a href="#listen-to-it">Listen</a> ·
   <a href="#how-codetta-compares">Compare</a> ·
   <a href="#documentation">Docs</a> ·
   <a href="#whats-new">What's new</a>
@@ -51,14 +53,20 @@ Codetta lives on your server, next to your music. **Open it on your laptop or
 your phone, pick a track or a whole album, fix what's wrong and hit Save.**
 Match albums on MusicBrainz for official tags and cover art, rename and
 organize files into tidy folders, and let new music from your downloads folder
-be matched and filed for you. Your files are updated **safely**, anything
-Codetta does can be **undone**, and [Navidrome](https://www.navidrome.org/)
-and other music apps pick up the changes straight away (connect your server) or on their next scan.
+be matched and filed for you. Your files are updated **safely**, and anything
+Codetta does can be **undone**.
+
+**Then play it.** Codetta is a music server too. Your albums get pages of their own, with
+Hi-Res and Lossless badges, and **mixes build themselves from how you listen**: a Morning Mix,
+On Repeat, Rediscover, your favourite genres and artists. Symfonium, Feishin and other
+Subsonic apps play straight from Codetta, with your favourites, playlists and mixes. Use it
+next to [Navidrome](https://www.navidrome.org/), Jellyfin or Plex (they pick up every change
+straight away), or on its own: everything stays on your server.
 
 > [!NOTE]
-> **Codetta is in beta.** The latest, 0.15, brings Your music (every album and song, favourites and playlists, shared with
-> your music apps), artist pages, albums like the one you're on, and covers at their own shape.
-> 0.14 put every setting on one searchable Settings page.
+> **Codetta is in beta.** The latest, 0.19, brings Mixes with their own covers, album pages with
+> audio quality badges, and a Recently added that means added. 0.18 let your household listen too,
+> each with their own favourites and playlists, and sent notifications to your phone.
 > Everything is in the [changelog](CHANGELOG.md). Codetta is careful with your files and used daily
 > on real libraries, but keep a backup of your music, as you would with any tool that edits files.
 
@@ -103,7 +111,7 @@ No server? Run it on your own computer instead: `pipx install codetta`
 (or `sudo snap install codetta` on Ubuntu), then `codetta`
 ([details](docs/install.md#on-your-own-computer)).
 
-## What Codetta does
+## Look after your library
 
 ### Fix tags, one track or a whole album
 
@@ -156,6 +164,59 @@ results like a folder. Start with a bang to search elsewhere from the same box: 
   <img src="docs/media/bangs.webp" alt="Typing bangs in the search bar: the Deezer chip and its note about release years, Deezer and iTunes albums with the ones already in the library marked, then !mb for artists on MusicBrainz" width="900">
 </p>
 
+### Copy tags from one song to others
+
+Right-click a song or a folder (long-press on a phone), **Copy tags…**, then **Paste** them onto
+other songs: the quick fix for strays that split an album in two in your player.
+
+<p align="center">
+  <img src="docs/media/copy-paste.webp" alt="Copying Rumours' album tags from Second Hand News, then pasting them onto two stray tracks tagged Rumours (2004 Remaster), with every change listed before it's written" width="900">
+</p>
+
+## Listen to it
+
+### Mixes that build themselves
+
+From what you play and when, Codetta makes mixes: **Morning, Afternoon, Evening and Night**,
+**On Repeat**, **Rediscover**, **Essentials**, **New in Your Library**, **Forgotten Gems**, and mixes of
+your top **genres and artists** that change every Monday. Each has its own cover, in Codetta and in
+your music apps. They're worked out on your server, from your own listening, and you choose which
+ones you get.
+
+<p align="center">
+  <img src="docs/media/mixes.webp" alt="The Mixes shelf in Your music, with covers for Morning, Afternoon, Evening and Night Mix, On Repeat and Rediscover, then opening the Hip Hop Mix and pressing Play" width="900">
+</p>
+
+### Your music, like a music app
+
+**Your music** has your favourites, most and recently played, playlists, genres, and every album
+with a page of its own: big cover, Play and Shuffle, and a badge for each song (**Hi-Res**,
+**Lossless**, or the format and bitrate). Import playlists from other players or Spotify.
+
+<p align="center">
+  <img src="docs/media/album-page.webp" alt="Opening Blond from Your music: the album page with its Lossless badge, tapping badges for the exact format, then playing the album" width="900">
+</p>
+
+### In your music apps, on your phone
+
+Switch it on, and **Symfonium, Feishin, Narjo, Arpeggi, ARVIO** (on your TV) and other Subsonic apps
+play straight from Codetta: covers, lyrics, favourites, playlists, mixes, offline downloads and
+similar-song radio. Or just open Codetta on your phone: add it to your home screen and it opens
+like an app, with a full-screen player. [More →](docs/music-apps.md)
+
+<p align="center">
+  <img src="docs/media/phone-listening.webp" alt="Codetta on a phone: Your music, the Morning Mix with its cover, then the full-screen player with what's up next" width="320">
+</p>
+
+### For everyone at home
+
+Add the people you live with: each gets their own favourites, playlists, plays, mixes and
+ListenBrainz, in the page and in their music apps. They can play everything and change nothing.
+Plays can go to **ListenBrainz**, and when an album ends, **Autoplay** keeps similar songs from
+your library playing. [More →](docs/features.md#sharing-with-your-household)
+
+## Built for your server
+
 ### Safe and private by design
 
 - **Verified writes:** every save goes to a temporary copy that's checked before it replaces the original.
@@ -164,12 +225,10 @@ results like a folder. Start with a bang to search elsewhere from the same box: 
 
 ### Fits your setup
 
-- **Music servers:** Navidrome, Subsonic servers, Jellyfin, Emby, Plex and Lyrion read Codetta's tags, and rescan straight after every change. [More →](docs/media-servers.md)
+- **Music servers:** keep Navidrome, Jellyfin, Emby, Plex or Lyrion if you like them: they read Codetta's tags and rescan straight after every change. [More →](docs/media-servers.md)
 - **Lidarr:** rescans after Codetta's edits, and Codetta warns about settings that would undo them. [More →](docs/lidarr.md)
-- **Autoplay:** when an album ends, similar songs from your library keep playing, picked by AudioMuse-AI, ListenBrainz or Deezer. [More →](docs/autoplay.md)
-- **Music apps:** Symfonium, Narjo, Arpeggi, Feishin, ARVIO (TV) and other Subsonic apps can play your library straight from Codetta (opt-in, read-only). [More →](docs/music-apps.md)
-- **Your household:** add the people you live with as listeners, each with their own favourites, playlists, plays and ListenBrainz, in the page and in music apps. They can play everything and change nothing. [More →](docs/features.md#sharing-with-your-household)
-- **Your phone:** big touch targets and a full-screen editor; add it to your home screen and it opens like an app.
+- **Autoplay:** similar songs picked by AudioMuse-AI, ListenBrainz or Deezer. [More →](docs/autoplay.md)
+- **Your phone:** big touch targets, a full-screen editor and player, notifications through ntfy, Gotify or a webhook.
 - **Optional:** Soulseek through your own slskd. [More →](docs/features.md#soulseek-through-slskd)
 
 [**See every feature →**](docs/features.md)
@@ -184,6 +243,8 @@ results like a folder. Start with a bang to search elsewhere from the same box: 
 | Import a downloads folder | ✅ Inbox | ❌ | ✅ `beet import` | ❌ |
 | Organize files | ✅ Preview, undo | ✅ | ✅ | ✅ Rename |
 | Undo | ✅ Across restarts | ❌ | ❌ | ✅ Until restart |
+| Stream to music apps | ✅ Subsonic apps | ❌ | ➖ MPD, via a plugin | ❌ |
+| Mixes from your listening | ✅ | ❌ | ❌ | ❌ |
 | License | AGPL-3.0 | GPL-2.0 | MIT | AGPL-3.0 |
 
 [Full comparison →](docs/comparison.md)

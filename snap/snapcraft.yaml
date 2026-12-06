@@ -3,12 +3,13 @@
 # promote a tested build to stable on snapcraft.io. Local build: `snapcraft pack` (needs LXD).
 name: codetta
 title: Codetta
-summary: A private, self-hosted music library manager
+summary: A private, self-hosted music library manager and music server
 description: |
   Codetta looks after a local music library (FLAC, MP3, M4A, OGG, Opus, WAV,
   AIFF, WMA and more) from your browser: edit tags for one track or a whole
   album, match albums on MusicBrainz, batch edit, rename and organize files,
-  and undo anything from the activity log.
+  and undo anything from the activity log. Then play it: album pages, mixes
+  made from how you listen, and any Subsonic app (Symfonium, Feishin...).
 
   Run `codetta` to open your Music folder at http://localhost:8111, or
   `codetta /path/to/music` for another folder. Music on an external drive

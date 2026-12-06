@@ -317,6 +317,58 @@ On a phone, Library, Your music and the inbox sit in a pill at the bottom of
 the screen, like an iPhone app, which leaves the top bar for search, the tag
 filter, notifications and your account.
 
+## Album pages and audio quality badges
+
+An album in Your music opens a page of its own, like a music app: big cover, artist, year, number
+of songs and length, **Play** and **Shuffle**, and its songs in track order. **Show in Library**
+opens its folder for editing.
+
+Each song and the album get a badge for their audio quality: **Hi-Res** (lossless above CD quality:
+24-bit, or over 48 kHz), **Lossless**, or the format and bitrate (like **MP3 320**). An album shows
+its lowest song, so a Hi-Res badge means every song is. Tap a badge for the exact details (FLAC ·
+24-bit · 96 kHz). Badges can be switched off in Settings → Listening.
+
+**Recently added** on Your music lists music by when it arrived in your library, so editing tags,
+moving or renaming doesn't bring an album back to the top. **Recently updated** next to it shows
+what changed last.
+
+<p align="center">
+  <img src="media/album-page.webp" alt="Opening Blond from Your music: the album page with its Lossless badge, tapping badges for the exact format, then playing the album" width="900">
+</p>
+
+## Mixes
+
+Codetta makes playlists from how you listen, on the Mixes shelf in Your music and in your music
+apps:
+
+| Mix | What's in it | Changes |
+|---|---|---|
+| **Morning, Afternoon, Evening, Night Mix** | What you actually play at each time of day, in your timezone | Daily |
+| **On Repeat** | What you've played again and again in the last 30 days | Daily |
+| **Rediscover** | Songs you loved (or played a lot) and haven't played in three months | Daily |
+| **Essentials** | Your most played songs of all time | Daily |
+| **New in Your Library** | The newest music, newest first | When music arrives |
+| **Forgotten Gems** | Songs you played once or twice, then left alone | Every Monday |
+| **Genre and Artist Mixes** | Your strongest genres and artists, three of each, with your favourites and deeper cuts | Every Monday |
+
+- **They learn.** The time-of-day mixes need a few weeks of listening (about 150 plays) to know your
+  habits; until then they say "Still learning" and use your most played music. Plays from Codetta
+  and from music apps both count.
+- **Their own covers.** Each mix has a cover in one shared style: its colour (sunny yellow in the
+  morning, deep blue at night, a genre's own colour), its name, and covers from the mix on a slant.
+  Music apps show the same covers.
+- **Names that never change.** In music apps a mix is a playlist that keeps its name ("Genre Mix 1"),
+  so one you pin stays pinned; this week's genre or artist is on its cover and in its description.
+  You can play mixes but not change them: add their songs to a playlist of your own for that.
+- **No album takes over:** a mix takes at most a few songs from one album.
+- **Yours alone.** Each person in your household gets mixes from their own listening.
+- **Your choice.** Settings → Listening → Mixes switches each mix on or off, keeps them out of
+  your music apps, or turns Mixes off altogether.
+
+<p align="center">
+  <img src="media/mixes.webp" alt="The Mixes shelf in Your music, then opening the Hip Hop Mix and pressing Play" width="900">
+</p>
+
 ## Sharing with your household
 
 Add the people you live with in **Settings → People**: a name and a first password you pass on.
@@ -477,6 +529,9 @@ small menu of what you can do with just that item:
 - **Rename** a file (its extension stays, and a lyrics file with the same name follows) or a folder.
 - **Move to** another folder, picked from a short folder list.
 - **Select** (starts a selection with that track), **Actions** on just that track.
+- **Copy tags…** and **Paste tags…**: pick tags to copy from a song (or the songs in a folder),
+  then paste them onto any other songs or folder. You see every change before it's written, and
+  Activity can undo it. A folder's ⋯ menu and the selection bar have Copy and Paste too.
 - **Get info:** format, bit depth, sample rate, bitrate, size, tag type, cover size and where it is.
 - **Download** (tracks): the file itself, tags and cover included. With several tracks
   selected, **Download as .zip** gets them all in one file.

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "codetta"
 version = "0.18.2"
-description = "A private, self-hosted music library manager: tags, MusicBrainz matching, batch editing and organizing, in your browser"
+description = "A private, self-hosted music library manager and music server: tags, MusicBrainz matching, organizing, and listening with mixes, in your browser and Subsonic apps"
 readme = "README.md"
 authors = [{ name = "gavndev" }]
 keywords = ["music", "tags", "tagger", "metadata", "musicbrainz", "flac", "id3", "self-hosted", "library", "organizer"]

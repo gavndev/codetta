@@ -83,6 +83,7 @@ h1 {
   font-size: clamp(46px, 5.6vw, 82px); line-height: 0.98; font-weight: 800; letter-spacing: -0.04em;
   text-wrap: balance; max-width: 9.5em;
 }
+h1 em { font-style: normal; color: var(--spot); display: block; }
 .lede { margin-top: 24px; font-size: clamp(17px, 1.45vw, 20px); line-height: 1.5; color: var(--muted); max-width: 32em; }
 
 /* Install: a credit line you can copy */

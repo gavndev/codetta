@@ -11,8 +11,9 @@ ARVIO (on Android TV and Fire TV) and many more. They can browse, search and pla
 differently: if one misbehaves, please [open an issue](https://github.com/gavndev/codetta/issues)
 saying which app and what happened.
 
-Already run Navidrome? You don't need this: Navidrome is a full music server, and Codetta keeps
-its tags right. This is for libraries that only have Codetta.
+Already run Navidrome? Keep it if you like it: Codetta keeps its tags right and tells it to rescan.
+Or let Codetta do both: many people now use Codetta as their only music server, with their
+favourites, playlists and [mixes](features.md#mixes) in every app.
 
 ## Turn it on
 
