@@ -103,7 +103,7 @@ def test_dict_round_trip_keeps_single_values_readable():
 
 def test_default_presets_are_valid():
     names = [lo.name for lo in default_presets()]
-    assert names == ["Single", "Album Folder", "Explicit", "Clean", "Full Credits"]
+    assert names == ["Single", "Album Folder", "Explicit", "Clean"]
 
 
 # --- PresetStore --------------------------------------------------------------
@@ -163,7 +163,7 @@ def test_install_defaults_does_not_overwrite_user_edits(tmp_path):
 
     added = store.install_defaults()
 
-    assert [lo.name for lo in added] == ["Album Folder", "Explicit", "Clean", "Full Credits"]
+    assert [lo.name for lo in added] == ["Album Folder", "Explicit", "Clean"]
     assert store.get("Single").tags == {"genre": ["Mine"]}
     assert store.install_defaults() == []
 

@@ -92,7 +92,7 @@ STEPS = [
     ("delete files", None, ("POST", "/api/files/delete", lambda c: {"paths": _files(c)[:2]})),
     ("organize", None, ("POST", "/api/organize/apply", {"folder": F, "pattern": "{albumartist}/{album}/{tracknumber} {title}"})),
 ] + [(f"preset {name}", None, ("POST", "/api/presets/apply", {"name": name, "folder": F, "mode": "overwrite", "dry_run": False}))
-     for name in ("Album Folder", "Clean", "Explicit", "Full Credits", "Single")]
+     for name in ("Album Folder", "Clean", "Explicit", "Single")]
 
 
 @pytest.fixture

@@ -442,28 +442,4 @@ def default_presets() -> list[Preset]:
             ),
             tags={"itunesadvisory": "2"},
         ),
-        Preset(
-            name="Full Credits",
-            description=(
-                "The extra detail Navidrome / OpenSubsonic clients can show: credits, "
-                "mood, label and release info. Apply on top of Single or Album Folder."
-            ),
-            tags={
-                "artists": "",
-                "albumartists": "",
-                "composer": "",
-                "lyricist": "",
-                "producer": "",
-                "engineer": "",
-                "mixer": "",
-                "mood": "",
-                "bpm": "",
-                "label": "",
-                "catalognumber": "",
-                "releasestatus": "official",
-                "originaldate": "",
-                "copyright": "",
-                "language": "",
-            },
-        ),
     ]

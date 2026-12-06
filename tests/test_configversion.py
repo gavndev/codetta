@@ -177,3 +177,33 @@ def test_every_step_is_safe_to_run_twice(tmp_path):
         snapshot = sorted(p.relative_to(d).as_posix() for p in d.rglob("*"))
         step(d)
         assert sorted(p.relative_to(d).as_posix() for p in d.rglob("*")) == snapshot
+
+
+def _old_full_credits(d, **changed_tags):
+    """The "Full Credits" starter preset as 0.1.0 to 0.18.x saved it (presets.PresetStore.save)."""
+    tags = {k: "" for k in ("artists", "albumartists", "composer", "lyricist", "producer", "engineer", "mixer", "mood", "bpm",
+                            "label", "catalognumber")}
+    tags.update({"releasestatus": "official", "originaldate": "", "copyright": "", "language": ""}, **changed_tags)
+    (d / "presets").mkdir(parents=True, exist_ok=True)
+    (d / "presets" / "full-credits.json").write_text(json.dumps({"name": "Full Credits", "description": (
+        "The extra detail Navidrome / OpenSubsonic clients can show: credits, mood, label and release info. "
+        "Apply on top of Single or Album Folder."), "tags": tags}, indent=2))
+    (d / cv.FILE).write_text(json.dumps({"version": 1, "written_by": "0.18.2"}))
+
+
+def test_the_old_full_credits_preset_goes_unless_someone_changed_it(tmp_path):
+    untouched, edited = tmp_path / "a", tmp_path / "b"
+    _old_full_credits(untouched)
+    _old_full_credits(edited, label="My Label")  # someone filled it in: it's theirs now
+    assert cv.upgrade(untouched, "0.19.0").status == "upgraded"
+    assert cv.upgrade(edited, "0.19.0").status == "upgraded"
+    assert not (untouched / "presets" / "full-credits.json").exists()
+    assert (edited / "presets" / "full-credits.json").exists()
+    assert (cv.upgrade(untouched, "0.19.0").status, stamp(untouched)["version"]) == ("current", cv.CURRENT)
+
+
+def test_a_new_install_never_gets_full_credits(tmp_path):
+    from codetta.core.presets import PresetStore
+    store = PresetStore(tmp_path / "presets")
+    store.install_defaults()
+    assert "Full Credits" not in [p.name for p in store.list()]

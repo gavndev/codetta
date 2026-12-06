@@ -53,9 +53,34 @@ def _presets_folder(config_dir: Path) -> None:
         log.info("Moved your Tag Presets from %s to %s", old, new)
 
 
+# The "Full Credits" starter preset as Codetta created it (0.1.0 to 0.18.x): a list of blank credit
+# fields that did nothing on its own. Removed in 0.19.0; a copy still as created goes too.
+_FULL_CREDITS_TAGS = ["artists", "albumartists", "composer", "lyricist", "producer", "engineer", "mixer", "mood", "bpm",
+                      "label", "catalognumber", "releasestatus", "originaldate", "copyright", "language"]
+
+
+def _drop_full_credits(config_dir: Path) -> None:
+    """Delete the old "Full Credits" starter preset, unless someone changed it (then it's theirs)."""
+    path = config_dir / "presets" / "full-credits.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    tags = data.get("tags") if isinstance(data, dict) else None
+    if not isinstance(tags, dict) or data.get("name") != "Full Credits" or sorted(tags) != sorted(_FULL_CREDITS_TAGS):
+        return
+    values = {k: (v if isinstance(v, list) else [v]) for k, v in tags.items()}
+    as_made = all(values[k] in ([], [""]) for k in _FULL_CREDITS_TAGS if k != "releasestatus") \
+        and values["releasestatus"] == ["official"]
+    if as_made:
+        path.unlink()
+        log.info("Removed the old Full Credits tag preset (it was still the blank starter)")
+
+
 # STEPS[n] takes the folder from version n - 1 to version n.
 STEPS: dict[int, Callable[[Path], None]] = {
     1: _presets_folder,
+    2: _drop_full_credits,
 }
 CURRENT = max(STEPS)
 
