@@ -122,3 +122,11 @@ def test_music_apps_get_the_added_date_as_created():
     album = next(iter(cat.albums.values()))
     assert (song.added, album.created, album.updated) == (LONG_AGO, LONG_AGO, 1_800_000_000)
     assert Catalog([("A/Al/1.flac", 1, 1_800_000_000 * 10**9, {"tags": tags})]).albums[album.id].created == 1_800_000_000  # no date kept: file time
+
+
+def test_songs_keep_their_artist_next_to_the_added_date():
+    """The added date went into the song record by position once, pushing out its artist ID (never released)."""
+    from codetta.core.subsonic import Catalog, artist_id
+    tags = {"title": ["T"], "artist": ["Guest"], "album": ["Al"], "albumartist": ["Band"]}
+    song = next(iter(Catalog([("A/Al/1.flac", 1, 2 * 10**9, {"tags": tags})], {"A/Al/1.flac": LONG_AGO}).songs.values()))
+    assert song.artist_id == artist_id("Band") and song.added == LONG_AGO and song.mtime == 2

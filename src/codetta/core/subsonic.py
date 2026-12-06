@@ -199,8 +199,8 @@ class Song:
     size: int
     mtime: float
     album_id: str = ""
-    added: float = 0.0  # when it was added to the library (not changed by tag edits)
     artist_id: str = ""
+    added: float = 0.0  # when it was added to the library (not changed by tag edits); after artist_id: built by position
     base: dict = field(default_factory=dict)
     text: str = ""
     fp: str = ""
