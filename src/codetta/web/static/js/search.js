@@ -369,8 +369,11 @@ function librarySuggestions() {
   ];
 }
 
+// Not behind an open window either: the page behind one is blurred, and redrawing that blur for every
+// roll kept the GPU busy in Firefox-based browsers (issue #15). It picks up again when the window closes.
 const rollIdle = () => roll.list.length && !els.filter.value && document.activeElement !== els.filter && !bang.kind
-  && !document.hidden && filterPlaceholder() === "Search anything";
+  && !document.hidden && filterPlaceholder() === "Search anything" && !document.querySelector("dialog[open]");
+document.addEventListener("close", () => setTimeout(syncRoll, 0), true); // a window closed (close doesn't bubble: caught on the way down)
 
 function rollShow(text, animate) {
   const box = $("#search-roll");

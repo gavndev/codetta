@@ -4,6 +4,7 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 ## Unreleased
 
+- **Fix: the Inbox kept the GPU busy in Firefox-based browsers** (issue #15, Zen Browser on a Mac): with the Inbox open, the search bar's rolling examples kept changing behind it, and a "Still arriving" album's status pulsed forever. Firefox redraws the blur behind an open window for every change, so the GPU never rested. The examples now pause while any window is open, "Still arriving" no longer pulses, and "Looking up…" pulses a few times, then holds. Thanks to BernoldM for the report.
 - **Fix: Apple Music search with two artists** (issue #16): searching for an album by a duo like "pisty & SARVIA" found nothing, because Apple doesn't know the pair as one artist. Codetta now also looks up each credited artist on their own, and ignores credits in a title, so "Abba Vater (feat. Sarvia)" matches "ABBA VATER". Thanks to BernoldM for the report.
 
 ## 0.18.1 (2026-12-06)
