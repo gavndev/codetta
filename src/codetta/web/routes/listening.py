@@ -47,7 +47,7 @@ def tagged_library(cat) -> dict:
             folder = counts.most_common(1)[0][0]
         cover = cat.songs[next((s for s in a.songs if cat.songs[s].path == a.cover), a.songs[0])].track if a.cover else None
         albums.append({"id": a.id, "name": a.name, "artist": a.artist, "year": a.year, "folder": folder, "songs": len(a.songs),
-                       "added": int(a.created), "cover": {"path": a.cover, "hash": (cover.get("art") or {}).get("hash")} if a.cover else None,
+                       "added": int(a.created), "updated": int(a.updated), "cover": {"path": a.cover, "hash": (cover.get("art") or {}).get("hash")} if a.cover else None,
                        "_sort": (sfold(_first(a.tags, "albumartistsort") or a.artist), a.year or 0, sfold(a.name))})
     albums.sort(key=lambda x: x.pop("_sort"))
     songs = []
@@ -314,10 +314,14 @@ def register(app, shared) -> None:
         if view in ("", "albums", "songs", "genres", "genre"):
             lib = library_now()
             if view == "":
-                newest = sorted(lib["songs"], key=lambda s: -s.mtime)[:PREVIEW]
+                # Recently added: when files arrived (a tag edit doesn't count). Recently updated: last changed.
+                added = sorted(lib["songs"], key=lambda s: -s.added)[:PREVIEW]
+                updated = sorted(lib["songs"], key=lambda s: -s.mtime)[:PREVIEW]
                 return {**summary(), "albums": len(lib["albums"]), "songs": len(lib["songs"]),
                         "recent_albums": sorted(lib["albums"], key=lambda a: -a["added"])[:PREVIEW],
-                        "recent_songs": [song_out(s) for s in newest],
+                        "recent_songs": [song_out(s) for s in added],
+                        "updated_albums": sorted(lib["albums"], key=lambda a: -a["updated"])[:PREVIEW],
+                        "updated_songs": [song_out(s) for s in updated],
                         # every genre (one cover each), so the page can sort them any way and show the first few
                         "genres": len(lib["genres"]), "top_genres": genres_with_plays(lib, covers=1)}
             if view == "albums":

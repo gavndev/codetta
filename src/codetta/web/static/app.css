@@ -3538,6 +3538,12 @@ dialog.confirm.wipe-final-step .sheet-head h2 { width: 100%; }
 .yours-all { color: var(--spot); font-size: 14px; font-weight: 600; text-decoration: none; padding: 6px 4px; }
 @media (hover: hover) { .yours-all:hover { text-decoration: underline; } }
 .yours-sec-sub { color: var(--muted); font-size: 13px; margin: 2px 0 12px; }
+/* Recently added | Recently updated: two quiet text tabs under Albums and Songs, the chosen one lit. */
+.order-toggle { display: flex; gap: 4px; margin: 0 0 12px -10px; }
+.order-toggle button { border: 0; background: none; font: inherit; font-size: 13px; color: var(--muted); padding: 6px 10px; border-radius: 999px; cursor: pointer; }
+.order-toggle button:hover { color: var(--text); }
+.order-toggle button[aria-pressed="true"] { color: var(--spot); background: var(--accent-soft); font-weight: 600; }
+@media (max-width: 760px) { .order-toggle { margin: -6px 0 6px -12px; } .order-toggle button { min-height: 44px; padding: 6px 12px; } } /* full-size touch targets */
 /* Grid: a shelf you scroll sideways, like a streaming app's. */
 .yours-shelf { display: grid; grid-auto-flow: column; grid-auto-columns: 168px; gap: 22px; overflow-x: auto;
   scroll-snap-type: x proximity; padding: 2px 2px 12px; margin: 0 -2px; scrollbar-width: thin; }

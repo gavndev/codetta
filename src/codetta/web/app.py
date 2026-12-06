@@ -67,6 +67,7 @@ from codetta.core.acoustid import (
     find_fpcalc,
 )
 from codetta.core.activity import ActivityLog
+from codetta.core.added import AddedDates
 from codetta.core.artwork import MAX_ART_BYTES
 from codetta.core.auth import (
     DAMAGED,
@@ -99,6 +100,7 @@ from codetta.core.providers import LRCLib, http_get, http_get_json, http_post_js
 from codetta.core.lidarr import Lidarr, LidarrStore
 from codetta.core.lidarr import http_request as lidarr_http_request
 from codetta.core.discogs import DiscogsToken
+from codetta.core.listening import moves_in
 from codetta.core.loudness import Meter, find_ffmpeg
 from codetta.core.mediaserver import MediaServer, ServerStore
 from codetta.core.mediaserver import http_request as server_http_request
@@ -252,8 +254,11 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
     download_art = fetch_art or (lambda url: http_get(url, user_agent, accept="image/*", max_bytes=MAX_ART_BYTES,
                                                  service="the Cover Art Archive"))
 
+    added_dates = AddedDates(settings.config_dir / "library-added.sqlite3")  # "Recently added", kept apart from the index
     lib_index = LibraryIndex(settings.music_dir, settings.config_dir / "library-index.sqlite3", describe_file,
-                             parallel=describe_many, workers=settings.index_workers)
+                             parallel=describe_many, workers=settings.index_workers, added=added_dates)
+    # Codetta's own moves and renames (Organize, Move to, the inbox, undo) keep a song's "added" date.
+    activity.listeners.append(lambda entry: added_dates.move(moves_in(entry.get("undo"))))
     lidarr = Lidarr(LidarrStore(settings.config_dir / "lidarr.json", settings.lidarr_url, settings.lidarr_api_key),
                     settings.music_dir, lambda: connections.enabled("lidarr"), request=lidarr_request or lidarr_http_request)
     media_server = MediaServer(ServerStore(settings.config_dir / "mediaserver.json", settings.media_server_env),
@@ -726,7 +731,7 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
         catalog_fetch=catalog_fetch, connections=connections, discogs_fetch=fetch_discogs or discogs_fetch,
         discogs_token=discogs_token, download_art=download_art, editions=editions,
         engine=engine, fetch_catalog=fetch_catalog, fingerprinter=fingerprinter, folder_out=folder_out, meter=meter,
-        lib_index=lib_index, library=library, lidarr=lidarr, lrclib=lrclib, media_server=media_server, push=push, mb=mb, mb_mirror=mb_mirror, notices=notices,
+        added_dates=added_dates, lib_index=lib_index, library=library, lidarr=lidarr, lrclib=lrclib, media_server=media_server, push=push, mb=mb, mb_mirror=mb_mirror, notices=notices,
         require_library=require_library, result_out=result_out, settings=settings, soulseek=soulseek,
         soulseek_store=soulseek_store, store=store, to_out=to_out, tracks_out=tracks_out, updates=updates,
         wiki_fetch=fetch_wiki or (lambda url: http_get_json(url, user_agent, max_bytes=MAX_MB_BYTES, service="Wikipedia")),

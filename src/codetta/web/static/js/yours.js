@@ -473,8 +473,31 @@ export function renderYoursFavourites(f) {
     albums.length ? shelf("Albums", albums.length, "album", albums, albumCard, "yours-genre-albums") : null);
 }
 
-/** One part of the overview: a title, how many, See all and the toggle on one line, then a few of the newest. */
-function section(kind, title, count, items, empty) {
+const ORDER_KEYS = { albums: "codetta-yours-albums-order", songs: "codetta-yours-songs-order" };
+
+/** "added" (new to the library) or "updated" (tags last changed) for Albums or Songs; this browser remembers it. */
+function yoursOrder(section) {
+  try { if (localStorage.getItem(ORDER_KEYS[section]) === "updated") return "updated"; } catch { /* private mode */ }
+  return "added";
+}
+
+function setYoursOrder(section, v) {
+  try { localStorage.setItem(ORDER_KEYS[section], v); } catch { /* private mode */ }
+  renderFolders();
+}
+
+/** Recently added | Recently updated, under a section's title. */
+function orderToggle(section) {
+  const now = yoursOrder(section);
+  return h("div", { class: "order-toggle", role: "group", "aria-label": section === "albums" ? "Which albums to show" : "Which songs to show" },
+    [["added", "Recently added"], ["updated", "Recently updated"]].map(([v, label]) => h("button", {
+      type: "button", "aria-pressed": String(now === v), onclick: () => { if (now !== v) setYoursOrder(section, v); } }, label)));
+}
+
+/** One part of the overview: a title, how many, See all and the view toggle on one line, then a few of the
+ * newest: recently added (new files) or recently updated (tags changed), whichever is picked. */
+function section(kind, title, count, added, updated, empty) {
+  const items = yoursOrder(kind) === "updated" ? updated : added;
   const grid = yoursView(kind) === "grid";
   const build = kind === "albums" ? (grid ? albumCard : albumRow) : (t) => (grid ? songCard : songRow)(t, items);
   return h("section", { class: "yours-sec" },
@@ -484,7 +507,7 @@ function section(kind, title, count, items, empty) {
       h("span", { class: "spacer" }),
       count ? h("a", { class: "yours-all", href: hashFor(yoursKey(kind)) }, "See all") : null,
       count ? viewToggle(kind) : null),
-    count ? h("p", { class: "yours-sec-sub" }, "Recently added") : null,
+    count ? orderToggle(kind) : null,
     count ? h("div", { class: grid ? "yours-shelf" : "yours-rows" }, items.slice(0, grid ? 12 : 6).map(build))
       : h("p", { class: "hint yours-empty" }, empty));
 }
@@ -527,8 +550,8 @@ export function renderYoursBody(f) {
         .filter(([n]) => n).map(([n, w]) => plural(n, w)).join(" · ") || "Nothing yet"),
       tile("most", "Most played", "pulse", y.played ? "Your top 100" : "Nothing yet"),
       tile("recent", "Recently played", "undo", y.played ? "The last 100" : "Nothing yet")),
-    section("albums", "Albums", y.albums || 0, y.recent_albums || [], NO_ALBUMS),
-    section("songs", "Songs", y.songs || 0, y.recent_songs || [], NO_SONGS),
+    section("albums", "Albums", y.albums || 0, y.recent_albums || [], y.updated_albums || y.recent_albums || [], NO_ALBUMS),
+    section("songs", "Songs", y.songs || 0, y.recent_songs || [], y.updated_songs || y.recent_songs || [], NO_SONGS),
     genreSection(y.genres || 0, y.top_genres || []),
     h("div", { class: "yours-pl-head" }, h("h2", {}, "Playlists"),
       h("span", { class: "yours-pl-actions" },

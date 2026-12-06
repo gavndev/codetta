@@ -86,7 +86,8 @@ def register(app, shared) -> None:
         for store in listening.hub.all():  # everyone's stars and playlists find a moved song again
             store.relink(known, by_fp, gone)
 
-    cache = CatalogCache(lib_index.catalog_rows, lib_index.fingerprint, on_build=relink)
+    # "created" (Recently added in music apps) is when a song was added, not when its tags last changed.
+    cache = CatalogCache(lib_index.catalog_rows, lib_index.fingerprint, on_build=relink, added=shared.added_dates.all)
     shared.share(music_catalog=cache)  # Your music's Albums and Songs come from it too
 
     people = shared.people

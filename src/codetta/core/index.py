@@ -42,6 +42,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
+from codetta.core.added import AddedDates
 from codetta.core.library import is_skipped
 from codetta.core.engine import SUPPORTED_EXTENSIONS
 from codetta.core.library import _is_valid_text, _sort_text
@@ -318,10 +319,13 @@ class LibraryIndex:
     """
 
     def __init__(self, root: Path, db_path: Path | None, describe: Describe, rescan_seconds: float = RESCAN_SECONDS,
-                 parallel: Callable[[str, list[tuple[str, int, int]]], list] | None = None, workers: int = 0):
+                 parallel: Callable[[str, list[tuple[str, int, int]]], list] | None = None, workers: int = 0,
+                 added: AddedDates | None = None):
         """``parallel`` (a picklable function: (root, [(rel, mtime, size)]) -> [(rel, mtime, size, track)])
-        lets big scans use ``workers`` processes; 0/1 workers reads everything here."""
+        lets big scans use ``workers`` processes; 0/1 workers reads everything here. ``added`` keeps
+        when each file was first seen ("Recently added"), apart from the index so a rebuild keeps it."""
         self.root = Path(os.path.abspath(root))
+        self.added = added
         self.describe = describe
         self.parallel = parallel
         self.workers = workers
@@ -414,6 +418,8 @@ class LibraryIndex:
             self.db.commit()
             if rows:
                 self.version += 1
+        if self.added is not None and rows:  # new files get a date; known ones keep theirs (a tag save)
+            self.added.note((rel, mtime / 1e9) for rel, mtime, _size, _track in rows)
 
     def _remove(self, rels: Iterable[str]) -> None:
         rels = list(rels)
@@ -490,6 +496,8 @@ class LibraryIndex:
         try:
             with self._lock:
                 known = {p: (m, s) for p, m, s in self.db.execute("SELECT path, mtime, size FROM files")}
+            if self.added is not None and not self.added.seeded:  # upgrading: date what's indexed already
+                self.added.note((p, m / 1e9) for p, (m, _s) in known.items())
             present: set[str] = set()
             batch: list[tuple[str, int, int, dict]] = []
             changed = 0
@@ -535,6 +543,9 @@ class LibraryIndex:
                 gone = {p for p in set(known) - present
                         if not any(u == "" or p == u or p.startswith(u + "/") for u in self._unsure)}
                 self._remove(gone)
+                if self.added is not None:
+                    self.added.forget(gone)
+                    self.added.mark_seeded()
                 self._ready = True
                 self._last_scan = time.monotonic()
                 if changed or gone:

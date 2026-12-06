@@ -172,7 +172,8 @@ class Album:
     year: int | None = None
     genres: list[str] = field(default_factory=list)
     cover: str | None = None  # a song path whose embedded cover stands for the album
-    created: float = 0.0  # newest file's modification time
+    created: float = 0.0  # when its newest song was added to the library (core/added.py)
+    updated: float = 0.0  # its newest file's modification time (a tag edit counts)
     duration: int = 0
     tags: dict = field(default_factory=dict)  # the first song's tags (album-wide details)
     base: dict = field(default_factory=dict)
@@ -198,6 +199,7 @@ class Song:
     size: int
     mtime: float
     album_id: str = ""
+    added: float = 0.0  # when it was added to the library (not changed by tag edits)
     artist_id: str = ""
     base: dict = field(default_factory=dict)
     text: str = ""
@@ -205,7 +207,9 @@ class Song:
 
 
 class Catalog:
-    def __init__(self, rows: Iterable[tuple[str, int, float, dict]]) -> None:
+    def __init__(self, rows: Iterable[tuple[str, int, float, dict]], added: dict[str, float] | None = None) -> None:
+        """``added``: path -> when it was added (seconds); a file without one falls back to its modification time."""
+        self._added = added or {}
         self.songs: dict[str, Song] = {}
         self.albums: dict[str, Album] = {}
         self.artists: dict[str, Artist] = {}
@@ -243,6 +247,7 @@ class Catalog:
         album_id = make_id("a", key)
         song = Song(make_id("s", path), path, track, size or 0, (mtime or 0) / 1e9, album_id, artist_id(lead))
         song.fp = fingerprint(tags, track.get("duration") or 0)
+        song.added = self._added.get(path) or song.mtime
         self.songs[song.id] = song
         album = self.albums.get(album_id)
         if album is None:
@@ -254,7 +259,8 @@ class Catalog:
                 a.albums.append(album_id)
         album.songs.append(song.id)
         album.duration += int(track.get("duration") or 0)
-        album.created = max(album.created, song.mtime)
+        album.created = max(album.created, song.added)
+        album.updated = max(album.updated, song.mtime)
         album.year = album.year or _year(tags)
         for g in _split(_all(tags, "genre")):
             if g not in album.genres:
@@ -300,7 +306,7 @@ class Catalog:
             "path": s.path, "size": s.size,
             "duration": int(s.track.get("duration") or 0),
             "bitRate": int((s.track.get("bitrate") or 0) / 1000),
-            "created": _iso(s.mtime),
+            "created": _iso(s.added),
             "displayArtist": ", ".join(artists),
             "artists": [{"id": artist_id(a), "name": a} for a in artists],
             "displayAlbumArtist": album.artist,
@@ -571,8 +577,9 @@ class CatalogCache:
     Only the very first build makes a request wait; later rebuilds run on a background thread
     while requests keep getting the previous catalogue."""
 
-    def __init__(self, rows, signature, every: float = 5.0, on_build=None) -> None:
-        self.rows, self.signature, self.every, self.on_build = rows, signature, every, on_build
+    def __init__(self, rows, signature, every: float = 5.0, on_build=None, added=None) -> None:
+        """``added``: a function giving path -> when it was added (core/added.py), read on every rebuild."""
+        self.rows, self.signature, self.every, self.on_build, self.added = rows, signature, every, on_build, added
         self._catalog: Catalog | None = None
         self._sig = None
         self._checked = 0.0
@@ -581,7 +588,7 @@ class CatalogCache:
 
     def _build(self, sig) -> Catalog | None:
         try:
-            cat = Catalog(self.rows())
+            cat = Catalog(self.rows(), self.added() if self.added is not None else None)
         except Exception:  # noqa: BLE001 - keep serving the last good catalogue, and try again later
             log.exception("Music apps: couldn't rebuild the library view")
             with self._lock:
