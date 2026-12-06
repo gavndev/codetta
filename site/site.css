@@ -294,6 +294,27 @@ h1 em { font-style: normal; color: var(--spot); display: block; }
 .trash button { height: 32px; padding: 0 12px; border: 1px solid var(--field); border-radius: 6px; background: var(--sheet); font-size: 13px; font-weight: 600; }
 .verify i { width: 8px; height: 8px; border-radius: 50%; background: var(--spot); box-shadow: 0 0 0 4px var(--spot-soft); }
 
+.scene-listen .mixes { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 18px;
+  padding-top: 16px; border-top: 1.5px solid var(--ink); }
+.scene-listen .mixes li { display: grid; gap: 2px; font-size: 13px; transition: opacity 500ms var(--ease), transform 600ms var(--ease); }
+.scene-listen .mixes img { width: 100%; height: auto; aspect-ratio: 1; border-radius: 4px; box-shadow: var(--cover-shadow); margin-bottom: 8px;
+  transition: transform 400ms var(--ease), box-shadow 400ms var(--ease); }
+.scene-listen .mixes span { color: var(--muted); font-size: 12px; }
+.js .scene-listen .mixes li { opacity: 0; transform: translateY(10px); }
+.js .scene-listen .mixes li.in { opacity: 1; transform: none; }
+.scene-listen .mixes li.picked img { transform: translateY(-6px) scale(1.04); box-shadow: 0 0 0 3px var(--spot), var(--cover-shadow); }
+.np { position: relative; display: flex; align-items: center; gap: 12px; margin-top: 26px; padding: 10px 14px 14px; border-radius: 12px;
+  background: var(--sheet); box-shadow: var(--lift); overflow: hidden; transition: opacity 500ms var(--ease), transform 600ms var(--ease); }
+.js .np { opacity: 0; transform: translateY(14px); }
+.js .np.up { opacity: 1; transform: none; }
+.np img { width: 44px; height: 44px; border-radius: 3px; }
+.np span { flex: 1; display: grid; font-size: 14px; }
+.np small { font-size: 12px; color: var(--muted); }
+.np em { font-style: normal; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 4px; border: 1px solid var(--field); color: var(--muted); }
+.np-bar { position: absolute; left: 14px; right: 14px; bottom: 6px; height: 3px; border-radius: 3px; background: var(--hair); overflow: hidden; }
+.np-bar i { display: block; height: 100%; width: var(--w, 0%); background: var(--spot); transition: width 6s linear; }
+@media (max-width: 520px) { .scene-listen .mixes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
 .scene-phone { display: grid; place-items: center; background: none; box-shadow: none; padding: 0; }
 .phone {
   width: 280px; height: 540px; border-radius: 40px; padding: 18px 14px; background: var(--bg);

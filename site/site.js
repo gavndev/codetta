@@ -292,6 +292,19 @@
         await wait(0.8); if (!alive()) return;
       }
     },
+    // The Mixes shelf fills in, one is picked, and it starts playing.
+    async listen(el, alive) {
+      const items = $$(".mixes li", el), pick = $("[data-pick]", el), np = $("[data-np]", el), bar = $("[data-np-bar]", el);
+      items.forEach((li) => li.classList.remove("in", "picked")); np.classList.remove("up");
+      bar.style.transition = "none"; bar.style.setProperty("--w", "0%"); void bar.offsetWidth; bar.style.transition = "";
+      for (const li of items) { await wait(0.35); if (!alive()) return; li.classList.add("in"); }
+      await wait(1.2); if (!alive()) return;
+      pick.classList.add("picked");
+      await wait(0.8); if (!alive()) return;
+      np.classList.add("up");
+      await wait(0.5); if (!alive()) return;
+      bar.style.setProperty("--w", calm ? "35%" : "100%");
+    },
     async undo(el, alive) {
       const entry = $("[data-entry]", el), btn = $("[data-undo]", el);
       entry.classList.remove("undone"); btn.textContent = "Undo"; btn.classList.remove("press");
