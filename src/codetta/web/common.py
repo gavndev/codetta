@@ -165,7 +165,7 @@ LISTENER_ROUTES = frozenset({
     # Their own listening
     ("GET", "/api/yours"), ("GET", "/api/yours/starred"), ("POST", "/api/yours/star"),
     ("POST", "/api/yours/favourite"), ("POST", "/api/yours/hearts"), ("POST", "/api/played"),
-    ("POST", "/api/autoplay/next"), ("GET", "/api/mixes/settings"), ("PUT", "/api/mixes/settings"),
+    ("POST", "/api/autoplay/next"), ("GET", "/api/mixes/settings"), ("PUT", "/api/mixes/settings"), ("GET", "/api/mixes/{mix_id}/cover"),
     ("POST", "/api/playlists"), ("PUT", "/api/playlists/{pid}"), ("DELETE", "/api/playlists/{pid}"),
     ("POST", "/api/playlists/spotify"),
     ("GET", "/api/listenbrainz"), ("PUT", "/api/listenbrainz"), ("POST", "/api/listenbrainz/test"),

@@ -28,7 +28,9 @@ export async function updateHealthSlot(force = false) {
   updateCareSlot();
   const slot = $("#health-slot");
   const atRoot = state.folder && !state.folder.search && state.path === "";
-  if (!atRoot) { slot.hidden = true; return; }
+  // An empty library has nothing to be healthy or not: no "All good" next to "No music here yet".
+  const empty = atRoot && !state.folder.tracks.length && !state.folder.folders.length;
+  if (!atRoot || empty) { slot.hidden = true; return; }
   if (force || !health.summary || Date.now() - health.at > 30000) {
     try { health.summary = await api("GET", "/api/library-health/summary"); health.at = Date.now(); } catch { slot.hidden = true; return; }
   }
@@ -148,7 +150,7 @@ async function openCare() {
   const need = n.review + n.error;
   const stat = (num, label, cls = "") => h("div", { class: `care-stat ${cls}` }, h("strong", {}, String(num)), h("span", {}, label));
   const when = [care.started ? `Started ${clock(care.started)}` : null,
-    care.finished && care.done >= care.total ? `Finished ${clock(care.finished)}` : care.current && st.busy ? `Now: ${care.current.split("/").pop()}` : null].filter(Boolean).join(" · ");
+    care.finished && care.done >= care.total ? `Finished ${clock(care.finished)}` : care.current && st.busy ? `Now: ${care.current.split("/").pop()}` : null].filter(Boolean).join("\u00a0· ");
   const list = care.review.length ? h("ul", { class: "care-review" }, care.review.map((r) => h("li", {},
     h("span", { class: "care-folder", dir: "auto", translate: "yes" }, h("strong", { translate: "no" }, r.folder.split("/").pop() || r.folder), h("span", {}, r.note)),
     h("button", { class: "btn small", type: "button", onclick: () => { closeDialog($("#confirm-dialog")); navigate(r.folder); } }, "Open"),

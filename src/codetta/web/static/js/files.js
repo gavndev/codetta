@@ -16,6 +16,7 @@ import { openTracklist } from "./tracklist.js";
 import { openCoverExport } from "./coverexport.js";
 import { loadInbox, skReady } from "./inbox.js";
 import { appStarted, copyText, showAuth } from "./account.js";
+import { copySelected, pasteSelected } from "./selection.js";
 
 // ---- Context menu: right-click on a computer, a long press on a phone ---------------------------------
 //
@@ -102,6 +103,7 @@ function trackMenu(t) {
     { icon: "move", label: "Move to…", run: () => moveEntries(paths, label) },
     many ? null : { icon: "select", label: "Select", run: () => { if (isPhone()) setSelectMode(true); toggleSelect(t.path, true, false); } },
     "-",
+    ...tagClipboard(() => paths),
     { icon: "wand", label: "Actions…", run: () => openActions({ paths }, label) },
     { icon: "tag", label: "Tags from file names…", run: () => openFromNames({ paths }, label) },
     many ? { icon: "paste", label: "Paste a tracklist…", run: () => openTracklist({ paths }, label) } : null,
@@ -118,6 +120,28 @@ function trackMenu(t) {
   ];
 }
 
+/** Copy tags… and Paste N tags (once something is copied), onto songs or the songs in a folder. */
+function tagClipboard(paths) {
+  const clip = state.clipboard;
+  const n = clip ? Object.keys(clip.tags).length : 0;
+  const run = (fn) => async () => {
+    const list = await paths();
+    if (list.length) fn(list); else toast("There are no songs directly in this folder.");
+  };
+  return [
+    { icon: "copy", label: "Copy tags…", run: run(copySelected) },
+    n ? { icon: "paste", label: `Paste ${plural(n, "tag")}…`, run: run(pasteSelected) } : null,
+  ];
+}
+
+/** The songs directly in a folder (not in folders inside it, like the folder's own track list). */
+async function folderSongs(path) {
+  try {
+    const d = folderCache.get(path) || await api("GET", `/api/browse?path=${encodeURIComponent(path)}`);
+    return d.tracks.filter((t) => !t.error).map((t) => t.path);
+  } catch (err) { toast(err.message, "error"); return []; }
+}
+
 function folderMenu(path) {
   const name = baseOf(path);
   const parts = path.split("/");
@@ -125,6 +149,7 @@ function folderMenu(path) {
     { icon: "rename", label: "Rename…", run: () => renameEntry(path, true) },
     { icon: "move", label: "Move to…", run: () => moveEntries([path], `“${name}”`) },
     "-",
+    ...tagClipboard(() => folderSongs(path)),
     { icon: "paste", label: "Paste a tracklist…", run: () => openTracklist({ folder: path }, `“${name}”`) },
     { icon: "folder", label: "Save covers as files…", run: () => openCoverExport({ folder: path }, `“${name}”`) },
     replayGainReady() ? { icon: "volume", label: "ReplayGain…", run: () => openReplayGain({ folder: path }, `“${name}”`) } : null,
@@ -256,10 +281,10 @@ async function showInfo(path) {
     ["Location", d.path || "Library"],
     ...(state.advanced ? [["On disk", d.on_disk]] : []),
   ] : [
-    ["Format", [d.format?.toUpperCase(), d.codec && d.codec.toLowerCase() !== d.format ? d.codec : null].filter(Boolean).join(" · ")],
+    ["Format", [d.format?.toUpperCase(), d.codec && d.codec.toLowerCase() !== d.format ? d.codec : null].filter(Boolean).join("\u00a0· ")],
     ["Length", d.duration ? fmtDuration(d.duration) : "Unknown"],
     ["Quality", [d.bits_per_sample ? `${d.bits_per_sample}-bit` : null, d.sample_rate ? `${(d.sample_rate / 1000).toFixed(1).replace(/\.0$/, "")} kHz` : null,
-      d.bitrate ? `${Math.round(d.bitrate / 1000)} kbps` : null, d.channels === 2 ? "Stereo" : d.channels === 1 ? "Mono" : d.channels ? `${d.channels} channels` : null].filter(Boolean).join(" · ")],
+      d.bitrate ? `${Math.round(d.bitrate / 1000)} kbps` : null, d.channels === 2 ? "Stereo" : d.channels === 1 ? "Mono" : d.channels ? `${d.channels} channels` : null].filter(Boolean).join("\u00a0· ")],
     ["Size", fmtBytes(d.size)],
     ["Tags", d.tag_kind ? `${d.tag_kind}, ${plural(d.tag_count, "value")}` : "None"],
     ["Cover", d.art ? `${d.art.width && d.art.height ? `${d.art.width} × ${d.art.height}, ` : ""}${d.art.mime.replace("image/", "").toUpperCase()}, ${fmtBytes(d.art.size)}` : "None"],

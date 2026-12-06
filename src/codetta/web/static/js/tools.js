@@ -22,6 +22,7 @@ import { openCoverExport } from "./coverexport.js";
 import { artistButton, artistHead } from "./artists.js";
 import { qualityBadge, renderYoursBody, renderYoursFavourites, renderYoursGenre, renderYoursLibrary, reorderGrip, yoursHead, yoursView } from "./yours.js";
 import { heartButton } from "./hearts.js";
+import { copySelected, pasteSelected } from "./selection.js";
 import { openCoverView } from "./coverview.js";
 
 /** The album's cover at its own shape: square, taller (an obi, a cassette J-card) or wider (a long sleeve).
@@ -60,6 +61,10 @@ function folderTools(f) {
     replayGainReady() && (f.tracks.length || (f.folders.length && !(f.search || f.yours) && !f.mb)) && !f.mb
       ? { icon: "volume", label: "ReplayGain", group: "Fix tags", run: () => openReplayGain((f.search || f.yours) ? target : { folder: state.path }, label),
         title: "Even out the volume: measure loudness and write ReplayGain tags (you see every value first)" } : null,
+    f.tracks.length && !f.mb ? { icon: "copy", label: "Copy tags", group: "Fix tags", run: () => copySelected(songsOf(f)),
+      title: "Pick tags from these songs to paste onto others" } : null,
+    f.tracks.length && !f.mb && state.clipboard ? { icon: "paste", label: `Paste ${plural(Object.keys(state.clipboard.tags).length, "tag")}`, group: "Fix tags",
+      run: () => pasteSelected(songsOf(f)), title: "Paste the copied tags onto every song here (you see them first)" } : null,
     f.tracks.length ? { icon: "tag", label: "Tags from file names", group: "Fix tags", run: () => openFromNames(target, label),
       title: "Fill in tags from file and folder names with a pattern (you see every change first)" } : null,
     f.tracks.length && !(f.search || f.yours) ? { icon: "paste", label: "Paste a tracklist", group: "Fix tags", run: () => openTracklist({ folder: state.path }, label),
@@ -77,6 +82,7 @@ function folderTools(f) {
       ? { icon: "download", label: "Download as .zip", group: "Folder", run: () => downloadZip(state.path), title: "Download this folder as a .zip file" } : null,
   ].filter(Boolean).sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group));
 }
+const songsOf = (f) => f.tracks.filter((t) => !t.error).map((t) => t.path).slice(0, 1000);
 const GROUPS = [undefined, "Fix tags", "Folder", "Danger"]; // menu order: ungrouped (Organize) first
 
 const sizeText = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${Math.round(n / 1e6)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
@@ -430,10 +436,10 @@ export function renderFolderHead() {
           h("span", { title: common("album") || f.name }, common("album") || f.name), // at most three lines; the whole name on hover
           isSpecialPath(state.path) ? null : heartButton("album", f.path, common("album") || f.name, { cls: "in-title" })),
         h("p", { class: "album-meta" },
-          [common("albumartist") || common("artist"), common("date").slice(0, 4)].filter(Boolean).flatMap((v, i) => [i ? " · " : "",
+          [common("albumartist") || common("artist"), common("date").slice(0, 4)].filter(Boolean).flatMap((v, i) => [i ? "\u00a0· " : "",
             v === (common("albumartist") || common("artist")) && i === 0 ? h("b", {}, artistButton(v, [v], { pictures: true })) : h("b", { dir: "auto" }, v)]),
-          counts.length ? [common("albumartist") || common("artist") || common("date") ? " · " : "",
-            h("span", { class: "nowrap" }, `${counts.join(" · ")}${runtime(f.tracks)}`)] : "", skippedNote),
+          counts.length ? [common("albumartist") || common("artist") || common("date") ? "\u00a0· " : "",
+            h("span", { class: "nowrap" }, `${counts.join("\u00a0· ")}${runtime(f.tracks)}`)] : "", skippedNote),
         genres || canMatch || canSoulseek ? h("div", { class: "album-chips" },
           genres ? h("span", { class: "spot-chip", dir: "auto" }, genres) : null,
           canMatch ? mbFindButton("beside-genre") : null,
@@ -441,7 +447,7 @@ export function renderFolderHead() {
     : isArtistFolder(f) ? artistHead(f, counts)
     : h("div", {},
       h("h1", { translate: f.path ? "no" : null }, f.path ? f.name : "Library"),
-      h("p", {}, counts.join(" · ") || (f.skipped ? "" : "Empty folder"), skippedNote));
+      h("p", {}, counts.join("\u00a0· ") || (f.skipped ? "" : "Empty folder"), skippedNote));
   els.folderHead.replaceChildren(
     heading,
     h("div", { class: "folder-actions" },
@@ -522,7 +528,7 @@ function folderSummary(f) {
   const parts = [];
   if (f.folders) parts.push(plural(f.folders, "folder"));
   if (f.tracks) parts.push(plural(f.tracks, "track"));
-  return parts.join(" · ") || "Empty";
+  return parts.join("\u00a0· ") || "Empty";
 }
 
 export function renderFolders() {
@@ -700,7 +706,7 @@ export function renderTracks() {
 function subLine(t, { artist, album, title, oneAlbum, albumArtist }) {
   const text = t.error ? t.error
     : oneAlbum ? (artist && artist !== albumArtist ? artist : "")
-      : [artist, album].filter(Boolean).join(" · ") || (title ? t.name : `${fmtLabel(t.format)} · No tags yet`);
+      : [artist, album].filter(Boolean).join("\u00a0· ") || (title ? t.name : `${fmtLabel(t.format)} · No tags yet`);
   const sub = h("span", { class: "sub", translate: t.error || !(artist || album || title) ? null : "no" }, h("span", { class: "sub-text" }, text));
   return sub;
 }

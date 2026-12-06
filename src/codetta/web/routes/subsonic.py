@@ -366,6 +366,12 @@ def register(app, shared) -> None:
         return Response(out, media_type=mime, headers={**CORS, "Cache-Control": "private, max-age=86400"})
 
     def cover(cat, raw: str, size: int | None) -> Response:
+        if raw.startswith(MIX_PREFIX):  # a mix's own cover ("mix-morning~<key>")
+            m = shared.mix_by_id(raw[len(MIX_PREFIX):].split("~")[0]) if app_mixes() else None
+            if m is None:
+                raise SubsonicError(NOT_FOUND, "No cover art")
+            return Response(shared.mix_cover(m, cat, size), media_type="image/jpeg",
+                            headers={**CORS, "Cache-Control": "private, max-age=86400"})
         kind, value = read_id(raw) if raw else ("", "")
         if kind == "r" and raw in cat.artists:
             name = cat.artists[raw].name
@@ -443,8 +449,9 @@ def register(app, shared) -> None:
         out = {"id": MIX_PREFIX + m.id, "name": m.name, "comment": m.description, "owner": username() or "codetta",
                "public": False, "readonly": True, "songCount": len(songs),
                "duration": sum(int(s.track.get("duration") or 0) for s in songs), "created": _iso(now), "changed": _iso(now)}
-        if songs and cat.albums[songs[0].album_id].cover:
-            out["coverArt"] = songs[0].album_id
+        # Its own cover (core/mixcovers.py). The key in the ID changes with the cover, so apps that keep
+        # covers by ID fetch the new one when this week's genre or artist changes.
+        out["coverArt"] = f"{MIX_PREFIX}{m.id}~{shared.mix_cover_key(m, cat)}"
         if with_songs:
             out["entry"] = [cat.song_out(s, marks) for s in songs]
         return out

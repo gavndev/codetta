@@ -173,7 +173,7 @@ const ownCover = (p) => {
 export function mbMeta(c) {
   // Any of these can be missing (an older inbox entry may hold only a release's ID, #4).
   return [mbYear(c.date), c.country, c.formats, c.track_count ? plural(c.track_count, "track") : "", (c.labels || [])[0], c.type]
-    .filter(Boolean).join(" · ");
+    .filter(Boolean).join("\u00a0· ");
 }
 
 function renderMbSearch() {
@@ -273,8 +273,8 @@ function editionsList(id) {
       h("button", { class: `mb-edition${c.current ? " current" : ""}`, type: "button", disabled: c.current,
         onclick: () => { mb.showEditions = false; mbPick(c.id); } },
       h("span", { class: "mb-edition-main" },
-        h("strong", {}, [mbYear(c.date) || "No date", c.country].filter(Boolean).join(" · ")),
-        h("span", {}, [c.formats, c.track_count ? plural(c.track_count, "track") : "", c.labels[0], c.disambiguation].filter(Boolean).join(" · "))),
+        h("strong", {}, [mbYear(c.date) || "No date", c.country].filter(Boolean).join("\u00a0· ")),
+        h("span", {}, [c.formats, c.track_count ? plural(c.track_count, "track") : "", c.labels[0], c.disambiguation].filter(Boolean).join("\u00a0· "))),
       c.current ? h("span", { class: "mb-edition-tag" }, "This one") : c.recommended ? h("span", { class: "mb-edition-tag rec" }, "Recommended") : null)))));
 }
 
@@ -454,7 +454,7 @@ function renderMbReview() {
           icon(state_ === "ok" ? "check" : "alert")),
         h("span", { class: "mb-file-name", title: f.path }, name),
         select),
-      f.notes?.length && state_ !== "ok" ? h("div", { class: "note" }, f.notes.join(" · ")) : null,
+      f.notes?.length && state_ !== "ok" ? h("div", { class: "note" }, f.notes.join("\u00a0· ")) : null,
       f.unsupported?.length ? h("div", { class: "note" }, `This format can't store: ${f.unsupported.map((k) => labels.get(k) || k).join(", ")}`) : null,
       diff || (f.track ? h("div", { class: "note" }, mb.refresh ? "Up to date" : "Already matches") : null));
   });

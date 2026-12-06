@@ -25,7 +25,8 @@ def test_a_new_library_gets_only_what_it_can_honestly_make():
     mixes = build(library(), {}, [], NOW)
     # Nothing played yet: no time-of-day, On Repeat, Rediscover, Essentials or Forgotten Gems mixes.
     assert ids(mixes)[0] == "new"
-    assert {"genre-1", "artist-1", "decade-1"} <= set(ids(mixes))
+    assert {"genre-1", "artist-1"} <= set(ids(mixes))
+    assert not any(m.family == "decade" for m in mixes)  # decade mixes were dropped before release
     new = mixes[0]
     assert new.paths[0].startswith("Artist 5/Album 11/")  # the newest album first
 
@@ -38,6 +39,15 @@ def test_time_of_day_mixes_say_they_are_still_learning():
     assert {"morning", "afternoon", "evening", "night"} <= set(mixes)
     assert "Still learning" in mixes["morning"].description
     assert set(mixes["morning"].paths).isdisjoint(mixes["evening"].paths)  # four different slices
+
+
+def test_each_time_of_day_mix_can_be_switched_off_on_its_own():
+    songs = library()
+    marks = {s.path: Mark(plays=5, last_played=NOW - DAY) for s in songs[:40]}
+    got = set(ids(build(songs, marks, [], NOW, off={"night", "morning"})))
+    assert {"afternoon", "evening"} <= got and not {"morning", "night"} & got
+    # "time" (from before 0.19.0) still means all four
+    assert not {"morning", "afternoon", "evening", "night"} & set(ids(build(songs, marks, [], NOW, off={"time"})))
 
 
 def test_time_of_day_mixes_use_the_hour_in_your_timezone():
@@ -95,7 +105,7 @@ def test_no_album_takes_over_and_families_can_be_switched_off():
 # ---- Through Codetta and music apps -------------------------------------------------------------------
 
 from tests.test_musicbrainz import PASSWORD, album_dir  # noqa: E402, F401 (fixture)
-from tests.test_subsonic import client, j, turn_on  # noqa: E402, F401 (fixture)
+from tests.test_subsonic import call, client, j, turn_on  # noqa: E402, F401 (fixture)
 
 
 def test_mixes_in_your_music_and_their_settings(client):  # noqa: F811
@@ -105,8 +115,8 @@ def test_mixes_in_your_music_and_their_settings(client):  # noqa: F811
     d = client.get("/api/yours", params={"view": "mix", "album": "new"}).json()
     assert len(d["tracks"]) == 3 and d["description"]
     assert client.get("/api/yours", params={"view": "mix", "album": "nope"}).status_code == 404
-    s = client.put("/api/mixes/settings", json={"off": ["new", "made-up"], "tz": -300}).json()
-    assert s["off"] == ["new"] and s["tz"] == -300 and "time" in s["families"]
+    s = client.put("/api/mixes/settings", json={"off": ["new", "made-up", "decade"], "tz": -300}).json()
+    assert s["off"] == ["new"] and s["tz"] == -300 and "morning" in s["families"] and "decade" not in s["families"]
     assert not any(m["id"] == "new" for m in client.get("/api/yours").json()["mixes"])
     client.put("/api/mixes/settings", json={"off": [], "on": False})
     assert client.get("/api/yours").json()["mixes"] == []
@@ -125,3 +135,60 @@ def test_mixes_are_read_only_playlists_in_music_apps(client):  # noqa: F811
     assert not any(p["id"].startswith("mix-") for p in j(client, "getPlaylists", pw)["playlists"].get("playlist", []))
     assert j(client, "getPlaylist", pw, id="mix-new")["error"]["code"] == 70
     assert any(m["id"] == "new" for m in client.get("/api/yours").json()["mixes"])  # still in Your music
+
+
+def test_an_old_time_switch_turns_off_all_four(client, tmp_path):  # noqa: F811
+    from codetta.core.listening import Listening
+    Listening(tmp_path / "config" / "listening.sqlite3").set_pref("mixes", {"off": ["time", "decade"]})  # saved by a test build
+    assert client.get("/api/mixes/settings").json()["off"] == ["morning", "afternoon", "evening", "night"]
+
+
+# ---- Covers --------------------------------------------------------------------------------------------
+
+def _jpeg_size(data):
+    import io
+
+    from PIL import Image
+    with Image.open(io.BytesIO(data)) as im:
+        return im.format, im.size
+
+
+def test_every_mix_has_its_own_cover_in_the_page_and_music_apps(client, tmp_path):  # noqa: F811
+    new = next(m for m in client.get("/api/yours").json()["mixes"] if m["id"] == "new")
+    assert new["cover"] and len(new["cover"]) == 16
+    r = client.get(f"/api/mixes/new/cover?size=300&v={new['cover']}")
+    assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg" and "immutable" in r.headers["cache-control"]
+    assert _jpeg_size(r.content) == ("JPEG", (300, 300))
+    assert _jpeg_size(client.get("/api/mixes/new/cover?size=2000").content)[1] == (1000, 1000)
+    assert client.get("/api/mixes/new/cover?lang=es").status_code == 200
+    assert client.get("/api/mixes/nope/cover").status_code == 404
+    assert sorted(p.name for p in (tmp_path / "config" / "mix-covers").glob("*.jpg"))  # kept, not drawn every time
+    d = client.get("/api/yours", params={"view": "mix", "album": "new"}).json()
+    assert d["cover"] == new["cover"]
+
+    pw = turn_on(client)
+    mix = next(p for p in j(client, "getPlaylists", pw)["playlists"]["playlist"] if p["id"] == "mix-new")
+    assert mix["coverArt"] == f"mix-new~{new['cover']}"
+    r, _ = call(client, "getCoverArt", pw, id=mix["coverArt"], size=600)
+    assert r.status_code == 200 and _jpeg_size(r.content) == ("JPEG", (600, 600))
+    client.put("/api/mixes/settings", json={"apps": False})  # Codetta only: not to music apps
+    assert call(client, "getCoverArt", pw, id=mix["coverArt"])[1]["error"]["code"] == 70
+
+
+def test_a_cover_is_drawn_again_only_when_it_would_look_different():
+    from codetta.core.mixcovers import cover_key, lines
+    base = cover_key("genre-1", "genre", "Jazz", lines("genre-1", "Genre Mix 1", "Jazz"), ["a", "b"])
+    assert base == cover_key("genre-1", "genre", "Jazz", lines("genre-1", "Genre Mix 1", "Jazz"), ["a", "b"])
+    assert base != cover_key("genre-1", "genre", "Soul", lines("genre-1", "Genre Mix 1", "Soul"), ["a", "b"])  # next week's genre
+    assert base != cover_key("genre-1", "genre", "Jazz", lines("genre-1", "Genre Mix 1", "Jazz"), ["a", "c"])  # other albums
+    assert lines("morning", "Morning Mix") == ("Morning", "Mix")
+    assert lines("morning", "Morning Mix", lang="es") == ("Mezcla de la mañana", "")
+    assert lines("genre-1", "Genre Mix 1", "Jazz", lang="es")[0] == "Jazz"
+
+
+def test_covers_draw_with_any_name_and_without_album_covers():
+    from codetta.core.mixcovers import covers_text, render
+    assert covers_text("Hip-Hop Ñandú") and not covers_text("坂本龍一")
+    for subject in ("A Very Long Artist Name That Goes On And On Featuring Everyone", "坂本龍一", ""):
+        data = render("artist-1", "artist", subject, (subject or "Artist", "Mix"), [b"not an image"], 300)
+        assert _jpeg_size(data) == ("JPEG", (300, 300))

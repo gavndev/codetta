@@ -71,7 +71,7 @@ async function importFiles(done) {
         h("span", { class: "pl-import-name", dir: "auto" }, f.name),
         h("span", { class: "hint", dir: "auto" }, [f.path,
           f.entries === f.found ? plural(f.found, "song") : `${f.found} of ${plural(f.entries, "song")} found`,
-          f.imported ? "imported before: importing again updates it" : ""].filter(Boolean).join(" · "))));
+          f.imported ? "imported before: importing again updates it" : ""].filter(Boolean).join("\u00a0· "))));
   });
   if (!await ask({ title: "Import playlist files", cls: "pl-import",
     message: "Each file becomes a playlist here and in your music apps. Songs that aren't in your library are left out.",

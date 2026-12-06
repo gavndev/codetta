@@ -179,7 +179,7 @@ function renderInbox() {
       rel?.id && d.online ? mbThumb(rel.id, 250, own) : mbThumb(null, 250, own),
       h("div", { class: "inbox-main" },
         h("div", { class: "inbox-title", dir: "auto" }, name, g.artist ? h("span", { class: "inbox-artist" }, ` · ${g.artist}`) : null),
-        h("div", { class: "mb-cand-meta" }, [rel ? mbMeta(rel) : "", `${plural(g.files, "file")} in ${inboxLabel(g.key)}`].filter(Boolean).join(" · ")),
+        h("div", { class: "mb-cand-meta" }, [rel ? mbMeta(rel) : "", `${plural(g.files, "file")} in ${inboxLabel(g.key)}`].filter(Boolean).join("\u00a0· ")),
         h("div", { class: "inbox-status" },
           h("span", { class: `inbox-chip ${g.status}` }, INBOX_LABELS[g.status] || g.status, g.score != null && g.status !== "filed" ? ` · ${g.score}%` : ""),
           g.note && !g.transfer ? h("span", { class: "inbox-note" }, g.note) : null,
@@ -187,7 +187,7 @@ function renderInbox() {
             onclick: () => { closeDialog($("#inbox-dialog")); navigate(g.owned.folder); } },
           `Already in your library (${plural(g.owned.tracks, "track")})`) : null),
         g.transfer ? progressBar(g.transfer.progress, [
-          `${g.transfer.finished} of ${plural(g.transfer.files, "file")}`, etaText(g.transfer.eta)].filter(Boolean).join(" · ")) : null),
+          `${g.transfer.finished} of ${plural(g.transfer.files, "file")}`, etaText(g.transfer.eta)].filter(Boolean).join("\u00a0· ")) : null),
       h("div", { class: "inbox-actions" }, actions));
   };
   // One entry that can't be drawn must never hide the rest of the inbox (#4): show it plainly instead.
@@ -258,7 +258,7 @@ export function progressBar(fraction, extra = "") {
   const bar = h("div", { class: "sk-progress", role: "progressbar", "aria-label": "Download progress",
     "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(pct) }, h("span", {}));
   bar.firstChild.style.width = `${Math.max(2, pct)}%`;
-  return h("div", { class: "dl-progress" }, bar, h("span", { class: "dl-progress-text" }, [`${pct}%`, extra].filter(Boolean).join(" · ")));
+  return h("div", { class: "dl-progress" }, bar, h("span", { class: "dl-progress-text" }, [`${pct}%`, extra].filter(Boolean).join("\u00a0· ")));
 }
 
 export const skSize = (b) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(b / 1e6))} MB`);

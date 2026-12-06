@@ -113,7 +113,7 @@ function albumHead(f) {
     h("div", { class: "yours-album-text" },
       h("h1", { dir: "auto", translate: "no" }, a.name),
       h("p", { class: "yours-album-artist", dir: "auto", translate: "no" }, a.artist),
-      h("p", { class: "yours-album-meta" }, [a.year, plural(a.songs, "song"), mins ? `${mins} min` : ""].filter(Boolean).join(" · "),
+      h("p", { class: "yours-album-meta" }, [a.year, plural(a.songs, "song"), mins ? `${mins} min` : ""].filter(Boolean).join("\u00a0· "),
         qualityBadge(a.quality, { album: true })),
       h("div", { class: "yours-album-actions" },
         h("button", { class: "btn primary", type: "button", disabled: !f.tracks.length, onclick: () => playAll(f.tracks) }, icon("play"), "Play"),
@@ -130,21 +130,19 @@ function sendTimezone() {
   api("PUT", "/api/mixes/settings", { tz }).catch(() => {});
 }
 
-const coverUrl = (c) => `/api/art?path=${encodeURIComponent(c.path)}${c.hash ? `&v=${c.hash}` : ""}`;
-
-/** Four covers in a square (or one, when there aren't four). */
-function mosaic(covers, cls = "") {
-  const list = (covers || []).slice(0, 4);
-  const img = (c) => h("img", { src: coverUrl(c), alt: "", loading: "lazy", decoding: "async", onerror: (e) => e.currentTarget.remove() });
-  return h("span", { class: `mix-mosaic${list.length >= 4 ? " four" : ""}${cls ? ` ${cls}` : ""}` },
-    list.length >= 4 ? list.map(img) : list.length ? img(list[0]) : icon("autoplay"));
+/** A mix's cover, drawn by the server (core/mixcovers.py): its colour, the name and a few of its albums.
+ *  The same cover music apps show. ``key`` changes when the cover does, so each one is kept. */
+function mixCover(id, key, size = 600) {
+  const src = `/api/mixes/${encodeURIComponent(id)}/cover?size=${size}&lang=${currentLanguage()}${key ? `&v=${key}` : ""}`;
+  return h("span", { class: "mix-cover" }, h("img", { src, alt: "", loading: "lazy", decoding: "async",
+    onerror: (e) => e.currentTarget.replaceWith(icon("autoplay")) }));
 }
 
 const mixCard = (m) => h("a", { class: "folder yours-card yours-mix", href: hashFor(yoursKey("mix", m.id)), title: m.subject || tr(m.name) },
-  h("span", { class: "folder-cover" }, mosaic(m.covers)),
+  h("span", { class: "folder-cover" }, mixCover(m.id, m.cover, 300)),
   h("span", { class: "folder-text" },
-    h("span", { class: "folder-name", dir: "auto", translate: m.subject ? "no" : null }, m.subject || m.name),
-    h("span", { class: "folder-meta" }, m.subject ? tr(m.name) : plural(m.count, "song"))));
+    h("span", { class: "folder-name", dir: "auto" }, tr(m.name)),
+    h("span", { class: "folder-meta", dir: "auto", translate: m.subject ? "no" : null }, m.subject || plural(m.count, "song"))));
 
 function mixShelf(mixes) {
   if (!mixes?.length) return null;
@@ -157,21 +155,14 @@ function mixShelf(mixes) {
 /** A mix's own page: its covers, name (or this week's subject), what it is, Play and Shuffle. */
 function mixHead(f) {
   const m = f.yours.mix;
-  const covers = [];
-  const seen = new Set();
-  for (const t of f.tracks) {
-    if (!t.art || seen.has(t.art.hash)) continue;
-    seen.add(t.art.hash); covers.push({ path: t.path, hash: t.art.hash });
-    if (covers.length === 4) break;
-  }
   const mins = Math.round(f.tracks.reduce((n, t) => n + (t.duration || 0), 0) / 60);
   return h("div", { class: "yours-album-head yours-mix-head" },
-    h("span", { class: "yours-album-cover" }, mosaic(covers)),
+    h("span", { class: "yours-album-cover" }, mixCover(m.id, m.cover, 1000)),
     h("div", { class: "yours-album-text" },
       m.subject ? h("p", { class: "yours-mix-kind" }, tr(m.name)) : null,
       h("h1", { dir: "auto", translate: m.subject ? "no" : null }, m.subject || m.name),
       h("p", { class: "yours-mix-note" }, tr(m.note)),
-      h("p", { class: "yours-album-meta" }, [plural(f.tracks.length, "song"), mins ? `${mins} min` : ""].filter(Boolean).join(" · ")),
+      h("p", { class: "yours-album-meta" }, [plural(f.tracks.length, "song"), mins ? `${mins} min` : ""].filter(Boolean).join("\u00a0· ")),
       h("div", { class: "yours-album-actions" },
         h("button", { class: "btn primary", type: "button", disabled: !f.tracks.length, onclick: () => playAll(f.tracks) }, icon("play"), "Play"),
         h("button", { class: "btn", type: "button", disabled: f.tracks.length < 2, onclick: () => playAll(f.tracks, true) }, icon("shuffle"), "Shuffle"))));
@@ -215,7 +206,7 @@ export function yoursHead(f) {
   if (y.view === "starred") {
     const parts = [[y.artists.length, "artist"], [y.albums.length, "album"], [f.tracks.length, "song"]].filter(([k]) => k).map(([k, w]) => plural(k, w));
     return h("div", { class: "yours-head" }, h("h1", {}, f.name),
-      h("p", {}, parts.length ? parts.join(" · ") : "No favourites yet. Tap the ♥ on an album's page or next to a song."));
+      h("p", {}, parts.length ? parts.join("\u00a0· ") : "No favourites yet. Tap the ♥ on an album's page or next to a song."));
   }
   const n = f.tracks.length;
   const tools = [];
@@ -378,9 +369,9 @@ const artImg = (path, hash) => fitCover(h("img", { src: `/api/art?path=${encodeU
   alt: "", loading: "lazy", decoding: "async", onerror: (e) => e.currentTarget.replaceWith(icon("note")) }));
 const albumArt = (a) => (a.cover ? artImg(a.cover.path, a.cover.hash) : icon("note"));
 const songArt = (t) => (t.art ? artImg(t.path, t.art.hash) : icon("note"));
-const albumMeta = (a) => [a.artist, a.year].filter(Boolean).join(" · ");
+const albumMeta = (a) => [a.artist, a.year].filter(Boolean).join("\u00a0· ");
 const songTitle = (t) => first(t, "title") || t.name;
-const songMeta = (t) => [first(t, "artist"), first(t, "album")].filter(Boolean).join(" · ");
+const songMeta = (t) => [first(t, "artist"), first(t, "album")].filter(Boolean).join("\u00a0· ");
 
 // Albums open their own page in Your music (data-path keeps the folder, for the long-press menu).
 const albumHref = (a) => (a.id ? hashFor(yoursKey("album", a.id)) : hashFor(a.folder));
@@ -393,7 +384,7 @@ const albumRow = (a) => h("a", { class: "yours-row", href: albumHref(a), "data-p
   h("span", { class: "yours-thumb" }, albumArt(a)),
   h("span", { class: "yours-row-text" }, h("span", { class: "yours-row-name", dir: "auto", translate: "no" }, a.name),
     h("span", { class: "yours-row-meta", dir: "auto", translate: "no" }, a.artist)),
-  h("span", { class: "yours-row-end" }, [a.year, plural(a.songs, "song")].filter(Boolean).join(" · ")));
+  h("span", { class: "yours-row-end" }, [a.year, plural(a.songs, "song")].filter(Boolean).join("\u00a0· ")));
 
 const songCard = (t, list) => h("button", { class: "folder yours-card yours-song", type: "button", "data-path": t.path,
   title: songTitle(t), onclick: () => togglePlay(t, list) },
@@ -655,7 +646,7 @@ export function renderYoursBody(f) {
   setKids(els.folders,
     h("div", { class: "yours-tiles" },
       tile("starred", "Favourites", "heart", [[y.starred_artists, "artist"], [y.starred_albums, "album"], [y.starred, "song"]]
-        .filter(([n]) => n).map(([n, w]) => plural(n, w)).join(" · ") || "Nothing yet"),
+        .filter(([n]) => n).map(([n, w]) => plural(n, w)).join("\u00a0· ") || "Nothing yet"),
       tile("most", "Most played", "pulse", y.played ? "Your top 100" : "Nothing yet"),
       tile("recent", "Recently played", "undo", y.played ? "The last 100" : "Nothing yet")),
     mixShelf(y.mixes),

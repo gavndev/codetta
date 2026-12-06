@@ -3220,6 +3220,8 @@ dialog.settings::backdrop { background: var(--bg); }
 .set-section[hidden], .set-results[hidden] { display: none; }
 .set-group { margin: 14px 4px 0; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .set-group:first-child { margin-top: 0; }
+.set-subgroup { margin: 14px 0 2px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.set-mix-list[hidden] { display: none; }
 .set-card { padding: 0 16px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); }
 .set-card:empty { display: none; }
 .set-card > .cc-row, .set-card > .set-row, .set-card > .conn-row { padding: 8px 0; }
@@ -3939,12 +3941,11 @@ html:not([data-role="listener"]) .listener-only { display: none !important; }
   .q-badge::after { content: ""; position: absolute; inset: -12px -4px; }
 }
 
-/* ---- Mixes: four covers in a square, on the shelf and at the top of a mix ------------------------------ */
-.mix-mosaic { display: grid; width: 100%; height: 100%; place-items: center; color: var(--faint);
+/* ---- Mixes: their own covers (drawn by the server), on the shelf and at the top of a mix ----------------- */
+.mix-cover { display: grid; width: 100%; height: 100%; place-items: center; color: var(--spot);
   background: linear-gradient(135deg, var(--accent-soft), color-mix(in oklab, var(--spot) 30%, transparent)); }
-.mix-mosaic.four { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 0; }
-.mix-mosaic img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.mix-mosaic svg { width: 40%; height: 40%; color: var(--spot); }
+.mix-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mix-cover svg { width: 40%; height: 40%; }
 .yours-mix .folder-cover { overflow: hidden; }
 .yours-mix-kind { color: var(--spot); font-size: 13px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 4px; }
 .yours-mix-note { color: var(--muted); margin-top: 6px; max-width: 60ch; }

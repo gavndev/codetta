@@ -6,12 +6,13 @@ from __future__ import annotations
 import time
 from collections import Counter
 
-from fastapi import HTTPException, Query
+from fastapi import HTTPException, Query, Response
 
 from codetta.core.library import LibraryPathError
 from codetta.core.listenbrainz import ListenBrainzError, Scrobbler
 from codetta.core.listening import Listening, moves_in
 from codetta.core.people import ForPerson, PerPerson, current_person
+from codetta.core import mixcovers
 from codetta.core import mixes as mixes_mod
 from codetta.core.quality import album_quality, quality
 from codetta.web.common import VERSION, FavouriteIn, MixesIn, GenreRenameIn, HeartsIn, ListenBrainzIn, PlayedIn, PlaylistChangeIn, PlaylistIn, StarIn
@@ -323,8 +324,11 @@ def register(app, shared) -> None:
 
     def mix_settings() -> dict:
         d = listening.pref("mixes", {}) or {}
+        off = list(d.get("off", []))
+        if "time" in off:  # before 0.19.0 the four time-of-day mixes went together
+            off = [*mixes_mod.TIME_KEYS, *off]
         return {"on": d.get("on", True), "apps": d.get("apps", True),
-                "off": [f for f in d.get("off", []) if f in mixes_mod.FAMILIES], "tz": int(d.get("tz", 0) or 0)}
+                "off": [f for f in dict.fromkeys(off) if f in mixes_mod.FAMILIES], "tz": int(d.get("tz", 0) or 0)}
 
     def mix_songs(cat) -> list:
         out = []
@@ -366,18 +370,48 @@ def register(app, shared) -> None:
             m.paths = [p for p in m.paths if p in known]  # a song deleted since this morning
         return [m for m in out if m.paths]
 
-    def mix_summary(m, cat) -> dict:
-        covers, seen = [], set()
+    cover_store = mixcovers.CoverStore(settings.config_dir / "mix-covers")
+
+    def mix_art(m, cat) -> list[tuple[str, str]]:
+        """(path, cover hash) of the first few albums in a mix with a cover: its cover's mosaic."""
+        from codetta.core.subsonic import make_id
+
+        out, seen = [], set()
         for p in m.paths:
-            from codetta.core.subsonic import make_id
             song = cat.songs.get(make_id("s", p))
             if song and song.album_id not in seen and song.track.get("art"):
                 seen.add(song.album_id)
-                covers.append({"path": p, "hash": song.track["art"].get("hash")})
-                if len(covers) == 4:
+                out.append((p, str(song.track["art"].get("hash") or "")))
+                if len(out) == mixcovers.TILES:
                     break
+        return out
+
+    def mix_cover_key(m, cat, lang: str = "en") -> str:
+        text = mixcovers.lines(m.id, m.name, m.subject, lang)
+        return mixcovers.cover_key(m.id, m.family, m.subject, text, [h for _p, h in mix_art(m, cat)])
+
+    def mix_cover(m, cat, size: int | None, lang: str = "en") -> bytes:
+        """A mix's cover (core/mixcovers.py), drawn once and kept until the mix looks different."""
+        text = mixcovers.lines(m.id, m.name, m.subject, lang)
+        art = mix_art(m, cat)
+        key = mixcovers.cover_key(m.id, m.family, m.subject, text, [h for _p, h in art])
+
+        def draw() -> bytes:
+            images = []
+            for p, _h in art:
+                try:
+                    found = shared.engine.read_artwork(library.resolve(p))
+                except Exception:  # noqa: BLE001 - a file that went away: one cover fewer
+                    continue
+                if found is not None:
+                    images.append(found.data)
+            return mixcovers.render(m.id, m.family, m.subject, text, images)
+
+        return cover_store.get(key, size, draw)
+
+    def mix_summary(m, cat) -> dict:
         return {"id": m.id, "family": m.family, "name": m.name, "subject": m.subject, "description": m.description,
-                "note": m.note or m.description, "count": len(m.paths), "covers": covers}
+                "note": m.note or m.description, "count": len(m.paths), "cover": mix_cover_key(m, cat)}
 
     def mixes_for_page() -> list[dict]:
         try:
@@ -389,7 +423,19 @@ def register(app, shared) -> None:
     def mix_by_id(mix_id: str):
         return next((m for m in current_mixes() if m.id == mix_id), None)
 
-    shared.share(mixes=current_mixes, mix_by_id=mix_by_id, mix_settings=mix_settings)
+    shared.share(mixes=current_mixes, mix_by_id=mix_by_id, mix_settings=mix_settings, mix_cover=mix_cover, mix_cover_key=mix_cover_key)
+
+    @app.get("/api/mixes/{mix_id}/cover")
+    def get_mix_cover(mix_id: str, size: int = Query(600, ge=16, le=2000), lang: str = Query("en", max_length=10),
+                      v: str = Query("", max_length=40)) -> Response:
+        """A mix's cover. ``v`` is the cover's key from the overview: it changes when the cover does, so
+        the browser can keep each one."""
+        m = mix_by_id(mix_id) if len(mix_id) <= 40 else None
+        if m is None:
+            raise HTTPException(404, "No such mix today")
+        data = mix_cover(m, shared.music_catalog.get(), size, lang if lang.isalpha() else "en")
+        return Response(data, media_type="image/jpeg",
+                        headers={"Cache-Control": "private, max-age=604800, immutable" if v else "private, no-cache"})
 
     @app.get("/api/mixes/settings")
     def get_mix_settings() -> dict:
@@ -434,7 +480,7 @@ def register(app, shared) -> None:
             from codetta.core.subsonic import make_id
             tracks = [song_out(cat.songs[make_id("s", p)]) for p in m.paths if make_id("s", p) in cat.songs]
             return {"name": m.name, "subject": m.subject, "description": m.description, "note": m.note or m.description,
-                    "family": m.family, "tracks": tracks,
+                    "family": m.family, "tracks": tracks, "cover": mix_cover_key(m, cat), "id": m.id,
                     "total": len(tracks), "plays": {t["path"]: songs[t["path"]].plays for t in tracks if t["path"] in songs},
                     "starred": [t["path"] for t in tracks if t["path"] in songs and songs[t["path"]].starred]}
         if view in ("", "albums", "songs", "genres", "genre"):

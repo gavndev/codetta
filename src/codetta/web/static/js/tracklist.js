@@ -73,7 +73,7 @@ async function preview() {
         p.changes.map((ch) => h("span", { class: "rep-change" }, h("b", {}, fieldLabel(ch.key)), " ",
           ch.old ? [h("del", { dir: "auto" }, ch.old), " → "] : null, h("ins", { dir: "auto" }, ch.new))),
         p.warning ? h("span", { class: "field-error" }, p.warning) : null))),
-      d.leftover.length ? h("p", { class: "hint" }, `Lines without a file: ${d.leftover.slice(0, 5).join(" · ")}${d.leftover.length > 5 ? "…" : ""}`) : null);
+      d.leftover.length ? h("p", { class: "hint" }, `Lines without a file: ${d.leftover.slice(0, 5).join("\u00a0· ")}${d.leftover.length > 5 ? "…" : ""}`) : null);
   } catch (err) {
     if (token !== tl.token) return;
     go.disabled = true;

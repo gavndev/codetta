@@ -16,8 +16,7 @@ const dialog = () => $("#seltool-dialog");
 const selectedPaths = () => [...state.selected];
 
 /** The selected tracks with every tag (search results only carry some, so those are fetched). */
-async function selectedTracks() {
-  const paths = selectedPaths();
+async function selectedTracks(paths = selectedPaths()) {
   const known = new Map((state.folder?.tracks || []).map((t) => [t.path, t]));
   return Promise.all(paths.map(async (p) => {
     const t = known.get(p);
@@ -52,8 +51,9 @@ function refreshAfterWrite() {
 
 // ---- Copy ---------------------------------------------------------------------------------------------
 
-export async function copySelected() {
-  const tracks = (await selectedTracks()).filter((t) => !t.error);
+/** Copy tags from the selection, or from the given tracks (a long press on a song or a folder). */
+export async function copySelected(paths) {
+  const tracks = (await selectedTracks(Array.isArray(paths) ? paths : undefined)).filter((t) => !t.error);
   if (!tracks.length) return;
   const keys = orderKeys(new Set(tracks.flatMap((t) => Object.keys(t.tags || {}).filter((k) => joined(t, k)))));
   const rows = keys.map((key) => {
@@ -79,7 +79,8 @@ export async function copySelected() {
     saveClipboard({ tags, from: tracks.length === 1 ? trackName(tracks[0]) : plural(tracks.length, "track") });
     closeDialog(dialog());
     syncSelectionTools();
-    toast(`Copied ${plural(Object.keys(tags).length, "tag")}. Select other tracks and press Paste.`, "success");
+    toast(Array.isArray(paths) ? `Copied ${plural(Object.keys(tags).length, "tag")}. Right-click or long-press other songs or a folder to paste them.`
+      : `Copied ${plural(Object.keys(tags).length, "tag")}. Select other tracks and press Paste.`, "success");
   });
   show(tracks.length === 1 ? `Copy tags from “${trackName(tracks[0])}”` : `Copy tags from ${plural(tracks.length, "track")}`,
     [h("p", { class: "hint" }, "Album tags are ticked. Paste them onto other tracks from this bar or the editor."),
@@ -94,9 +95,10 @@ export async function copySelected() {
 
 // ---- Paste --------------------------------------------------------------------------------------------
 
-export async function pasteSelected() {
+/** Paste the copied tags onto the selection, or onto the given tracks. */
+export async function pasteSelected(given) {
   const clip = state.clipboard;
-  const paths = selectedPaths();
+  const paths = Array.isArray(given) ? given : selectedPaths();
   if (!clip || !paths.length) return;
   const keys = orderKeys(Object.keys(clip.tags));
   const ok = await ask({

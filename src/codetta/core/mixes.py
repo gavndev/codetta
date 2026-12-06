@@ -25,10 +25,10 @@ DAY = 86400
 SIZE = 50
 PER_ALBUM = 3
 LEARNING_PLAYS = 150  # plays in the history before the time-of-day mixes use it
-SLOTS = {"genre": 3, "artist": 3, "decade": 2}
-ENOUGH = {"genre": 8, "artist": 5, "decade": 8}  # songs a subject needs (after the per-album limit) to make a mix
-ALBUM_LIMIT = {"genre": PER_ALBUM, "artist": 6, "decade": PER_ALBUM}
-POOL = {"genre": 9, "artist": 15, "decade": 6}  # the deeper pool each kind rotates through, a slot-full a week
+SLOTS = {"genre": 3, "artist": 3}
+ENOUGH = {"genre": 8, "artist": 5}  # songs a subject needs (after the per-album limit) to make a mix
+ALBUM_LIMIT = {"genre": PER_ALBUM, "artist": 6}
+POOL = {"genre": 9, "artist": 15}  # the deeper pool each kind rotates through, a slot-full a week
 TIMES = (("morning", "Morning Mix", 5, 12), ("afternoon", "Afternoon Mix", 12, 17), ("evening", "Evening Mix", 17, 22), ("night", "Night Mix", 22, 5))
 # Whole sentences, so the page can translate them (Settings → Language).
 LEARNING = "Still learning when you listen to what, so for now this is built from your most played music. It gets more personal over the next few weeks."
@@ -37,10 +37,11 @@ KNOWN = {"morning": "Built from what you actually play in the morning. Refreshes
          "evening": "Built from what you actually play in the evening. Refreshes daily.",
          "night": "Built from what you actually play at night. Refreshes daily."}
 ABOUT = {"genre": "Your favourites in this genre, and some you haven't played. New picks every Monday.",
-         "artist": "Their songs you play most, and the deeper cuts. New picks every Monday.",
-         "decade": "Music from that decade in your library. New picks every Monday."}
-# The families someone can switch off (Settings → Listening → Mixes), in the order they're listed.
-FAMILIES = ("time", "onrepeat", "rediscover", "essentials", "new", "gems", "genre", "artist", "decade")
+         "artist": "Their songs you play most, and the deeper cuts. New picks every Monday."}
+# What someone can switch off (Settings → Listening → Mixes), in the order it's listed: each
+# time-of-day mix on its own, then each kind of mix. ("time" switched all four off before 0.19.0.)
+FAMILIES = ("morning", "afternoon", "evening", "night", "onrepeat", "rediscover", "essentials", "new", "gems", "genre", "artist")
+TIME_KEYS = ("morning", "afternoon", "evening", "night")
 
 
 @dataclass
@@ -68,7 +69,7 @@ class Mix:
     name: str  # stable too
     description: str
     paths: list[str]
-    subject: str = ""  # what it's about this week ("Hip hop", "Radiohead", "1990s"), shown big on its card
+    subject: str = ""  # what it's about this week ("Hip hop", "Radiohead"), shown big on its card
     note: str = ""  # the description without the subject (the page shows the subject apart, and translates this)
 
 
@@ -104,6 +105,8 @@ def build(songs: list[SongInfo], marks: dict[str, Mark], history: list[tuple[str
     """Every mix with something in it, in the order they're shown. ``history``: (path, when) plays,
     oldest first (the last ~6 months is plenty). ``off``: families switched off."""
     off = set(off)
+    if "time" in off:
+        off |= set(TIME_KEYS)
     by_path = {s.path: s for s in songs}
     album_of = {s.path: s.album_key for s in songs}
     marks = {p: m for p, m in marks.items() if p in by_path}
@@ -114,8 +117,8 @@ def build(songs: list[SongInfo], marks: dict[str, Mark], history: list[tuple[str
     most_played = sorted((p for p, m in marks.items() if m.plays > 0), key=lambda p: (-marks[p].plays, p))
     out: list[Mix] = []
 
-    if "time" not in off:
-        out += _time_of_day(history, most_played, album_of, by_path, offset_minutes, rng)
+    if not off.issuperset(TIME_KEYS):
+        out += [m for m in _time_of_day(history, most_played, album_of, by_path, offset_minutes, rng) if m.id not in off]
 
     if "onrepeat" not in off:
         recent = Counter(p for p, at in history if at >= now - 30 * DAY)
@@ -155,7 +158,7 @@ def build(songs: list[SongInfo], marks: dict[str, Mark], history: list[tuple[str
     starred = {p for p, m in marks.items() if m.starred}
 
     def strength(key_of) -> list[str]:
-        """Subjects (genres, artists, decades) strongest first: by plays, then by how much music you have."""
+        """Subjects (genres, artists) strongest first: by plays, then by how much music you have."""
         played, have = Counter(), Counter()
         for s in songs:
             for k in key_of(s):
@@ -186,7 +189,7 @@ def build(songs: list[SongInfo], marks: dict[str, Mark], history: list[tuple[str
         ranked = sorted(members, key=lambda p: -(plays_of.get(p, 0) + (5 if p in starred else 0) + r.random() * 4))
         picked = _spread(ranked, album_of, SIZE, ALBUM_LIMIT[kind])
         r.shuffle(picked)
-        name = {"genre": "Genre Mix", "artist": "Artist Mix", "decade": "Decade Mix"}[kind]
+        name = {"genre": "Genre Mix", "artist": "Artist Mix"}[kind]
         note = ABOUT[kind]
         return Mix(f"{kind}-{i}", kind, f"{name} {i}", f"{label}: {note}", picked, subject=label, note=note)
 
@@ -218,17 +221,6 @@ def build(songs: list[SongInfo], marks: dict[str, Mark], history: list[tuple[str
             if (m := subject_mix("artist", i, names[a], members)):
                 out.append(m)
 
-    if "decade" not in off:
-        ranked = strength(lambda s: {s.year // 10 * 10} if s.year and 1900 <= s.year <= 2100 else set())
-        by_decade: dict[int, list[str]] = {}
-        for s in songs:
-            if s.year and 1900 <= s.year <= 2100:
-                by_decade.setdefault(s.year // 10 * 10, []).append(s.path)
-        decade_members = lambda d: by_decade.get(d, [])  # noqa: E731
-        for i, d in enumerate(rotating("decade", ranked, decade_members), 1):
-            members = decade_members(d)
-            if (m := subject_mix("decade", i, f"{d}s", members)):
-                out.append(m)
     return out
 
 

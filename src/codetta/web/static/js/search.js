@@ -30,7 +30,7 @@ const mbGroupCover = (id) => {
   img.addEventListener("error", () => img.replaceWith(h("span", { class: "mbx-cover mbx-noart", "aria-hidden": "true" }, icon("note"))), { once: true });
   return img;
 };
-const mbGroupKind = (g) => [g.type, ...(g.secondary || [])].filter(Boolean).join(" · ");
+const mbGroupKind = (g) => [g.type, ...(g.secondary || [])].filter(Boolean).join("\u00a0· ");
 const fmtLen = (s) => (s == null ? "" : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`);
 const lifeText = (a) => (a.begin || a.end ? `${a.begin || "?"}${a.ended || a.end ? `–${a.end || "?"}` : "–"}` : "");
 
@@ -44,7 +44,7 @@ function mbGroupCard(g, showArtist = true) {
     h("div", { class: "mbx-card-text" },
       mbLink(`rg:${g.id}`, h("strong", { dir: "auto" }, g.title)),
       showArtist && g.artist ? h("span", { dir: "auto" }, g.artist_id ? mbLink(`artist:${g.artist_id}`, g.artist) : g.artist) : null,
-      h("span", { class: "mbx-meta" }, [g.year, mbGroupKind(g)].filter(Boolean).join(" · ")),
+      h("span", { class: "mbx-meta" }, [g.year, mbGroupKind(g)].filter(Boolean).join("\u00a0· ")),
       mbOwnedBadge(g.in_library)));
 }
 
@@ -53,7 +53,7 @@ function mbArtistRow(a) {
     h("span", { class: "mbx-avatar", "aria-hidden": "true" }, (a.name || "?").slice(0, 1).toUpperCase()),
     h("span", { class: "mbx-artist-text" },
       h("strong", { dir: "auto" }, a.name, a.disambiguation ? h("span", { class: "mbx-dis" }, ` (${a.disambiguation})`) : null),
-      h("span", { class: "mbx-meta" }, [a.type, a.area || a.country, lifeText(a)].filter(Boolean).join(" · "))),
+      h("span", { class: "mbx-meta" }, [a.type, a.area || a.country, lifeText(a)].filter(Boolean).join("\u00a0· "))),
     icon("chevron"));
 }
 
@@ -82,7 +82,7 @@ export function renderMbHead(f) {
   } else if (d.kind === "artist") {
     setKids(els.folderHead, h("div", {},
       h("h1", { dir: "auto" }, d.name),
-      h("p", { class: "album-meta" }, [d.type, d.area || d.country, lifeText(d), d.disambiguation].filter(Boolean).join(" · ")),
+      h("p", { class: "album-meta" }, [d.type, d.area || d.country, lifeText(d), d.disambiguation].filter(Boolean).join("\u00a0· ")),
       d.genres.length ? h("div", { class: "album-chips" }, h("span", { class: "spot-chip" }, d.genres.join(", "))) : null,
       d.links.length ? h("div", { class: "mbx-links" }, d.links.map((l) =>
         h("a", { href: l.url, target: "_blank", rel: "noopener noreferrer" }, l.label))) : null,
@@ -238,7 +238,7 @@ async function catalogSearch(source, q) {
     h("div", { class: "mbx-card-text" },
       h("strong", { dir: "auto" }, a.title),
       a.artist ? h("span", { dir: "auto" }, a.artist) : null,
-      h("span", { class: "mbx-meta" }, [a.year, a.type, a.tracks ? plural(a.tracks, "track") : ""].filter(Boolean).join(" · ")),
+      h("span", { class: "mbx-meta" }, [a.year, a.type, a.tracks ? plural(a.tracks, "track") : ""].filter(Boolean).join("\u00a0· ")),
       a.in_library != null
         ? h("a", { class: "mbx-owned", href: hashFor(a.in_library), title: `In your library: ${a.in_library}`,
           onclick: () => closeDialog($("#confirm-dialog")) }, icon("check"), "In your library")
@@ -686,7 +686,7 @@ function skCandidates(j) {
       h("span", { class: "sk-cand-text" },
         h("strong", { dir: "auto" }, c.name),
         h("span", {}, [c.quality, plural(c.tracks, "track"), skSize(c.size), c.username,
-          c.free_slot ? "free slot" : `${c.queue} queued`, choosing ? skSpeed(c.speed) : null].filter(Boolean).join(" · ")),
+          c.free_slot ? "free slot" : `${c.queue} queued`, choosing ? skSpeed(c.speed) : null].filter(Boolean).join("\u00a0· ")),
         choosing && c.files?.length ? skFiles(j, c) : null),
       here ? h("span", { class: "inbox-note" }, "This one")
         : h("button", { class: "btn small", type: "button", "data-act": `sk-pick:${j.id}`, onclick: (e) => {
@@ -792,7 +792,7 @@ function skItem(j) {
     h("div", { class: "inbox-main" },
       h("div", { class: "inbox-title", dir: "auto" }, reviewable && g.title ? g.title : c?.name || j.query,
         reviewable && g.artist ? h("span", { class: "inbox-artist" }, ` · ${g.artist}`) : null),
-      h("div", { class: "mb-cand-meta" }, c ? [c.quality, plural(c.tracks, "track"), skSize(c.size), `from ${c.username}`].join(" · ") : `“${j.query}”`,
+      h("div", { class: "mb-cand-meta" }, c ? [c.quality, plural(c.tracks, "track"), skSize(c.size), `from ${c.username}`].join("\u00a0· ") : `“${j.query}”`,
         j.upgrade ? ` · replaces ${j.upgrade}` : ""),
       reviewable && g.release ? h("div", { class: "mb-cand-meta" }, `MusicBrainz: ${mbMeta(g.release)}${g.score != null ? ` · ${g.score}% match` : ""}`) : null,
       bar,

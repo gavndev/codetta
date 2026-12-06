@@ -33,7 +33,7 @@ function ask(folder, kind) {
 /** Forget what was found (after tags change, the library's albums may have too). */
 export function forgetAlbumsLike() { cache.clear(); shownFor = null; }
 
-const meta = (a) => [a.artist, a.year].filter(Boolean).join(" · ");
+const meta = (a) => [a.artist, a.year].filter(Boolean).join("\u00a0· ");
 
 function libraryCard(a) {
   const cover = h("span", { class: "am-cover" });

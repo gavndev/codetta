@@ -151,6 +151,6 @@ export function artistHead(f, counts) {
     pic,
     h("div", { class: "artist-title" },
       h("h1", { dir: "auto", translate: "no" }, f.name),
-      h("p", { class: "album-meta" }, counts.join(" · ") || plural(f.folders.length, "folder"))),
+      h("p", { class: "album-meta" }, counts.join("\u00a0· ") || plural(f.folders.length, "folder"))),
     slot);
 }
