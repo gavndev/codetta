@@ -17,6 +17,10 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 - **Tidier Settings on phones:** the language picker gets the full width (no more "Automatic (Engli…"), and Music apps sits in its own card like everything else.
 - **Phone notifications follow the bell:** a kind you switched off for the bell (say, the inbox) never reaches your phone either. On your phone now shows it as switched off, instead of looking ticked.
 
+## 0.18.1
+
+- **Codetta now keeps a history of your plays:** each song you play, in Codetta or a music app, is noted with when you played it and where (Codetta, Symfonium, Amperfy…). It stays private on your server, in each person's own listening file. Nothing changes on screen yet: this is the groundwork for mixes built from how you listen (like "what you play in the morning"), coming in 0.19.0, so they know your habits from the day they arrive. A play a music app sends twice counts once, and the history follows songs you move or rename in Codetta.
+
 ## 0.18.0 (2026-12-02)
 Share Codetta with your household, notifications on your phone, covers picked straight from the folder, and Open in Harmony working on iPhones again.
 

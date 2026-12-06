@@ -462,7 +462,8 @@ def register(app, shared) -> None:
                 except ValueError:
                     when = time.time()
                 album = cat.albums[song.album_id]
-                listening.played(song.path, when, song.fp, also=[("a", song.album_id), *[("r", a) for a in album.artist_ids]])
+                listening.played(song.path, when, song.fp, also=[("a", song.album_id), *[("r", a) for a in album.artist_ids]],
+                                 client=client or "Music app")
                 scrobbler.listened(meta, when, player=client)
             else:
                 listening.now_playing[client or "app"] = (song.path, time.time())

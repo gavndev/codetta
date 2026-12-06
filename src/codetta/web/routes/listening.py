@@ -217,7 +217,7 @@ def register(app, shared) -> None:
         also = [("r", artist_id((tags.get("albumartist") or tags.get("artist") or ["Unknown artist"])[0]))]
         if album_key:
             also.append(("a", make_id("a", album_key)))
-        listening.played(body.path, fp=fingerprint(tags, track.get("duration") or 0), also=also)
+        listening.played(body.path, fp=fingerprint(tags, track.get("duration") or 0), also=also, client="Codetta")
         scrobbler.listened(song_meta(tags, track.get("duration")), player="Codetta")
         return {"ok": True}
 
