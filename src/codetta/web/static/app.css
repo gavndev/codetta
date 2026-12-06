@@ -2243,6 +2243,16 @@ body:has(.now-playing:not([hidden])) .browser { padding-bottom: 120px; }
 .health-folders { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin-top: 6px; font-size: 13px; }
 .health-settings .health-cat { margin-top: 14px; }
 .health-settings .health-cat h3 { margin: 0 0 4px; }
+/* "Choose which checks run": the 17 check switches folded under one row with a count. */
+.set-fold { margin-top: 8px; border-top: 1px solid var(--border); }
+.set-fold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 12px; min-height: 52px; }
+.set-fold > summary::-webkit-details-marker { display: none; }
+.set-fold-title { font-weight: 600; }
+.checks-count { margin-left: auto; color: var(--muted); font-size: 14px; }
+.set-fold > summary::after { content: ""; width: 7px; height: 7px; margin: 0 4px 0 2px; border: solid var(--faint); border-width: 0 1.8px 1.8px 0;
+  transform: rotate(-45deg); transition: transform var(--dur) var(--ease-out); }
+.set-fold[open] > summary::after { transform: rotate(45deg); }
+.set-fold > .mb-lead { margin-top: 0; font-size: 13px; color: var(--muted); }
 @media (max-width: 760px) {
   .health-item { grid-template-columns: 48px minmax(0, 1fr); }
   .health-item .inbox-actions { grid-column: 1 / -1; }

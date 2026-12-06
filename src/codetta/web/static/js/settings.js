@@ -20,11 +20,11 @@ import { myMusicApps, peopleSettings } from "./people.js";
 import { bellChanged, pushSettings } from "./push.js";
 
 const ALL_SECTIONS = [
-  { id: "general", title: "General", icon: "gear", sub: "Theme, language, your account" },
+  { id: "general", title: "General", icon: "gear", sub: "Theme, folder view, language, your account" },
   { id: "notifications", title: "Notifications", icon: "bell", sub: "When Codetta lets you know" },
   { id: "library", title: "Library", icon: "folder", sub: "File names, Tidy up, editions, health" },
   { id: "inbox", title: "Inbox", icon: "inbox", sub: "Where new music lands, automatic filing" },
-  { id: "listening", title: "Listening", icon: "autoplay", sub: "Autoplay, folder view, playlists, ListenBrainz" },
+  { id: "listening", title: "Listening", icon: "autoplay", sub: "Autoplay, playlists, ListenBrainz" },
   { id: "apps", title: "Music apps & server", icon: "note", sub: "Subsonic apps like Symfonium, and your Navidrome, Jellyfin or Plex" },
   { id: "people", title: "People", icon: "user", sub: "Others who can listen, with their own favourites" },
   { id: "connections", title: "Connections", icon: "spark", sub: "Tags, covers, lyrics and downloads from online" },
@@ -74,6 +74,9 @@ function drawGeneral() {
     row("Theme", "Automatic follows your device's light or dark mode.",
       segmented("Theme", [["system", "Automatic"], ["light", "Light"], ["dark", "Dark"]], getTheme(),
         (v) => { setTheme(v); syncAccountTiles(); }), { keys: "theme dark light mode appearance", local: true }),
+    row("Folders", "How folders are shown when you browse your library.",
+      segmented("Folders", [["list", "List"], ["grid", "Grid"]], folderView(), setFolderView),
+      { keys: "view list grid folders layout", local: true }),
     row("Advanced", "Shows how each tag is stored in the file, and the server log (under About).",
       toggle(state.advanced, (on) => { setAdvanced(on); syncAccountTiles(); toast(on ? "Advanced mode on" : "Advanced mode off"); }),
       { keys: "advanced raw tags native names log debug", local: true }));
@@ -100,10 +103,7 @@ function drawLibrary() {
 function drawListening() {
   setKids($("#set-listening"),
     row("Autoplay", "When your queue ends, similar songs keep playing. Codetta finds them with AudioMuse-AI or ListenBrainz (below) or Deezer (in Connections), whichever is on.",
-      toggle(autoplayOn(), setAutoplay), { keys: "autoplay similar radio keep playing queue", local: true }),
-    row("Folders", "How folders are shown when you browse your library.",
-      segmented("Folders", [["list", "List"], ["grid", "Grid"]], folderView(), setFolderView),
-      { keys: "view list grid folders layout", local: true }));
+      toggle(autoplayOn(), setAutoplay), { keys: "autoplay similar radio keep playing queue", local: true }));
   return isListener() ? null : fill("#set-playlist-files", playlistFileSettings); // the owner's playlists, as files
 }
 
@@ -182,6 +182,8 @@ function go(id, target = null) {
     set.depth += 1;
   }
   $("#set-search").value = "";
+  // A search result inside a folded group (like Library health's checks): unfold it first.
+  for (let el = target?.closest?.("details"); el; el = el.parentElement?.closest("details")) el.open = true;
   showSection(id, target);
 }
 

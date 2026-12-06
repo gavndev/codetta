@@ -5,6 +5,7 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 ## Unreleased
 
 - **More of Codetta in Spanish:** Your music's pages (Favourites, Most played, Recently played, Albums, Genres) and their breadcrumbs, the "¡En favoritos!" heart, "Go to this artist" and the language picker's label now follow your language. Artist names, song titles and playlist names still stay exactly as they are.
+- **A shorter Library page in Settings:** Library health's 16 check switches are folded under one line, "Choose which checks run", which says how many are on. The health window's Checks button and Settings search open it for you. The list or grid choice for folders moved from Listening to General, next to Theme.
 - **Fix: the activity log on phones.** After a save, the "Saved" message sat on top of the editor's activity log, right over the newest change and its Undo. On phones it now appears just under the editor's buttons instead, and the log's arrow points the way it opens.
 - **Fix: square switches in setup.** The switches on the first-run setup steps (Inbox, Soulseek, Lidarr, music apps, Autoplay) were stretched into squares, and turned white while focused. They're the usual rounded switches now.
 - **Bigger switches in Settings:** tapping anywhere on a switch's row now flips it, not only the small switch itself, and screen readers say what each switch is for.

@@ -344,8 +344,7 @@ function renderHealthSettings(inSettings = false, after = () => {}) {
   if (d.enabled === false) return h("div", { class: "health-settings" }, healthMasterSwitch(inSettings, false, after));
   return h("div", { class: "health-settings" },
     healthMasterSwitch(inSettings, true, after),
-    h("p", { class: "mb-lead" }, "Choose what Library health looks for. Switched-off checks are skipped; you can switch them back on any time."),
-    d.categories.map((cat) => h("section", { class: "health-cat" },
+    checksFold(d, d.categories.map((cat) => h("section", { class: "health-cat" },
       h("h3", { class: "field-label" }, cat.label),
       d.checks.filter((c) => c.category === cat.id).map((c) => {
         const input = h("input", { type: "checkbox", role: "switch", checked: c.enabled });
@@ -353,14 +352,36 @@ function renderHealthSettings(inSettings = false, after = () => {}) {
           // From the latest answer, not the one this switch was drawn with (another switch may have changed since).
           const disabled = health.data.checks.filter((x) => (x.id === c.id ? !input.checked : !x.enabled)).map((x) => x.id);
           input.disabled = true;
-          try { afterHealthChange(await api("PUT", "/api/library-health/settings", { disabled })); }
+          try { afterHealthChange(await api("PUT", "/api/library-health/settings", { disabled })); countChecks(); }
           catch (err) { input.checked = !input.checked; toast(err.message, "error"); }
           finally { input.disabled = false; }
         });
         return h("label", { class: "switch-row" },
           h("span", { class: "switch-text" }, h("span", { class: "switch-title" }, c.label), h("span", { class: "switch-sub" }, c.about)),
           input);
-      }))));
+      })))));
+}
+
+// Most people never change which checks run, so the 17 switches stay folded under one line that
+// says how many are on. It remembers being open (the master switch redraws the section), and the
+// health window's "Checks" button opens it.
+let checksOpen = false;
+export function openHealthChecks() { checksOpen = true; }
+let countChecks = () => {};
+
+function checksFold(d, sections) {
+  const count = h("span", { class: "checks-count" });
+  countChecks = () => {
+    const on = health.data.checks.filter((c) => c.enabled).length, all = health.data.checks.length;
+    count.textContent = on === all ? `All ${all} on` : `${on} of ${all} on`;
+  };
+  countChecks();
+  const fold = h("details", { class: "set-fold health-checks", open: checksOpen || null },
+    h("summary", {}, h("span", { class: "set-fold-title" }, "Choose which checks run"), count),
+    h("p", { class: "mb-lead" }, "Switched-off checks are skipped; you can switch them back on any time."),
+    sections);
+  fold.addEventListener("toggle", () => { checksOpen = fold.open; });
+  return fold;
 }
 
 /** Settings → Library → Library health: on/off and which checks run. */
@@ -382,7 +403,7 @@ function renderHealth() {
   const tab = (view, label) => h("button", { class: `btn small${health.view === view ? " primary" : ""}`, type: "button",
     "aria-pressed": String(health.view === view), onclick: () => { health.view = health.view === view ? "issues" : view; renderHealth(); } }, label);
   setKids($("#health-foot"),
-    h("button", { class: "btn small", type: "button", onclick: () => { closeDialog($("#health-dialog")); openSettings("library", "set-health"); } }, "Checks"),
+    h("button", { class: "btn small", type: "button", onclick: () => { closeDialog($("#health-dialog")); openHealthChecks(); openSettings("library", "set-health"); } }, "Checks"),
     d.ignored_total || health.view === "ignored" ? tab("ignored", `Ignored (${(d.ignored_total ?? d.ignored.length).toLocaleString()})`) : null,
     h("span", { class: "spacer" }), close);
   if (health.view === "ignored") {
