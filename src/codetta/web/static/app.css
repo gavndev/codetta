@@ -2830,6 +2830,9 @@ dialog:focus { outline: none; }
 @media (hover: none) {
   /* A long press opens Codetta's menu, not the phone's text-selection pop-up. */
   .track-row, .folder { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  /* A long press on a menu item or button on iPhone selected its words ("Find" highlighted, with
+     handles) instead of doing nothing. Labels on things you tap aren't text to copy. */
+  button, [role="menu"], [role="menuitem"], .tabbar, .selection-bar { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 }
 
 /* "Move to": a small folder picker inside the confirmation sheet. */
