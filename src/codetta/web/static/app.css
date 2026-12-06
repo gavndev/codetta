@@ -3901,3 +3901,38 @@ html:not([data-role="listener"]) .listener-only { display: none !important; }
 .my-apps dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; }
 .my-apps dt { color: var(--muted); }
 .my-apps dd { margin: 0; overflow-wrap: anywhere; }
+
+/* ---- Your music: an album's own page (cover, title, badge, Play / Shuffle) ---------------------------- */
+.yours-album-head { display: flex; gap: 24px; align-items: flex-end; margin: 8px 0 20px; }
+.yours-album-cover { flex: none; width: 200px; height: 200px; border-radius: 12px; overflow: hidden; background: var(--hover);
+  display: grid; place-items: center; color: var(--faint); box-shadow: var(--shadow); }
+.yours-album-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.yours-album-cover svg { width: 48px; height: 48px; }
+.yours-album-text { min-width: 0; }
+.yours-album-text h1 { font-size: 34px; line-height: 1.1; letter-spacing: -0.02em; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.yours-album-artist { font-size: 17px; font-weight: 600; margin-top: 6px; }
+.yours-album-meta { color: var(--muted); margin-top: 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.yours-album-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+@media (max-width: 760px) {
+  .yours-album-head { flex-direction: column; align-items: center; text-align: center; gap: 14px; }
+  .yours-album-cover { width: min(64vw, 260px); height: min(64vw, 260px); }
+  .yours-album-text h1 { font-size: 26px; }
+  .yours-album-meta, .yours-album-actions { justify-content: center; }
+  .yours-album-actions .btn { min-height: 44px; }
+}
+
+/* Audio quality badges: Hi-Res in Codetta's colour, Lossless quieter, lossy plainest. */
+.q-badge { flex: none; display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 6px;
+  border: 1px solid var(--border); background: transparent; color: var(--muted); font: inherit; font-size: 11px; font-weight: 700;
+  letter-spacing: 0.02em; line-height: 1; cursor: pointer; white-space: nowrap; vertical-align: middle; }
+.q-badge[data-tier="hires"] { color: var(--spot); border-color: color-mix(in oklab, var(--spot) 45%, transparent); background: var(--accent-soft); }
+.q-badge[data-tier="lossless"] { color: var(--text); }
+.track-row .main .q-badge { margin-left: 8px; }
+.tracks.album-page .fname { display: none; }
+.yours-album-actions a.btn { text-decoration: none; color: inherit; }
+@media (max-width: 760px) {
+  /* A small badge with a full-size tap area. */
+  .q-badge { position: relative; }
+  .q-badge::after { content: ""; position: absolute; inset: -12px -4px; }
+}

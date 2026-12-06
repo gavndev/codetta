@@ -154,6 +154,8 @@ class TrackMetadata:
     bitrate: int | None = None  # bits per second
     sample_rate: int | None = None  # Hz
     channels: int | None = None
+    bits_per_sample: int | None = None  # bit depth (lossless formats; None for MP3, AAC, Opus…)
+    codec: str | None = None  # what's inside an .m4a ("alac" or "mp4a.40.2", AAC) or a .wma ("Windows Media Audio 9 Lossless")
     # FLAC stores a checksum of the decoded audio: two files with the same one hold the same
     # recording, whatever their tags say (Library health uses it). None for other formats.
     audio_md5: str | None = None
@@ -204,6 +206,8 @@ class MetadataEngine:
             bitrate=getattr(info, "bitrate", None) or None,
             sample_rate=sample_rate or None,
             channels=channels or None,
+            bits_per_sample=getattr(info, "bits_per_sample", None) or None,
+            codec=str(getattr(info, "codec", None) or getattr(info, "codec_name", None) or "") or None,
             audio_md5=f"{info.md5_signature:032x}" if getattr(info, "md5_signature", 0) else None,
         )
 

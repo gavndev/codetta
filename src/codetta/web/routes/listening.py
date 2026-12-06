@@ -11,6 +11,7 @@ from codetta.core.library import LibraryPathError
 from codetta.core.listenbrainz import ListenBrainzError, Scrobbler
 from codetta.core.listening import Listening, moves_in
 from codetta.core.people import ForPerson, PerPerson, current_person
+from codetta.core.quality import album_quality, quality
 from codetta.web.common import VERSION, FavouriteIn, GenreRenameIn, HeartsIn, ListenBrainzIn, PlayedIn, PlaylistChangeIn, PlaylistIn, StarIn
 
 LIST_SIZE = 100  # most played / recently played
@@ -297,11 +298,29 @@ def register(app, shared) -> None:
         return {"starred": sum(1 for m in songs.values() if m.starred), "played": sum(1 for m in songs.values() if m.plays),
                 "starred_albums": len(favourite_albums()), "starred_artists": len(starred_ids("r")), "playlists": lists}
 
+    def album_page(album_id: str, songs: dict) -> dict:
+        """One album, the way a music app shows it: its details and badge, then its songs (disc and track order)."""
+        try:
+            cat = shared.music_catalog.get()
+        except Exception:  # noqa: BLE001
+            cat = None
+        a = cat.albums.get(album_id) if cat else None
+        listed = next((x for x in library_now()["albums"] if x["id"] == album_id), None)
+        if a is None or listed is None:
+            raise HTTPException(404, "That album isn't in your library any more")
+        tracks = [{**song_out(cat.songs[sid]), "quality": quality(cat.songs[sid].track)} for sid in a.songs]
+        return {"name": a.name, "tracks": tracks, "total": len(tracks),
+                "album": {**listed, "duration": a.duration, "genres": a.genres[:6],
+                          "quality": album_quality([t["quality"] for t in tracks])},
+                "plays": {t["path"]: songs[t["path"]].plays for t in tracks if t["path"] in songs},
+                "starred": [t["path"] for t in tracks if t["path"] in songs and songs[t["path"]].starred]}
+
     @app.get("/api/yours")
     def yours(view: str = Query("", max_length=20), id: int = Query(0, ge=0),
-              genre: str = Query("", max_length=300)) -> dict:
+              genre: str = Query("", max_length=300), album: str = Query("", max_length=2000)) -> dict:
         """Your music: the overview (counts and playlists), or one list as tracks: "starred",
-        "most" (played), "recent" (played), "playlist" (``id``), "genres", or one "genre" (``genre``)."""
+        "most" (played), "recent" (played), "playlist" (``id``), "genres", one "genre" (``genre``),
+        or one "album" (``album``, its ID): its songs in order, with audio quality badges."""
         shared.require_library()
         songs = listening.marks().get("s", {})
 
@@ -311,6 +330,8 @@ def register(app, shared) -> None:
                      "plays": sum(songs[s.path].plays for s in lib["genre_songs"][g["key"]] if s.path in songs)}
                     for g in lib["genres"]]
 
+        if view == "album":
+            return album_page(album, songs)
         if view in ("", "albums", "songs", "genres", "genre"):
             lib = library_now()
             if view == "":

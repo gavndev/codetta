@@ -9,6 +9,7 @@ import { t as tr } from "./i18n.js";
 import { getTheme, setTheme } from "./theme.js";
 import { isPhone, folderView, setFolderView } from "./tools.js";
 import { setAdvanced, stopLogPolling } from "./editor.js";
+import { badgesOn, setBadgesOn } from "./yours.js";
 import { autoplayOn, setAutoplay } from "./player.js";
 import { syncAccountSettings, syncAccountTiles } from "./account.js";
 import { confidenceChooser, connectionOn, loadConnections, renderConnections } from "./setup.js";
@@ -103,7 +104,9 @@ function drawLibrary() {
 function drawListening() {
   setKids($("#set-listening"),
     row("Autoplay", "When your queue ends, similar songs keep playing. Codetta finds them with AudioMuse-AI or ListenBrainz (below) or Deezer (in Connections), whichever is on.",
-      toggle(autoplayOn(), setAutoplay), { keys: "autoplay similar radio keep playing queue", local: true }));
+      toggle(autoplayOn(), setAutoplay), { keys: "autoplay similar radio keep playing queue", local: true }),
+    row("Audio quality badges", "On an album's page in Your music: Hi-Res, Lossless, or the format and bitrate (like MP3 320), for the album and each song.",
+      toggle(badgesOn(), setBadgesOn), { keys: "audio quality badges hi-res hires lossless bitrate flac mp3 format", local: true }));
   return isListener() ? null : fill("#set-playlist-files", playlistFileSettings); // the owner's playlists, as files
 }
 

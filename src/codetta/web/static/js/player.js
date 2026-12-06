@@ -165,6 +165,18 @@ function reportPlay() {
   }
 }
 
+/** Play / Shuffle on an album page: the whole list from the top, or shuffled from a random song
+ * (Play turns shuffle off, Shuffle turns it on, like a music app). */
+export async function playAll(list, shuffle = false) {
+  const playable = list.filter((x) => !x.error && canPlay(x.format));
+  if (!playable.length) return;
+  player.shuffle = shuffle;
+  try { localStorage.setItem("codetta-shuffle", shuffle ? "1" : "0"); } catch { /* private mode */ }
+  const t = shuffle ? playable[Math.floor(Math.random() * playable.length)] : playable[0];
+  buildQueue(t, playable);
+  await startTrack(t);
+}
+
 /** Play ``t`` (or pause it, if it's playing), with the songs on screen (or ``from``) as the queue. */
 export async function togglePlay(t, from = null) {
   const a = playerAudio();

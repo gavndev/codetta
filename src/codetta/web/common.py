@@ -193,6 +193,8 @@ class TrackOut(BaseModel):
     bitrate: int | None = None
     sample_rate: int | None = None
     channels: int | None = None
+    bits: int | None = None  # bit depth
+    codec: str | None = None  # inside an .m4a or .wma (ALAC/AAC, WMA Lossless)
     mtime: int | None = None  # changes whenever the file does (used to refresh cover art)
     art: ArtInfo | None = None  # embedded cover, if any
     error: str | None = None  # set if the file couldn't be read

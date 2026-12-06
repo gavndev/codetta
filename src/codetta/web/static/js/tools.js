@@ -20,7 +20,7 @@ import { openFromNames } from "./fromnames.js";
 import { openTracklist } from "./tracklist.js";
 import { openCoverExport } from "./coverexport.js";
 import { artistButton, artistHead } from "./artists.js";
-import { renderYoursBody, renderYoursFavourites, renderYoursGenre, renderYoursLibrary, reorderGrip, yoursHead, yoursView } from "./yours.js";
+import { qualityBadge, renderYoursBody, renderYoursFavourites, renderYoursGenre, renderYoursLibrary, reorderGrip, yoursHead, yoursView } from "./yours.js";
 import { heartButton } from "./hearts.js";
 import { openCoverView } from "./coverview.js";
 
@@ -663,6 +663,7 @@ export function renderTracks() {
   els.tracks.classList.toggle("one-album", oneAlbum);
   els.tracks.classList.toggle("same-artist", sameArtist);
   els.tracks.classList.toggle("one-format", oneFormat);
+  els.tracks.classList.toggle("album-page", f.yours?.view === "album"); // Your music's album page: no file names
   const col = (show, width) => (show ? [width] : []);
   const cols = (withAlbum) => ["44px", "40px", ...col(!oneAlbum, "48px"), "minmax(0, 2.2fr)", ...col(!sameArtist, "minmax(0, 1.4fr)"),
     ...col(!oneAlbum && withAlbum, "minmax(0, 1.4fr)"), ...col(!oneFormat, "76px"), "60px", "56px"].join(" ");
@@ -707,7 +708,7 @@ function subLine(t, { artist, album, title, oneAlbum, albumArtist }) {
 /** In Your music lists, a song's place in the list (1, 2, 3…) instead of its album track number. */
 function yoursPosition(t) {
   const f = state.folder;
-  if (!f?.yours) return null;
+  if (!f?.yours || f.yours.view === "album") return null; // an album page keeps its track numbers
   if (!f.positions) f.positions = new Map(f.tracks.map((x, i) => [x, String(i + 1)]));
   return f.positions.get(t) ?? null;
 }
@@ -748,6 +749,7 @@ function trackRow(t, { oneAlbum, albumArtist, disc }) {
       : h("span", { class: "art-none", title: "No album art" }, icon("note"))),
     h("div", { class: "col-title" },
       h("span", { class: "main", translate: "no" }, h("span", { class: "main-text" }, title || h("span", { class: "untitled" }, t.name)),
+        state.folder?.yours?.view === "album" ? qualityBadge(t.quality) : null, // right after the title
         t.error ? null : heartButton("song", t.path, title || t.name, { cls: "in-row" })),
       subLine(t, { artist, album, title, oneAlbum, albumArtist }),
       title ? h("span", { class: "fname", translate: "no", dir: "auto" }, t.name) : null), // the file itself, at a glance

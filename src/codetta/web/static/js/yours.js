@@ -8,31 +8,36 @@ import { api } from "./api.js";
 import { els, first, fmtDuration, plural, state, toast } from "./state.js";
 import { SEARCH, YOURS, fold, folderCache, hashFor, loadFolder, navigate, visibleTracks } from "./browse.js";
 import { openToolsMenu, popMenu, renderFolderHead, renderFolders, renderTracks } from "./tools.js";
-import { togglePlay } from "./player.js";
+import { playAll, togglePlay } from "./player.js";
 import { currentLanguage, t as tr } from "./i18n.js";
 import { markSongs } from "./hearts.js";
 import { artistAvatar } from "./artists.js";
 import { openPlaylistImport } from "./playlistfiles.js";
 
-export const yoursKey = (view = "", id = "") => YOURS + (view === "playlist" || view === "genre" ? `${view}:${id}` : view);
+export const yoursKey = (view = "", id = "") => YOURS + (["playlist", "genre", "album"].includes(view) ? `${view}:${id}` : view);
 const parse = (key) => {
   const at = key.indexOf(":"); // a genre's name may have ":" in it: only the first one separates
   const view = at < 0 ? key.slice(1) : key.slice(1, at);
   const rest = at < 0 ? "" : key.slice(at + 1);
-  return { view, id: Number(rest) || 0, genre: rest };
+  return { view, id: Number(rest) || 0, genre: rest, album: rest };
 };
 const crumbs = () => [{ name: "Library", path: "" }, { name: "Your music", path: YOURS, ui: true }]; // a function: YOURS isn't there yet while modules load
 
 /** The folder-shaped answer browse.js shows for a Your music "path". */
 export async function fetchYours(path) {
-  const { view, id, genre } = parse(path);
+  const { view, id, genre, album } = parse(path);
   if (!view) {
     const d = await api("GET", "/api/yours");
     yours.summary = d;
     return { path, name: "Your music", breadcrumbs: crumbs(), folders: [], tracks: [], skipped: 0, yours: { view: "", ...d } };
   }
-  const extra = view === "playlist" ? `&id=${id}` : view === "genre" ? `&genre=${encodeURIComponent(genre)}` : "";
+  const extra = view === "playlist" ? `&id=${id}` : view === "genre" ? `&genre=${encodeURIComponent(genre)}`
+    : view === "album" ? `&album=${encodeURIComponent(album)}` : "";
   const d = await api("GET", `/api/yours?view=${encodeURIComponent(view)}${extra}`);
+  if (view === "album") {
+    return { path, name: d.name, breadcrumbs: [...crumbs(), { name: "Albums", path: yoursKey("albums"), ui: true }, { name: d.name, path }],
+      folders: [], tracks: d.tracks, skipped: 0, yours: { view, album: d.album, plays: d.plays, starred: d.starred, total: d.total } };
+  }
   if (view === "albums") {
     return { path, name: d.name, breadcrumbs: [...crumbs(), { name: d.name, path, ui: true }], folders: [], tracks: [], skipped: 0,
       yours: { view, albums: d.albums } };
@@ -73,8 +78,47 @@ function changed(d, { reload = true } = {}) {
 
 // ---- The head and the overview ---------------------------------------------------------------------
 
+// ---- Audio quality badges (Settings → Listening; this browser remembers) ------------------------------
+
+const BADGES_KEY = "codetta-quality-badges";
+export function badgesOn() {
+  try { return localStorage.getItem(BADGES_KEY) !== "off"; } catch { return true; }
+}
+export function setBadgesOn(on) {
+  try { localStorage.setItem(BADGES_KEY, on ? "on" : "off"); } catch { /* private mode */ }
+  if (state.folder?.yours?.view === "album") { renderFolderHead(); renderTracks(); }
+}
+
+/** "Hi-Res", "Lossless" or "MP3 320"; tapping it says exactly what the file is. */
+export function qualityBadge(q, { album = false } = {}) {
+  if (!q || !badgesOn()) return null;
+  const label = q.tier === "lossy" ? q.label : tr(q.label);
+  const detail = album && q.mixed ? `${q.detail} · ${tr("Lowest in this album; songs differ")}` : q.detail;
+  return h("button", { class: `q-badge${album ? " q-album" : ""}`, type: "button", dataset: { tier: q.tier }, translate: "no",
+    title: detail, "aria-label": `${label}: ${detail}`,
+    onclick: (e) => { e.stopPropagation(); toast(detail); } }, label);
+}
+
+/** An album's own page: cover, title, artist, year · songs · length, its badge, then Play and Shuffle. */
+function albumHead(f) {
+  const a = f.yours.album;
+  const mins = Math.round((a.duration || 0) / 60);
+  return h("div", { class: "yours-album-head" },
+    h("span", { class: "yours-album-cover" }, albumArt(a)),
+    h("div", { class: "yours-album-text" },
+      h("h1", { dir: "auto", translate: "no" }, a.name),
+      h("p", { class: "yours-album-artist", dir: "auto", translate: "no" }, a.artist),
+      h("p", { class: "yours-album-meta" }, [a.year, plural(a.songs, "song"), mins ? `${mins} min` : ""].filter(Boolean).join(" · "),
+        qualityBadge(a.quality, { album: true })),
+      h("div", { class: "yours-album-actions" },
+        h("button", { class: "btn primary", type: "button", disabled: !f.tracks.length, onclick: () => playAll(f.tracks) }, icon("play"), "Play"),
+        h("button", { class: "btn", type: "button", disabled: f.tracks.length < 2, onclick: () => playAll(f.tracks, true) }, icon("shuffle"), "Shuffle"),
+        a.folder != null ? h("a", { class: "btn", href: hashFor(a.folder), title: "Open the album's folder, to edit its tags" }, icon("folder"), "Show in Library") : null)));
+}
+
 export function yoursHead(f) {
   const y = f.yours;
+  if (y.view === "album") return albumHead(f);
   if (!y.view) {
     return h("div", { class: "yours-head" },
       h("h1", {}, "Your music"),
@@ -276,12 +320,14 @@ const albumMeta = (a) => [a.artist, a.year].filter(Boolean).join(" · ");
 const songTitle = (t) => first(t, "title") || t.name;
 const songMeta = (t) => [first(t, "artist"), first(t, "album")].filter(Boolean).join(" · ");
 
-const albumCard = (a) => h("a", { class: "folder yours-card", href: hashFor(a.folder), "data-path": a.folder, title: a.name },
+// Albums open their own page in Your music (data-path keeps the folder, for the long-press menu).
+const albumHref = (a) => (a.id ? hashFor(yoursKey("album", a.id)) : hashFor(a.folder));
+const albumCard = (a) => h("a", { class: "folder yours-card", href: albumHref(a), "data-path": a.folder, title: a.name },
   h("span", { class: "folder-cover" }, albumArt(a)),
   h("span", { class: "folder-text" }, h("span", { class: "folder-name", dir: "auto", translate: "no" }, a.name),
     h("span", { class: "folder-meta", dir: "auto", translate: "no" }, albumMeta(a))));
 
-const albumRow = (a) => h("a", { class: "yours-row", href: hashFor(a.folder), "data-path": a.folder },
+const albumRow = (a) => h("a", { class: "yours-row", href: albumHref(a), "data-path": a.folder },
   h("span", { class: "yours-thumb" }, albumArt(a)),
   h("span", { class: "yours-row-text" }, h("span", { class: "yours-row-name", dir: "auto", translate: "no" }, a.name),
     h("span", { class: "yours-row-meta", dir: "auto", translate: "no" }, a.artist)),
