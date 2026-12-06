@@ -143,10 +143,10 @@ async function mixSettings() {
   };
   const fam = (id) => row(MIX_FAMILIES[id][0], MIX_FAMILIES[id][1],
     toggle(!cfg.off.includes(id), (on) => save({ off: on ? cfg.off.filter((x) => x !== id) : [...cfg.off, id] })));
-  const which = h("div", { class: "set-mix-list", hidden: !cfg.on },
+  const which = h("div", { class: "set-mix-list set-rows", hidden: !cfg.on },
     h("h4", { class: "set-subgroup" }, "Which mixes to make"),
     cfg.families.filter((id) => MIX_FAMILIES[id]).map(fam));
-  return h("div", {},
+  return h("div", { class: "set-rows" },
     h("h3", { class: "set-group" }, "Mixes"),
     row("Mixes", "Playlists that build themselves from how you listen, each with its own cover, in Your music. Everything stays on your server.",
       toggle(cfg.on, (on) => { which.hidden = !on; save({ on }); })),

@@ -3228,6 +3228,11 @@ dialog.settings::backdrop { background: var(--bg); }
 .set-card > .cc-row, .set-card > .set-row, .set-card > .conn-row { padding: 8px 0; }
 .set-card > * + * { border-top: 1px solid var(--border); }
 .set-card > [hidden] { display: none; }
+/* A group of rows inside a card (Mixes): the same padding and lines as the card's own rows. */
+.set-rows > .set-row { padding: 8px 0; }
+.set-rows > .set-row + .set-row, .set-rows > .set-row + .set-mix-list { border-top: 1px solid var(--border); }
+.set-rows > .set-group { margin: 0 4px; padding: 16px 0 4px; }
+.set-rows .set-subgroup { margin: 0; padding: 18px 0 4px; }
 .set-card .profile { padding: 14px 0; border-bottom: 0; }
 .set-pad { padding: 14px 0; display: grid; gap: 12px; }
 .set-pad > .field { margin: 0; }
