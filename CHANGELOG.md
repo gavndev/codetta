@@ -2,6 +2,10 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **Fix: Apple Music search with two artists** (issue #16): searching for an album by a duo like "pisty & SARVIA" found nothing, because Apple doesn't know the pair as one artist. Codetta now also looks up each credited artist on their own, and ignores credits in a title, so "Abba Vater (feat. Sarvia)" matches "ABBA VATER". Thanks to BernoldM for the report.
+
 ## 0.18.1 (2026-12-06)
 A quiet one: Codetta starts keeping a history of your plays, so the mixes coming in 0.19.0 know your listening habits from day one.
 
