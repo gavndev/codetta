@@ -165,7 +165,7 @@ LISTENER_ROUTES = frozenset({
     # Their own listening
     ("GET", "/api/yours"), ("GET", "/api/yours/starred"), ("POST", "/api/yours/star"),
     ("POST", "/api/yours/favourite"), ("POST", "/api/yours/hearts"), ("POST", "/api/played"),
-    ("POST", "/api/autoplay/next"),
+    ("POST", "/api/autoplay/next"), ("GET", "/api/mixes/settings"), ("PUT", "/api/mixes/settings"),
     ("POST", "/api/playlists"), ("PUT", "/api/playlists/{pid}"), ("DELETE", "/api/playlists/{pid}"),
     ("POST", "/api/playlists/spotify"),
     ("GET", "/api/listenbrainz"), ("PUT", "/api/listenbrainz"), ("POST", "/api/listenbrainz/test"),
@@ -837,3 +837,12 @@ def _log_musicbrainz(activity: ActivityLog, release: dict, files: list[dict], re
         errors=[{"path": r["path"], "error": r["error"] or ""} for r in failed],
         undo=undo, extra={"release": release.get("id")},
     )
+
+
+class MixesIn(BaseModel):
+    """Settings → Listening → Mixes (each person's own). ``tz``: the browser's offset from UTC in minutes,
+    so "morning" is the listener's morning, not the server's."""
+    on: bool | None = None
+    apps: bool | None = None
+    off: list[Annotated[str, Field(max_length=20)]] | None = Field(None, max_length=20)
+    tz: int | None = Field(None, ge=-840, le=840)

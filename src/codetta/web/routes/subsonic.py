@@ -430,6 +430,29 @@ def register(app, shared) -> None:
             out["entry"] = [cat.song_out(s, marks) for s in songs]
         return out
 
+    MIX_PREFIX = "mix-"  # a mix's playlist ID ("mix-morning"); the person's own playlists are numbers
+
+    def app_mixes() -> list:
+        """This person's mixes, if they want them in music apps."""
+        cfg = shared.mix_settings()
+        return shared.mixes() if cfg["on"] and cfg["apps"] else []
+
+    def mix_out(cat, m, marks, with_songs=False) -> dict:
+        songs = [cat.songs[make_id("s", p)] for p in m.paths if make_id("s", p) in cat.songs]
+        now = time.time()
+        out = {"id": MIX_PREFIX + m.id, "name": m.name, "comment": m.description, "owner": username() or "codetta",
+               "public": False, "readonly": True, "songCount": len(songs),
+               "duration": sum(int(s.track.get("duration") or 0) for s in songs), "created": _iso(now), "changed": _iso(now)}
+        if songs and cat.albums[songs[0].album_id].cover:
+            out["coverArt"] = songs[0].album_id
+        if with_songs:
+            out["entry"] = [cat.song_out(s, marks) for s in songs]
+        return out
+
+    def refuse_mix(raw: str) -> None:
+        if raw.startswith(MIX_PREFIX):
+            raise SubsonicError(NOT_AUTHORIZED, "Mixes update themselves: add its songs to a playlist of your own to change them")
+
     def queue_out(cat, marks, by_index: bool) -> dict:
         q = listening.queue()
         if q is None:
@@ -590,9 +613,15 @@ def register(app, shared) -> None:
                                 "minutesAgo": int((now - since) / 60), "playerId": 1, "playerName": client})
             return {"nowPlaying": {"entry": entries}}
         if m == "getPlaylists":
-            return {"playlists": {"playlist": [playlist_out(cat, pl, marks) for pl in listening.playlists()]}}
+            return {"playlists": {"playlist": [playlist_out(cat, pl, marks) for pl in listening.playlists()]
+                                  + [mix_out(cat, mx, marks) for mx in app_mixes()]}}
         if m == "getPlaylist":
             raw = need(params, "id")
+            if raw.startswith(MIX_PREFIX):
+                mx = next((x for x in app_mixes() if MIX_PREFIX + x.id == raw), None)
+                if mx is None:
+                    raise SubsonicError(NOT_FOUND, "Playlist not found")
+                return {"playlist": mix_out(cat, mx, marks, with_songs=True)}
             pl = listening.playlist(int(raw)) if raw.isdigit() else None
             if pl is None:
                 raise SubsonicError(NOT_FOUND, "Playlist not found")
@@ -600,6 +629,7 @@ def register(app, shared) -> None:
         if m == "createPlaylist":
             paths = [song_of(cat, s).path for s in multi.get("songId", []) if s in cat.songs]
             pid_raw = params.get("playlistId", "")
+            refuse_mix(pid_raw)
             if pid_raw:
                 if not pid_raw.isdigit() or not listening.replace_playlist(int(pid_raw), paths, params.get("name")):
                     raise SubsonicError(NOT_FOUND, "Playlist not found")
@@ -609,6 +639,7 @@ def register(app, shared) -> None:
             return {"playlist": playlist_out(cat, listening.playlist(pid), marks, with_songs=True)}
         if m == "updatePlaylist":
             raw = need(params, "playlistId")
+            refuse_mix(raw)
             add = [song_of(cat, s).path for s in multi.get("songIdToAdd", []) if s in cat.songs]
             pl_now = listening.playlist(int(raw)) if raw.isdigit() else None
             # The app's indexes count the songs it was shown, which leave out entries not in the
@@ -623,6 +654,7 @@ def register(app, shared) -> None:
             return {}
         if m == "deletePlaylist":
             raw = need(params, "id")
+            refuse_mix(raw)
             if not raw.isdigit() or not listening.delete_playlist(int(raw)):
                 raise SubsonicError(NOT_FOUND, "Playlist not found")
             return {}

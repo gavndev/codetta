@@ -3,6 +3,7 @@ player), ListenBrainz scrobbling, and plays reported by Codetta's player."""
 
 from __future__ import annotations
 
+import time
 from collections import Counter
 
 from fastapi import HTTPException, Query
@@ -11,8 +12,9 @@ from codetta.core.library import LibraryPathError
 from codetta.core.listenbrainz import ListenBrainzError, Scrobbler
 from codetta.core.listening import Listening, moves_in
 from codetta.core.people import ForPerson, PerPerson, current_person
+from codetta.core import mixes as mixes_mod
 from codetta.core.quality import album_quality, quality
-from codetta.web.common import VERSION, FavouriteIn, GenreRenameIn, HeartsIn, ListenBrainzIn, PlayedIn, PlaylistChangeIn, PlaylistIn, StarIn
+from codetta.web.common import VERSION, FavouriteIn, MixesIn, GenreRenameIn, HeartsIn, ListenBrainzIn, PlayedIn, PlaylistChangeIn, PlaylistIn, StarIn
 
 LIST_SIZE = 100  # most played / recently played
 SONGS_MAX = 10_000  # Your music → Songs lists this many at most (search finds the rest)
@@ -315,6 +317,98 @@ def register(app, shared) -> None:
                 "plays": {t["path"]: songs[t["path"]].plays for t in tracks if t["path"] in songs},
                 "starred": [t["path"] for t in tracks if t["path"] in songs and songs[t["path"]].starred]}
 
+    # ---- Mixes: playlists that build themselves (core/mixes.py) ----------------------------------------
+
+    mix_cache: dict = {}  # person -> (day, settings, catalogue, [Mix]); "new" follows the library separately
+
+    def mix_settings() -> dict:
+        d = listening.pref("mixes", {}) or {}
+        return {"on": d.get("on", True), "apps": d.get("apps", True),
+                "off": [f for f in d.get("off", []) if f in mixes_mod.FAMILIES], "tz": int(d.get("tz", 0) or 0)}
+
+    def mix_songs(cat) -> list:
+        out = []
+        for s in cat.songs.values():
+            a = cat.albums.get(s.album_id)
+            out.append(mixes_mod.SongInfo(s.path, a.artist if a else "", s.artist_id, s.album_id,
+                                          list(a.genres) if a else [], a.year if a else None, s.added))
+        return out
+
+    def current_mixes() -> list:
+        """This person's mixes today ([] when Mixes are off). Built once a day (and again if the
+        settings change); New in Your Library follows the library as music arrives."""
+        cfg = mix_settings()
+        if not cfg["on"]:
+            return []
+        try:
+            cat = shared.music_catalog.get()
+        except Exception:  # noqa: BLE001 - no catalogue yet: no mixes yet
+            return []
+        now = time.time()
+        who = current_person.get() or ""
+        day = mixes_mod.day_key(now, cfg["tz"])
+        sig = (cfg["tz"], tuple(sorted(cfg["off"])))
+        hit = mix_cache.get(who)
+        if hit is None or hit[0] != day or hit[1] != sig:
+            songs = mix_songs(cat)
+            marks = {p: mixes_mod.Mark(m.plays, m.starred, m.last_played) for p, m in listening.marks().get("s", {}).items()}
+            history = [(p, at) for p, at, _c in listening.play_history(since=now - 180 * mixes_mod.DAY)]
+            built = mixes_mod.build(songs, marks, history, now, cfg["tz"], off=set(cfg["off"]) | {"new"})
+            hit = mix_cache[who] = (day, sig, None, built, None)
+        out = list(hit[3])
+        if "new" not in cfg["off"]:
+            if hit[2] is not cat:  # the library changed: the newest music again
+                hit = mix_cache[who] = (hit[0], hit[1], cat, hit[3], mixes_mod.new_mix(mix_songs(cat)))
+            at = 0 if not out else next((i for i, m in enumerate(out) if m.family not in ("time", "onrepeat", "rediscover", "essentials")), len(out))
+            out[at:at] = hit[4] or []
+        known = {s.path for s in cat.songs.values()}
+        for m in out:
+            m.paths = [p for p in m.paths if p in known]  # a song deleted since this morning
+        return [m for m in out if m.paths]
+
+    def mix_summary(m, cat) -> dict:
+        covers, seen = [], set()
+        for p in m.paths:
+            from codetta.core.subsonic import make_id
+            song = cat.songs.get(make_id("s", p))
+            if song and song.album_id not in seen and song.track.get("art"):
+                seen.add(song.album_id)
+                covers.append({"path": p, "hash": song.track["art"].get("hash")})
+                if len(covers) == 4:
+                    break
+        return {"id": m.id, "family": m.family, "name": m.name, "subject": m.subject, "description": m.description,
+                "note": m.note or m.description, "count": len(m.paths), "covers": covers}
+
+    def mixes_for_page() -> list[dict]:
+        try:
+            cat = shared.music_catalog.get()
+        except Exception:  # noqa: BLE001
+            return []
+        return [mix_summary(m, cat) for m in current_mixes()]
+
+    def mix_by_id(mix_id: str):
+        return next((m for m in current_mixes() if m.id == mix_id), None)
+
+    shared.share(mixes=current_mixes, mix_by_id=mix_by_id, mix_settings=mix_settings)
+
+    @app.get("/api/mixes/settings")
+    def get_mix_settings() -> dict:
+        return {**mix_settings(), "families": list(mixes_mod.FAMILIES)}
+
+    @app.put("/api/mixes/settings")
+    def put_mix_settings(body: MixesIn) -> dict:
+        d = {**(listening.pref("mixes", {}) or {})}
+        if body.on is not None:
+            d["on"] = body.on
+        if body.apps is not None:
+            d["apps"] = body.apps
+        if body.off is not None:
+            d["off"] = [f for f in dict.fromkeys(body.off) if f in mixes_mod.FAMILIES]
+        if body.tz is not None:
+            d["tz"] = body.tz
+        listening.set_pref("mixes", d)
+        return {**mix_settings(), "families": list(mixes_mod.FAMILIES)}
+
     @app.get("/api/yours")
     def yours(view: str = Query("", max_length=20), id: int = Query(0, ge=0),
               genre: str = Query("", max_length=300), album: str = Query("", max_length=2000)) -> dict:
@@ -332,6 +426,17 @@ def register(app, shared) -> None:
 
         if view == "album":
             return album_page(album, songs)
+        if view == "mix":
+            m = mix_by_id(album)
+            if m is None:
+                raise HTTPException(404, "That mix isn't there today")
+            cat = shared.music_catalog.get()
+            from codetta.core.subsonic import make_id
+            tracks = [song_out(cat.songs[make_id("s", p)]) for p in m.paths if make_id("s", p) in cat.songs]
+            return {"name": m.name, "subject": m.subject, "description": m.description, "note": m.note or m.description,
+                    "family": m.family, "tracks": tracks,
+                    "total": len(tracks), "plays": {t["path"]: songs[t["path"]].plays for t in tracks if t["path"] in songs},
+                    "starred": [t["path"] for t in tracks if t["path"] in songs and songs[t["path"]].starred]}
         if view in ("", "albums", "songs", "genres", "genre"):
             lib = library_now()
             if view == "":
@@ -344,7 +449,8 @@ def register(app, shared) -> None:
                         "updated_albums": sorted(lib["albums"], key=lambda a: -a["updated"])[:PREVIEW],
                         "updated_songs": [song_out(s) for s in updated],
                         # every genre (one cover each), so the page can sort them any way and show the first few
-                        "genres": len(lib["genres"]), "top_genres": genres_with_plays(lib, covers=1)}
+                        "genres": len(lib["genres"]), "top_genres": genres_with_plays(lib, covers=1),
+                        "mixes": mixes_for_page()}
             if view == "albums":
                 return {"name": "Albums", "albums": lib["albums"], "tracks": []}
             if view == "genres":

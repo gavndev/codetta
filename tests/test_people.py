@@ -189,3 +189,13 @@ def test_no_listeners_without_sign_in(album_dir, tmp_path):  # noqa: F811
     with TestClient(app) as c:
         assert c.post("/api/people", json={"username": "sam", "password": LISTENER_PW}).status_code == 409
         assert c.get("/api/people").json()["available"] is False
+
+
+def test_mixes_are_built_from_each_persons_own_listening(env):
+    owner, sam = env["owner"], env["sam"]
+    sam.post("/api/played", json={"path": SONG})
+    mine = {m["id"] for m in owner.get("/api/yours").json()["mixes"]}
+    theirs = {m["id"] for m in sam.get("/api/yours").json()["mixes"]}
+    assert "essentials" in theirs and "essentials" not in mine  # the owner hasn't played anything
+    assert sam.put("/api/mixes/settings", json={"apps": False}).json()["apps"] is False
+    assert owner.get("/api/mixes/settings").json()["apps"] is True  # settings are each person's own too

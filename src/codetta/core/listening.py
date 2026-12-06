@@ -45,6 +45,8 @@ CREATE TABLE IF NOT EXISTS plays (
     id INTEGER PRIMARY KEY, path TEXT NOT NULL, at REAL NOT NULL, client TEXT NOT NULL DEFAULT '');
 CREATE UNIQUE INDEX IF NOT EXISTS plays_once ON plays (path, at);
 CREATE INDEX IF NOT EXISTS plays_at ON plays (at);
+-- This person's own listening preferences (Mixes: which ones, in music apps or not, their timezone).
+CREATE TABLE IF NOT EXISTS prefs (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
 MAX_PLAYLIST = 10_000
 MAX_QUEUE = 5_000
@@ -133,6 +135,22 @@ class Listening:
                                 "ON CONFLICT(kind, key) DO UPDATE SET plays = plays + 1, "
                                 "last_played = MAX(COALESCE(last_played, 0), excluded.last_played)", (kind, key, when, f))
             self.version += 1
+
+    def pref(self, key: str, default=None):
+        """A preference (JSON), or ``default``."""
+        with self._lock:
+            row = self.db.execute("SELECT value FROM prefs WHERE key = ?", (key,)).fetchone()
+        if row is None:
+            return default
+        try:
+            return json.loads(row[0])
+        except ValueError:
+            return default
+
+    def set_pref(self, key: str, value) -> None:
+        with self._lock:
+            self.db.execute("INSERT INTO prefs (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                            (key, json.dumps(value)))
 
     def play_history(self, since: float = 0, until: float | None = None) -> list[tuple[str, float, str]]:
         """Plays from ``since`` up to ``until`` (now), oldest first: (path, when, client)."""

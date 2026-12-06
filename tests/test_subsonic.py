@@ -255,7 +255,7 @@ def test_playlists(client):
     client.get("/rest/updatePlaylist", params=upd)
     got = j(client, "getPlaylist", pw, id=pl["id"])["playlist"]
     assert got["name"] == "Trip" and [e["id"] for e in got["entry"]] == [songs[0], songs[1]]
-    assert [p["name"] for p in j(client, "getPlaylists", pw)["playlists"]["playlist"]] == ["Trip"]
+    assert [p["name"] for p in j(client, "getPlaylists", pw)["playlists"]["playlist"] if not p["id"].startswith("mix-")] == ["Trip"]
     j(client, "deletePlaylist", pw, id=pl["id"])
     assert j(client, "getPlaylist", pw, id=pl["id"])["error"]["code"] == 70
 

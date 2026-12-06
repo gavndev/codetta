@@ -10,6 +10,7 @@ import { getTheme, setTheme } from "./theme.js";
 import { isPhone, folderView, setFolderView } from "./tools.js";
 import { setAdvanced, stopLogPolling } from "./editor.js";
 import { badgesOn, setBadgesOn } from "./yours.js";
+import { folderCache } from "./browse.js";
 import { autoplayOn, setAutoplay } from "./player.js";
 import { syncAccountSettings, syncAccountTiles } from "./account.js";
 import { confidenceChooser, connectionOn, loadConnections, renderConnections } from "./setup.js";
@@ -106,8 +107,42 @@ function drawListening() {
     row("Autoplay", "When your queue ends, similar songs keep playing. Codetta finds them with AudioMuse-AI or ListenBrainz (below) or Deezer (in Connections), whichever is on.",
       toggle(autoplayOn(), setAutoplay), { keys: "autoplay similar radio keep playing queue", local: true }),
     row("Audio quality badges", "On an album's page in Your music: Hi-Res, Lossless, or the format and bitrate (like MP3 320), for the album and each song.",
-      toggle(badgesOn(), setBadgesOn), { keys: "audio quality badges hi-res hires lossless bitrate flac mp3 format", local: true }));
-  return isListener() ? null : fill("#set-playlist-files", playlistFileSettings); // the owner's playlists, as files
+      toggle(badgesOn(), setBadgesOn), { keys: "audio quality badges hi-res hires lossless bitrate flac mp3 format", local: true }),
+    h("div", { id: "set-mixes", "data-keys": "mixes mix playlists automatic morning evening rediscover on repeat essentials genre artist decade" }));
+  return Promise.all([fill("#set-mixes", mixSettings),
+    isListener() ? null : fill("#set-playlist-files", playlistFileSettings)]); // the owner's playlists, as files
+}
+
+const MIX_FAMILIES = {
+  time: ["Morning, Afternoon, Evening and Night", "What you play at each time of day."],
+  onrepeat: ["On Repeat", "What you've played again and again lately."],
+  rediscover: ["Rediscover", "Songs you loved and haven't played in months."],
+  essentials: ["Essentials", "Your most played of all time."],
+  new: ["New in Your Library", "The newest music in your library."],
+  gems: ["Forgotten Gems", "Songs you played once or twice, then left alone."],
+  genre: ["Genre mixes", "Your strongest genres, a new three every Monday."],
+  artist: ["Artist mixes", "Your top artists, a new three every Monday."],
+  decade: ["Decade mixes", "Your strongest decades."],
+};
+
+/** Settings → Listening → Mixes: on or off, in music apps or not, and which ones. Each person's own. */
+async function mixSettings() {
+  let cfg = await api("GET", "/api/mixes/settings");
+  const save = async (change) => {
+    try { cfg = await api("PUT", "/api/mixes/settings", change); toast("Saved", "success"); folderCache.clear(); }
+    catch (err) { toast(err.message, "error"); }
+  };
+  const fam = (id) => row(MIX_FAMILIES[id][0], MIX_FAMILIES[id][1],
+    toggle(!cfg.off.includes(id), (on) => save({ off: on ? cfg.off.filter((x) => x !== id) : [...cfg.off, id] })));
+  return h("div", {},
+    h("h3", { class: "set-group" }, "Mixes"),
+    row("Mixes", "Playlists that build themselves from how you listen, in Your music. Everything stays on your server.",
+      toggle(cfg.on, (on) => save({ on }))),
+    row("Show mixes in music apps", "They appear as playlists you can play but not change. Their names never change, so a mix you pin stays pinned.",
+      toggle(cfg.apps, (apps) => save({ apps }))),
+    h("details", { class: "set-fold" },
+      h("summary", {}, h("span", { class: "set-fold-title" }, "Choose which mixes")),
+      cfg.families.filter((id) => MIX_FAMILIES[id]).map(fam)));
 }
 
 async function notificationSettings() {

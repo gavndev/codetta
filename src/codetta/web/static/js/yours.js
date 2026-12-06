@@ -14,7 +14,7 @@ import { markSongs } from "./hearts.js";
 import { artistAvatar } from "./artists.js";
 import { openPlaylistImport } from "./playlistfiles.js";
 
-export const yoursKey = (view = "", id = "") => YOURS + (["playlist", "genre", "album"].includes(view) ? `${view}:${id}` : view);
+export const yoursKey = (view = "", id = "") => YOURS + (["playlist", "genre", "album", "mix"].includes(view) ? `${view}:${id}` : view);
 const parse = (key) => {
   const at = key.indexOf(":"); // a genre's name may have ":" in it: only the first one separates
   const view = at < 0 ? key.slice(1) : key.slice(1, at);
@@ -27,13 +27,18 @@ const crumbs = () => [{ name: "Library", path: "" }, { name: "Your music", path:
 export async function fetchYours(path) {
   const { view, id, genre, album } = parse(path);
   if (!view) {
+    sendTimezone();
     const d = await api("GET", "/api/yours");
     yours.summary = d;
     return { path, name: "Your music", breadcrumbs: crumbs(), folders: [], tracks: [], skipped: 0, yours: { view: "", ...d } };
   }
   const extra = view === "playlist" ? `&id=${id}` : view === "genre" ? `&genre=${encodeURIComponent(genre)}`
-    : view === "album" ? `&album=${encodeURIComponent(album)}` : "";
+    : view === "album" || view === "mix" ? `&album=${encodeURIComponent(album)}` : "";
   const d = await api("GET", `/api/yours?view=${encodeURIComponent(view)}${extra}`);
+  if (view === "mix") {
+    return { path, name: d.name, breadcrumbs: [...crumbs(), { name: d.name, path, ui: true }], folders: [], tracks: d.tracks, skipped: 0,
+      yours: { view, mix: d, plays: d.plays, starred: d.starred, total: d.total } };
+  }
   if (view === "album") {
     return { path, name: d.name, breadcrumbs: [...crumbs(), { name: "Albums", path: yoursKey("albums"), ui: true }, { name: d.name, path }],
       folders: [], tracks: d.tracks, skipped: 0, yours: { view, album: d.album, plays: d.plays, starred: d.starred, total: d.total } };
@@ -116,8 +121,65 @@ function albumHead(f) {
         a.folder != null ? h("a", { class: "btn", href: hashFor(a.folder), title: "Open the album's folder, to edit its tags" }, icon("folder"), "Show in Library") : null)));
 }
 
+// ---- Mixes: playlists that build themselves (server: core/mixes.py) ------------------------------------
+
+/** "Morning" is the listener's morning: tell the server this browser's offset from UTC (once a visit). */
+function sendTimezone() {
+  const tz = -new Date().getTimezoneOffset();
+  try { if (sessionStorage.getItem("codetta-tz-sent") === String(tz)) return; sessionStorage.setItem("codetta-tz-sent", String(tz)); } catch { /* private mode */ }
+  api("PUT", "/api/mixes/settings", { tz }).catch(() => {});
+}
+
+const coverUrl = (c) => `/api/art?path=${encodeURIComponent(c.path)}${c.hash ? `&v=${c.hash}` : ""}`;
+
+/** Four covers in a square (or one, when there aren't four). */
+function mosaic(covers, cls = "") {
+  const list = (covers || []).slice(0, 4);
+  const img = (c) => h("img", { src: coverUrl(c), alt: "", loading: "lazy", decoding: "async", onerror: (e) => e.currentTarget.remove() });
+  return h("span", { class: `mix-mosaic${list.length >= 4 ? " four" : ""}${cls ? ` ${cls}` : ""}` },
+    list.length >= 4 ? list.map(img) : list.length ? img(list[0]) : icon("autoplay"));
+}
+
+const mixCard = (m) => h("a", { class: "folder yours-card yours-mix", href: hashFor(yoursKey("mix", m.id)), title: m.subject || tr(m.name) },
+  h("span", { class: "folder-cover" }, mosaic(m.covers)),
+  h("span", { class: "folder-text" },
+    h("span", { class: "folder-name", dir: "auto", translate: m.subject ? "no" : null }, m.subject || m.name),
+    h("span", { class: "folder-meta" }, m.subject ? tr(m.name) : plural(m.count, "song"))));
+
+function mixShelf(mixes) {
+  if (!mixes?.length) return null;
+  return h("section", { class: "yours-sec yours-mixes" },
+    h("div", { class: "yours-sec-head" }, h("h2", {}, "Mixes"), h("span", { class: "yours-sec-count" }, plural(mixes.length, "mix", "mixes"))),
+    h("p", { class: "yours-sec-sub" }, "Playlists that build themselves from how you listen. They're in your music apps too."),
+    h("div", { class: "yours-shelf" }, mixes.map(mixCard)));
+}
+
+/** A mix's own page: its covers, name (or this week's subject), what it is, Play and Shuffle. */
+function mixHead(f) {
+  const m = f.yours.mix;
+  const covers = [];
+  const seen = new Set();
+  for (const t of f.tracks) {
+    if (!t.art || seen.has(t.art.hash)) continue;
+    seen.add(t.art.hash); covers.push({ path: t.path, hash: t.art.hash });
+    if (covers.length === 4) break;
+  }
+  const mins = Math.round(f.tracks.reduce((n, t) => n + (t.duration || 0), 0) / 60);
+  return h("div", { class: "yours-album-head yours-mix-head" },
+    h("span", { class: "yours-album-cover" }, mosaic(covers)),
+    h("div", { class: "yours-album-text" },
+      m.subject ? h("p", { class: "yours-mix-kind" }, tr(m.name)) : null,
+      h("h1", { dir: "auto", translate: m.subject ? "no" : null }, m.subject || m.name),
+      h("p", { class: "yours-mix-note" }, tr(m.note)),
+      h("p", { class: "yours-album-meta" }, [plural(f.tracks.length, "song"), mins ? `${mins} min` : ""].filter(Boolean).join(" · ")),
+      h("div", { class: "yours-album-actions" },
+        h("button", { class: "btn primary", type: "button", disabled: !f.tracks.length, onclick: () => playAll(f.tracks) }, icon("play"), "Play"),
+        h("button", { class: "btn", type: "button", disabled: f.tracks.length < 2, onclick: () => playAll(f.tracks, true) }, icon("shuffle"), "Shuffle"))));
+}
+
 export function yoursHead(f) {
   const y = f.yours;
+  if (y.view === "mix") return mixHead(f);
   if (y.view === "album") return albumHead(f);
   if (!y.view) {
     return h("div", { class: "yours-head" },
@@ -596,6 +658,7 @@ export function renderYoursBody(f) {
         .filter(([n]) => n).map(([n, w]) => plural(n, w)).join(" · ") || "Nothing yet"),
       tile("most", "Most played", "pulse", y.played ? "Your top 100" : "Nothing yet"),
       tile("recent", "Recently played", "undo", y.played ? "The last 100" : "Nothing yet")),
+    mixShelf(y.mixes),
     section("albums", "Albums", y.albums || 0, y.recent_albums || [], y.updated_albums || y.recent_albums || [], NO_ALBUMS),
     section("songs", "Songs", y.songs || 0, y.recent_songs || [], y.updated_songs || y.recent_songs || [], NO_SONGS),
     genreSection(y.genres || 0, y.top_genres || []),

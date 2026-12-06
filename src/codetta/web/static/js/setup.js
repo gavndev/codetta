@@ -269,6 +269,23 @@ async function renderSetupStep(step) {
     await renderLidarrStep(form, step);
   } else if (step === "listen") {
     await renderListenStep(form, step);
+  } else if (step === "mixes") {
+    setKids(form, setupLogo(), stepCount(),
+      h("h1", {}, "Mixes: playlists that build themselves"),
+      h("p", { class: "auth-sub" }, "From how you listen, Codetta makes mixes like On Repeat, Rediscover, a Morning and an Evening mix, and mixes of your favourite genres and artists. "
+        + "They're in Your music, and they refresh by themselves. Everything is worked out on your server."),
+      h("p", { class: "auth-sub" }, "Should they show up in your music apps too, as playlists?"),
+      h("button", { class: "btn primary auth-submit", type: "submit" }, "Yes, in my music apps too"),
+      h("button", { class: "link-btn setup-skip", type: "button", onclick: async () => {
+        try { await api("PUT", "/api/mixes/settings", { apps: false }); } catch { /* stays as it was */ }
+        finishStep(step);
+      } }, "Only in Codetta"),
+      h("p", { class: "auth-foot" }, "You can change this, or pick which mixes you get, in Settings → Listening."));
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      try { await api("PUT", "/api/mixes/settings", { on: true, apps: true }); } catch (err) { toast(err.message, "error"); return; }
+      finishStep(step);
+    };
   } else if (step === "autoplay") {
     await loadAudioMuse();
     await renderAutoplayStep(form, step);

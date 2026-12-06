@@ -663,7 +663,7 @@ export function renderTracks() {
   els.tracks.classList.toggle("one-album", oneAlbum);
   els.tracks.classList.toggle("same-artist", sameArtist);
   els.tracks.classList.toggle("one-format", oneFormat);
-  els.tracks.classList.toggle("album-page", f.yours?.view === "album"); // Your music's album page: no file names
+  els.tracks.classList.toggle("album-page", ["album", "mix"].includes(f.yours?.view)); // album and mix pages: no file names
   const col = (show, width) => (show ? [width] : []);
   const cols = (withAlbum) => ["44px", "40px", ...col(!oneAlbum, "48px"), "minmax(0, 2.2fr)", ...col(!sameArtist, "minmax(0, 1.4fr)"),
     ...col(!oneAlbum && withAlbum, "minmax(0, 1.4fr)"), ...col(!oneFormat, "76px"), "60px", "56px"].join(" ");
