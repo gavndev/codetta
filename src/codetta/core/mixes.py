@@ -166,8 +166,12 @@ def build(songs: list[SongInfo], marks: dict[str, Mark], history: list[tuple[str
     def rotating(kind: str, ranked: list, members_of) -> list:
         """This week's subjects: the window moves through the pool every Monday. Only subjects with enough
         music for a real mix are in the pool (a genre with one album would make a 3-song "mix")."""
-        ranked = [k for k in ranked if len(_spread(members_of(k), album_of, ENOUGH[kind], ALBUM_LIMIT[kind])) >= ENOUGH[kind]]
-        pool, slots = ranked[:POOL[kind]], SLOTS[kind]
+        pool, slots = [], SLOTS[kind]
+        for k in ranked:  # strongest first, until the pool is full: never every subject in a big library
+            if len(_spread(members_of(k), album_of, ENOUGH[kind], ALBUM_LIMIT[kind])) >= ENOUGH[kind]:
+                pool.append(k)
+                if len(pool) == POOL[kind]:
+                    break
         if len(pool) <= slots:
             return pool
         windows = -(-len(pool) // slots)
@@ -192,7 +196,11 @@ def build(songs: list[SongInfo], marks: dict[str, Mark], history: list[tuple[str
         for s in songs:
             for g in s.genres:
                 spelled.setdefault(g.casefold(), g)
-        genre_members = lambda g: [s.path for s in songs if g in {x.casefold() for x in s.genres}]  # noqa: E731
+        by_genre: dict[str, list[str]] = {}
+        for s in songs:
+            for g in {x.casefold() for x in s.genres}:
+                by_genre.setdefault(g, []).append(s.path)
+        genre_members = lambda g: by_genre.get(g, [])  # noqa: E731
         for i, g in enumerate(rotating("genre", ranked, genre_members), 1):
             members = genre_members(g)
             if (m := subject_mix("genre", i, spelled[g], members)):
@@ -201,7 +209,10 @@ def build(songs: list[SongInfo], marks: dict[str, Mark], history: list[tuple[str
     if "artist" not in off:
         ranked = strength(lambda s: {s.artist_key} if s.artist_key else set())
         names = {s.artist_key: s.artist for s in songs}
-        artist_members = lambda a: [s.path for s in songs if s.artist_key == a]  # noqa: E731
+        by_artist: dict[str, list[str]] = {}
+        for s in songs:
+            by_artist.setdefault(s.artist_key, []).append(s.path)
+        artist_members = lambda a: by_artist.get(a, [])  # noqa: E731
         for i, a in enumerate(rotating("artist", ranked, artist_members), 1):
             members = artist_members(a)
             if (m := subject_mix("artist", i, names[a], members)):
@@ -209,7 +220,11 @@ def build(songs: list[SongInfo], marks: dict[str, Mark], history: list[tuple[str
 
     if "decade" not in off:
         ranked = strength(lambda s: {s.year // 10 * 10} if s.year and 1900 <= s.year <= 2100 else set())
-        decade_members = lambda d: [s.path for s in songs if s.year and s.year // 10 * 10 == d]  # noqa: E731
+        by_decade: dict[int, list[str]] = {}
+        for s in songs:
+            if s.year and 1900 <= s.year <= 2100:
+                by_decade.setdefault(s.year // 10 * 10, []).append(s.path)
+        decade_members = lambda d: by_decade.get(d, [])  # noqa: E731
         for i, d in enumerate(rotating("decade", ranked, decade_members), 1):
             members = decade_members(d)
             if (m := subject_mix("decade", i, f"{d}s", members)):
