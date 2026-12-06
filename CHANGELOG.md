@@ -2,8 +2,7 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
-## 0.18.1 (2026-12-06)
-A quiet one: Codetta starts keeping a history of your plays, so the mixes coming in 0.19.0 know your listening habits from day one.
+## Unreleased
 
 - **More of Codetta in Spanish:** Your music's pages (Favourites, Most played, Recently played, Albums, Genres) and their breadcrumbs, the "¡En favoritos!" heart, "Go to this artist" and the language picker's label now follow your language. Artist names, song titles and playlist names still stay exactly as they are.
 - **A shorter Library page in Settings:** Library health's 16 check switches are folded under one line, "Choose which checks run", which says how many are on. The health window's Checks button and Settings search open it for you. The list or grid choice for folders moved from Listening to General, next to Theme.
@@ -18,7 +17,8 @@ A quiet one: Codetta starts keeping a history of your plays, so the mixes coming
 - **Tidier Settings on phones:** the language picker gets the full width (no more "Automatic (Engli…"), and Music apps sits in its own card like everything else.
 - **Phone notifications follow the bell:** a kind you switched off for the bell (say, the inbox) never reaches your phone either. On your phone now shows it as switched off, instead of looking ticked.
 
-## 0.18.1
+## 0.18.1 (2026-12-06)
+A quiet one: Codetta starts keeping a history of your plays, so the mixes coming in 0.19.0 know your listening habits from day one.
 
 - **Codetta now keeps a history of your plays:** each song you play, in Codetta or a music app, is noted with when you played it and where (Codetta, Symfonium, Amperfy…). It stays private on your server, in each person's own listening file. Nothing changes on screen yet: this is the groundwork for mixes built from how you listen (like "what you play in the morning"), coming in 0.19.0, so they know your habits from the day they arrive. A play a music app sends twice counts once, and the history follows songs you move or rename in Codetta.
 
