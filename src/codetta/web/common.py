@@ -159,7 +159,7 @@ LISTENER_ROUTES = frozenset({
     ("GET", "/api/status"), ("GET", "/api/changelog"), ("GET", "/api/connections"), ("GET", "/api/browse"), ("GET", "/api/folders"),
     ("GET", "/api/track"), ("GET", "/api/fields"), ("GET", "/api/tagnames"), ("GET", "/api/art"),
     ("GET", "/api/stream"), ("GET", "/api/lyrics"), ("GET", "/api/lyrics/lookup"),
-    ("GET", "/api/search"), ("GET", "/api/search/ideas"),
+    ("GET", "/api/search"), ("GET", "/api/search/ideas"), ("GET", "/api/search/suggest"),
     ("GET", "/api/artists"), ("GET", "/api/artists/info"), ("GET", "/api/artists/picture"),
     ("GET", "/api/albums/like"), ("GET", "/api/albums/elsewhere"), ("GET", "/api/genres/info"),
     # Their own listening

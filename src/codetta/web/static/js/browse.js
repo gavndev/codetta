@@ -2,6 +2,7 @@
 // Part of Codetta's page; app.js is the entry point (see the note at its top).
 
 import { $, closeDialog, h, icon, openDialog, playOut, replay, setKids } from "./dom.js";
+import { bestMatches } from "./suggest.js";
 import { api } from "./api.js";
 import { t as tr } from "./i18n.js";
 import { els, first, plural, state, toast } from "./state.js";
@@ -385,6 +386,8 @@ export function renderSearchHead(f) {
       ...notes.map((n) => h("p", { class: "search-note" }, n))),
     h("div", { class: "folder-actions" },
       selectButtons(f)),
+    // Plain words (no "artist:" and the like): the artist, albums and lists they name, above the songs.
+    s.words.length && !s.clauses.length ? bestMatches(s.words.join(" ")) : null,
   );
   els.tracks.classList.toggle("selecting", state.selectMode);
 }

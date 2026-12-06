@@ -6,8 +6,18 @@ Everything Codetta does, in detail.
 
 ## Search your whole library
 
-Type in the search box and press <kbd>Enter</kbd> to search every track you
-own. Search by tag, and combine as much as you like:
+**As you type**, the box shows the best matches in your library: a **top result** (type "lil baby"
+and it's Lil Baby himself), then a few **artists**, **albums**, **songs**, **genres**, and your
+**playlists** and **mixes** whose names match. Tap an artist, album, genre, playlist or mix to open
+it, or a song to play it. Every name in a credit counts, so an artist you only have as a feature
+("Drake & Lil Baby") is found too. Matches are ranked by how well the name fits (the whole name,
+then its start, then its words), with a nudge for what you play most. It forgives case, accents,
+"&" for "and" and "$" for "s" (A$AP), and only ever looks at your own library.
+
+Press <kbd>Enter</kbd> (or **See all results**) to search every track you
+own. Results come best match first: songs whose title fits, then by the artist, the album and the
+file name, with the same top result, artists and albums above them. Search by tag too, and combine
+as much as you like:
 
 | Type | Finds |
 |---|---|

@@ -10,6 +10,7 @@ import {
   prefetchFolder, renderFilterChips, renderSelectionBar, SEARCH, searchQuery, updateRowStates,
 } from "./browse.js";
 import { bang, BANGS, iconButton, renderBangSuggestions, setBang, syncRoll, takeBang } from "./search.js";
+import { cancelLiveSuggestions, hideSuggestPanel } from "./suggest.js";
 import {
   downloadSelection, openActions, openReplace, openToolsMenu, renderFolders, renderTracks,
 } from "./tools.js";
@@ -83,7 +84,7 @@ export function bindEvents() {
     }
     if (e.key !== "Enter") return;
     const q = els.filter.value.trim();
-    if (q && !isSearch()) { e.preventDefault(); clearTimeout(filterTimer); navigate(SEARCH + q); }
+    if (q && !isSearch()) { e.preventDefault(); clearTimeout(filterTimer); navigate(SEARCH + q); cancelLiveSuggestions(); hideSuggestPanel(); }
   });
   els.filter.addEventListener("search", () => { // the ✕ in the search box
     if (bang.kind && !els.filter.value) { setBang(false); return; }
