@@ -4,8 +4,6 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 ## Unreleased
 
-- **Fix: the Inbox kept the GPU busy in Firefox-based browsers** (issue #15, Zen Browser on a Mac): with the Inbox open, the search bar's rolling examples kept changing behind it, and a "Still arriving" album's status pulsed forever. Firefox redraws the blur behind an open window for every change, so the GPU never rested. The examples now pause while any window is open, "Still arriving" no longer pulses, and "Looking up…" pulses a few times, then holds. Thanks to BernoldM for the report.
-- **Fix: Apple Music search with two artists** (issue #16): searching for an album by a duo like "pisty & SARVIA" found nothing, because Apple doesn't know the pair as one artist. Codetta now also looks up each credited artist on their own, and ignores credits in a title, so "Abba Vater (feat. Sarvia)" matches "ABBA VATER". Thanks to BernoldM for the report.
 - **More of Codetta in Spanish:** Your music's pages (Favourites, Most played, Recently played, Albums, Genres) and their breadcrumbs, the "¡En favoritos!" heart, "Go to this artist" and the language picker's label now follow your language. Artist names, song titles and playlist names still stay exactly as they are.
 - **A shorter Library page in Settings:** Library health's 16 check switches are folded under one line, "Choose which checks run", which says how many are on. The health window's Checks button and Settings search open it for you. The list or grid choice for folders moved from Listening to General, next to Theme.
 - **Album pages in Your music, with audio quality badges:** an album in Your music now opens its own page, like a music app: big cover, artist, year, songs and length, **Play** and **Shuffle**, and its songs in track order. Each song and the album get a badge: **Hi-Res** (lossless above CD quality: 24-bit or over 48 kHz), **Lossless**, or the format and bitrate, like **MP3 320**. An album shows its lowest song. Tap a badge for the exact specs (e.g. FLAC · 24-bit · 96 kHz). **Show in Library** opens the album's folder for editing; Library folders stay as they were, with no badges. Turn badges off in Settings → Listening. After updating, Codetta re-reads your library once in the background to learn each file's bit depth.
@@ -18,6 +16,12 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 - **Long album names fit:** an album or artist name that runs on and on (long classical titles, "feat." lists) now stops after three lines with "…" instead of filling the whole screen. The full name shows when you hover over it.
 - **Tidier Settings on phones:** the language picker gets the full width (no more "Automatic (Engli…"), and Music apps sits in its own card like everything else.
 - **Phone notifications follow the bell:** a kind you switched off for the bell (say, the inbox) never reaches your phone either. On your phone now shows it as switched off, instead of looking ticked.
+
+## 0.18.2 (2026-12-06)
+Two fixes from issue reports: Apple Music finds albums by duos, and the Inbox no longer keeps the GPU busy in Firefox-based browsers.
+
+- **Fix: the Inbox kept the GPU busy in Firefox-based browsers** (issue #15, Zen Browser on a Mac): with the Inbox open, the search bar's rolling examples kept changing behind it, and a "Still arriving" album's status pulsed forever. Firefox redraws the blur behind an open window for every change, so the GPU never rested. The examples now pause while any window is open, "Still arriving" no longer pulses, and "Looking up…" pulses a few times, then holds. Thanks to BernoldM for the report.
+- **Fix: Apple Music search with two artists** (issue #16): searching for an album by a duo like "pisty & SARVIA" found nothing, because Apple doesn't know the pair as one artist. Codetta now also looks up each credited artist on their own, and ignores credits in a title, so "Abba Vater (feat. Sarvia)" matches "ABBA VATER". Thanks to BernoldM for the report.
 
 ## 0.18.1 (2026-12-06)
 A quiet one: Codetta starts keeping a history of your plays, so the mixes coming in 0.19.0 know your listening habits from day one.
