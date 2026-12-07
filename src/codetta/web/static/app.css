@@ -4099,3 +4099,237 @@ html:not([data-role="listener"]) .listener-only { display: none !important; }
   .st-import-actions { width: 100%; }
   .st-import-actions .btn { flex: 1 1 auto; justify-content: center; min-height: 44px; }
 }
+
+/* ==== Depth =======================================================================
+   The page had one plane: everything sat flat on the booklet stock. This layer gives it
+   three. Things you press are raised and lit from above (a light top edge, a darker foot,
+   a soft layered shadow); bars and sheets float as glass; covers and cards sit above the
+   page and lift toward you. The type, the hairlines and the album's spot colour stay as
+   they were. Motion is kept to opening a page and to the buttons: lists stay instant. */
+
+@property --sheen {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 130%;
+}
+
+:root {
+  --pop: cubic-bezier(0.2, 1.25, 0.35, 1);           /* overshoots a little, then settles */
+  --edge-hi: rgba(255, 255, 255, 0.95);              /* the lit top edge of a raised thing */
+  --edge-lo: rgba(27, 30, 36, 0.07);                 /* its shaded foot */
+  --raise-top: #ffffff;
+  --raise-bottom: #f1f3f3;
+  --lift-1: 0 1px 1px rgba(27, 30, 36, 0.05), 0 3px 8px -3px rgba(27, 30, 36, 0.12);
+  --lift-2: 0 1px 2px rgba(27, 30, 36, 0.05), 0 8px 18px -8px rgba(27, 30, 36, 0.14), 0 22px 40px -24px rgba(27, 30, 36, 0.22);
+  --lift-3: 0 2px 3px rgba(27, 30, 36, 0.05), 0 14px 26px -10px rgba(27, 30, 36, 0.18), 0 34px 60px -28px rgba(27, 30, 36, 0.3);
+  --ink-top: color-mix(in oklab, var(--text) 80%, #ffffff);
+  --ink-bottom: color-mix(in oklab, var(--text) 96%, #000000);
+  --ink-edge: rgba(255, 255, 255, 0.3);
+  --ink-streak: rgba(255, 255, 255, 0.26);
+  --card-top: #ffffff;
+  --card-bottom: #fbfcfc;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --edge-hi: rgba(255, 255, 255, 0.1);
+    --edge-lo: rgba(0, 0, 0, 0.35);
+    --raise-top: #2b2e35;
+    --raise-bottom: #202228;
+    --lift-1: 0 1px 1px rgba(0, 0, 0, 0.35), 0 3px 8px -3px rgba(0, 0, 0, 0.5);
+    --lift-2: 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 18px -8px rgba(0, 0, 0, 0.5), 0 22px 40px -24px rgba(0, 0, 0, 0.7);
+    --lift-3: 0 2px 3px rgba(0, 0, 0, 0.4), 0 14px 26px -10px rgba(0, 0, 0, 0.6), 0 34px 60px -28px rgba(0, 0, 0, 0.85);
+    --ink-top: #ffffff;
+    --ink-bottom: #d5d6d1;
+    --ink-edge: rgba(255, 255, 255, 0.9);
+    --ink-streak: rgba(255, 255, 255, 0.85);
+    --card-top: #20232a;
+    --card-bottom: #1a1c21;
+  }
+}
+:root[data-theme="dark"] {
+  --edge-hi: rgba(255, 255, 255, 0.1);
+  --edge-lo: rgba(0, 0, 0, 0.35);
+  --raise-top: #2b2e35;
+  --raise-bottom: #202228;
+  --lift-1: 0 1px 1px rgba(0, 0, 0, 0.35), 0 3px 8px -3px rgba(0, 0, 0, 0.5);
+  --lift-2: 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 18px -8px rgba(0, 0, 0, 0.5), 0 22px 40px -24px rgba(0, 0, 0, 0.7);
+  --lift-3: 0 2px 3px rgba(0, 0, 0, 0.4), 0 14px 26px -10px rgba(0, 0, 0, 0.6), 0 34px 60px -28px rgba(0, 0, 0, 0.85);
+  --ink-top: #ffffff;
+  --ink-bottom: #d5d6d1;
+  --ink-edge: rgba(255, 255, 255, 0.9);
+  --ink-streak: rgba(255, 255, 255, 0.85);
+  --card-top: #20232a;
+  --card-bottom: #1a1c21;
+}
+
+/* ---- Buttons: raised keys ------------------------------------------------------- */
+
+.btn {
+  position: relative;
+  isolation: isolate;
+  border-radius: 999px;
+  border-color: var(--border-strong);
+  background: linear-gradient(180deg, var(--raise-top), var(--raise-bottom));
+  box-shadow: inset 0 1px 0 var(--edge-hi), inset 0 -1px 0 var(--edge-lo), var(--lift-1);
+  transition: transform 260ms var(--pop), box-shadow 260ms var(--ease-out), background-color var(--dur) ease, border-color var(--dur) ease, filter var(--dur) ease;
+}
+.btn:hover { background: linear-gradient(180deg, var(--raise-top), var(--raise-bottom)); }
+.btn:active { background: linear-gradient(180deg, var(--raise-bottom), var(--raise-top)); }
+@media (hover: hover) {
+  .btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: inset 0 1px 0 var(--edge-hi), inset 0 -1px 0 var(--edge-lo), var(--lift-2); }
+}
+.btn:active:not(:disabled) {
+  transform: translateY(0.5px) scale(0.975);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.14), 0 1px 1px rgba(27, 30, 36, 0.04);
+  transition-duration: 90ms;
+}
+.btn:disabled { box-shadow: none; }
+
+/* The one that does the thing: solid ink, lit from above, with a slow glint across it
+   and the album's colour pooled underneath. */
+.btn.primary, .btn.danger-fill {
+  border-color: transparent;
+  background: linear-gradient(180deg, var(--ink-top), var(--ink-bottom));
+  box-shadow: inset 0 1px 0 var(--ink-edge), inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+    0 1px 2px rgba(0, 0, 0, 0.2), 0 8px 18px -8px color-mix(in oklab, var(--spot) 60%, rgba(0, 0, 0, 0.6));
+  overflow: hidden;
+}
+.btn.primary:hover, .btn.primary:active { background: linear-gradient(180deg, var(--ink-top), var(--ink-bottom)); }
+.btn.danger-fill, .btn.danger-fill:hover, .btn.danger-fill:active {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--danger) 86%, #ffffff), color-mix(in oklab, var(--danger) 94%, #000000));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -1px 0 rgba(0, 0, 0, 0.25),
+    0 1px 2px rgba(0, 0, 0, 0.2), 0 8px 18px -8px color-mix(in oklab, var(--danger) 70%, transparent);
+}
+.btn.danger-fill:hover { filter: none; }
+.btn.primary::after, .btn.danger-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(112deg, transparent 42%, var(--ink-streak) 46% 49%, transparent 52% 53.5%, var(--ink-streak) 54.5% 55.5%, transparent 58%)
+    var(--sheen) 0 / 320% 100% no-repeat;
+  animation: btn-sheen 7s cubic-bezier(0.55, 0, 0.2, 1) infinite;
+}
+@media (hover: hover) {
+  .btn.primary:hover:not(:disabled), .btn.danger-fill:hover:not(:disabled) {
+    transform: translateY(-1.5px);
+    box-shadow: inset 0 1px 0 var(--ink-edge), inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+      0 2px 3px rgba(0, 0, 0, 0.2), 0 14px 26px -8px color-mix(in oklab, var(--spot) 75%, rgba(0, 0, 0, 0.5));
+  }
+  .btn.danger-fill:hover:not(:disabled) {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -1px 0 rgba(0, 0, 0, 0.25),
+      0 2px 3px rgba(0, 0, 0, 0.2), 0 14px 26px -8px color-mix(in oklab, var(--danger) 80%, transparent);
+  }
+  .btn.primary:hover::after, .btn.danger-fill:hover::after { animation: btn-sheen-once 900ms cubic-bezier(0.55, 0, 0.2, 1) both; }
+}
+.btn.primary:active:not(:disabled), .btn.danger-fill:active:not(:disabled) {
+  transform: translateY(0.5px) scale(0.975);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.35), 0 1px 1px rgba(0, 0, 0, 0.15);
+}
+.btn.primary:disabled { background: var(--hover); box-shadow: none; }
+.btn.primary:disabled::after { display: none; }
+@keyframes btn-sheen { 0%, 72% { --sheen: 130%; } 100% { --sheen: -30%; } }
+@keyframes btn-sheen-once { from { --sheen: 130%; } to { --sheen: -30%; } }
+
+/* Small round controls take the same light. */
+.view-toggle .icon-btn[aria-pressed="true"], .order-toggle button[aria-pressed="true"], .tabbar button.active {
+  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--edge-hi) 55%, transparent), inset 0 0 0 1px color-mix(in oklab, var(--spot) 18%, transparent),
+    0 4px 10px -6px color-mix(in oklab, var(--spot) 70%, transparent);
+}
+
+/* ---- Bars and sheets: floating glass --------------------------------------------- */
+
+.topbar {
+  border-bottom-color: transparent;
+  box-shadow: inset 0 1px 0 var(--edge-hi), 0 1px 0 var(--border), 0 14px 30px -22px rgba(27, 30, 36, 0.45);
+}
+.search {
+  border-radius: 999px;
+  padding: 0 14px;
+  border-color: var(--border-strong);
+  background: color-mix(in oklab, var(--surface) 80%, var(--bg));
+  box-shadow: inset 0 1px 2px rgba(27, 30, 36, 0.08), 0 1px 0 var(--edge-hi);
+}
+.search:focus-within { box-shadow: inset 0 1px 2px rgba(27, 30, 36, 0.06), 0 0 0 2px var(--accent), 0 8px 20px -10px color-mix(in oklab, var(--spot) 60%, transparent); }
+
+.tabbar, .now-playing, .selection-bar, .toast {
+  box-shadow: inset 0 1px 0 var(--edge-hi), inset 0 -1px 0 var(--edge-lo), var(--lift-3);
+}
+dialog.sheet { box-shadow: inset 0 1px 0 var(--edge-hi), var(--shadow-lg); }
+
+/* ---- Cards and covers: above the page -------------------------------------------- */
+
+.yours-tile, .st-tile, .st-import, .health-card {
+  border-color: var(--border);
+  background: linear-gradient(180deg, var(--card-top), var(--card-bottom));
+  box-shadow: inset 0 1px 0 var(--edge-hi), var(--lift-2);
+}
+.yours-tile, .health-card { transition: transform 320ms var(--pop), box-shadow 320ms var(--ease-out), border-color var(--dur) ease; }
+.health-card:hover { background: linear-gradient(180deg, var(--card-top), var(--card-bottom)); }
+@media (hover: hover) {
+  .yours-tile:hover, .health-card:hover { transform: translateY(-3px); box-shadow: inset 0 1px 0 var(--edge-hi), var(--lift-3); border-color: var(--border-strong); }
+  .yours-tile:hover .yours-ico { transform: translateY(-1px) scale(1.06) rotate(-3deg); }
+}
+.yours-tile:active, .health-card:active { transform: scale(0.985); transition-duration: 90ms; }
+
+/* The coloured squares read as glossy keys, not flat stickers. */
+.yours-ico {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -2px 3px rgba(0, 0, 0, 0.18), 0 6px 12px -6px rgba(0, 0, 0, 0.45);
+  transition: transform 420ms var(--pop);
+}
+
+.folder-cover {
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1), 0 8px 16px -8px rgba(0, 0, 0, 0.3), 0 22px 36px -24px rgba(0, 0, 0, 0.5);
+  transition: transform 380ms var(--pop), box-shadow 380ms var(--ease-out);
+}
+.folders:not(.as-list) .folder:hover { transform: none; box-shadow: none; }
+@media (hover: hover) {
+  .folders:not(.as-list) .folder:hover .folder-cover, .yours-card:hover .folder-cover {
+    transform: translateY(-5px) scale(1.015);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1), 0 16px 26px -10px rgba(0, 0, 0, 0.35), 0 36px 56px -28px rgba(0, 0, 0, 0.6);
+  }
+}
+.folder-cover img { border-radius: inherit; }
+.folders.as-list .folder-cover { border-radius: 5px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 4px 8px -4px rgba(0, 0, 0, 0.3); }
+
+/* The album's own cover: the heaviest thing on the page, its shadow tinted by its colour. */
+.album-cover-btn, .album-cover { border-radius: 12px; }
+.album-cover {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14), 0 14px 26px -12px rgba(0, 0, 0, 0.4),
+    0 38px 64px -30px color-mix(in oklab, var(--spot) 70%, rgba(0, 0, 0, 0.7));
+  transition: transform 420ms var(--pop), box-shadow 420ms var(--ease-out);
+}
+@media (hover: hover) { .album-cover-btn:hover .album-cover { transform: translateY(-4px) scale(1.012); } }
+
+/* ---- Opening a page -------------------------------------------------------------- */
+
+/* The title comes into focus; the cards under it follow, one after another. Rows and the
+   editor are left alone. Only on a real page change (the nav-* classes, which browse.js takes
+   off again after 700ms, so everything here finishes inside that), never on a refresh. */
+:is(.nav-forward, .nav-back, .nav-fade) :is(.yours-head, .album-head) h1 { animation: title-in 560ms var(--ease-out) both; }
+:is(.nav-forward, .nav-back, .nav-fade) :is(.yours-head, .album-head) h1 ~ * { animation: line-in 480ms 110ms var(--ease-out) both; }
+:is(.nav-forward, .nav-back, .nav-fade) :is(.yours-tile, .st-tile) { animation: card-in 460ms var(--pop) both; animation-delay: calc(20ms + var(--n, 0) * 40ms); }
+:is(.yours-tile, .st-tile):nth-child(2) { --n: 1; }
+:is(.yours-tile, .st-tile):nth-child(3) { --n: 2; }
+:is(.yours-tile, .st-tile):nth-child(4) { --n: 3; }
+:is(.yours-tile, .st-tile):nth-child(5) { --n: 4; }
+:is(.yours-tile, .st-tile):nth-child(6) { --n: 5; }
+:is(.nav-forward, .nav-back, .nav-fade) .yours-sec { animation: line-in 420ms var(--ease-out) both; animation-delay: calc(120ms + var(--n, 0) * 50ms); }
+.yours-sec:nth-of-type(2) { --n: 1; }
+.yours-sec:nth-of-type(3) { --n: 2; }
+.yours-sec:nth-of-type(n + 4) { --n: 3; }
+@keyframes title-in { from { opacity: 0; filter: blur(10px); translate: 0 0.35em; } }
+@keyframes line-in { from { opacity: 0; translate: 0 14px; } }
+@keyframes card-in { from { opacity: 0; translate: 0 22px; scale: 0.96; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn.primary::after, .btn.danger-fill::after { animation: none !important; }
+  .btn, .yours-tile, .health-card, .yours-ico, .folder-cover, .album-cover { transition: none !important; }
+  .btn:hover, .yours-tile:hover, .health-card:hover, .yours-tile:hover .yours-ico, .folder:hover .folder-cover, .yours-card:hover .folder-cover,
+  .album-cover-btn:hover .album-cover { transform: none !important; }
+  :is(.nav-forward, .nav-back, .nav-fade) :is(.yours-head, .album-head) h1, :is(.nav-forward, .nav-back, .nav-fade) :is(.yours-head, .album-head) h1 ~ *,
+  :is(.nav-forward, .nav-back, .nav-fade) :is(.yours-tile, .st-tile), :is(.nav-forward, .nav-back, .nav-fade) .yours-sec { animation: none !important; }
+}
