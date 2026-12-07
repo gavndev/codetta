@@ -123,7 +123,7 @@ def test_the_preview_shows_before_and_after_and_moves_nothing(album_dir, tmp_pat
 
 
 def test_a_split_album_says_which_folders_it_would_go_to(album_dir, tmp_path):  # noqa: F811
-    """Matched before, but with MusicBrainz now off Tidy up can't make the names agree. It leaves the album where it
+    """Matched before, but with MusicBrainz now off Auto-match can't make the names agree. It leaves the album where it
     is and the note names the folders, so the cause (one song's album tag) is easy to spot."""
     engine = MetadataEngine()
     for n, f in enumerate(sorted((album_dir / FOLDER).iterdir()), 1):

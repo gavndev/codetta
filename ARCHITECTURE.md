@@ -26,7 +26,7 @@ browser ── plain HTML/CSS/JS (static/) ──► JSON API (web/routes/) ─�
 | `src/codetta/core/` | Everything that knows about music and files, with no web code in it. Each file has a docstring saying what it's for. |
 | `src/codetta/web/app.py` | `create_app()`: builds the stores and services, sign-in, the background workers' start and stop, and the security middleware. |
 | `src/codetta/web/common.py` | Settings (from environment variables), request and response models, small shared helpers. |
-| `src/codetta/web/routes/` | The API, one module per area (library, MusicBrainz, inbox, Tidy up, Soulseek, health, presets, ...). |
+| `src/codetta/web/routes/` | The API, one module per area (library, MusicBrainz, inbox, Auto-match, Soulseek, health, presets, ...). |
 | `src/codetta/web/security.py` | Size limits, cross-site protection, the Content Security Policy and other headers. |
 | `src/codetta/web/static/` | The page: `index.html`, `app.css`, `app.js` (the entry point) and `js/` (one module per area). |
 | `src/codetta/cli/` | `codetta` (run it on your own computer) and `codetta-admin` (password reset and other server tasks). |
@@ -90,7 +90,7 @@ entry in `BODY_LIMITS` in `web/security.py`.
 ## Background work
 
 Four workers run as daemon threads, started and stopped by the app's lifespan:
-the **search index** (`core/index.py`), the **inbox** watcher, **Tidy up**
+the **search index** (`core/index.py`), the **inbox** watcher, **Auto-match**
 (`routes/care.py`, one album at a time) and **Soulseek** downloads. Each sleeps
 on a `threading.Event` and wakes only when there's work, so an idle Codetta
 uses no CPU and doesn't touch the disk.
@@ -106,7 +106,7 @@ else is in `static/js/`:
 | `browse.js` | Routing (the URL hash), folders and albums, the tag filter, selection |
 | `editor.js` | The tag editor, raw tags, copy & paste, suggestions, lyrics, album art |
 | `musicbrainz.js`, `search.js` | Matching and editions; the search bar, `!mb` and search ideas |
-| `inbox.js`, `library.js`, `files.js` | The inbox and Soulseek; health, Tidy up and Organize; the context menu, import and Recently deleted |
+| `inbox.js`, `library.js`, `files.js` | The inbox and Soulseek; health, Auto-match and Organize; the context menu, import and Recently deleted |
 | `player.js`, `notifications.js`, `account.js`, `setup.js` | The player; the bell; sign-in and the account sheet; connections, first-run setup and What's new |
 | `wiring.js` | Connects buttons, keys and gestures to what they do |
 

@@ -24,7 +24,7 @@ import { bellChanged, pushSettings } from "./push.js";
 const ALL_SECTIONS = [
   { id: "general", title: "General", icon: "gear", sub: "Theme, folder view, language, your account" },
   { id: "notifications", title: "Notifications", icon: "bell", sub: "When Codetta lets you know" },
-  { id: "library", title: "Library", icon: "folder", sub: "File names, Tidy up, editions, health" },
+  { id: "library", title: "Library", icon: "folder", sub: "File names, Auto-match, editions, health" },
   { id: "inbox", title: "Inbox", icon: "inbox", sub: "Where new music lands, automatic filing" },
   { id: "listening", title: "Listening", icon: "autoplay", sub: "Autoplay, playlists, ListenBrainz" },
   { id: "apps", title: "Music apps & server", icon: "note", sub: "Subsonic apps like Symfonium, and your Navidrome, Jellyfin or Plex" },

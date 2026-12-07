@@ -535,7 +535,7 @@ export async function openReport() {
   let r;
   try { r = await api("GET", "/api/report"); } catch (err) { toast(err.message, "error"); return; }
   const env = [`Codetta ${r.version} (${r.install}, Python ${r.python}, ${r.system})`, `Browser: ${browserName()}`,
-    `Library: ${r.tracks} tracks · Tidy up: ${r.tidy_up} · Connections: ${r.connections.join(", ") || "none"}`].join("\n");
+    `Library: ${r.tracks} tracks · Auto-match: ${r.tidy_up} · Connections: ${r.connections.join(", ") || "none"}`].join("\n");
   const log = r.log.map((l) => `${new Date(l.time * 1000).toISOString().slice(0, 19).replace("T", " ")} ${l.level.toUpperCase()} ${l.message}`).join("\n");
   const text = log ? `${env}\n\nRecent warnings:\n${log}` : env;
   const box = h("textarea", { class: "report-text", rows: "8", spellcheck: "false", "aria-label": "Details for the report" });

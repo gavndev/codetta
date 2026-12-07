@@ -89,7 +89,7 @@ def register(app, shared) -> None:
 
     def confident_match(best: dict, files: list[dict]) -> bool:
         """Sure enough to write without asking, at the level chosen (Strict / Balanced / Relaxed):
-        the Inbox's automatic filing and Tidy up both use this."""
+        the Inbox's automatic filing and Auto-match both use this."""
         return confident(best, files, matching.level)
 
     def matching_out() -> dict:
@@ -98,7 +98,7 @@ def register(app, shared) -> None:
 
     @app.get("/api/matching")
     def get_matching() -> dict:
-        """How sure Codetta must be before it files (Inbox) or tags (Tidy up) an album on its own."""
+        """How sure Codetta must be before it files (Inbox) or tags (Auto-match) an album on its own."""
         return matching_out()
 
     @app.put("/api/matching")

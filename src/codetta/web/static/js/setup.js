@@ -232,11 +232,11 @@ async function renderSetupStep(step) {
   } else if (step === "library") {
     const pick = careChoices("off");
     setKids(form, setupLogo(), stepCount(),
-      h("h1", {}, "Should Codetta tidy up your library?"),
+      h("h1", {}, "Should Codetta match your library by itself?"),
       h("p", { class: "auth-sub" }, "Codetta can go through the music you already have, one album at a time, and fix it for you. It only changes an album when it's sure, and you can undo anything."),
       pick.box,
       h("button", { class: "btn primary auth-submit", type: "submit" }, "Continue"),
-      h("p", { class: "auth-foot" }, "You can change this any time in Settings → Library → Tidy up."));
+      h("p", { class: "auth-foot" }, "You can change this any time in Settings → Library → Auto-match."));
     form.onsubmit = async (e) => {
       e.preventDefault();
       if (pick.value() === "full" && !(await previewFullCare())) return; // stay here to choose again
@@ -315,10 +315,10 @@ const CONFIDENCE = [
   { id: "relaxed", title: "Relaxed: 65% match or better", sub: "The least to review: look through Activity now and then." },
 ];
 
-/** How sure Codetta must be before it files (Inbox) or tags (Tidy up) an album on its own: one
+/** How sure Codetta must be before it files (Inbox) or tags (Auto-match) an album on its own: one
  * setting for both, saved as soon as it changes. */
 export function confidenceChooser(where) {
-  const usedBy = { inbox: "Also used by Tidy up.", care: "Also used by the inbox.", settings: "Used by the inbox's automatic filing and by Tidy up." }[where] || "";
+  const usedBy = { inbox: "Also used by Auto-match.", care: "Also used by the inbox.", settings: "Used by the inbox's automatic filing and by Auto-match." }[where] || "";
   const select = h("select", { "aria-label": "How sure Codetta must be" }, CONFIDENCE.map((c) => h("option", { value: c.id }, c.title)));
   const hint = h("span", { class: "hint" });
   const explain = () => {

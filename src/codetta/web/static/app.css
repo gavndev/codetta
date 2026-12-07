@@ -2972,7 +2972,7 @@ dialog:focus { outline: none; }
 :root[data-theme="dark"] .inbox-chip.owned { color: #fbbf24; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .inbox-chip.owned { color: #fbbf24; } }
 
-/* Tidy up: progress */
+/* Auto-match: progress */
 .care-card .health-card-text { min-width: 0; flex: 1; }
 .care-bar { height: 4px; border-radius: 2px; background: var(--hover); overflow: hidden; margin-top: 6px; width: 100%; max-width: 360px; }
 .care-bar > span { display: block; height: 100%; width: 0; background: var(--spot); border-radius: 2px; transition: width 400ms ease; }
@@ -3102,7 +3102,7 @@ dialog:focus { outline: none; }
 .search.banged:has(.bang-dz):focus-within { box-shadow: 0 0 0 2px #a238ff; }
 .search.banged:has(.bang-it):focus-within { box-shadow: 0 0 0 2px #fa233b; }
 .brand-logo { fill: currentColor; stroke: none; }
-/* Tidy up: the "Need you" section stands apart from the stats above it */
+/* Auto-match: the "Need you" section stands apart from the stats above it */
 .care-need { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--rule); }
 .care-need-title { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; color: var(--text); }
 .care-need-count { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 7px;
@@ -3149,7 +3149,7 @@ dialog:focus { outline: none; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .bang-note { color: #fde68a; background: #3d3005; border-color: #6b5407; } }
 @media (prefers-reduced-motion: reduce) { .bang-note.opening { animation: none; } }
 .cc-row.connections { margin: 0; padding-bottom: 6px; } /* the old standalone tile kept a bottom margin */
-/* Tidy up: the reason under an album wraps (two lines at most) instead of being cut off */
+/* Auto-match: the reason under an album wraps (two lines at most) instead of being cut off */
 .care-folder span { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 
 /* Settings → General → Language */
