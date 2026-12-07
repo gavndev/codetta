@@ -186,6 +186,8 @@ export function syncAccountTiles() {
   if (!$("#cc-health-icon").firstChild) $("#cc-health-icon").append(icon("pulse"));
   if (!$("#cc-advanced-icon").firstChild) $("#cc-advanced-icon").append(icon("code"));
   if (!$("#cc-settings-icon").firstChild) $("#cc-settings-icon").append(icon("gear"));
+  if (!$("#cc-news-icon").firstChild) $("#cc-news-icon").append(icon("spark"));
+  if (!$("#cc-update-icon").firstChild) $("#cc-update-icon").append(icon("download"));
   $("#advanced-toggle").checked = state.advanced;
 }
 

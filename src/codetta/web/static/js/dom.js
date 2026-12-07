@@ -173,7 +173,7 @@ export function openDialog(dialog) {
   // The browser focuses the first control, usually the close button, and Safari then draws a
   // focus ring around it even after a tap. Focus the sheet itself instead (Tab still goes
   // straight to the first control); a field meant to get focus (autofocus) keeps it.
-  if (document.activeElement?.matches("[data-close], .sheet-head .icon-btn")) {
+  if (document.activeElement?.matches("[data-close], .sheet-head .icon-btn, .cc-toggle")) {
     dialog.tabIndex = -1;
     dialog.focus({ preventScroll: true });
   }

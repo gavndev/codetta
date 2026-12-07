@@ -4405,3 +4405,24 @@ dialog.settings, .cc-panel { box-shadow: inset 0 1px 0 var(--edge-hi), 0 30px 80
 .st-hbar-fill { background: linear-gradient(180deg, color-mix(in oklab, var(--spot) 80%, #ffffff), var(--spot)); }
 
 @media (prefers-reduced-motion: reduce) { .play-btn { transition: none !important; } }
+
+/* ---- Panels that open from the top bar: one behaviour ------------------------------- */
+
+/* The account panel dimmed and softened the page behind it; notifications didn't. Both do now,
+   the same amount. */
+.notif-backdrop { position: fixed; inset: 0; z-index: 119; background: rgba(0, 0, 0, 0.16); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.notif-panel { border-radius: 22px; padding: 8px; background: color-mix(in oklab, var(--surface-raised) 86%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(30px); backdrop-filter: saturate(180%) blur(30px);
+  border-color: color-mix(in oklab, var(--border-strong) 60%, transparent); }
+
+/* The account panel's list: every row has its icon, a line between rows, and the same room. */
+.cc-tile.cc-list { padding: 4px 14px; }
+.cc-list .cc-row + .cc-row { border-top: 1px solid var(--rule); }
+.cc-list .conn-toggle { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 0; text-align: start; }
+.cc-list .conn-toggle .switch-text { flex: 1; min-width: 0; }
+.cc-list .conn-toggle .cc-ico { flex: none; }
+.cc-list .conn-toggle > svg { flex: none; }
+.cc-who { display: flex; align-items: center; gap: 14px; padding: 14px; }
+.cc-foot { padding: 6px 4px 4px; }
+.cc-foot .spacer { flex: 1; }
+dialog.cc:focus { outline: none; }

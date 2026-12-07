@@ -303,10 +303,12 @@
           <span class="cc-ico" id="cc-settings-icon" aria-hidden="true"></span>
           <span class="switch-text"><span class="switch-title">Settings</span><span class="switch-sub">Naming, Tidy up, inbox, music apps, connections and more</span></span>
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5"/></svg></button></div>
-        <div class="cc-row" id="cc-update-row" hidden><button class="conn-toggle" id="cc-update" type="button">
+        <div class="cc-row" id="cc-update-row" hidden><button class="conn-toggle cc-settings" id="cc-update" type="button">
+          <span class="cc-ico" id="cc-update-icon" aria-hidden="true"></span>
           <span class="switch-text"><span class="switch-title" id="cc-update-title">Update available</span><span class="switch-sub">See what's new and how to update</span></span>
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5"/></svg></button></div>
-        <div class="cc-row"><button class="conn-toggle" type="button" data-news>
+        <div class="cc-row"><button class="conn-toggle cc-settings" type="button" data-news>
+          <span class="cc-ico" id="cc-news-icon" aria-hidden="true"></span>
           <span class="switch-text"><span class="switch-title">What's new</span><span class="switch-sub" data-version></span></span>
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5"/></svg></button></div>
       </div>
@@ -683,6 +685,7 @@
   </dialog>
 
   <!-- Notifications: the bell's panel, and pop-ups that grow out of the bell -->
+  <div class="notif-backdrop" id="notif-backdrop" hidden></div>
   <div class="notif-panel" id="notif-panel" role="dialog" aria-label="Notifications" hidden></div>
   <div class="notif-pops" id="notif-pops" aria-live="polite"></div>
 

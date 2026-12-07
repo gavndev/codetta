@@ -16,7 +16,12 @@ import { openSettings } from "./settings.js";
 // Only what matters: something needs you (albums waiting in the inbox, a download to check), something
 // stopped working, or an update is out. Which kinds show is up to you (Settings → Notifications).
 // New ones pop out of the bell for a few seconds; the panel keeps the list.
+//
+// A pop-up is a moment, not a reminder: each notification pops once, only while it's fresh, and
+// leaves by itself. Anything older waits in the panel (the bell's number says how many).
 
+const POP_FOR = 5000; // ms a pop-up stays
+const POP_FRESH = 10 * 60; // s: older than this, it's only in the panel
 const notif = { lastId: null, items: [], unread: 0, timer: null };
 const notifIcon = (kind) => icon(kind === "inbox" ? "inbox" : kind === "update" ? "spark" : kind === "soulseek" ? "slskd" : kind === "warning" || kind === "problem" ? "alert" : "check");
 
@@ -31,12 +36,20 @@ const relTime = (secs) => {
 export async function pollNotifications() {
   clearTimeout(notif.timer);
   try {
-    // Pop what this browser hasn't shown yet (also what happened while you were away), at most 3.
+    // Pop what's new since this browser last looked, at most 3. A browser that doesn't remember
+    // (first visit, private mode, cleared storage) pops nothing: it would be the whole backlog,
+    // again, every time Codetta is opened.
+    let remembered = notif.lastId !== null;
     if (notif.lastId === null) {
-      try { notif.lastId = Number(localStorage.getItem("codetta-notif-seen")) || 0; } catch { notif.lastId = 0; }
+      try {
+        const seen = localStorage.getItem("codetta-notif-seen");
+        remembered = seen !== null;
+        notif.lastId = Number(seen) || 0;
+      } catch { notif.lastId = 0; }
     }
     const res = await api("GET", `/api/notifications?after_id=${notif.lastId}`);
-    for (const n of res.items.filter((x) => !x.read).slice(0, 3).reverse()) popNotification(n);
+    const fresh = Date.now() / 1000 - POP_FRESH;
+    if (remembered) for (const n of res.items.filter((x) => !x.read && x.time >= fresh).slice(0, 3).reverse()) popNotification(n);
     notif.lastId = res.last_id;
     try { localStorage.setItem("codetta-notif-seen", String(res.last_id)); } catch { /* private mode */ }
     notif.unread = res.unread;
@@ -85,8 +98,12 @@ function popNotification(n) {
   box.prepend(card);
   while (box.children.length > 3) box.lastChild.remove();
   replay($("#notif-btn"), "ring");
-  setTimeout(() => playOut(card, "notif-out", () => card.remove()), 7000);
+  setTimeout(() => playOut(card, "notif-out", () => card.remove()), POP_FOR);
 }
+
+// Left the tab or locked the phone: timers stop there, so a pop-up would still be sitting on the
+// screen when you come back. It's in the panel; take it down.
+document.addEventListener("visibilitychange", () => { if (document.hidden) $("#notif-pops")?.replaceChildren(); });
 
 export function openNotifications(refreshOnly = false) {
   const panel = $("#notif-panel");
@@ -115,6 +132,7 @@ export function openNotifications(refreshOnly = false) {
       list);
     if (!refreshOnly && panel.hidden) {
       placeUnderBell(panel);
+      $("#notif-backdrop").hidden = false;
       panel.hidden = false;
       replay(panel, "notif-in");
       $("#notif-btn").setAttribute("aria-expanded", "true");
@@ -126,6 +144,7 @@ export function closeNotifications() {
   const panel = $("#notif-panel");
   if (panel.hidden) return;
   $("#notif-btn").setAttribute("aria-expanded", "false");
+  $("#notif-backdrop").hidden = true;
   playOut(panel, "notif-out", () => { panel.hidden = true; });
 }
 
