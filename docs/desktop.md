@@ -41,7 +41,7 @@ it.
 Codetta opens in your default browser instead, and **Account → Quit Codetta**
 closes it.
 
-**Your settings** (Tidy up, presets, undo history, Recently deleted) are kept in
+**Your settings** (Auto-match, presets, undo history, Recently deleted) are kept in
 your user's app-data folder, so they're still there after an update:
 `%APPDATA%\Codetta` on Windows, `~/Library/Application Support/Codetta` on a
 Mac, `~/.config/codetta` on Linux.

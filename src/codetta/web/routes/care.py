@@ -1,4 +1,4 @@
-"""Tidy up: tagging and organizing the existing library, one album at a time."""
+"""Auto-match: tagging and organizing the existing library, one album at a time."""
 from __future__ import annotations
 
 import threading
@@ -143,7 +143,7 @@ def register(app, shared) -> None:
                 shown = " and ".join(f"“{n}”" for n in names[:2]) + (f" and {len(names) - 2} more" if len(names) > 2 else "")
                 care.record(folder, care_mod.REVIEW,
                             f"Its songs would end up in different folders ({shown}), so it wasn't moved. "
-                            "Make their album tags match and it'll be tidied next time.", title)
+                            "Make their album tags match and it'll be filed next time.", title)
                 return
         if care.mode == "full" and tagged:  # names and folders only ever come from a confident match
             org = organize_apply(OrganizeIn(paths=tagged))
@@ -194,7 +194,7 @@ def register(app, shared) -> None:
                     except HTTPException as exc:
                         care.record(folder, care_mod.ERROR, str(exc.detail))
                     except Exception as exc:  # noqa: BLE001 - one album never stops the rest
-                        log.warning("Tidy up: %s: %s", folder, exc)
+                        log.warning("Auto-match: %s: %s", folder, exc)
                         care.record(folder, care_mod.ERROR, "Something went wrong with this album")
                     if care_wake.wait(settings.care_pause_seconds):  # a gentle pace (online lookups are rate limited)
                         care_wake.clear()
@@ -276,10 +276,10 @@ def register(app, shared) -> None:
 
     @app.post("/api/library-care/rerun")
     def library_care_rerun() -> dict:
-        """Run Tidy up over the whole library again (after fixing things, or new settings)."""
+        """Run Auto-match over the whole library again (after fixing things, or new settings)."""
         require_library()
         if care.mode == "off":
-            raise HTTPException(409, "Tidy up is off. Choose what it should do first.")
+            raise HTTPException(409, "Auto-match is off. Choose what it should do first.")
         care.restart()
         care_worker["gen"] += 1
         care_start()

@@ -27,7 +27,7 @@ containers call the music folder different things (`/music` in Codetta,
   Codetta moved look missing to Lidarr until its next scheduled scan, and a
   monitored album could be downloaded again.
 - **One app names the files.** When Lidarr's renaming is on (**Settings →
-  Media Management → Rename Tracks**), Organize and Tidy up leave file names
+  Media Management → Rename Tracks**), Organize and Auto-match leave file names
   and folders in Lidarr's folders alone and fix tags only. If you'd rather
   Codetta's folder pattern name everything, switch off **Let Lidarr name its
   files** in Codetta, and turn off Rename Tracks in Lidarr. Moving or renaming

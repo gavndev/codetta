@@ -235,7 +235,7 @@ function renderMbSearch() {
   setKids(body,
     h("p", { class: "mb-lead" }, `Find the release for ${mb.target.label}. Pick the exact edition (year, country, format), then review every change before it's written.`),
     isListener() ? null : h("p", { class: "hint mb-tidy" }, "Lots to match? ",
-      h("button", { class: "link-btn", type: "button", onclick: () => openSettings("library", "set-care") }, "Tidy up"),
+      h("button", { class: "link-btn", type: "button", onclick: () => openSettings("library", "set-care") }, "Auto-match"),
       " can work through your whole library by itself."),
     soundBox,
     h("form", { class: "mb-search", onsubmit: search },
@@ -315,7 +315,7 @@ export async function editionSettings() {
     finally { save.disabled = false; }
   });
   return h("div", { class: "set-pad" },
-    h("p", { class: "hint set-lead" }, "An album can have dozens of editions. When Codetta matches on its own (the inbox, Tidy up), it picks the one you'd pick."),
+    h("p", { class: "hint set-lead" }, "An album can have dozens of editions. When Codetta matches on its own (the inbox, Auto-match), it picks the one you'd pick."),
     form, h("div", { class: "set-actions" }, save));
 }
 

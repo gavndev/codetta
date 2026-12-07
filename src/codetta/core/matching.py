@@ -1,5 +1,5 @@
 """How sure Codetta must be before it files or tags an album on its own (the Inbox's automatic
-filing and Tidy up), saved in ``matching.json`` in the config folder.
+filing and Auto-match), saved in ``matching.json`` in the config folder.
 
 Whatever the level, every track must pair with the release for certain (and a whole album must
 have the same number of tracks): that's what stops a song's tags landing on another song. The

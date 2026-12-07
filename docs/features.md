@@ -210,13 +210,13 @@ writing** and the button becomes "Write and organize": once the tags are
 written, the files are renamed and filed with your Organize pattern, and you
 land in their new folder. The choice is remembered in this browser, and the
 move has its own undo in the activity log. Got a whole library to match?
-**Tidy up** (Settings → Library) does all of it by itself.
+**Auto-match** (Settings → Library) does all of it by itself.
 
 **Editions.** An album can have dozens of editions (the original, remasters,
 deluxe sets, CD, vinyl, digital, one per country). **Other editions** lists
 them all so you can switch to the one that matches your copy. Under **Album
 editions** in Settings → Library you choose which one Codetta prefers when it
-matches on its own (in the inbox and Tidy up): the album's original year even
+matches on its own (in the inbox and Auto-match): the album's original year even
 for a reissue, a format, a country, and the standard edition over deluxe ones
 unless your files match. Preferences only reorder the choices; they never make
 an uncertain match look certain.
@@ -510,7 +510,7 @@ work too. For example
 gives `Kōsei Mori/album/Northern Signal - Low Orbit Records LOR-014 (2021)/03 Harbour Lights.flac`.
 
 Your default pattern lives in **Settings → Library → File and folder names**.
-Organize, Tidy up (with names and folders on) and the inbox all use it.
+Organize, Auto-match (with names and folders on) and the inbox all use it.
 
 You see every move before anything happens. Codetta never overwrites a file:
 if a name is taken, that file is listed and left alone. Lyrics files
@@ -646,10 +646,10 @@ It reads Codetta's search index, so no music file is opened and a library of
 thousands of albums is checked in well under a second. (Updates on MusicBrainz
 is the exception: it asks MusicBrainz, slowly, in the background.)
 
-## Tidy up your library
+## Auto-match your library
 
-Library health points things out; **Tidy up** fixes them for you, in the
-background. Choose once (it's a setup step, and under **Tidy up** in
+Library health points things out; **Auto-match** fixes them for you, in the
+background. Choose once (it's a setup step, and under **Auto-match** in
 Settings → Library):
 
 - **Leave my files alone:** Codetta won't change anything on its own.
@@ -666,7 +666,7 @@ are matched one by one, an album is never split across folders, and every
 album is one entry in Activity, so it can be undone. Pause it any time.
 
 <p align="center">
-  <img src="media/tidy.webp" alt="Turning on Tidy up with tags, names and folders, previewing the new file names, then watching the progress bar work through the library" width="900">
+  <img src="media/tidy.webp" alt="Turning on Auto-match with tags, names and folders, previewing the new file names, then watching the progress bar work through the library" width="900">
 </p>
 
 ## Import inbox
@@ -680,14 +680,14 @@ review. Each item says what was found ("Ready", "Not sure", "Not found") and
 whether you already have that album. Albums already in your library are never
 overwritten, and **Remove** clears something you don't want.
 
-**How sure Codetta must be** (in the inbox's settings, and in Tidy up) decides which matches
+**How sure Codetta must be** (in the inbox's settings, and in Auto-match) decides which matches
 count as confident: **Strict** (85% match, the default), **Balanced** (75%) or **Relaxed** (65%).
 Whatever the level, every track still has to pair with the album for certain, and a whole album
 has to have the same number of tracks, before anything is written. Covers come with every match
 (the Cover Art Archive first, then the album's other editions, Deezer or iTunes, and finally the
 cover already in the files), so there's nothing extra to approve for them.
 
-Working through a big existing library? Point Codetta's music folder at it and use **Tidy up**
+Working through a big existing library? Point Codetta's music folder at it and use **Auto-match**
 instead: it fixes albums where they are, without copying anything through the inbox.
 
 **Import** music straight from your computer or phone with the Import button,
@@ -806,7 +806,7 @@ Your library matters, so Codetta is careful with it:
 - **Codetta only writes when you ask.** Browsing never modifies a file. Bulk
   actions ask you to confirm first, and everything can be undone.
 - **Files only move when you ask.** Renaming, moving and deleting happen only
-  through Organize, the inbox, Tidy up (if you turn on names and folders) or
+  through Organize, the inbox, Auto-match (if you turn on names and folders) or
   Delete, always with a preview first. Nothing is ever overwritten, and
   deleted files wait in **Recently deleted** for 30 days. Erasing them for
   good asks you to type how many files you're erasing.

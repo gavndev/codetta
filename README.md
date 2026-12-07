@@ -100,7 +100,7 @@ docker compose up -d
 ```
 
 Open `http://<your-server>:8111` and create your account. A few short setup
-steps follow (online features, folder naming, Tidy up, the inbox, optional
+steps follow (online features, folder naming, Auto-match, the inbox, optional
 integrations). Each can be skipped and changed later.
 
 Runs on Intel/AMD and ARM, from a Raspberry Pi 4 up: about a 40 MB download
@@ -134,14 +134,14 @@ files by sound. Discogs, Deezer and iTunes step in for albums MusicBrainz doesn'
   <img src="docs/media/match.webp" alt="Matching Rumours on MusicBrainz, opening Other editions and switching to the recommended CD edition, with every change listed per file" width="900">
 </p>
 
-### Organize, tidy up, keep it healthy
+### Organize, auto-match, keep it healthy
 
 - **Organize** renames and moves files from their tags with a pattern like `{albumartist}/{album} ({year})/{disctrack} {title}`, with a preview first.
-- **Tidy up** works through the music you already have in the background, album by album, and writes only confident matches.
+- **Auto-match** works through the music you already have in the background, album by album, and writes only confident matches.
 - **Library health** finds albums your player shows split in two, missing tracks and covers, and real duplicates, with one-tap fixes.
 
 <p align="center">
-  <img src="docs/media/tidy.webp" alt="Turning on Tidy up with tags, names and folders, previewing the new file names, then watching the progress bar work through the library" width="900">
+  <img src="docs/media/tidy.webp" alt="Turning on Auto-match with tags, names and folders, previewing the new file names, then watching the progress bar work through the library" width="900">
 </p>
 
 ### Bring in new music

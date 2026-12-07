@@ -1,7 +1,7 @@
 """Album editions: which edition of an album Codetta prefers when it matches on its own.
 
 An album on MusicBrainz often has dozens of editions (the original, reissues, remasters, deluxe sets,
-CD, vinyl, digital, one per country). Matching by hand you pick one; the inbox and Tidy up pick for
+CD, vinyl, digital, one per country). Matching by hand you pick one; the inbox and Auto-match pick for
 you, so these preferences steer them:
 
 * ``original_year``: write the album's original release year, even when the edition matched is a

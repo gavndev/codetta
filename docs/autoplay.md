@@ -32,7 +32,7 @@ else fits, and never two songs from the same album in a row. If your library has
 that fits, you get more by the same people rather than something unrelated.
 
 **Good tags make good picks.** The years, genres and credited artists come from your files'
-tags, so albums matched on MusicBrainz (Find in MusicBrainz, or Tidy up) are picked best.
+tags, so albums matched on MusicBrainz (Find in MusicBrainz, or Auto-match) are picked best.
 
 **In your music apps too.** A Subsonic app that asks the server for similar songs (often
 called "server autoplay", "radio" or "instant mix") gets the same picks.

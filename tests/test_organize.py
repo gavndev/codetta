@@ -146,7 +146,7 @@ def test_conflicts_are_never_overwritten(lib):
 
 
 def test_the_same_song_in_another_format_is_never_added_beside_it(lib):
-    """Tidy up filed a downloaded "02 Dreams.mp3" into Rumours next to the album's "02 Dreams.flac":
+    """Auto-match filed a downloaded "02 Dreams.mp3" into Rumours next to the album's "02 Dreams.flac":
     the same song twice. A file whose song is already there under another extension is held."""
     touch(lib, "Downloads/rip/a.mp3", b"download")
     touch(lib, "Coda Collective/Fixture Album (2024)/03 Test Track.flac", b"the album's copy")

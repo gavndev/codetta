@@ -1,4 +1,4 @@
-// Library health, Tidy up and Organize.
+// Library health, Auto-match and Organize.
 // Part of Codetta's page; app.js is the entry point (see the note at its top).
 
 import { $, ask, closeDialog, h, icon, openDialog, sentences, setKids } from "./dom.js";
@@ -24,7 +24,7 @@ const health = { summary: null, at: 0, data: null, filter: "all", view: "issues"
 const HEALTH_ICON = { splits: "rows", tracks: "disc", covers: "note", tags: "alert" };
 
 export async function updateHealthSlot(force = false) {
-  if (isListener()) return; // Library health and Tidy up are the owner's
+  if (isListener()) return; // Library health and Auto-match are the owner's
   updateCareSlot();
   const slot = $("#health-slot");
   const atRoot = state.folder && !state.folder.search && state.path === "";
@@ -46,7 +46,7 @@ export async function updateHealthSlot(force = false) {
   slot.hidden = false;
 }
 
-// ---- Tidy up (internally "library care"): tagging and organizing the existing library, gradually ---------------------------
+// ---- Auto-match (internally "library care"): tagging and organizing the existing library, gradually ---------------------------
 
 const CARE_MODES = [
   { mode: "off", title: "Leave my files alone", short: "Off", sub: "Codetta won't change anything on its own." },
@@ -64,7 +64,7 @@ async function loadCare() {
   return care;
 }
 
-/** Where Tidy up is, in a few plain words. */
+/** Where Auto-match is, in a few plain words. */
 function careStatus(c) {
   const of = `${c.done} of ${plural(c.total, "album")}`;
   if (c.paused) return { text: `Paused · ${of} checked`, busy: false };
@@ -75,7 +75,7 @@ function careStatus(c) {
 
 function careBar(c) {
   const pct = c.total ? Math.round((c.done / c.total) * 100) : 0;
-  const bar = h("div", { class: "care-bar", role: "progressbar", "aria-label": "Tidy up progress",
+  const bar = h("div", { class: "care-bar", role: "progressbar", "aria-label": "Auto-match progress",
     "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(pct) }, h("span", {}));
   bar.firstChild.style.width = `${Math.max(c.done ? 2 : 0, pct)}%`;
   return bar;
@@ -89,7 +89,7 @@ async function updateCareSlot() {
   const need = care.counts.review + care.counts.error;
   setKids(slot, h("button", { class: `health-card care-card${need ? " has-issues" : ""}`, type: "button", onclick: openCare },
     h("span", { class: "health-card-icon" }, icon("layers")),
-    h("span", { class: "health-card-text" }, h("strong", {}, "Tidy up"), h("span", {}, st.text),
+    h("span", { class: "health-card-text" }, h("strong", {}, "Auto-match"), h("span", {}, st.text),
       st.busy || care.paused ? careBar(care) : null),
     need ? h("span", { class: "health-card-count", title: "Need you" }, String(need)) : null,
     icon("chevron")));
@@ -123,7 +123,7 @@ export async function previewFullCare() {
     message: "A few of your albums, renamed with your folder pattern (Settings → Library). Codetta checks each album online first and only moves the ones it's sure about. Every change can be undone in Activity." });
 }
 
-/** Settings → Library → Tidy up: the mode, saved with a button (names and folders shows a preview first). */
+/** Settings → Library → Auto-match: the mode, saved with a button (names and folders shows a preview first). */
 export async function careSettings() {
   await loadCare();
   const pick = careChoices(care?.mode || "off");
@@ -158,7 +158,7 @@ async function openCare() {
       care = await api("POST", "/api/library-care/again", { folder: r.folder });
       e.target.closest("li").remove(); toast("Codetta will try it again");
     } }, "Try again"),
-    h("button", { class: "link-btn", type: "button", title: "Leave this one alone: it won't be tidied or listed again", onclick: async () => {
+    h("button", { class: "link-btn", type: "button", title: "Leave this one alone: it won't be matched or listed again", onclick: async () => {
       try { care = await api("POST", "/api/library-care/ignore", { folder: r.folder, ignore: true }); } catch (err) { toast(err.message, "error"); return; }
       closeDialog($("#confirm-dialog")); updateCareSlot(); setTimeout(openCare, 250);
       toast(`Dismissed “${r.folder.split("/").pop() || r.folder}”. It's under Dismissed if you want it back.`, "success");
@@ -166,7 +166,7 @@ async function openCare() {
     : null;
   const dismissAll = need > 1 ? h("button", { class: "link-btn", type: "button", onclick: async () => {
     if (!(await ask({ title: `Dismiss all ${need}?`, confirmLabel: "Dismiss all",
-      message: "Tidy up will leave these albums alone and stop listing them. You can bring any of them back from Dismissed." }))) { setTimeout(openCare, 250); return; }
+      message: "Auto-match will leave these albums alone and stop listing them. You can bring any of them back from Dismissed." }))) { setTimeout(openCare, 250); return; }
     try { care = await api("POST", "/api/library-care/ignore", { all: true }); } catch (err) { toast(err.message, "error"); return; }
     updateCareSlot(); setTimeout(openCare, 250); toast(`Dismissed ${plural(need, "album")}`, "success");
   } }, "Dismiss all") : null;
@@ -186,14 +186,14 @@ async function openCare() {
   const change = h("button", { class: "btn small", type: "button", onclick: () => { closeDialog($("#confirm-dialog")); openSettings("library", "set-care"); } }, "Change");
   const rerun = h("button", { class: "btn small", type: "button", disabled: st.busy, title: "Go through your whole library again", onclick: async () => {
     closeDialog($("#confirm-dialog"));
-    const ok = await ask({ title: "Run Tidy up again?", confirmLabel: "Run again",
+    const ok = await ask({ title: "Run Auto-match again?", confirmLabel: "Run again",
       message: "Codetta goes through your whole library again, from the start: albums you've fixed get another look, and new ones are included. Dismissed albums stay dismissed." });
     if (!ok) { setTimeout(openCare, 250); return; }
-    try { care = await api("POST", "/api/library-care/rerun"); toast("Tidy up is going through your library again", "success"); }
+    try { care = await api("POST", "/api/library-care/rerun"); toast("Auto-match is going through your library again", "success"); }
     catch (err) { toast(err.message, "error"); }
     updateCareSlot();
   } }, "Run again");
-  await ask({ title: "Tidy up", confirmLabel: "Done", cancelLabel: null,
+  await ask({ title: "Auto-match", confirmLabel: "Done", cancelLabel: null,
     details: h("div", { class: "care-sheet" },
       h("p", { class: "care-mode" }, careMode(care.mode).title),
       h("div", { class: "care-progress" }, h("span", {}, st.text), careBar(care), when ? h("span", { class: "care-when" }, when) : null),
@@ -525,7 +525,7 @@ export function patternField(value, presets, onChange = () => {}) {
   return { el, input };
 }
 
-/** Settings → Library: the pattern Organize, Tidy up and the inbox all use. */
+/** Settings → Library: the pattern Organize, Auto-match and the inbox all use. */
 export async function patternSettings() {
   let s;
   try { s = await api("GET", "/api/organize/settings"); } catch (err) { return h("p", { class: "error-box" }, err.message); }
@@ -540,7 +540,7 @@ export async function patternSettings() {
   });
   reset.addEventListener("click", () => { field.input.value = s.default; field.input.dispatchEvent(new Event("input")); });
   return h("div", { class: "set-pad" },
-    h("p", { class: "hint set-lead" }, "How Codetta names files and folders when it moves them: Organize, Tidy up (with names and folders on) and the inbox all use this pattern."),
+    h("p", { class: "hint set-lead" }, "How Codetta names files and folders when it moves them: Organize, Auto-match (with names and folders on) and the inbox all use this pattern."),
     field.el,
     h("div", { class: "set-actions" }, reset, save));
 }

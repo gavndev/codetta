@@ -56,7 +56,7 @@ function fields(d) {
     h("p", { class: "field-error ld-field-error", role: "alert", hidden: true }),
     h("label", { class: "switch-row" },
       h("span", { class: "switch-text" }, h("span", { class: "switch-title" }, "Let Lidarr name its files"),
-        h("span", { class: "switch-sub" }, "When Lidarr's renaming is on, Organize and Tidy up leave file names and folders in Lidarr's folders alone and fix tags only. Off: Codetta's folder pattern names them (turn off renaming in Lidarr then).")),
+        h("span", { class: "switch-sub" }, "When Lidarr's renaming is on, Organize and Auto-match leave file names and folders in Lidarr's folders alone and fix tags only. Off: Codetta's folder pattern names them (turn off renaming in Lidarr then).")),
       h("input", { type: "checkbox", role: "switch", name: "ld-names", checked: (d?.settings?.names || "auto") === "auto" })),
     h("div", { class: "sk-check-slot" }, checkView(d)));
 }
