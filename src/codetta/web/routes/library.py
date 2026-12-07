@@ -83,10 +83,14 @@ def register(app, shared) -> None:
 
     LRC_LINE = re.compile(r"^\s*\[\d{1,3}:\d{2}(?:[.:]\d{1,3})?\]")
 
+    WORD_TIMES = re.compile(r"<\d{1,3}:\d{2}(?:[.:]\d{1,3})?>")
+    timed = lambda text: sum(1 for line in text.splitlines() if LRC_LINE.match(line)) >= 2  # noqa: E731
+
     @app.get("/api/lyrics")
     def get_lyrics(path: str = Query(..., max_length=MAX_PATH_CHARS, description="File, relative to the music folder")) -> dict:
-        """The track's lyrics for the player: the lyrics tag, else a ``.lrc`` file next to it
-        (as Navidrome reads them). ``synced`` when it's timed LRC."""
+        """The track's lyrics for the player: the lyrics tag, or the ``.lrc`` file next to it (as
+        Navidrome reads them) when the tag is empty or only the file is timed. ``synced`` when
+        it's timed LRC; ``words`` when it times each word too (enhanced LRC: ``<00:12.34>word``)."""
         require_library()
         target = library.resolve(path)
         text, source = "", None
@@ -95,14 +99,15 @@ def register(app, shared) -> None:
             source = "tag" if text else None
         except (MetadataError, OSError):
             pass
-        if not text:
+        if not text or not timed(text):  # a timed file beats plain words in the tag: it can follow the song
             try:
-                text = read_lrc(target)
-                source = "file" if text else None
+                beside = read_lrc(target)
+                if beside and (not text or timed(beside)):
+                    text, source = beside, "file"
             except OSError:
                 pass
-        synced = sum(1 for line in text.splitlines() if LRC_LINE.match(line)) >= 2
-        return {"lyrics": text, "source": source, "synced": synced}
+        synced = timed(text)
+        return {"lyrics": text, "source": source, "synced": synced, "words": synced and bool(WORD_TIMES.search(text))}
 
     @app.get("/api/lyrics/lookup")
     def lyrics_lookup(path: str = Query(..., max_length=MAX_PATH_CHARS, description="File, relative to the music folder")) -> dict:

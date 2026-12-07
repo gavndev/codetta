@@ -3,8 +3,8 @@
 
 import { $, closeDialog, fitCover, h, icon, openDialog, sentences, setKids } from "./dom.js";
 import { api } from "./api.js";
-import { fmtDuration, isListener, plural, relativeToFolder, state, toast } from "./state.js";
-import { folderCache, isSearch, loadFolder } from "./browse.js";
+import { fmtDuration, isListener, isSpecialPath, plural, relativeToFolder, state, toast } from "./state.js";
+import { folderCache, isSearch, loadFolder, navigate } from "./browse.js";
 import { folderCovers } from "./tools.js";
 import { confirmDiscard, folderTrackPaths } from "./editor.js";
 import { refreshActivity } from "./activity.js";
@@ -377,7 +377,7 @@ function renderMbReview() {
   if (!p) {
     setKids(body, mb.error ? h("div", { class: "error-box" }, mb.error)
       : h("p", { class: "loading" }, mb.refresh ? "Asking MusicBrainz what's new…" : "Reading the release from MusicBrainz…"));
-    setKids($("#mb-foot"), back, h("span", { class: "spacer" }), h("button", { class: "btn", type: "button", "data-close": true }, "Cancel"));
+    setKids($("#mb-foot"), h("button", { class: "btn quiet", type: "button", "data-close": true }, "Cancel"), h("span", { class: "spacer" }), back);
     return;
   }
   const scroll = body.scrollTop;
@@ -500,17 +500,55 @@ function renderMbReview() {
           [["missing", "Where missing"], ["all", "Replace all"], ["none", "Leave"]], (v) => { mb.cover = v; }, r.has_cover === false),
         r.has_cover === false ? h("p", { class: "hint" }, "This release has no cover art on the Cover Art Archive.") : null,
         r.source === "musicbrainz" && r.has_cover !== false && mb.cover !== "none" ? coverChooser(r.id) : null)),
+    canFile() ? fileChoice() : null,
     h("p", { class: "preview-summary", "aria-live": "polite" }, sentences(summary)),
     h("div", { class: "mb-files" }, files));
   body.scrollTop = scroll;
 
+  // Back sits beside the main button (the two you choose between here); Cancel keeps away from both.
+  const filing = canFile() && fileAfter();
   setKids($("#mb-foot"),
-    back,
+    h("button", { class: "btn quiet", type: "button", "data-close": true }, "Cancel"),
     h("span", { class: "spacer" }),
-    h("button", { class: "btn", type: "button", "data-close": true }, "Cancel"),
+    back,
     h("button", { class: "btn primary", type: "button", id: "mb-go", disabled: mb.busy || !changing.length, onclick: mbApply },
-      changing.length ? (mb.refresh ? `Update ${plural(changing.length, "track")}` : `Write to ${plural(changing.length, "track")}`)
+      changing.length ? (mb.refresh ? `Update ${plural(changing.length, "track")}`
+        : filing ? `Write and organize ${plural(changing.length, "track")}` : `Write to ${plural(changing.length, "track")}`)
         : mb.refresh ? "Update" : "Write"));
+}
+
+// "Organize after writing": one step instead of Write, then Organize. Remembered in this browser.
+const fileAfter = () => { try { return localStorage.getItem("codetta-mb-organize") === "1"; } catch { return false; } };
+/** Only for music in the library itself, matched by hand (the inbox files its albums its own way). */
+const canFile = () => !mb.refresh && !mb.onWritten && !isSpecialPath(state.path) && !isListener();
+
+function fileChoice() {
+  const box = h("input", { type: "checkbox", role: "switch", checked: fileAfter() });
+  box.addEventListener("change", () => {
+    try { localStorage.setItem("codetta-mb-organize", box.checked ? "1" : "0"); } catch { /* private mode: just this time */ }
+    renderMbReview();
+  });
+  return h("label", { class: "switch-row mb-hand mb-after" },
+    h("span", { class: "switch-text" }, h("span", { class: "switch-title" }, "Organize after writing"),
+      h("span", { class: "switch-sub" }, "Then rename the files and put them in their folder, using your pattern from Settings → Library. Codetta remembers this choice.")),
+    box);
+}
+
+/** After a write: rename and file the same songs (Organize, with the saved pattern). The first
+ *  song moved, or null. Its own entry in the activity log, undone by itself. */
+async function fileWritten() {
+  const { paths, folder } = mb.target.body;
+  try {
+    const res = await api("POST", "/api/organize/apply", paths ? { paths } : { folder });
+    const held = res.failed + res.held.length;
+    if (held === 1) toast(`Organized ${plural(res.moved, "file")}; 1 stayed where it was. Open Organize to see why.`, "error");
+    else if (held) toast(`Organized ${plural(res.moved, "file")}; ${held} stayed where they were. Open Organize to see why.`, "error");
+    else if (res.moved) toast(`Organized ${plural(res.moved, "file")}. Undo is in the activity log.`, "success");
+    return res.results.find((r) => r.ok) || null;
+  } catch (err) {
+    toast(`The tags were written, but the files weren't organized: ${err.message}`, "error");
+    return null;
+  }
 }
 
 /** A refresh keeps tags changed by hand since the album was tagged; this lets them be replaced too. */
@@ -536,10 +574,16 @@ async function mbApply() {
     else toast(mb.refresh ? `Updated ${plural(res.updated, "track")} from MusicBrainz. Undo is in the activity log.`
       : `Tagged ${plural(res.updated, "track")} from MusicBrainz. Undo is in the activity log.`, "success");
     if (res.cover_error) toast(`Cover art wasn't added: ${res.cover_error}`, "error");
+    const filed = !failed.length && canFile() && fileAfter() ? await fileWritten() : null;
     if (mb.onWritten) { const done = mb.onWritten; mb.onWritten = null; done(mb.release); }
     refreshActivity();
     folderCache.clear(); folderCovers.clear();
-    await loadFolder(state.path, { keepScroll: true });
+    try {
+      if (filed) await api("GET", `/api/browse?path=${encodeURIComponent(state.path)}`); // is this folder still here?
+      await loadFolder(state.path, { keepScroll: true });
+    } catch {
+      navigate(filed.dst.split("/").slice(0, -1).join("/")); // emptied by the move: go where the music went
+    }
   } catch (err) {
     toast(err.message, "error");
     mbPreview(0);

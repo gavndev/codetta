@@ -461,8 +461,38 @@ def test_player_lyrics_from_tag_or_lrc_file(tmp_path):
         assert a["source"] == "tag" and a["synced"] and "Hello" in a["lyrics"]
         b = c.get("/api/lyrics", params={"path": "b.flac"}).json()
         assert b["source"] == "file" and b["synced"] and "From a file" in b["lyrics"]
-        assert c.get("/api/lyrics", params={"path": "c.flac"}).json() == {"lyrics": "", "source": None, "synced": False}
+        assert not a["words"] and not b["words"]
+        assert c.get("/api/lyrics", params={"path": "c.flac"}).json() == {"lyrics": "", "source": None, "synced": False, "words": False}
         assert c.get("/api/lyrics", params={"path": "../etc/passwd"}).status_code == 400
+
+
+def test_a_timed_lyrics_file_beats_plain_words_in_the_tag(tmp_path):
+    """Most downloads carry plain lyrics in the tag and a timed .lrc beside the song: the player
+    should get the one that can follow the music. Word timings (enhanced LRC) are told apart."""
+    import shutil
+    from codetta.core.engine import MetadataEngine
+    from codetta.web.app import Settings, create_app
+    from fastapi.testclient import TestClient
+    from tests.conftest import FIXTURES_DIR
+    music = tmp_path / "music"; music.mkdir()
+    for n in ("plain.flac", "both.flac", "timed.flac", "words.flac"):
+        shutil.copy2(FIXTURES_DIR / "sample.flac", music / n)
+    engine = MetadataEngine()
+    engine.update_tags(music / "plain.flac", {"lyrics": "Hello\nWorld"})
+    (music / "plain.lrc").write_text("Only words here too\nNo times", "utf-8")
+    engine.update_tags(music / "both.flac", {"lyrics": "Hello\nWorld"})
+    (music / "both.lrc").write_text("[00:01.00] Hello\n[00:05.50] World", "utf-8")
+    engine.update_tags(music / "timed.flac", {"lyrics": "[00:01.00] From the tag\n[00:05.50] Second"})
+    (music / "timed.lrc").write_text("[00:01.00] From the file\n[00:05.50] Second", "utf-8")
+    (music / "words.lrc").write_text("[00:01.00] <00:01.00>Hel <00:01.40>lo <00:02.10>\n[00:05.50] <00:05.50>World", "utf-8")
+    with TestClient(create_app(Settings(music_dir=music, config_dir=tmp_path / "cfg", auth=False))) as c:
+        get = lambda name: c.get("/api/lyrics", params={"path": name}).json()  # noqa: E731
+        assert get("plain.flac")["source"] == "tag" and not get("plain.flac")["synced"]  # nothing timed: the tag, as before
+        both = get("both.flac")
+        assert both["source"] == "file" and both["synced"] and not both["words"]
+        assert get("timed.flac")["source"] == "tag" and "From the tag" in get("timed.flac")["lyrics"]
+        words = get("words.flac")
+        assert words["synced"] and words["words"]
 
 
 def test_lrc_files_from_any_tool_read_right(tmp_path):

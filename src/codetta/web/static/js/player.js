@@ -8,6 +8,7 @@ import { discInfo, navigate, visibleTracks } from "./browse.js";
 import { artUrlFor, openEditor } from "./editor.js";
 import { artistButton } from "./artists.js";
 import { heartButton } from "./hearts.js";
+import { lineAt, parseLrc, wordAt } from "./lyrics.js";
 
 /** Is Autoplay on (in this browser)? */
 export const autoplayOn = () => player.autoplay;
@@ -324,25 +325,7 @@ function npProgress() {
 // ---- The full player: big cover, controls, Up next and (synced) lyrics -------------------------------
 
 const ps = { tab: "queue", els: null };
-const lyr = { path: null, data: null, lines: [], current: -1, userScroll: 0 };
-
-/** "[01:23.45] line" (several stamps per line allowed; [offset:+250] honoured) -> sorted [{t, text}]. */
-function parseLrc(text) {
-  let offset = 0;
-  const out = [];
-  for (const raw of text.split(/\r?\n/)) {
-    const off = /^\[offset:\s*([+-]?\d+)\]/i.exec(raw);
-    if (off) { offset = Number(off[1]) / 1000; continue; }
-    const stamps = [...raw.matchAll(/\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]/g)];
-    if (!stamps.length) continue;
-    const words = raw.replace(/\[[^\]]*\]/g, "").trim();
-    for (const m of stamps) {
-      const t = Number(m[1]) * 60 + Number(m[2]) + (m[3] ? Number(`0.${m[3]}`) : 0) - offset;
-      out.push({ t: Math.max(0, t), text: words });
-    }
-  }
-  return out.sort((a, b) => a.t - b.t);
-}
+const lyr = { path: null, data: null, lines: [], current: -1, word: -1, frame: 0, userScroll: 0 };
 
 async function loadLyrics() {
   const t = player.track;
@@ -367,34 +350,57 @@ function renderLyrics() {
     setKids(box, h("p", { class: "ps-empty" }, d.error ? "Couldn't load the lyrics." : "No lyrics for this track yet. Add them in the editor (Find lyrics can look them up)."));
     return;
   }
-  if (!lyr.lines.length) { setKids(box, h("div", { class: "ps-plain", dir: "auto" }, d.lyrics.replace(/\[[a-z]+:[^\]]*\]\s*/gi, ""))); return; }
+  if (!lyr.lines.length) { setKids(box, h("div", { class: "ps-plain", dir: "auto" }, d.lyrics.replace(/\[[a-z]+:[^\]]*\]\s*/gi, "").replace(/<\d{1,3}:\d{2}(?:[.:]\d{1,3})?>/g, ""))); return; }
   setKids(box, h("ol", { class: "ps-lines" }, lyr.lines.map((l, i) => h("li", {
-    class: "ps-line", dataset: { i: String(i) }, dir: "auto",
+    class: `ps-line${l.words.length ? " by-word" : ""}`, dataset: { i: String(i) }, dir: "auto",
     onclick: () => { if (player.audio) player.audio.currentTime = l.t + 0.01; },
-  }, l.text || "\u266a"))));
-  lyr.current = -1;
+  }, l.words.length ? l.words.map((w) => h("span", { class: "ps-word" }, w.text)) : "♪"))));
+  lyr.current = -1; lyr.word = -1;
   psLyricsTick();
 }
 
-/** Highlight the line being sung and keep it in view (unless you've just scrolled yourself). */
+/** Highlight the line being sung, and the word within it, and keep the line in view (unless
+ *  you've just scrolled yourself). Called as the song moves on; while it plays with the lyrics
+ *  open, it keeps itself going every frame so the words fill smoothly. */
 function psLyricsTick() {
   if (!ps.els || !lyr.lines.length || !player.audio) return;
   const t = player.audio.currentTime;
-  let lo = 0, hi = lyr.lines.length - 1, idx = -1;
-  while (lo <= hi) { const mid = (lo + hi) >> 1; if (lyr.lines[mid].t <= t + 0.15) { idx = mid; lo = mid + 1; } else hi = mid - 1; }
-  if (idx === lyr.current) return;
+  const idx = lineAt(lyr.lines, t + 0.15);
   const items = ps.els.lyrics.querySelectorAll(".ps-line");
-  items[lyr.current]?.classList.remove("current");
-  lyr.current = idx;
-  const el = items[idx];
-  if (!el) return;
-  el.classList.add("current");
-  if (Date.now() - lyr.userScroll > 2500) {
-    // Scroll the lyrics panel only (scrollIntoView would move the whole sheet too).
-    const panel = ps.els.lyrics;
-    const top = el.offsetTop - (panel.clientHeight - el.offsetHeight) / 2; // the panel is the lines' offsetParent
-    panel.scrollTo({ top: Math.max(0, top), behavior: reducedMotion() ? "auto" : "smooth" });
+  if (idx !== lyr.current) {
+    const was = items[lyr.current];
+    if (was) { was.classList.remove("current"); for (const w of was.children) { w.classList.remove("sung", "singing"); w.style.removeProperty("--p"); } }
+    lyr.current = idx; lyr.word = -1;
+    const el = items[idx];
+    if (el) {
+      el.classList.add("current");
+      if (Date.now() - lyr.userScroll > 2500) {
+        // Scroll the lyrics panel only (scrollIntoView would move the whole sheet too).
+        const panel = ps.els.lyrics;
+        const top = el.offsetTop - (panel.clientHeight - el.offsetHeight) / 2; // the panel is the lines' offsetParent
+        panel.scrollTo({ top: Math.max(0, top), behavior: reducedMotion() ? "auto" : "smooth" });
+      }
+    }
   }
+  const line = lyr.lines[idx], el = items[idx];
+  if (line?.words.length && el) {
+    const { word, part } = wordAt(line, t);
+    const spans = el.children;
+    if (word !== lyr.word) { // only touch the page when the word changes
+      for (let i = 0; i < spans.length; i++) {
+        spans[i].classList.toggle("sung", i < word);
+        spans[i].classList.toggle("singing", i === word);
+        if (i !== word) spans[i].style.removeProperty("--p");
+      }
+      lyr.word = word;
+    }
+    // The word fills as it's sung. With reduced motion it just lights up whole.
+    if (spans[word]) spans[word].style.setProperty("--p", reducedMotion() ? "100%" : `${Math.round(part * 100)}%`);
+  }
+  cancelAnimationFrame(lyr.frame);
+  lyr.frame = 0;
+  const following = ps.tab === "lyrics" && !player.audio.paused && !document.hidden && $("#player-dialog")?.open;
+  if (following && lyr.lines.some((l) => l.words.length)) lyr.frame = requestAnimationFrame(psLyricsTick);
 }
 
 function psBuild() {

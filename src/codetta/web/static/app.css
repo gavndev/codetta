@@ -1144,6 +1144,11 @@ dialog::backdrop { background: var(--backdrop); }
   border-top: 1px solid var(--border);
 }
 .sheet-foot .spacer { flex: 1; }
+/* The way out, kept quiet and apart from the buttons you choose between. */
+.btn.quiet, .btn.quiet:hover { background: none; border-color: transparent; box-shadow: none; color: var(--muted); }
+.btn.quiet:hover { color: var(--text); text-decoration: underline; }
+.mb-after { margin: 14px 0; }
+@media (max-width: 760px) { #mb-foot .btn.quiet { display: none; } } /* no room beside Back and Write: the ✕ above closes it */
 
 .segmented {
   display: flex;
@@ -2676,6 +2681,14 @@ dialog.player-sheet { width: min(480px, calc(100vw - 32px)); }
   border-radius: 8px; transform-origin: left center; transition: color 300ms ease, transform 420ms var(--spring), opacity 300ms ease; }
 .ps-line:hover { color: var(--muted); }
 .ps-line.current { color: var(--text); transform: scale(1.02); }
+/* Word by word: in the line being sung, words still to come wait in grey, sung ones are full, and the
+   one being sung fills from its start (--p, set by the player as the song moves). */
+.ps-word { white-space: pre-wrap; }
+.ps-line.current.by-word { color: var(--muted); }
+.ps-line.current .ps-word.sung { color: var(--text); }
+.ps-line.current .ps-word.singing { color: transparent; -webkit-background-clip: text; background-clip: text;
+  background-image: linear-gradient(to right, var(--text) var(--p, 0%), var(--muted) var(--p, 0%)); }
+.ps-line.current .ps-word.singing:dir(rtl) { background-image: linear-gradient(to left, var(--text) var(--p, 0%), var(--muted) var(--p, 0%)); }
 @media (max-width: 760px) {
   .ps-grabber { display: block; width: 36px; height: 5px; border-radius: 3px; background: var(--border-strong); margin: 0 auto 0 calc(50% - 18px); }
   .player-sheet .sheet-head { justify-content: space-between; }
