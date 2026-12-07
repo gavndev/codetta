@@ -26,7 +26,7 @@ function artistsOf(credits) {
 }
 
 /** Where an artist lives: their folder at the top of the library, or a search for every song they're on. */
-function goTo(a) {
+export function goTo(a) {
   if (a.folder) navigate(a.folder);
   else navigate(SEARCH + `artist: ${a.name.replace(/[,;]/g, " ").replace(/\s+/g, " ").trim()}`);
 }

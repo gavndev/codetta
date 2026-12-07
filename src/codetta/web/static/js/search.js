@@ -20,6 +20,7 @@ import {
   etaText, loadSlskd, progressBar, refreshInboxBadge, sk, SK_ACTIVE, SK_LABELS, skReady, skSize,
 } from "./inbox.js";
 import { openSettings } from "./settings.js";
+import { cancelLiveSuggestions, showLiveSuggestions } from "./suggest.js";
 
 // ---- Explore MusicBrainz (the !mb bang): search results, artists, releases ---------------------------
 
@@ -301,12 +302,22 @@ export function takeBang() {
   return true;
 }
 
-/** Under the search bar: the bangs you can use (on focus, or while typing "!..."). */
+let liveTimer = null;
+
+/** Under the search bar: the bangs you can use (on focus, or while typing "!..."), and once you've
+ *  typed a couple of letters, the best matches in your library (suggest.js). */
 export function renderBangSuggestions() {
   const box = $("#bang-suggest");
   const value = els.filter.value;
   const focused = document.activeElement === els.filter;
   const typed = value.startsWith("!") ? value.slice(1).toLowerCase() : null;
+  clearTimeout(liveTimer);
+  if (focused && !bang.kind && typed === null && enoughText(value) && !isSearch()) {
+    liveTimer = setTimeout(() => showLiveSuggestions(value), 110); // once typing pauses
+    return;
+  }
+  cancelLiveSuggestions();
+  box.classList.remove("live");
   const items = Object.entries(BANGS).filter(([, b]) => b.available())
     .filter(([, b]) => typed === null || b.names.some((n) => n.startsWith(typed)));
   const library = value === "" ? librarySuggestions() : [];

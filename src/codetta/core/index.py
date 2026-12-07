@@ -749,8 +749,9 @@ class LibraryIndex:
         with self._lock:
             return key in self._key_ids
 
-    def search(self, query: Query, limit: int = 500) -> tuple[list[dict], int]:
-        """Tracks matching ``query``, in library order (first ``limit``), and the total count."""
+    def search(self, query: Query, limit: int = 500, order=None) -> tuple[list[dict], int]:
+        """Tracks matching ``query``, in library order (first ``limit``), and the total count.
+        ``order(paths)``: a different order for the matches (best match first), applied before the limit."""
         if query.empty:
             return [], 0
         self._flush_dirty()
@@ -770,6 +771,8 @@ class LibraryIndex:
         sql.append("ORDER BY nkey")  # library order ("Disc 2" before "Disc 10"), sorted by SQLite
         with self._lock:
             paths = [p for (p,) in self.db.execute(" ".join(sql), args)]
+        if order is not None:
+            paths = order(paths)
         shown = paths[:limit]
         with self._lock:
             tracks = {}

@@ -3,6 +3,7 @@ player), ListenBrainz scrobbling, and plays reported by Codetta's player."""
 
 from __future__ import annotations
 
+import threading
 import time
 from collections import Counter
 
@@ -436,6 +437,61 @@ def register(app, shared) -> None:
         data = mix_cover(m, shared.music_catalog.get(), size, lang if lang.isalpha() else "en")
         return Response(data, media_type="image/jpeg",
                         headers={"Cache-Control": "private, max-age=604800, immutable" if v else "private, no-cache"})
+
+    # ---- Search as you type (core/suggest.py): the library only, never a service online -----------------
+
+    suggest_cache: dict = {"cat": None, "s": None, "building": None}
+    suggest_lock = threading.Lock()
+
+    def suggester():
+        """Built once per catalogue. After the library changes, the new one is built in the background
+        (a few seconds on a very big library) while the previous one keeps answering."""
+        from codetta.core.artists import top_folders
+        from codetta.core.suggest import Suggester
+        cat = shared.music_catalog.get()
+        with suggest_lock:
+            if suggest_cache["cat"] is cat or suggest_cache["building"] is cat:
+                return suggest_cache["s"] or Suggester(cat, top_folders(settings.music_dir))
+            if suggest_cache["s"] is not None:
+                suggest_cache["building"] = cat
+
+                def build() -> None:
+                    built = Suggester(cat, top_folders(settings.music_dir))
+                    with suggest_lock:
+                        suggest_cache.update(s=built, cat=cat, building=None)
+                threading.Thread(target=build, name="search-suggest", daemon=True).start()
+                return suggest_cache["s"]
+        built = Suggester(cat, top_folders(settings.music_dir))  # the first time: nothing to answer with yet
+        with suggest_lock:
+            suggest_cache.update(s=built, cat=cat)
+        return built
+
+    @app.get("/api/search/suggest")
+    def search_suggest(q: str = Query(..., max_length=200)) -> dict:
+        """What the search box shows while you type: the best artist, album, song or genre match (``top``),
+        a few of each, and your playlists and today's mixes whose names match. Ranked by how well the name
+        fits, with a nudge for what this person plays most."""
+        from codetta.core.suggest import match, norm
+        shared.require_library()
+        try:
+            s = suggester()
+        except Exception:  # noqa: BLE001 - no catalogue yet (still reading the library)
+            return {"top": None, "artists": [], "albums": [], "songs": [], "genres": [], "playlists": [], "mixes": []}
+        plays = {p: m.plays for p, m in listening.marks().get("s", {}).items()}
+        out = s.suggest(q, plays)
+        cat = shared.music_catalog.get()
+        from codetta.core.subsonic import make_id
+        for song in [*out["songs"], *([out["top"]] if out["top"] and out["top"]["kind"] == "song" else [])]:
+            found = cat.songs.get(make_id("s", song["path"]))  # what the page needs to play it
+            song["track"] = found.track if found else None
+        nq = norm(q)
+        lists = [(match(nq, norm(pl.name)), pl) for pl in listening.playlists()]
+        out["playlists"] = [{"id": pl.id, "name": pl.name, "count": len(pl.paths)}
+                            for m, pl in sorted(lists, key=lambda x: -x[0]) if m >= 0.45][:3]
+        mixes = [(max(match(nq, norm(m.name)), match(nq, norm(m.subject))), m) for m in current_mixes()]
+        out["mixes"] = [{"id": m.id, "name": m.name, "subject": m.subject, "cover": mix_cover_key(m, cat)}
+                        for sc, m in sorted(mixes, key=lambda x: -x[0]) if sc >= 0.45][:3]
+        return out
 
     @app.get("/api/mixes/settings")
     def get_mix_settings() -> dict:

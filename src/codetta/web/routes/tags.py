@@ -46,6 +46,9 @@ def _cover_rank(stem: str) -> int:
     return len(COVER_NAMES) + (0 if any(n in s for n in COVER_NAMES) else 1)
 
 
+RANK_LIMIT = 20_000  # songs: a broader search keeps library order
+
+
 def register(app, shared) -> None:
     activity = shared.activity
     art_store = shared.art_store
@@ -61,6 +64,29 @@ def register(app, shared) -> None:
         require_library()
         return read_raw(engine, library.resolve(path))
 
+    def best_first(words: str):
+        """A search's songs by how well they match the words typed (core/suggest.py: the title first,
+        then the artist, album and file name), then by plays, then in library order. A very broad
+        search (over RANK_LIMIT songs) keeps library order: ranking it would only slow it down."""
+        def order(paths: list[str]) -> list[str]:
+            if len(paths) > RANK_LIMIT:
+                return paths
+            try:
+                cat = shared.music_catalog.get()
+            except Exception:  # noqa: BLE001 - no catalogue yet: library order
+                return paths
+            from codetta.core.subsonic import make_id
+            from codetta.core.suggest import song_rank
+            listening = getattr(shared, "listening", None)
+            plays = {p: m.plays for p, m in listening.marks().get("s", {}).items()} if listening is not None else {}
+            score = {}
+            for p in paths:
+                song = cat.songs.get(make_id("s", p))
+                tags = (song.track.get("tags") or {}) if song else {}
+                score[p] = (round(song_rank(words, tags, p), 2), plays.get(p, 0))
+            return sorted(paths, key=lambda p: (-score[p][0], -score[p][1]))  # stable: library order breaks ties
+        return order
+
     @app.get("/api/search", response_model=SearchOut)
     def search(
         q: str = Query(..., max_length=500, description='e.g. "genre: rap, hip-hop artist: drake" or plain words'),
@@ -69,7 +95,7 @@ def register(app, shared) -> None:
         """Search the whole library by tag. Commas mean "or"; clauses and words must all match."""
         require_library()
         query = parse_query(q, lib_index.has_key)
-        tracks, total = lib_index.search(query, limit)
+        tracks, total = lib_index.search(query, limit, order=best_first(" ".join(query.words)) if query.words else None)
         lib_index.request_rescan()  # pick up music added outside Codetta (in the background)
         status = lib_index.status()
         return SearchOut(
