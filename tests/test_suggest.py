@@ -4,7 +4,7 @@ The library below is the one from the screenshot that asked for this: searching 
 "bank account" (Baby Keem feat. Lil Uzi Vert) first, because both words were somewhere in it."""
 
 from codetta.core.subsonic import Catalog
-from codetta.core.suggest import Suggester, credit_names, match, norm, song_rank
+from codetta.core.suggest import Suggester, credit_names, edits, match, near, norm, song_rank
 
 
 def song(path, title, artist, album, albumartist=None, genre="Hip Hop"):
@@ -65,6 +65,25 @@ def test_plays_nudge_ties_and_typing_is_forgiving():
     assert s.suggest("simon and garfunkel")["top"]["name"] == "Simon & Garfunkel"
     assert s.suggest("folk")["genres"][0]["name"] == "Folk"
     assert s.suggest("zzzz")["top"] is None
+
+
+def test_a_typo_still_finds_the_artist_but_never_beats_an_exact_match():
+    assert edits("radiohed", "radiohead", 2) == 1 and edits("garfukel", "garfunkel", 2) == 1
+    assert edits("lemoande", "lemonade", 2) == 1  # two letters swapped is one mistake
+    assert edits("abcdefgh", "zyxwvuts", 2) == 3  # gives up early
+    assert near(["radiohed"], "radiohead") and near(["simon", "garfunkl"], "simon and garfunkel")
+    assert not near(["lil"], "lul")  # short words must be right
+    assert not near(["xadiohead"], "radiohead")  # the first letter has to be right
+    rows = ROWS + [song("Radiohead/OK Computer/01 Airbag.flac", "Airbag", "Radiohead", "OK Computer", genre="Rock")]
+    s = Suggester(Catalog(rows))
+    assert s.suggest("radiohed")["top"]["name"] == "Radiohead"
+    assert s.suggest("simon and garfunkl")["top"]["name"] == "Simon & Garfunkel"
+    assert s.suggest("lemonda")["albums"][0]["name"] == "Lemonade"
+    assert s.suggest("beyonse")["top"]["name"] == "Beyoncé"
+    # Something that matches as typed: no typo guesses mixed in.
+    assert s.suggest("lil uzi")["artists"][0]["name"] == "Lil Uzi Vert"
+    assert [a["name"] for a in s.suggest("drake")["artists"]] == ["Drake"]  # not "Drip" (one letter off)
+    assert s.suggest("qqqqqq")["top"] is None
 
 
 def test_a_full_search_ranks_by_title_then_artist_then_album():

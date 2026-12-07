@@ -12,7 +12,10 @@ and it's Lil Baby himself), then a few **artists**, **albums**, **songs**, **gen
 it, or a song to play it. Every name in a credit counts, so an artist you only have as a feature
 ("Drake & Lil Baby") is found too. Matches are ranked by how well the name fits (the whole name,
 then its start, then its words), with a nudge for what you play most. It forgives case, accents,
-"&" for "and" and "$" for "s" (A$AP), and only ever looks at your own library.
+"&" for "and" and "$" for "s" (A$AP), and only ever looks at your own library. When nothing
+matches as typed, it allows for a typo in artist, album and genre names ("radiohed" finds Radiohead).
+On a computer, <kbd>↑</kbd> and <kbd>↓</kbd> move through the matches and <kbd>Enter</kbd> opens the
+highlighted one.
 
 Press <kbd>Enter</kbd> (or **See all results**) to search every track you
 own. Results come best match first: songs whose title fits, then by the artist, the album and the

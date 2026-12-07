@@ -11,6 +11,8 @@ rule can be tested on its own:
 - ``Suggester``: artists (every name in a credit, so a featured artist counts), albums, songs and
   genres, built once per catalogue; ``suggest`` ranks them for a query, with a small nudge for
   what you play most.
+- ``near``: typo tolerance ("radiohed" finds Radiohead), used only when nothing matches as typed,
+  and only on artists, albums and genres so it stays quick.
 - ``song_rank``: the order of a full search's songs (title first, then artist, album, file name).
 """
 
@@ -61,6 +63,58 @@ def match(q: str, name: str, qwords: list[str] | None = None) -> float:
     if all(w in name for w in qwords):
         return 0.45
     return 0.0
+
+
+def edits(a: str, b: str, most: int) -> int:
+    """Typing mistakes between ``a`` and ``b`` (a letter wrong, missing, extra, or two swapped),
+    or ``most + 1`` as soon as there are more than ``most``."""
+    if abs(len(a) - len(b)) > most:
+        return most + 1
+    prev2, prev = None, list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i] + [0] * len(b)
+        for j, cb in enumerate(b, 1):
+            cur[j] = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb))
+            if prev2 is not None and i > 1 and j > 1 and ca == b[j - 2] and a[i - 2] == cb:
+                cur[j] = min(cur[j], prev2[j - 2] + 1)
+        if min(cur) > most:
+            return most + 1
+        prev2, prev = prev, cur
+    return prev[-1]
+
+
+def allowed(word: str) -> int:
+    """How many mistakes a word may have: none under 4 letters, one up to 7, two from 8."""
+    return 0 if len(word) < 4 else 1 if len(word) < 8 else 2
+
+
+def near_word(w: str, words: list[str], last: bool) -> bool:
+    """``w`` is one of ``words`` give or take a typo (the last word typed may be a word's start)."""
+    most = allowed(w)
+    for x in words:
+        if x.startswith(w):
+            return True
+        if not most or x[0] != w[0]:  # the first letter is almost never the typo, and it keeps this quick
+            continue
+        if edits(w, x, most) <= most:
+            return True
+        if last and len(x) > len(w) and edits(w, x[:len(w)], most) <= most:
+            return True
+    return False
+
+
+NEAR = 0.6  # a near match counts like a weak one: never above anything that matched as typed
+
+
+def near(qwords: list[str], name: str) -> float:
+    """How well a query with typos fits ``name``: ``NEAR`` when every word is there give or take a
+    typo (and at least one needed it), else 0."""
+    if not qwords or not any(allowed(w) for w in qwords):
+        return 0.0
+    words = name.split()
+    if not words:
+        return 0.0
+    return NEAR if all(near_word(w, words, i == len(qwords) - 1) for i, w in enumerate(qwords)) else 0.0
 
 
 @dataclass
@@ -196,10 +250,20 @@ class Suggester:
             out.sort(key=lambda x: (-x[0], x[1].name.casefold()))
             return out
 
+        def nearly(entries: list[Entry], kind_weight: float) -> list[tuple[float, Entry]]:
+            out = [(m * kind_weight + 0.015 * e.weight + 0.03 * played(e), e)
+                   for e in entries if (m := near(qwords, e.key))]
+            out.sort(key=lambda x: (-x[0], x[1].name.casefold()))
+            return out
+
         artists = ranked(self.artists, 1.0)
         albums = ranked(self.albums, 0.97, also_other=0.7)
         songs = ranked(self.songs, 0.93, also_other=0.8)
         genres = ranked(self.genres, 0.9)
+        if not (artists or albums or songs or genres):  # nothing as typed: allow for a typo
+            artists = nearly(self.artists, 1.0)
+            albums = nearly(self.albums, 0.97)
+            genres = nearly(self.genres, 0.9)
         best = max((x[0] for x in (artists[:1] + albums[:1] + songs[:1] + genres[:1])), default=0.0)
         top = next((x[1] for x in (artists[:1] + albums[:1] + songs[:1] + genres[:1]) if x[0] == best), None)
 

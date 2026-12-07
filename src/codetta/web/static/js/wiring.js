@@ -10,7 +10,7 @@ import {
   prefetchFolder, renderFilterChips, renderSelectionBar, SEARCH, searchQuery, updateRowStates,
 } from "./browse.js";
 import { bang, BANGS, iconButton, renderBangSuggestions, setBang, syncRoll, takeBang } from "./search.js";
-import { cancelLiveSuggestions, hideSuggestPanel } from "./suggest.js";
+import { cancelLiveSuggestions, hideSuggestPanel, moveSuggestion, pickSuggestion } from "./suggest.js";
 import {
   downloadSelection, openActions, openReplace, openToolsMenu, renderFolders, renderTracks,
 } from "./tools.js";
@@ -76,6 +76,11 @@ export function bindEvents() {
     }, 120);
   });
   els.filter.addEventListener("keydown", (e) => {
+    if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !e.altKey && !e.metaKey && !e.ctrlKey) {
+      if (moveSuggestion(e.key === "ArrowDown" ? 1 : -1)) e.preventDefault();
+      return;
+    }
+    if (e.key === "Enter" && !e.isComposing && pickSuggestion()) { e.preventDefault(); return; }
     if (bang.kind) {
       if (e.key === "Enter") { e.preventDefault(); BANGS[bang.kind].run(els.filter.value); }
       else if (e.key === "Backspace" && !els.filter.value) { e.preventDefault(); setBang(false); }

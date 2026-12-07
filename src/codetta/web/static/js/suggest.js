@@ -163,3 +163,36 @@ export function bestMatches(q) {
   }).catch(() => {});
   return box;
 }
+
+// ---- Arrow keys (on a computer) -------------------------------------------------------------------
+
+const choices = () => {
+  const box = panel();
+  return box && !box.hidden && !box.classList.contains("closing")
+    ? [...box.querySelectorAll("button[role=option], .sg-all")] : [];
+};
+
+/** Move the highlight down (1) or up (-1) through what's under the search box. True when it moved. */
+export function moveSuggestion(step) {
+  const list = choices();
+  if (!list.length) return false;
+  const now = list.findIndex((b) => b.classList.contains("sg-on"));
+  const next = now < 0 ? (step > 0 ? 0 : list.length - 1) : now + step;
+  list.forEach((b) => { b.classList.remove("sg-on"); b.removeAttribute("aria-selected"); });
+  if (next < 0 || next >= list.length) { els.filter.removeAttribute("aria-activedescendant"); return true; } // past either end: back to typing
+  const on = list[next];
+  on.classList.add("sg-on");
+  on.setAttribute("aria-selected", "true");
+  if (!on.id) on.id = "sg-opt-" + next;
+  els.filter.setAttribute("aria-activedescendant", on.id);
+  on.scrollIntoView({ block: "nearest" });
+  return true;
+}
+
+/** Enter with something highlighted: pick it. False when nothing is highlighted. */
+export function pickSuggestion() {
+  const on = choices().find((b) => b.classList.contains("sg-on"));
+  if (!on) return false;
+  on.click();
+  return true;
+}
