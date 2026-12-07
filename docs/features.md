@@ -450,6 +450,11 @@ page in it, with the **Wikipedia bios** connection on (with MusicBrainz,
 which points to the right page, so "Future" is the rapper and not the idea).
 Similar artists come from Deezer. Each part shows only when its connection is on.
 
+Albums get the same: under an album's title, a short description from its
+Wikipedia page, with **More** to read the rest. It needs the same two
+connections and an album MusicBrainz has identified (its release ID in the
+tags), so the page is the album's own and never a guess from its name.
+
 ## Not on MusicBrainz yet? Open it in Harmony
 
 In the **Find in MusicBrainz** drop-down, **Open in Harmony** opens

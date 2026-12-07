@@ -8,6 +8,10 @@ the Wikipedia connections; nothing is guessed from the name alone.
 
 Similar artists: Deezer's related artists (Deezer connection).
 
+Album descriptions: the same Wikipedia summaries, for an album MusicBrainz has identified: its
+release group (from the files' tags, or the release's) and that release group's Wikidata link. Needs
+the MusicBrainz and Wikipedia connections; never guessed from an album's name.
+
 Genre bios: the same Wikipedia summaries, for a genre in Your music. A genre tag is matched against
 Wikidata's music genres, the ones with a MusicBrainz genre ID (so "Rock" is rock music, not geology;
 Picard and MusicBrainz write those genre names into tags). That list is one Wikidata query a month,
@@ -132,6 +136,28 @@ class ArtistInfo:
     def _wikipedia(self, mbid: str, lang: str) -> dict | None:
         artist = self.mb.artist(mbid)
         qid = next((m.group(1) for r in artist.get("relations") or [] if r.get("type") == "wikidata"
+                    for m in [WIKIDATA_RE.match(((r.get("url") or {}).get("resource") or "").strip())] if m), None)
+        return self._summary(qid, lang) if qid else None
+
+    # --- Album descriptions -------------------------------------------------------------------
+
+    def album_bio(self, group: str = "", release: str = "", lang: str = "en") -> dict | None:
+        """{text, url, title, lang} for an album from Wikipedia, or None (connections off, not
+        identified by MusicBrainz, or no page). ``group``: its release group ID; else ``release``'s."""
+        if not self.bio_ready() or not (group or release):
+            return None
+        lang = lang if LANG_RE.match(lang or "") else "en"
+        try:
+            group = group or str(self._cached(f"rg:{release}", lambda: self.mb.release_group_of(release)))
+            if not group:
+                return None
+            return self._cached(f"album:{group}:{lang}", lambda: self._album_wikipedia(group, lang))
+        except ProviderError:
+            return None  # not now: shown without a description, asked again next time
+
+    def _album_wikipedia(self, group: str, lang: str) -> dict | None:
+        rg = self.mb.release_group_links(group)
+        qid = next((m.group(1) for r in rg.get("relations") or [] if r.get("type") == "wikidata"
                     for m in [WIKIDATA_RE.match(((r.get("url") or {}).get("resource") or "").strip())] if m), None)
         return self._summary(qid, lang) if qid else None
 

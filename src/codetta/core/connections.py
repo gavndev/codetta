@@ -113,9 +113,9 @@ CONNECTIONS: tuple[Connection, ...] = (
         "Autoplay picks artists that people listen to together, from ListenBrainz, the open listening "
         "database by the MusicBrainz team. No account needed. Add your ListenBrainz token to also keep "
         "your listening history there (scrobbling).",
-        "The MusicBrainz ID of the artist playing, when Autoplay needs more songs. With your token: what "
+        "The MusicBrainz IDs of the artists on the song playing, when Autoplay needs more songs. With your token: what "
         "you play (in Codetta and your music apps), sent to your ListenBrainz account.",
-        ("api.listenbrainz.org",), "LISTENBRAINZ",
+        ("api.listenbrainz.org", "labs.api.listenbrainz.org"), "LISTENBRAINZ",
     ),
     Connection(
         "wikipedia", "Wikipedia bios",

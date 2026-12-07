@@ -10,23 +10,48 @@ open it). It's on unless you turn it off, and the choice is remembered per brows
 songs it adds appear under **Autoplay** in *Up next*, with what they're similar to and
 which service picked them. Remove any of them with ×, like any queued song.
 
-## Where the picks come from
+## How it picks
 
-Codetta asks these in order and uses the first that finds enough songs in your library:
+Every song that could follow gets a score for how well it fits the one that just played,
+and the best fits play. From what counts most to what counts least:
 
-| Source | What it knows | What it sends | Needs |
-|---|---|---|---|
-| **AudioMuse-AI** | Songs that *sound* alike: it has listened to your whole library | The playing song's title and artist, to your own AudioMuse-AI server | Your AudioMuse-AI server, connected in Settings → Listening |
-| **ListenBrainz** | Artists people listen to together, and their best-known recordings | The playing artist's MusicBrainz ID, to api.listenbrainz.org | MusicBrainz IDs in your tags (Find in MusicBrainz adds them). No account |
-| **Deezer** | Deezer's related artists | The playing artist's name, to api.deezer.com | Nothing. No account |
-| **Your library** | The same artist's other albums, then the same genre | Nothing: works offline | Nothing |
+| What | Example |
+|---|---|
+| **The same people** | The playing artist's other songs, and everyone credited on the track: a song by Brandy featuring Ye leads to Brandy's songs, Ye's songs, and songs either of them guests on |
+| **Similar artists** | Artists people listen to together (ListenBrainz) and Deezer's related artists. An artist both name counts for more |
+| **The same era** | A song from within a few years fits best. One from more than a decade away is held back, even by the same artist |
+| **The same genres** | The more of the playing song's genres a song shares, the better |
+| **Your own listening** | Songs you've played around the same time as this one, more than once |
+| **How it sounds** | Songs AudioMuse-AI says sound alike get a lift. It never leads by itself: sounding alike isn't the same as belonging together |
 
-Each online source is a connection: off until you switch it on (in the setup step or
-Settings → Connections), and never used when Codetta is set to stay offline
-(`CODETTA_OFFLINE`). Last.fm isn't offered: it no longer gives out free API keys.
+Interludes, skits, intros and outros are left for when you play their album.
 
-To keep things varied, a batch never repeats a song you've played in this visit, plays
-at most two songs by one artist, and never plays two songs from the same album in a row.
+To keep things varied, a batch never repeats a song you've played in this visit, plays at
+most two songs by one artist in ten, never the same artist twice in a row while someone
+else fits, and never two songs from the same album in a row. If your library has little
+that fits, you get more by the same people rather than something unrelated.
+
+**Good tags make good picks.** The years, genres and credited artists come from your files'
+tags, so albums matched on MusicBrainz (Find in MusicBrainz, or Tidy up) are picked best.
+
+**In your music apps too.** A Subsonic app that asks the server for similar songs (often
+called "server autoplay", "radio" or "instant mix") gets the same picks.
+
+## What goes online
+
+Everything above works offline from your tags and your listening history, except similar
+artists and AudioMuse-AI:
+
+| Source | What it sends | Needs |
+|---|---|---|
+| **ListenBrainz** | The MusicBrainz IDs of the artists on the playing song, to labs.api.listenbrainz.org | MusicBrainz IDs in your tags. No account |
+| **Deezer** | The playing artists' names, to api.deezer.com | Nothing. No account |
+| **AudioMuse-AI** | The playing song's title and artist, to your own AudioMuse-AI server | Your AudioMuse-AI server, connected in Settings → Listening |
+
+Each is a connection: off until you switch it on (in the setup step or Settings →
+Connections), and never used when Codetta is set to stay offline (`CODETTA_OFFLINE`).
+Last.fm isn't offered: it no longer gives out free API keys. *Up next* names the online
+source that had a hand in the most songs, or "your library" when none did.
 
 ## Connecting AudioMuse-AI
 

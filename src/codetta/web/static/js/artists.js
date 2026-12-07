@@ -95,18 +95,40 @@ export function artistButton(text, credits, { cls = "", before, pictures = 0 } =
 
 // ---- An artist's folder: their picture, a bio and similar artists (a little like Last.fm) -------------
 
-const infoCache = new Map(); // folder + language -> the /api/artists/info answer (or a Promise of it)
+const infoCache = new Map(); // what + folder + language -> the /api/artists|albums/info answer (or a Promise of it)
 
-function artistInfo(folder) {
-  const key = `${folder}\u001f${currentLanguage()}`;
+function artistInfo(folder, what = "artists") {
+  const key = `${what === "artists" ? "" : `${what}:`}${folder}\u001f${currentLanguage()}`;
   if (!infoCache.has(key)) {
-    const p = api("GET", `/api/artists/info?folder=${encodeURIComponent(folder)}&lang=${encodeURIComponent(currentLanguage())}`)
+    const p = api("GET", `/api/${what}/info?folder=${encodeURIComponent(folder)}&lang=${encodeURIComponent(currentLanguage())}`)
       .then((d) => { infoCache.set(key, d); return d; })
       .catch(() => { infoCache.delete(key); return null; });
     infoCache.set(key, p);
     if (infoCache.size > 200) infoCache.delete(infoCache.keys().next().value);
   }
   return infoCache.get(key);
+}
+
+/** A Wikipedia summary, three lines until "More" opens ``slot`` (an artist's bio, an album's description). */
+function wikiBio(bio, slot) {
+  return h("div", { class: "artist-bio" },
+    h("p", { class: "artist-bio-text", dir: "auto", lang: bio.lang }, bio.text),
+    h("p", { class: "artist-bio-foot" },
+      h("button", { class: "link-btn artist-bio-more", type: "button", onclick: (e) => {
+        const open = slot.classList.toggle("bio-open");
+        e.currentTarget.textContent = open ? "Less" : "More";
+      } }, "More"),
+      " · ", h("a", { href: bio.url, target: "_blank", rel: "noopener noreferrer" }, "From Wikipedia")));
+}
+
+/** Under an album's title: its description from Wikipedia, once the server finds one (else nothing). */
+export function albumBio(folder) {
+  const slot = h("div", { class: "artist-extra album-extra" });
+  const fill = (d) => setKids(slot, d?.bio ? wikiBio(d.bio, slot) : null);
+  const known = infoCache.get(`albums:${folder}\u001f${currentLanguage()}`);
+  if (known && !(known instanceof Promise)) fill(known);
+  else artistInfo(folder, "albums").then((d) => { if (slot.isConnected || !known) fill(d); });
+  return slot;
 }
 
 /** The head of an artist's folder (a folder at the top of the library that holds albums). */
@@ -126,14 +148,7 @@ export function artistHead(f, counts) {
       setKids(slot);
       return;
     }
-    const bio = d.bio ? h("div", { class: "artist-bio" },
-      h("p", { class: "artist-bio-text", dir: "auto", lang: d.bio.lang }, d.bio.text),
-      h("p", { class: "artist-bio-foot" },
-        h("button", { class: "link-btn artist-bio-more", type: "button", onclick: (e) => {
-          const open = slot.classList.toggle("bio-open");
-          e.currentTarget.textContent = open ? "Less" : "More";
-        } }, "More"),
-        " · ", h("a", { href: d.bio.url, target: "_blank", rel: "noopener noreferrer" }, "From Wikipedia"))) : null;
+    const bio = d.bio ? wikiBio(d.bio, slot) : null;
     const similar = d.similar?.length ? h("div", { class: "artist-similar" },
       h("span", { class: "artist-similar-label" }, "Similar artists"),
       h("div", { class: "artist-similar-list" }, d.similar.slice(0, 10).map((a) => h("button", {

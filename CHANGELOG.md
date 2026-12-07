@@ -4,6 +4,9 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 ## Unreleased
 
+- **Autoplay that stays on topic:** when the queue runs out, Codetta used to take whatever its first source suggested, so a 2005 R&B song could be followed by anything that sounded a bit like it. Every song that could follow is now scored for how well it fits: the same artist and everyone featured on the track (and the songs they guest on), similar artists from ListenBrainz and Deezer together, the same era, the same genres, and what you tend to play alongside it. Play Brandy & Ye and you get mid-2000s R&B and old Ye, not this year's releases. AudioMuse-AI still helps, as a lift for songs that already fit rather than the first word. Interludes and skits are left out. Music apps that ask the server for similar songs ("server autoplay" in Narjo, radio or instant mix elsewhere) get the same picks. See [Autoplay](docs/autoplay.md).
+- **Fix: ListenBrainz's similar artists in Autoplay.** The ListenBrainz service Autoplay asked had stopped answering apps, so it was quietly skipped. Autoplay now uses ListenBrainz's similar-artists data instead (labs.api.listenbrainz.org).
+- **Album descriptions:** an album's page (its folder in Library, and its page in Your music) now starts with a short description from Wikipedia under its title, like an artist's bio, with **More** to read the rest. It shows with the Wikipedia bios and MusicBrainz connections on, for albums MusicBrainz has identified, and is found through the album's MusicBrainz release group, so it's always the right page (never a guess from the name). Kept for 30 days, in your language when there's a page in it.
 - **Time-of-day mixes follow what you play lately:** the Morning, Afternoon, Evening and Night mixes counted every play from the last six months the same, so a long history (such as one brought in from ListenBrainz) could bury the last few weeks under older favourites. A play now counts half as much every two weeks: this week's listening leads, and older plays fill in behind it.
 - **Notification pop-ups are a moment, not a reminder:** a new notification pops out of the bell for five seconds, once, and then waits in the bell's list until you clear it. Opening Codetta no longer pops old unread ones again, and a pop-up left on screen when you switched away is gone when you come back.
 - **A tidier account panel:** Settings and What's new each have their icon and a line between them, Sign out and Done sit at opposite ends, and the panel no longer opens with an outline around Theme. The notifications list now dims and softens the page behind it the same way the account panel does.
@@ -30,6 +33,11 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 - **Long album names fit:** an album or artist name that runs on and on (long classical titles, "feat." lists) now stops after three lines with "…" instead of filling the whole screen. The full name shows when you hover over it.
 - **Tidier Settings on phones:** the language picker gets the full width (no more "Automatic (Engli…"), and Music apps sits in its own card like everything else.
 - **Phone notifications follow the bell:** a kind you switched off for the bell (say, the inbox) never reaches your phone either. On your phone now shows it as switched off, instead of looking ticked.
+
+## 0.18.3 (2026-12-07)
+A signpost: the Match on MusicBrainz window now points to Tidy up, for when there's a whole library to match.
+
+- **Tidy up is easier to find:** matching albums one at a time is fine for a few, not for thousands. The Match on MusicBrainz window now has a line that takes you to Tidy up (Settings → Library), which works through the whole library by itself: it looks up every album and loose song, fixes the tags, and can rename and file them too. Thanks to foomex for showing it was too well hidden.
 
 ## 0.18.2 (2026-12-06)
 Two fixes from issue reports: Apple Music finds albums by duos, and the Inbox no longer keeps the GPU busy in Firefox-based browsers.
