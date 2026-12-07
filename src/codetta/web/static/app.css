@@ -3409,6 +3409,7 @@ dialog.confirm.wipe-final-step .sheet-head h2 { width: 100%; }
 @media (prefers-reduced-motion: reduce) { .artist-group-item:hover { transform: none; } }
 .artist-extra { display: grid; gap: 12px; margin-top: 12px; max-width: 760px; }
 .artist-extra:empty { display: none; }
+.album-head > .album-extra { grid-column: 2; margin-top: -20px; align-self: start; } /* the head's 32px gap, less: 12px under the chips */
 .artist-bio-text { margin: 0; color: var(--muted); font-size: 14.5px; line-height: 1.55;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
 .artist-extra.bio-open .artist-bio-text { -webkit-line-clamp: unset; line-clamp: unset; display: block; }
@@ -3436,6 +3437,7 @@ dialog.confirm.wipe-final-step .sheet-head h2 { width: 100%; }
   .artist-head { align-items: center; }
   .artist-head > .artist-av { grid-row: 1; }
   .artist-head > .artist-extra { grid-column: 1 / -1; margin-top: 14px; }
+  .album-head > .album-extra { grid-column: 1 / -1; margin-top: -4px; }
   .artist-chip:nth-child(n + 7) { display: none; }
   .artist-head > .artist-av { width: 96px; height: 96px; }
   .artist-head > .artist-av .artist-av-ini { font-size: 30px; }

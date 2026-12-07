@@ -333,6 +333,24 @@ class MusicBrainz:
             raise ProviderError("MusicBrainz doesn't have that release.")
         return data
 
+    def release_group_links(self, mbid: str) -> dict:
+        """A release group with its links (Wikidata, Wikipedia, reviews): for an album's description."""
+        if not MBID_RE.match(mbid or ""):
+            raise ProviderError("That isn't a MusicBrainz release group ID.")
+        data = self._get(f"release-group/{mbid}", {"inc": "url-rels"})
+        if not isinstance(data, dict):
+            raise ProviderError("MusicBrainz doesn't have that release.")
+        return data
+
+    def release_group_of(self, release_id: str) -> str:
+        """The release group (the album, every edition of it) a release belongs to, or ""."""
+        if not MBID_RE.match(release_id or ""):
+            raise ProviderError("That isn't a MusicBrainz release ID.")
+        data = self._get(f"release/{release_id}", {"inc": "release-groups"})
+        group = (data or {}).get("release-group") if isinstance(data, dict) else None
+        gid = str((group or {}).get("id") or "")
+        return gid if MBID_RE.match(gid) else ""
+
     def releases_in_group(self, group_id: str) -> list[dict]:
         """Every edition of an album (up to 100): formats, track counts, labels, countries."""
         if not MBID_RE.match(group_id or ""):

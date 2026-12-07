@@ -347,3 +347,70 @@ def test_genre_texts_from_the_first_version_still_load(tmp_path):
     f = tmp_path / "genre-notes.json"
     f.write_text('{"hiphop": "Old text"}', "utf-8")
     assert GenreNotes(f).get("Hip Hop") == {"text": "Old text", "wiki": False}
+
+
+# ---- An album's description ------------------------------------------------------------------------
+
+ALBUM_RELEASE = "33333333-3333-3333-3333-333333333333"
+ALBUM_GROUP = "44444444-4444-4444-4444-444444444444"
+
+
+class AlbumBioFakes(Fakes):
+    def mb(self, url):
+        u = urllib.parse.urlparse(url)
+        if u.path.endswith(f"/release/{ALBUM_RELEASE}"):
+            self.urls.append(url)
+            return {"id": ALBUM_RELEASE, "release-group": {"id": ALBUM_GROUP, "title": "HNDRXX"}}
+        if u.path.endswith(f"/release-group/{ALBUM_GROUP}"):
+            self.urls.append(url)
+            return {"id": ALBUM_GROUP, "relations": [
+                {"type": "wikidata", "url": {"resource": "https://www.wikidata.org/wiki/Q28467"}}]}
+        return super().mb(url)
+
+    def wiki(self, url):
+        if url == "https://www.wikidata.org/wiki/Special:EntityData/Q28467.json":
+            self.urls.append(url)
+            return {"entities": {"Q28467": {"sitelinks": {"enwiki": {"title": "Hndrxx"}}}}}
+        if url == "https://en.wikipedia.org/api/rest_v1/page/summary/Hndrxx":
+            self.urls.append(url)
+            return {"extract": "Hndrxx is the sixth studio album by American rapper Future.",
+                    "content_urls": {"desktop": {"page": "https://en.wikipedia.org/wiki/Hndrxx"}}}
+        return super().wiki(url)
+
+
+@pytest.fixture
+def albums(tmp_path):
+    music = tmp_path / "music"
+    _make(music, "Future", "HNDRXX", {"albumartist": "Future", "musicbrainz_albumid": ALBUM_RELEASE})
+    _make(music, "Future", "Mixtape", {"albumartist": "Future"})  # nothing has identified it
+    fakes = AlbumBioFakes()
+    app = create_app(Settings(music_dir=music, config_dir=tmp_path / "config"), fetch_mb=fakes.mb,
+                     fetch_wiki=fakes.wiki, fetch_catalog=fakes.deezer)
+    with TestClient(app) as c:
+        c.post("/api/auth/setup", json={"username": "owner", "password": PASSWORD})
+        c.fakes = fakes
+        yield c
+
+
+def test_an_album_description_needs_the_connections(albums):
+    d = albums.get("/api/albums/info", params={"folder": "Future/HNDRXX"}).json()
+    assert d == {"bio": None, "identified": True, "can": False}
+    assert not albums.fakes.urls
+
+
+def test_an_album_description_comes_through_its_release_group(albums):
+    albums.put("/api/connections", json={"enabled": {"musicbrainz": True, "wikipedia": True}})
+    d = albums.get("/api/albums/info", params={"folder": "Future/HNDRXX", "lang": "fr-FR"}).json()
+    assert d["bio"]["text"].startswith("Hndrxx is the sixth") and d["bio"]["url"].endswith("/Hndrxx")
+    assert d["bio"]["lang"] == "en"  # no French page: English
+    asked = len(albums.fakes.urls)
+    albums.get("/api/albums/info", params={"folder": "Future/HNDRXX", "lang": "fr"})
+    assert len(albums.fakes.urls) == asked  # kept: the second visit asks nobody
+
+
+def test_an_album_nothing_identified_gets_no_description(albums):
+    albums.put("/api/connections", json={"enabled": {"musicbrainz": True, "wikipedia": True}})
+    d = albums.get("/api/albums/info", params={"folder": "Future/Mixtape"}).json()
+    assert d["bio"] is None and d["identified"] is False
+    assert not albums.fakes.urls  # never guessed from the album's name
+    assert albums.get("/api/albums/info", params={"folder": "../etc"}).status_code == 404

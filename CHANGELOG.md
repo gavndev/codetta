@@ -2,6 +2,10 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **Album descriptions:** an album's page now starts with a short description from Wikipedia under its title, like an artist's bio, with **More** to read the rest. It shows with the Wikipedia bios and MusicBrainz connections on, for albums MusicBrainz has identified, and is found through the album's MusicBrainz release group, so it's always the right page (never a guess from the name). Kept for 30 days, in your language when there's a page in it.
+
 ## 0.18.2 (2026-12-06)
 Two fixes from issue reports: Apple Music finds albums by duos, and the Inbox no longer keeps the GPU busy in Firefox-based browsers.
 

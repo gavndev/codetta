@@ -19,7 +19,7 @@ import { openReplayGain, replayGainReady } from "./replaygain.js";
 import { openFromNames } from "./fromnames.js";
 import { openTracklist } from "./tracklist.js";
 import { openCoverExport } from "./coverexport.js";
-import { artistButton, artistHead } from "./artists.js";
+import { albumBio, artistButton, artistHead } from "./artists.js";
 import { renderYoursBody, renderYoursFavourites, renderYoursGenre, renderYoursLibrary, reorderGrip, yoursHead, yoursView } from "./yours.js";
 import { heartButton } from "./hearts.js";
 import { openCoverView } from "./coverview.js";
@@ -436,7 +436,8 @@ export function renderFolderHead() {
         genres || canMatch || canSoulseek ? h("div", { class: "album-chips" },
           genres ? h("span", { class: "spot-chip", dir: "auto" }, genres) : null,
           canMatch ? mbFindButton("beside-genre") : null,
-          canSoulseek ? skFindButton("beside-genre") : null) : null))
+          canSoulseek ? skFindButton("beside-genre") : null) : null),
+      isSpecialPath(state.path) ? null : albumBio(f.path))
     : isArtistFolder(f) ? artistHead(f, counts)
     : h("div", {},
       h("h1", { translate: f.path ? "no" : null }, f.path ? f.name : "Library"),

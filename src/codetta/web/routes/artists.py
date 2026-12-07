@@ -188,6 +188,17 @@ def register(app, shared) -> None:
         return {"artist": artist, "more": others, "like": describe(similar + genre),
                 "can": {"similar": connections.enabled("deezer")}}
 
+    @app.get("/api/albums/info")
+    def album_info(folder: str = Query(..., max_length=1000), lang: str = Query("en", max_length=5)) -> dict:
+        """An album's description from Wikipedia, for the top of its folder (like an artist's bio).
+        Only for an album MusicBrainz identified (its release group, or release, ID in the tags) and
+        with the MusicBrainz and Wikipedia connections on."""
+        _, tags = album_tags(folder)
+        ids = [first(tags, k) for k in ("musicbrainz_releasegroupid", "musicbrainz_albumid")]
+        group, release = (i if len(i) == 36 else "" for i in ids)
+        return {"bio": info.album_bio(group, release, lang.split("-")[0].lower()),
+                "identified": bool(group or release), "can": info.bio_ready()}
+
     @app.get("/api/albums/elsewhere")
     def albums_elsewhere(folder: str = Query(..., max_length=1000)) -> dict:
         """Albums the library doesn't have: this artist's best-known ones, then similar artists'
