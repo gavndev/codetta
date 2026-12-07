@@ -291,6 +291,17 @@ def test_interludes_and_skits_wait_for_their_album():
         assert not {"skit", "interlude"} & set(ap.next_tracks(["seed"], n=6)["paths"])
 
 
+def test_one_version_of_a_song_and_not_the_instrumental():
+    tracks = rnb()
+    for n, extra in enumerate(("", " (sped up)", " (instrumental)", " [Slowed + Reverb]")):
+        tracks[f"heart-{n}"] = song("Jamie F", "Heart of a Woman" + extra, 2005, ["R&B", "Soul"], album=f"Heart {n}")
+    for seed in range(10):
+        ap = make(tracks=tracks)
+        ap.rnd = random.Random(seed)
+        paths = ap.next_tracks(["seed"], n=10)["paths"]
+        assert [p for p in paths if p.startswith("heart")] in ([], ["heart-0"])
+
+
 def test_a_big_batch_for_a_music_app_stays_on_topic():
     """A music app asks for 30 at once: more per artist, rather than filling up with anything."""
     paths = make(tracks=rnb()).next_tracks(["seed"], n=30)["paths"]

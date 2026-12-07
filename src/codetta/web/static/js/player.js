@@ -394,13 +394,16 @@ function psLyricsTick() {
       }
       lyr.word = word;
     }
-    // The word fills as it's sung. With reduced motion it just lights up whole.
-    if (spans[word]) spans[word].style.setProperty("--p", reducedMotion() ? "100%" : `${Math.round(part * 100)}%`);
+    // The word fills as it's sung, in steps of a tenth: smooth to the eye, and the page is only
+    // touched when the step changes. With reduced motion it just lights up whole.
+    const fill = reducedMotion() ? "100%" : `${Math.round(part * 10) * 10}%`;
+    if (spans[word] && spans[word].style.getPropertyValue("--p") !== fill) spans[word].style.setProperty("--p", fill);
   }
-  cancelAnimationFrame(lyr.frame);
+  clearTimeout(lyr.frame);
   lyr.frame = 0;
   const following = ps.tab === "lyrics" && !player.audio.paused && !document.hidden && $("#player-dialog")?.open;
-  if (following && lyr.lines.some((l) => l.words.length)) lyr.frame = requestAnimationFrame(psLyricsTick);
+  // About 20 looks a second while a song plays with its lyrics open; nothing at all otherwise.
+  if (following && lyr.lines.some((l) => l.words.length)) lyr.frame = setTimeout(psLyricsTick, 50);
 }
 
 function psBuild() {
