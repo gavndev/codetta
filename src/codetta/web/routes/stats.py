@@ -10,7 +10,7 @@ from functools import partial
 from fastapi import HTTPException, Query
 
 from codetta.core import lbimport
-from codetta.core.listenbrainz import ListenBrainzError, http_post
+from codetta.core.listenbrainz import ListenBrainzError, http_get
 from codetta.core.people import current_person
 from codetta.core.stats import PERIODS, SongInfo, summarize
 
@@ -53,7 +53,8 @@ def register(app, shared) -> None:
     cache_lock = threading.Lock()
     jobs: dict[str, lbimport.ImportJob] = {}
     jobs_lock = threading.Lock()
-    post = shared.listenbrainz_post or partial(http_post, timeout=30, limit=IMPORT_BYTES)
+    fake = shared.listenbrainz_post  # tests
+    get = (lambda url, headers: fake(url, headers, None)) if fake else partial(http_get, timeout=30, limit=IMPORT_BYTES)
 
     def infos(cat) -> dict[str, SongInfo]:
         with cache_lock:
@@ -113,7 +114,7 @@ def register(app, shared) -> None:
         matcher = lbimport.Matcher([(s.path, s.track) for s in cat.songs.values()])
         user, token = lb.user_name, lb.token
         threading.Thread(target=lbimport.run, name="listenbrainz-import", daemon=True,
-                         args=(job, user, token, lambda url, headers: post(url, headers, None), matcher, store)).start()
+                         args=(job, user, token, get, matcher, store)).start()
         return import_out()
 
     @app.get("/api/stats/import")

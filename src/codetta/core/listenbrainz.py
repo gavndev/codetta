@@ -19,6 +19,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+import zlib
 from collections.abc import Callable
 from pathlib import Path
 
@@ -52,6 +53,24 @@ def http_post(url: str, headers: dict, body: bytes | None, timeout: float = 10, 
             return resp.status, resp.read(limit)
     except urllib.error.HTTPError as exc:
         return exc.code, exc.read(10_000) if exc.fp else b""
+
+
+def http_get(url: str, headers: dict, timeout: float = 30, limit: int = 100_000) -> tuple[int, bytes, dict]:
+    """A page of data, asked for compressed (a page of listens is about a tenth the size that way).
+    Also hands back the answer's headers, lowercase, for ListenBrainz's rate limit. ``limit`` caps
+    what is kept after unpacking."""
+    if not url.startswith(API + "/"):
+        raise ValueError("Only api.listenbrainz.org")
+    req = urllib.request.Request(url, headers={**headers, "Accept-Encoding": "gzip"}, method="GET")
+    try:
+        with _OPENER.open(req, timeout=timeout) as resp:  # fixed https host above, no redirects
+            info = {k.lower(): v for k, v in resp.headers.items()}
+            body = resp.read(limit)
+            if info.get("content-encoding", "").lower() == "gzip":
+                body = zlib.decompressobj(47).decompress(body, limit)
+            return resp.status, body, info
+    except urllib.error.HTTPError as exc:
+        return exc.code, exc.read(10_000) if exc.fp else b"", {k.lower(): v for k, v in (exc.headers or {}).items()}
 
 
 class ListenBrainzError(Exception):

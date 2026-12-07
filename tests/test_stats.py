@@ -120,6 +120,54 @@ def run(get, store, token="tok"):
     return job, naps
 
 
+def test_import_goes_as_fast_as_listenbrainz_allows(tmp_path, monkeypatch):
+    """No fixed pause between pages: it waits only when the requests it was given have run out."""
+    monkeypatch.setattr(lbimport, "PAGE", 1)
+    answers = iter([{"x-ratelimit-remaining": "12", "x-ratelimit-reset-in": "7"},
+                    {"x-ratelimit-remaining": "1", "x-ratelimit-reset-in": "7"},
+                    {"x-ratelimit-remaining": "0", "x-ratelimit-reset-in": "4"},
+                    {"x-ratelimit-remaining": "30", "x-ratelimit-reset-in": "10"},
+                    {"x-ratelimit-remaining": "29", "x-ratelimit-reset-in": "9"}])
+    listens = FakeListens([listen(900_000), listen(800_000), listen(700_000)])
+    listens.page = 1
+
+    def get(url, headers):
+        status, body = listens(url, headers)
+        return (429, b"", next(answers)) if len(listens.urls) == 3 else (status, body, next(answers))
+
+    job, naps = run(get, Listening(tmp_path / "l.sqlite3"))
+    assert job.state == "done" and job.read == 3
+    assert naps == [7.5, 4.5]  # nothing after the first page; then out of requests, and told so with a 429
+    assert lbimport.wait_for({}) is None and lbimport.wait_for({"x-ratelimit-remaining": "?"}) is None
+    assert lbimport.wait_for({"x-ratelimit-remaining": "0", "x-ratelimit-reset-in": "9999"}) == 60
+
+
+def test_pages_are_asked_for_compressed(monkeypatch):
+    import gzip
+
+    from codetta.core import listenbrainz as lb
+
+    class Answer:
+        status, headers = 200, {"Content-Encoding": "gzip", "X-RateLimit-Remaining": "29"}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self, n):
+            return gzip.compress(b"x" * 5000)[:n]
+
+    asked = []
+    monkeypatch.setattr(lb._OPENER, "open", lambda req, timeout: asked.append(req) or Answer())
+    status, body, info = lb.http_get(lb.API + "/user/sam/listens", {"Authorization": "Token t"}, limit=1000)
+    assert (status, body, info["x-ratelimit-remaining"]) == (200, b"x" * 1000, "29")  # never more than the limit
+    assert asked[0].get_header("Accept-encoding") == "gzip" and asked[0].get_method() == "GET"
+    with pytest.raises(ValueError):
+        lb.http_get("https://elsewhere.example/1/user/sam/listens", {})
+
+
 def test_import_matches_pages_and_never_adds_a_play_twice(tmp_path, monkeypatch):
     monkeypatch.setattr(lbimport, "PAGE", 2)
     store = Listening(tmp_path / "l.sqlite3")

@@ -2,7 +2,8 @@
 kept it.
 
 Your listens are read page by page from ListenBrainz (``/1/user/<name>/listens``, newest first, 1,000
-at a time, gently: a pause between pages and a longer one when asked to slow down). Each is matched to
+at a time, as fast as ListenBrainz allows: it says with every answer how many requests are left, and
+the import only waits when they run out, or when asked to slow down). Each is matched to
 a song in your library, by its MusicBrainz recording ID when it has one, else by title and artist
 (album to choose between versions). Only matched listens are kept, in the play history only: the
 all-time play counts music apps see are left as they are, since those plays were counted when they
@@ -27,11 +28,22 @@ from codetta.core.listenbrainz import API
 CLIENT = "ListenBrainz"
 PAGE = 1000  # ListenBrainz's most per request
 SAME_PLAY = 900  # s: a listen this close to a play of the same song is that play
-PAUSE = 1.0  # s between pages
+PAUSE = 1.0  # s between pages, only when ListenBrainz didn't say how many requests are left
 SLOW_DOWN = 15.0  # s after "too many requests"
 MAX_PAGES = 1000  # a million listens: a safety stop, not a real limit
 
-Get = Callable[[str, dict], tuple[int, bytes]]  # (url, headers) -> (status, body)
+Get = Callable[[str, dict], tuple]  # (url, headers) -> (status, body) or (status, body, answer's headers)
+
+
+def wait_for(info: dict) -> float | None:
+    """How long to wait before the next page, from ListenBrainz's rate limit headers
+    (``x-ratelimit-remaining`` requests left, a fresh lot in ``x-ratelimit-reset-in`` seconds). None when
+    it didn't say."""
+    try:
+        left, again = int(info["x-ratelimit-remaining"]), float(info["x-ratelimit-reset-in"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    return min(max(again, 0.0) + 0.5, 60.0) if left <= 1 else 0.0
 
 
 @dataclass
@@ -90,9 +102,10 @@ def run(job: ImportJob, user: str, token: str, get: Get, matcher: Matcher, liste
         for _ in range(MAX_PAGES):
             if job.stop.is_set():
                 break
-            status, body = get(listens_url(user, max_ts), headers)
+            status, body, *rest = get(listens_url(user, max_ts), headers)
+            info = rest[0] if rest and isinstance(rest[0], dict) else {}
             if status == 429:
-                sleep(SLOW_DOWN)
+                sleep(wait_for(info) or SLOW_DOWN)
                 continue
             if status == 404:
                 raise RuntimeError(f"ListenBrainz has no user called {user}.")
@@ -125,7 +138,9 @@ def run(job: ImportJob, user: str, token: str, get: Get, matcher: Matcher, liste
             max_ts = oldest
             if len(listens) < PAGE:
                 break
-            sleep(PAUSE)
+            pause = wait_for(info)
+            if pause is None or pause > 0:
+                sleep(PAUSE if pause is None else pause)
         job.state = "done"
     except Exception as exc:  # noqa: BLE001 - shown in Stats; what was added stays
         job.state, job.error = "failed", str(exc) or "Something went wrong."
