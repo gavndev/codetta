@@ -3,7 +3,7 @@
 
 import { $, closeDialog, fitCover, h, icon, openDialog, sentences, setKids } from "./dom.js";
 import { api } from "./api.js";
-import { fmtDuration, plural, relativeToFolder, state, toast } from "./state.js";
+import { fmtDuration, isListener, plural, relativeToFolder, state, toast } from "./state.js";
 import { folderCache, isSearch, loadFolder } from "./browse.js";
 import { folderCovers } from "./tools.js";
 import { confirmDiscard, folderTrackPaths } from "./editor.js";
@@ -234,6 +234,9 @@ function renderMbSearch() {
       mb.busy === "sound" ? "Listening…" : sound ? "Listen again" : "Listen")) : null;
   setKids(body,
     h("p", { class: "mb-lead" }, `Find the release for ${mb.target.label}. Pick the exact edition (year, country, format), then review every change before it's written.`),
+    isListener() ? null : h("p", { class: "hint mb-tidy" }, "Lots to match? ",
+      h("button", { class: "link-btn", type: "button", onclick: () => openSettings("library", "set-care") }, "Tidy up"),
+      " can work through your whole library by itself."),
     soundBox,
     h("form", { class: "mb-search", onsubmit: search },
       h("label", { class: "field" }, h("span", { class: "field-label" }, "Album"), album),

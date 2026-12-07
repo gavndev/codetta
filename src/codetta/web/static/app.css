@@ -1667,6 +1667,10 @@ dialog.sheet.closing::backdrop { animation: fade-out 150ms ease forwards; }
 
 dialog.sheet.wide { width: min(760px, calc(100vw - 32px)); }
 .mb-lead { color: var(--muted); margin: 0 0 14px; }
+.mb-tidy { margin: -8px 0 14px; font-size: 13px; }
+/* A link inside a sentence: the line stays one line tall, the tappable area still reaches 44px. */
+.mb-tidy .link-btn { position: relative; font-size: inherit; min-height: 0; padding: 0; }
+.mb-tidy .link-btn::before { content: ""; position: absolute; inset: -13px -6px; }
 .mb-search, .mb-link { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 10px; align-items: end; }
 .mb-link { grid-template-columns: minmax(0, 1fr) auto; margin-bottom: 14px; }
 .mb-search .field, .mb-link .field { margin: 0 0 10px; }

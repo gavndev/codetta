@@ -27,6 +27,11 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 - **Tidier Settings on phones:** the language picker gets the full width (no more "Automatic (Engli…"), and Music apps sits in its own card like everything else.
 - **Phone notifications follow the bell:** a kind you switched off for the bell (say, the inbox) never reaches your phone either. On your phone now shows it as switched off, instead of looking ticked.
 
+## 0.18.3 (2026-12-07)
+A signpost: the Match on MusicBrainz window now points to Tidy up, for when there's a whole library to match.
+
+- **Tidy up is easier to find:** matching albums one at a time is fine for a few, not for thousands. The Match on MusicBrainz window now has a line that takes you to Tidy up (Settings → Library), which works through the whole library by itself: it looks up every album and loose song, fixes the tags, and can rename and file them too. Thanks to foomex for showing it was too well hidden.
+
 ## 0.18.2 (2026-12-06)
 Two fixes from issue reports: Apple Music finds albums by duos, and the Inbox no longer keeps the GPU busy in Firefox-based browsers.
 
