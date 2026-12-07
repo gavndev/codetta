@@ -43,13 +43,13 @@ class _NoRedirects(urllib.request.HTTPRedirectHandler):
 _OPENER = urllib.request.build_opener(_NoRedirects)
 
 
-def http_post(url: str, headers: dict, body: bytes | None, timeout: float = 10) -> tuple[int, bytes]:
+def http_post(url: str, headers: dict, body: bytes | None, timeout: float = 10, limit: int = 100_000) -> tuple[int, bytes]:
     if not url.startswith(API + "/"):
         raise ValueError("Only api.listenbrainz.org")
     req = urllib.request.Request(url, data=body, headers=headers, method="POST" if body is not None else "GET")
     try:
         with _OPENER.open(req, timeout=timeout) as resp:  # fixed https host above, no redirects
-            return resp.status, resp.read(100_000)
+            return resp.status, resp.read(limit)
     except urllib.error.HTTPError as exc:
         return exc.code, exc.read(10_000) if exc.fp else b""
 

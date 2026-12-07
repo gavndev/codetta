@@ -13,6 +13,7 @@ import { currentLanguage, t as tr } from "./i18n.js";
 import { markSongs } from "./hearts.js";
 import { artistAvatar } from "./artists.js";
 import { openPlaylistImport } from "./playlistfiles.js";
+import { statsHead, statsQuery } from "./stats.js";
 
 export const yoursKey = (view = "", id = "") => YOURS + (["playlist", "genre", "album", "mix"].includes(view) ? `${view}:${id}` : view);
 const parse = (key) => {
@@ -31,6 +32,11 @@ export async function fetchYours(path) {
     const d = await api("GET", "/api/yours");
     yours.summary = d;
     return { path, name: "Your music", breadcrumbs: crumbs(), folders: [], tracks: [], skipped: 0, yours: { view: "", ...d } };
+  }
+  if (view === "stats") {
+    const d = await api("GET", statsQuery());
+    return { path, name: "Stats", breadcrumbs: [...crumbs(), { name: "Stats", path, ui: true }], folders: [], tracks: [], skipped: 0,
+      yours: { view, stats: d } };
   }
   const extra = view === "playlist" ? `&id=${id}` : view === "genre" ? `&genre=${encodeURIComponent(genre)}`
     : view === "album" || view === "mix" ? `&album=${encodeURIComponent(album)}` : "";
@@ -171,6 +177,7 @@ function mixHead(f) {
 export function yoursHead(f) {
   const y = f.yours;
   if (y.view === "mix") return mixHead(f);
+  if (y.view === "stats") return statsHead(f);
   if (y.view === "album") return albumHead(f);
   if (!y.view) {
     return h("div", { class: "yours-head" },
@@ -648,7 +655,8 @@ export function renderYoursBody(f) {
       tile("starred", "Favourites", "heart", [[y.starred_artists, "artist"], [y.starred_albums, "album"], [y.starred, "song"]]
         .filter(([n]) => n).map(([n, w]) => plural(n, w)).join("\u00a0· ") || "Nothing yet"),
       tile("most", "Most played", "pulse", y.played ? "Your top 100" : "Nothing yet"),
-      tile("recent", "Recently played", "undo", y.played ? "The last 100" : "Nothing yet")),
+      tile("recent", "Recently played", "undo", y.played ? "The last 100" : "Nothing yet"),
+      tile("stats", "Stats", "chart", "Your listening in numbers")),
     mixShelf(y.mixes),
     section("albums", "Albums", y.albums || 0, y.recent_albums || [], y.updated_albums || y.recent_albums || [], NO_ALBUMS),
     section("songs", "Songs", y.songs || 0, y.recent_songs || [], y.updated_songs || y.recent_songs || [], NO_SONGS),

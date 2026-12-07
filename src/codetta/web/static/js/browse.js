@@ -29,7 +29,7 @@ export const isSearchKey = (key) => typeof key === "string" && key.startsWith(SE
 export const MBX = "\x01";
 const isMbKey = (key) => typeof key === "string" && key.startsWith(MBX);
 // Your music (yours.js) is a "path" too: YOURS + "" | "starred" | "most" | "recent" | "albums" | "songs" | "genres"
-// | "playlist:<id>" | "genre:<name>" | "album:<id>". URLs: "#yours", "#yours/starred", "#yours/playlist/3",
+// | "playlist:<id>" | "genre:<name>" | "album:<id>" | "stats" (stats.js). URLs: "#yours", "#yours/starred", "#yours/playlist/3",
 // "#yours/genre/Hip%20Hop", "#yours/album/a-…" (an album's own page, with audio quality badges).
 export const YOURS = "\x02";
 export const isYoursKey = (key) => typeof key === "string" && key.startsWith(YOURS);
@@ -38,7 +38,7 @@ export const isSearch = () => isSearchKey(state.path);
 export const searchQuery = (key = state.path) => (isSearchKey(key) ? key.slice(1) : "");
 
 export function pathFromHash(hash = location.hash) {
-  const y = /^#yours(?:\/(starred|most|recent|albums|songs|genres|playlist\/(\d+)|genre\/([^/]+)|album\/([A-Za-z0-9_-]+)|mix\/([a-z0-9-]+)))?\/?$/.exec(hash);
+  const y = /^#yours(?:\/(starred|most|recent|stats|albums|songs|genres|playlist\/(\d+)|genre\/([^/]+)|album\/([A-Za-z0-9_-]+)|mix\/([a-z0-9-]+)))?\/?$/.exec(hash);
   if (y) {
     if (y[2]) return `${YOURS}playlist:${y[2]}`;
     if (y[4]) return `${YOURS}album:${y[4]}`;

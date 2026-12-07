@@ -159,7 +159,8 @@ def register(app, shared) -> None:
                 store.move(pairs)
 
     shared.activity.listeners.append(follow_moves)
-    shared.share(listening=listening, scrobbler=scrobbler, song_meta=song_meta, forget_person=forget_person)
+    shared.share(listening=listening, scrobbler=scrobbler, song_meta=song_meta, forget_person=forget_person,
+                 listening_hub=listening_hub, lb_enabled=lb_enabled)
 
     def lb_out() -> dict:
         return {"enabled": lb_enabled(), "has_token": bool(scrobbler.token),

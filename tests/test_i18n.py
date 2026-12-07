@@ -50,3 +50,14 @@ def test_no_english_words_stitched_into_sentences_by_count():
     found = [f"{f.name}:{i}" for f in sorted(js.glob("*.js")) if f.name != "i18n.js"
              for i, line in enumerate(f.read_text("utf-8").splitlines(), 1) if stitched.search(line)]
     assert not found, f"Count-dependent words inside a sentence: {found}"
+
+
+@pytest.mark.parametrize("path", CATALOGS, ids=lambda p: p.stem)
+def test_every_counted_word_has_its_two_forms(path):
+    """plural(3, "song") reads the catalog's "words" ("3 canciones"). The whole section once went missing
+    without a test noticing, and every count in Spanish fell back to English."""
+    words = json.loads(path.read_text("utf-8")).get("words", {})
+    js = STATIC / "js"
+    used = {m for f in sorted(js.glob("*.js")) for m in re.findall(r'plural\([^"\n]*?,\s*"([^"]+)"', f.read_text("utf-8"))}
+    assert len(used) > 20
+    assert not sorted(used - set(words)), f"{path.name}: no counted forms for {sorted(used - set(words))}"

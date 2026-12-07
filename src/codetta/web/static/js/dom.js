@@ -242,6 +242,7 @@ const ICONS = {
   hash: '<svg viewBox="0 0 20 20"><path d="M8 3.5 6.5 16.5M13.5 3.5 12 16.5M4 7.5h12.5M3.5 12.5H16"/></svg>',
   plays: '<svg viewBox="0 0 20 20"><path d="M3 5h10M3 9.5h10M3 14h5"/><path d="M11.5 12.2v5.1l4.3-2.55z" fill="currentColor"/></svg>',
   swap: '<svg viewBox="0 0 20 20"><path d="M6.5 16V4M3.5 7l3-3 3 3"/><path d="M13.5 4v12M10.5 13l3 3 3-3"/></svg>',
+  chart: '<svg viewBox="0 0 20 20"><path d="M4.5 16v-5M10 16V4M15.5 16V8"/></svg>',
   pulse: '<svg viewBox="0 0 20 20"><path d="M2.5 10.5h3.5l2-5 3.5 9 2-4.5h4"/></svg>',
   paste: '<svg viewBox="0 0 20 20"><rect x="4.5" y="4" width="11" height="13" rx="2"/><path d="M8 4V3h4v1"/><path d="M7.5 9h5M7.5 12h3"/></svg>',
 };

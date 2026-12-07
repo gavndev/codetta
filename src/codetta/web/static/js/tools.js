@@ -21,6 +21,7 @@ import { openTracklist } from "./tracklist.js";
 import { openCoverExport } from "./coverexport.js";
 import { artistButton, artistHead } from "./artists.js";
 import { qualityBadge, renderYoursBody, renderYoursFavourites, renderYoursGenre, renderYoursLibrary, reorderGrip, yoursHead, yoursView } from "./yours.js";
+import { renderYoursStats } from "./stats.js";
 import { heartButton } from "./hearts.js";
 import { copySelected, pasteSelected } from "./selection.js";
 import { openCoverView } from "./coverview.js";
@@ -537,9 +538,10 @@ export function renderFolders() {
   if (state.folder?.mb) { renderMbBody(state.folder); return; }
   const yv = state.folder?.yours?.view;
   const overview = !!state.folder?.yours && !yv;
-  els.folders.classList.toggle("yours-host", overview || yv === "genre" || yv === "starred");
+  els.folders.classList.toggle("yours-host", overview || yv === "genre" || yv === "starred" || yv === "stats");
   if (overview) { els.folders.classList.remove("as-list"); renderYoursBody(state.folder); return; }
   if (yv === "genre") { els.folders.classList.remove("as-list", "yours-lib", "yours-grid", "yours-list"); renderYoursGenre(state.folder); return; }
+  if (yv === "stats") { els.folders.classList.remove("as-list", "yours-lib", "yours-grid", "yours-list"); renderYoursStats(state.folder); return; }
   if (yv === "starred") { els.folders.classList.remove("as-list", "yours-lib", "yours-grid", "yours-list"); renderYoursFavourites(state.folder); return; }
   const shelf = yv === "albums" || yv === "genres" || (yv === "songs" && yoursView("songs") === "grid");
   els.folders.classList.toggle("yours-lib", shelf);

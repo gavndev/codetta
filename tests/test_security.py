@@ -896,6 +896,7 @@ def test_listeners_reach_only_what_they_may(music, tmp_path):
         ("POST", "/api/playlists/spotify"),
         ("GET", "/api/listenbrainz"), ("PUT", "/api/listenbrainz"), ("POST", "/api/listenbrainz/test"),
         ("GET", "/api/account/avatar"), ("PUT", "/api/account/avatar"), ("DELETE", "/api/account/avatar"),
+        ("GET", "/api/stats"), ("GET", "/api/stats/import"), ("POST", "/api/stats/import"), ("DELETE", "/api/stats/import"),
         ("GET", "/api/me/music-apps"), ("POST", "/api/me/music-apps/password"),
     }
     with make_client(music, tmp_path) as owner:

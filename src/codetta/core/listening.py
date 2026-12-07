@@ -158,6 +158,34 @@ class Listening:
             return self.db.execute("SELECT path, at, client FROM plays WHERE at >= ? AND at <= ? ORDER BY at",
                                    (since, until if until is not None else time.time() + 86400)).fetchall()
 
+    def add_history(self, plays: Iterable[tuple[str, float]], client: str, same: float = 900) -> int:
+        """Past plays from elsewhere (an import), into the history only: the all-time counts stay as
+        they are. A play within ``same`` seconds of one already there for that song is that play, and
+        isn't added. How many were added."""
+        added = 0
+        with self._transaction():
+            for path, at in plays:
+                if self.db.execute("SELECT 1 FROM plays WHERE path = ? AND at BETWEEN ? AND ? LIMIT 1",
+                                   (path, at - same, at + same)).fetchone():
+                    continue
+                added += self.db.execute("INSERT OR IGNORE INTO plays (path, at, client) VALUES (?, ?, ?)",
+                                         (path, at, client[:100])).rowcount
+            if added:
+                self.version += 1
+        return added
+
+    def remove_history(self, client: str) -> int:
+        """Take out every play that came from ``client`` (an import), and say how many."""
+        with self._transaction():
+            n = self.db.execute("DELETE FROM plays WHERE client = ?", (client,)).rowcount
+            if n:
+                self.version += 1
+        return n
+
+    def history_from(self, client: str) -> int:
+        with self._lock:
+            return self.db.execute("SELECT COUNT(*) FROM plays WHERE client = ?", (client,)).fetchone()[0]
+
     def marks(self) -> dict[str, dict[str, Mark]]:
         """Every mark by kind: {"s": {path: Mark}, "a": {...}, "r": {...}} (cached until something changes)."""
         with self._lock:

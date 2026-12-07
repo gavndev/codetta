@@ -382,6 +382,31 @@ apps:
   <img src="media/mixes.webp" alt="The Mixes shelf in Your music, then opening the Hip Hop Mix and pressing Play" width="900">
 </p>
 
+## Stats
+
+**Your music → Stats** is your listening in numbers, for the last **week**, **month**, **year** or
+**all time**:
+
+- **Four numbers at the top:** plays (and how that compares with the time before), time listened,
+  how many different songs, and your **day streak** (days in a row with music) next to your longest.
+- **Plays over time:** a column a day, or a month for the longer views. Point at one (or tap it)
+  for the exact count.
+- **Top artists, songs, albums and genres.** Everyone credited on a song counts, so a feature
+  counts for both artists. Artists you'd never played before are marked **New to you**. Tap a song
+  to play it, or anything else to open it.
+- **When you listen:** by hour of the day and by day of the week, on your own clock.
+- **Played with:** Codetta's own player and each music app, once you've used more than one.
+
+It's worked out on your server from the play history Codetta keeps, and each person in your
+household sees only their own. Songs you've since removed still count towards the totals.
+
+**From before Codetta.** Stats can only count plays Codetta saw. If you used ListenBrainz before,
+**Bring in my history** at the bottom of the page reads your old listens from ListenBrainz and
+keeps the ones it finds in your library (by MusicBrainz ID when the files have one, else by title
+and artist). Your mixes learn from them too. Nothing is sent, a play Codetta already has is never
+added twice, the play counts your music apps show stay as they are, and **Take them out** removes
+every imported play again. It needs your ListenBrainz token in Settings → Listening.
+
 ## Sharing with your household
 
 Add the people you live with in **Settings → People**: a name and a first password you pass on.
