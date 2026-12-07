@@ -205,6 +205,13 @@ label, catalog number, track count and a match score). Already-tagged albums
 offer their own release first, and you can paste any musicbrainz.org release
 link instead of searching.
 
+**Write and organize.** On the review step, switch on **Organize after
+writing** and the button becomes "Write and organize": once the tags are
+written, the files are renamed and filed with your Organize pattern, and you
+land in their new folder. The choice is remembered in this browser, and the
+move has its own undo in the activity log. Got a whole library to match?
+**Tidy up** (Settings → Library) does all of it by itself.
+
 **Editions.** An album can have dozens of editions (the original, remasters,
 deluxe sets, CD, vinyl, digital, one per country). **Other editions** lists
 them all so you can switch to the one that matches your copy. Under **Album
@@ -751,9 +758,13 @@ Tap the pill for the full player: a big cover, previous, play, next and
 - **Up next:** what plays after this track. Tap one to jump to it, or take it
   out of the queue.
 - **Lyrics:** synced lyrics (LRC) follow the song line by line, with the line
-  being sung in the middle; tap a line to jump there. Plain lyrics show as
-  they are. They come from the track's lyrics tag, or from a `.lrc` file with
-  the same name next to it (as Navidrome reads them).
+  being sung in the middle, and word by word within it, karaoke style: each
+  word fills as it's sung. Lyrics that time every word themselves (enhanced
+  LRC, `<00:12.34>word`) are followed exactly; with ordinary synced lyrics the
+  words are spread over each line, which is close but not exact. Tap a line to
+  jump there. Plain lyrics show as they are. They come from the track's lyrics
+  tag, or from a `.lrc` file with the same name next to it (as Navidrome reads
+  them); when the tag has only plain words and the file is timed, the file wins.
 
 Formats your browser can't play (WMA, DSF, WavPack, TTA, Speex) don't get a
 play button. Multi-disc albums show a **Disc 1**, **Disc 2** line between
