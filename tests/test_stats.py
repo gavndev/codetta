@@ -276,7 +276,7 @@ def test_stats_page_and_listenbrainz_import(env):
     assert week["totals"]["plays"] == 2 and week["totals"]["songs"] == 2 and week["import"]["user_name"] == "sam"
     top = week["top_songs"][0]
     assert top["path"].startswith("Coda Tester/Fixture Album/") and top["track"]["path"] == top["path"] and top["track"]["format"]
-    assert week["clients"] == [{"name": "ListenBrainz", "plays": 2}]
+    assert week["clients"] == []  # ListenBrainz kept the record; nothing was played "with" it
     gone = c.delete("/api/stats/import").json()
     assert gone["removed"] == 2 and gone["imported"] == 0 and gone["job"] is None
     assert c.get("/api/stats").json()["totals"]["plays"] == 0

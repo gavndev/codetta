@@ -395,7 +395,7 @@ apps:
   counts for both artists. Artists you'd never played before are marked **New to you**. Tap a song
   to play it, or anything else to open it.
 - **When you listen:** by hour of the day and by day of the week, on your own clock.
-- **Played with:** Codetta's own player and each music app, once you've used more than one.
+- **Played with:** Codetta's own player and each music app, once you've used more than one. Plays brought in from ListenBrainz aren't counted here.
 
 It's worked out on your server from the play history Codetta keeps, and each person in your
 household sees only their own. Songs you've since removed still count towards the totals.

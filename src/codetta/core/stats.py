@@ -13,6 +13,8 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 
+from codetta.core.lbimport import CLIENT as IMPORTED
+
 DAY = 86400
 PERIODS = {"week": 7, "month": 30, "year": 365, "all": None}
 TOP = 10
@@ -100,7 +102,8 @@ def summarize(history: list[tuple[str, float, str]], songs: dict[str, SongInfo],
     before = since - days * DAY if days else 0.0
     now_plays = [(p, at) for p, at, _ in history if since <= at <= now]
     prev_plays = [(p, at) for p, at, _ in history if before <= at < since] if days else []
-    clients = Counter((c or "Codetta") for _, at, c in history if since <= at <= now)
+    # Plays brought in from ListenBrainz aren't "played with" anything we know: it only kept the record.
+    clients = Counter((c or "Codetta") for _, at, c in history if since <= at <= now and c != IMPORTED)
 
     def minutes(plays) -> int:
         return round(sum(songs[p].duration for p, _ in plays if p in songs) / 60)
