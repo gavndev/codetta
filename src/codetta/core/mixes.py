@@ -25,6 +25,7 @@ DAY = 86400
 SIZE = 50
 PER_ALBUM = 3
 LEARNING_PLAYS = 150  # plays in the history before the time-of-day mixes use it
+HALF_LIFE = 14 * DAY  # a play counts half as much every two weeks: the time-of-day mixes follow what you play lately
 SLOTS = {"genre": 3, "artist": 3}
 ENOUGH = {"genre": 8, "artist": 5}  # songs a subject needs (after the per-album limit) to make a mix
 ALBUM_LIMIT = {"genre": PER_ALBUM, "artist": 6}
@@ -118,7 +119,7 @@ def build(songs: list[SongInfo], marks: dict[str, Mark], history: list[tuple[str
     out: list[Mix] = []
 
     if not off.issuperset(TIME_KEYS):
-        out += [m for m in _time_of_day(history, most_played, album_of, by_path, offset_minutes, rng) if m.id not in off]
+        out += [m for m in _time_of_day(history, most_played, album_of, by_path, offset_minutes, rng, now) if m.id not in off]
 
     if "onrepeat" not in off:
         recent = Counter(p for p, at in history if at >= now - 30 * DAY)
@@ -233,7 +234,10 @@ def new_mix(songs: list[SongInfo]) -> list[Mix]:
     return [Mix("new", "new", "New in Your Library", "The newest music in your library, newest first.", [s.path for s in newest])]
 
 
-def _time_of_day(history, most_played, album_of, by_path, offset, rng) -> list[Mix]:
+def _time_of_day(history, most_played, album_of, by_path, offset, rng, now) -> list[Mix]:
+    """What you play at each time of day, lately: every play counts, a recent one much more than an
+    old one (``HALF_LIFE``). So a long history, such as one brought in from ListenBrainz, fills the
+    quiet hours without drowning out the last few weeks."""
     def bucket(ts: float) -> str:
         h = _local(ts, offset).hour
         for key, _name, start, end in TIMES:
@@ -246,7 +250,7 @@ def _time_of_day(history, most_played, album_of, by_path, offset, rng) -> list[M
     counts: dict[str, Counter] = {k: Counter() for k, *_ in TIMES}
     if not learning:
         for p, at in history:
-            counts[bucket(at)][p] += 1
+            counts[bucket(at)][p] += 0.5 ** (max(0.0, now - at) / HALF_LIFE)
     pool = list(most_played[:200])
     rng("time").shuffle(pool)  # each part of the day takes its own slice of your most played (while learning)
     for i, (key, name, _start, _end) in enumerate(TIMES):
@@ -255,7 +259,7 @@ def _time_of_day(history, most_played, album_of, by_path, offset, rng) -> list[M
             desc = LEARNING
         else:
             r = rng(key)
-            ranked = sorted(counts[key], key=lambda p: -(counts[key][p] + r.random()))
+            ranked = sorted(counts[key], key=lambda p: -(counts[key][p] + r.random() * 0.25))  # a little daily variety
             paths = _spread(ranked, album_of, 40)
             if len(paths) < 20:  # a quiet part of the day: more by the artists you play then
                 artists = {by_path[p].artist_key for p in paths}

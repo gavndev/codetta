@@ -63,6 +63,20 @@ def test_time_of_day_mixes_use_the_hour_in_your_timezone():
     assert mixes["night"].paths[0] == night_song
 
 
+def test_time_of_day_mixes_follow_what_you_play_lately():
+    """A long history (say, one brought in from ListenBrainz) mustn't drown out the last few weeks."""
+    songs, marks = library(30), {}
+    old_favourite, new_favourite = songs[0].path, songs[20].path
+    hour = (NOW // DAY) * DAY + 8 * 3600  # 8 in the morning
+    history = [(old_favourite, hour - d * DAY) for d in range(60, 170)]  # every morning for months, until two months ago
+    history += [(songs[5 + i % 10].path, hour - d * DAY + 60) for i, d in enumerate(range(60, 170))]
+    history += [(new_favourite, hour - d * DAY) for d in range(1, 9)]  # every morning this past week
+    history.sort(key=lambda x: x[1])
+    morning = {m.id: m for m in build(songs, marks, history, NOW)}["morning"]
+    assert morning.paths[0] == new_favourite
+    assert old_favourite in morning.paths  # still there, further down
+
+
 def test_on_repeat_rediscover_essentials_and_gems():
     songs = library()
     p = [s.path for s in songs]
