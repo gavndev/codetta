@@ -5,7 +5,7 @@
 
 import { h, icon, playOut, replay, setKids } from "./dom.js";
 import { api } from "./api.js";
-import { els, plural, state } from "./state.js";
+import { THUMB, els, plural, state } from "./state.js";
 import { SEARCH, isSearch, navigate } from "./browse.js";
 import { artistAvatar, goTo } from "./artists.js";
 import { playAll } from "./player.js";
@@ -26,7 +26,7 @@ function suggestions(q) {
   return answer;
 }
 
-const coverUrl = (c) => (c?.path ? `/api/art?path=${encodeURIComponent(c.path)}${c.hash ? `&v=${c.hash}` : ""}` : null);
+const coverUrl = (c) => (c?.path ? `/api/art?path=${encodeURIComponent(c.path)}${c.hash ? `&v=${c.hash}` : ""}&size=${THUMB}` : null);
 const songCover = (t) => (t?.art ? coverUrl({ path: t.path, hash: t.art.hash }) : null);
 
 function thumb(url, cls = "") {

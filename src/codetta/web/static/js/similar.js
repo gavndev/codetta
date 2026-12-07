@@ -6,7 +6,7 @@
 
 import { $, fitCover, h, icon, setKids } from "./dom.js";
 import { api } from "./api.js";
-import { els, state } from "./state.js";
+import { TILE, els, state } from "./state.js";
 import { hashFor, isSearchKey } from "./browse.js";
 import { setBang } from "./search.js";
 import { skReady } from "./inbox.js";
@@ -38,7 +38,7 @@ const meta = (a) => [a.artist, a.year].filter(Boolean).join("\u00a0· ");
 function libraryCard(a) {
   const cover = h("span", { class: "am-cover" });
   if (a.cover) {
-    const img = fitCover(h("img", { src: `/api/art?path=${encodeURIComponent(a.cover.path)}&v=${a.cover.hash}`, alt: "",
+    const img = fitCover(h("img", { src: `/api/art?path=${encodeURIComponent(a.cover.path)}&v=${a.cover.hash}&size=${TILE}`, alt: "",
       loading: "lazy", decoding: "async" }));
     img.addEventListener("error", () => img.replaceWith(icon("note")), { once: true });
     cover.append(img);

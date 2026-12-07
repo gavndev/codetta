@@ -5,7 +5,7 @@
 
 import { $, ask, drawInBatches, fitCover, h, icon, setKids } from "./dom.js";
 import { api } from "./api.js";
-import { els, first, fmtDuration, plural, state, toast } from "./state.js";
+import { TILE, els, first, fmtDuration, plural, state, toast } from "./state.js";
 import { SEARCH, YOURS, fold, folderCache, hashFor, loadFolder, navigate, visibleTracks } from "./browse.js";
 import { openToolsMenu, popMenu, renderFolderHead, renderFolders, renderTracks } from "./tools.js";
 import { playAll, togglePlay } from "./player.js";
@@ -365,7 +365,7 @@ function viewToggle(section) {
     }, icon(v === "grid" ? "grid" : "rows"))));
 }
 
-const artImg = (path, hash) => fitCover(h("img", { src: `/api/art?path=${encodeURIComponent(path)}${hash ? `&v=${hash}` : ""}`,
+const artImg = (path, hash) => fitCover(h("img", { src: `/api/art?path=${encodeURIComponent(path)}${hash ? `&v=${hash}` : ""}&size=${TILE}`,
   alt: "", loading: "lazy", decoding: "async", onerror: (e) => e.currentTarget.replaceWith(icon("note")) }));
 const albumArt = (a) => (a.cover ? artImg(a.cover.path, a.cover.hash) : icon("note"));
 const songArt = (t) => (t.art ? artImg(t.path, t.art.hash) : icon("note"));
@@ -406,7 +406,7 @@ const genreCard = (g) => {
     "data-path": yoursKey("genre", g.name), title: g.name },
     h("span", { class: "folder-cover genre-tile", "data-tone": String(g.tone ?? 0) },
       h("span", { class: "genre-name", dir: "auto", translate: "no" }, g.name),
-      cover ? h("img", { class: "genre-art", src: `/api/art?path=${encodeURIComponent(cover.path)}${cover.hash ? `&v=${cover.hash}` : ""}`,
+      cover ? h("img", { class: "genre-art", src: `/api/art?path=${encodeURIComponent(cover.path)}${cover.hash ? `&v=${cover.hash}` : ""}&size=${TILE}`,
         alt: "", loading: "lazy", decoding: "async", onerror: (e) => e.currentTarget.remove() }) : null),
     h("span", { class: "folder-text" },
       h("span", { class: "folder-meta" }, g.albums ? `${plural(g.songs, "song")} · ${plural(g.albums, "album")}` : plural(g.songs, "song"))));
@@ -661,7 +661,7 @@ export function renderYoursBody(f) {
     y.playlists.length ? h("div", { class: "yours-playlists" }, y.playlists.map((p) => h("a", {
       class: "folder yours-pl", href: hashFor(yoursKey("playlist", p.id)), "data-path": yoursKey("playlist", p.id) },
     h("span", { class: "folder-cover" }, p.first
-      ? h("img", { src: `/api/art?path=${encodeURIComponent(p.first)}`, alt: "", loading: "lazy", decoding: "async",
+      ? h("img", { src: `/api/art?path=${encodeURIComponent(p.first)}&size=${TILE}`, alt: "", loading: "lazy", decoding: "async",
         onerror: (e) => e.currentTarget.replaceWith(icon("note")) }) : icon("note")),
     h("span", { class: "folder-text" }, h("span", { class: "folder-name", dir: "auto" }, p.name),
       h("span", { class: "folder-meta" }, plural(p.tracks, "song"))))))

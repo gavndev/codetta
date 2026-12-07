@@ -10,6 +10,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 
 from codetta.core.artwork import sniff_image_type
+from codetta.core.covers import CoverCache
 from codetta.core.engine import MetadataError
 from codetta.core.health import IMAGE_EXT
 from codetta.core.inbox import DISC_FOLDER
@@ -57,6 +58,7 @@ def register(app, shared) -> None:
     library = shared.library
     require_library = shared.require_library
     to_out = shared.to_out
+    settings = shared.settings
 
     @app.get("/api/track/raw")
     def get_track_raw(path: str = Query(..., max_length=MAX_PATH_CHARS, description="File, relative to the music folder")) -> dict:
@@ -163,13 +165,31 @@ def register(app, shared) -> None:
 
     # --- Album art ---------------------------------------------------------------------
 
+    covers = CoverCache(settings.config_dir / "cover-cache")  # shared on disk with the music apps' covers
+
     @app.get("/api/art", responses={200: {"content": {"image/jpeg": {}, "image/png": {}}}})
-    def get_art(path: str = Query(..., max_length=MAX_PATH_CHARS, description="File, relative to the music folder")):
-        """The track's embedded cover image (404 if it has none)."""
+    def get_art(path: str = Query(..., max_length=MAX_PATH_CHARS, description="File, relative to the music folder"),
+                size: int | None = Query(None, ge=16, le=2000, description="Scaled to fit this many pixels (thumbnails)")):
+        """The track's embedded cover image (404 if it has none). With ``size``, a smaller copy, made once
+        and kept in the cover cache: a list of 34 px thumbnails shouldn't download 2,000 px covers."""
         require_library()
-        art = engine.read_artwork(library.resolve(path))
+        song = library.resolve(path)
+        key = None
+        if size:
+            try:
+                key = f"art\x1f{path}\x1f{song.stat().st_mtime_ns}"
+            except OSError:
+                raise HTTPException(404, "This track has no album art") from None
+            small = covers.cached(key, size)
+            if small is not None:  # made before: the audio file isn't even opened
+                return Response(small, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=31536000, immutable"})
+        art = engine.read_artwork(song)
         if art is None:
             raise HTTPException(404, "This track has no album art")
+        if key and sniff_image_type(art.data):
+            small, resized = covers.get(art.data, key, size)
+            if resized:
+                return Response(small, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=31536000, immutable"})
         # The type is decided from the image's actual bytes, never from what the
         # file claims ("image/jpeg" holding HTML, "text/html", SVG...). Anything
         # that isn't a real JPEG/PNG/WebP/GIF is sent as a download, so a

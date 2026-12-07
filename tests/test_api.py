@@ -334,6 +334,36 @@ def test_art_lifecycle(client):
     assert client.get("/api/art", params={"path": path}).status_code == 404
 
 
+def test_art_thumbnails_are_small_and_follow_a_new_cover(client, tmp_path):
+    """A list's 40 px picture asks for ?size=120: a small copy, made once and kept in the cover cache,
+    instead of the whole cover (often 2,000 px and a few MB)."""
+    import io
+
+    from PIL import Image
+
+    def jpeg(colour):
+        out = io.BytesIO()
+        Image.new("RGB", (900, 900), colour).save(out, "JPEG")
+        return out.getvalue()
+
+    path = "Artist/Album/01 - Intro.flac"
+    client.put("/api/art", params={"path": path}, content=jpeg("red"), headers={"Content-Type": "image/jpeg"})
+    small = client.get("/api/art", params={"path": path, "size": 120})
+    assert small.status_code == 200 and small.headers["content-type"] == "image/jpeg"
+    with Image.open(io.BytesIO(small.content)) as im:
+        assert im.size == (120, 120) and im.getpixel((60, 60))[0] > 200
+    assert len(list((tmp_path / "config" / "cover-cache").glob("*.jpg"))) == 1
+    assert client.get("/api/art", params={"path": path, "size": 120}).content == small.content  # from the cache
+    # A new cover: the old thumbnail is never shown for it.
+    client.put("/api/art", params={"path": path}, content=jpeg("blue"), headers={"Content-Type": "image/jpeg"})
+    with Image.open(io.BytesIO(client.get("/api/art", params={"path": path, "size": 120}).content)) as im:
+        assert im.getpixel((60, 60))[2] > 200
+    assert client.get("/api/art", params={"path": path}).content == jpeg("blue")  # no size: the original
+    assert client.get("/api/art", params={"path": path, "size": 5}).status_code == 422
+    assert client.get("/api/art", params={"path": "Loose Track.mp3", "size": 120}).status_code == 404
+    assert client.get("/api/art", params={"path": "../x.flac", "size": 120}).status_code in (400, 404)
+
+
 def test_art_batch_with_failures(client):
     paths = ["Artist/Album/2 - Groove.mp3", "Artist/Album/10 - Outro.m4a", "Artist/Broken/bad.flac", "../x.flac"]
     res = client.put("/api/art", params={"path": paths}, content=PNG, headers={"Content-Type": "image/png"})

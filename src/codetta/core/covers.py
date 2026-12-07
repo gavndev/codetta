@@ -54,18 +54,29 @@ class CoverCache:
         self._lock = threading.Lock()
         self._writes = 0
 
+    def _path(self, key: str, size: int) -> Path:
+        return self.folder / (hashlib.sha1(f"{key}\x1f{size}".encode()).hexdigest() + ".jpg")
+
+    def cached(self, key: str, size: int | None) -> bytes | None:
+        """The thumbnail made earlier for ``key`` at ``size``, without needing the original."""
+        if not size or size <= 0 or size >= MAX_SIZE:
+            return None
+        path = self._path(key, size)
+        try:
+            out = path.read_bytes()
+            os.utime(path)  # recently used: kept longer
+            return out
+        except OSError:
+            return None
+
     def get(self, data: bytes, key: str, size: int | None) -> tuple[bytes, bool]:
         """(bytes, resized). ``key`` identifies the source (path + modification time)."""
         if not size or size <= 0 or size >= MAX_SIZE:
             return data, False
-        name = hashlib.sha1(f"{key}\x1f{size}".encode()).hexdigest() + ".jpg"
-        path = self.folder / name
-        try:
-            cached = path.read_bytes()
-            os.utime(path)  # recently used: kept longer
+        cached = self.cached(key, size)
+        if cached is not None:
             return cached, True
-        except OSError:
-            pass
+        path = self._path(key, size)
         small = resize(data, size)
         if small is None:
             return data, False

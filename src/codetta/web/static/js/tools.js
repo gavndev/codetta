@@ -3,7 +3,7 @@
 
 import { $, ask, closeDialog, coverRatio, drawInBatches, fitCover, h, icon, openDialog, replay, setKids } from "./dom.js";
 import { api } from "./api.js";
-import { changeLine, els, first, fmtDuration, fmtLabel, isListener, isSpecialPath, plural, runtime, state, toast, trackNo } from "./state.js";
+import { THUMB, TILE, changeLine, els, first, fmtDuration, fmtLabel, isListener, isSpecialPath, plural, runtime, state, toast, trackNo } from "./state.js";
 import {
   discInfo, fold, folderCache, hashFor, loadFolder, mbFindButton, navigate, renderSearchHead,
   renderSelectionBar, selectAll, toggleSelect, updateRowStates, visibleTracks,
@@ -570,7 +570,7 @@ export const folderCovers = new Map(); // folder path -> {path, hash} | null (no
 
 function folderCoverImg(folder) {
   const c = folderCovers.get(folder);
-  return c ? fitCover(h("img", { src: `/api/art?path=${encodeURIComponent(c.path)}&v=${c.hash}`, alt: "", loading: "lazy", decoding: "async",
+  return c ? fitCover(h("img", { src: `/api/art?path=${encodeURIComponent(c.path)}&v=${c.hash}&size=${TILE}`, alt: "", loading: "lazy", decoding: "async",
     onerror: (e) => e.currentTarget.replaceWith(icon("folder")) })) : null;
 }
 
@@ -751,7 +751,7 @@ function trackRow(t, { oneAlbum, albumArtist, disc }) {
         h("span", { class: "num-disc" }, `${disc}/${trackNo(first(t, "tracknumber"))}`)]
       : trackNo(first(t, "tracknumber")))),
     h("div", { class: "col-art" }, t.art
-      ? h("img", { src: artUrlFor(t), alt: "", loading: "lazy", decoding: "async", width: "40", height: "40" })
+      ? h("img", { src: artUrlFor(t, THUMB), alt: "", loading: "lazy", decoding: "async", width: "40", height: "40" })
       : h("span", { class: "art-none", title: "No album art" }, icon("note"))),
     h("div", { class: "col-title" },
       h("span", { class: "main", translate: "no" }, h("span", { class: "main-text" }, title || h("span", { class: "untitled" }, t.name)),

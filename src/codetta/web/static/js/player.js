@@ -3,7 +3,7 @@
 
 import { $, closeDialog, fitCover, h, icon, openDialog, playOut, reducedMotion, replay, setKids } from "./dom.js";
 import { api } from "./api.js";
-import { els, first, fmtDuration, state, toast, isListener } from "./state.js";
+import { THUMB, els, first, fmtDuration, state, toast, isListener } from "./state.js";
 import { discInfo, navigate, visibleTracks } from "./browse.js";
 import { artUrlFor, openEditor } from "./editor.js";
 import { artistButton } from "./artists.js";
@@ -200,7 +200,7 @@ async function startTrack(t) {
   if ("mediaSession" in navigator) { // lock screen / headphone controls
     navigator.mediaSession.metadata = new MediaMetadata({
       title: first(t, "title") || t.name, artist: (t.tags.artist || []).join(", "), album: first(t, "album"),
-      artwork: t.art ? [{ src: artUrlFor(t), sizes: "512x512" }] : [],
+      artwork: t.art ? [{ src: artUrlFor(t, 512), sizes: "512x512" }] : [],
     });
     navigator.mediaSession.setActionHandler("play", () => a.play());
     navigator.mediaSession.setActionHandler("pause", () => a.pause());
@@ -298,7 +298,7 @@ function npRender(playing) {
   const e = np.els;
   e.title.textContent = first(t, "title") || t.name;
   e.artist.textContent = (t.tags.artist || []).join(", ") || first(t, "album");
-  setKids(e.art, t.art ? h("img", { src: artUrlFor(t), alt: "" }) : icon("note"));
+  setKids(e.art, t.art ? h("img", { src: artUrlFor(t, THUMB), alt: "" }) : icon("note"));
   setKids(e.play, icon(playing ? "pause" : "play"));
   e.play.setAttribute("aria-label", playing ? "Pause" : "Play");
   e.next.disabled = !canGoOn();

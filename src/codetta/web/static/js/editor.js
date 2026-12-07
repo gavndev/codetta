@@ -894,8 +894,9 @@ const ART_KEEP_AS_IS = ["image/jpeg", "image/png"]; // others are converted to J
 const ART_MAX_BYTES = 20 * 1024 * 1024;
 const ART_MAX_SIDE = 3000;
 
-/** One URL per distinct cover, so a whole album's art downloads once. */
-export function artUrlFor(t) {
+/** One URL per distinct cover, so a whole album's art downloads once. ``size``: a smaller copy for
+ *  thumbnails (made once on the server), instead of the full cover. */
+export function artUrlFor(t, size = 0) {
   if (!t?.art) return null;
   const firsts = index.firstWithArt;
   let path = firsts.get(t.art.hash);
@@ -905,7 +906,7 @@ export function artUrlFor(t) {
     for (const x of state.folder?.tracks || []) if (x.art && !firsts.has(x.art.hash)) firsts.set(x.art.hash, x.path);
     path = firsts.get(t.art.hash) || t.path;
   }
-  return `/api/art?path=${encodeURIComponent(path)}&v=${t.art.hash}`;
+  return `/api/art?path=${encodeURIComponent(path)}&v=${t.art.hash}${size ? `&size=${size}` : ""}`;
 }
 
 function pendingCount(ed) {

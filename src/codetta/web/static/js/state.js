@@ -76,6 +76,10 @@ export function changeLine(d) {
   return d.changing === 1 ? `1 track of ${d.tracks} would change` : `${plural(d.changing, "track")} of ${d.tracks} would change`;
 }
 export const baseName = (path) => path.split("/").pop();
+/** Cover sizes asked of the server (/api/art?size=): a list's small picture, and a grid tile. Phones
+ *  have 3x screens, so a 40 px picture needs 120 pixels. */
+export const THUMB = 120;
+export const TILE = 400;
 
 export function relativeToFolder(path) {
   const prefix = state.path ? state.path + "/" : "";
