@@ -472,3 +472,23 @@ def test_arvio_music_tab(client):
     assert r.status_code == 200 and (r.headers["content-type"].startswith("image/") or body["error"]["code"] == 70)
     r, _ = call(client, "stream", pw, id=songs[0]["id"])
     assert r.status_code == 200 and r.headers["content-type"].startswith("audio/")
+
+
+def test_the_log_says_what_each_app_uses_once_and_what_codetta_cannot_answer(client, caplog):
+    """Enough to see why an app doesn't do what's expected (which requests it makes, which ones
+    Codetta doesn't know), without a record of anyone's listening: no songs, no times after the first."""
+    import logging
+    pw = turn_on(client)
+    with caplog.at_level(logging.INFO, logger="codetta"):
+        for _ in range(3):
+            call(client, "ping", pw, c="Narjo <1.2>\n")
+        call(client, "getSimilarSongs2", pw, c="Narjo <1.2>\n", id="s-nothing")
+        _, d = call(client, "getSonicMatches", pw, c="Narjo <1.2>\n")
+        call(client, "odd<name>=1", pw)
+    lines = [r.getMessage() for r in caplog.records if "Music app" in r.getMessage()]
+    assert lines.count("Music app Narjo 1.2 uses ping") == 1  # once, however often it's asked
+    assert "Music app Narjo 1.2 uses getSimilarSongs2" in lines
+    assert d["status"] == "failed"
+    assert "Music app Narjo 1.2 asked for getSonicMatches, which Codetta doesn't answer" in lines
+    assert "Music app test asked for oddname1, which Codetta doesn't answer" in lines and not any("uses odd" in line for line in lines)
+    assert not any(c in line for line in lines for c in "\n<>=") and not any("s-nothing" in line or pw in line for line in lines)

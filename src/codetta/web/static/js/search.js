@@ -345,7 +345,7 @@ export function renderBangSuggestions() {
 
 // ---- Search ideas: real names from the library, rolling through the idle search bar ------------------
 
-export const roll = { ideas: null, list: [], i: 0, timer: null, on: false };
+export const roll = { ideas: null, list: [], i: 0, timer: null, on: false, done: false };
 const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 export async function loadSearchIdeas() {
@@ -382,7 +382,7 @@ function librarySuggestions() {
 
 // Not behind an open window either: the page behind one is blurred, and redrawing that blur for every
 // roll kept the GPU busy in Firefox-based browsers (issue #15). It picks up again when the window closes.
-const rollIdle = () => roll.list.length && !els.filter.value && document.activeElement !== els.filter && !bang.kind
+const rollIdle = () => roll.list.length && !roll.done && !els.filter.value && document.activeElement !== els.filter && !bang.kind
   && !document.hidden && filterPlaceholder() === "Search anything" && !document.querySelector("dialog[open]");
 document.addEventListener("close", () => setTimeout(syncRoll, 0), true); // a window closed (close doesn't bubble: caught on the way down)
 
@@ -390,9 +390,8 @@ function rollShow(text, animate) {
   const box = $("#search-roll");
   const line = h("span", { class: `roll-line${animate ? " in" : ""}` }, h("span", {}, text));
   const old = [...box.children];
-  for (const o of old) { o.classList.remove("in"); o.classList.add("out"); setTimeout(() => o.remove(), 600); }
+  for (const o of old) o.remove();
   box.append(line);
-  if (!animate) for (const o of old) o.remove();
 }
 
 /** Start or stop the rolling examples: only while the search bar is empty and not in use. */
@@ -413,8 +412,10 @@ export function syncRoll() {
   rollShow("Search anything", false);
   const next = () => {
     if (!rollIdle()) { syncRoll(); return; }
-    rollShow(roll.list[roll.i++ % roll.list.length], true);
-    roll.timer = setTimeout(next, 3200);
+    // Once through the examples, then the bar rests: nothing on the page should move for ever.
+    if (roll.i >= Math.min(roll.list.length, 8)) { roll.done = true; syncRoll(); return; }
+    rollShow(roll.list[roll.i++], true);
+    roll.timer = setTimeout(next, 4000);
   };
   clearTimeout(roll.timer);
   roll.timer = setTimeout(next, 2600);

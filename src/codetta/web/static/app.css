@@ -69,6 +69,7 @@
   --shadow: 0 1px 2px rgba(27, 30, 36, 0.05), 0 10px 28px rgba(27, 30, 36, 0.07);
   --shadow-lg: 0 24px 64px rgba(27, 30, 36, 0.18);
   --backdrop: rgba(18, 20, 24, 0.3);
+  --backdrop-window: rgba(18, 20, 24, 0.46); /* behind a window: no blur there, so a deeper dim */
   --glass: rgba(247, 248, 248, 0.85);
 }
 
@@ -98,6 +99,7 @@
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 28px rgba(0, 0, 0, 0.35);
     --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.6);
     --backdrop: rgba(0, 0, 0, 0.55);
+    --backdrop-window: rgba(0, 0, 0, 0.68);
     --glass: rgba(19, 20, 24, 0.82);
   }
 }
@@ -127,6 +129,7 @@
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 28px rgba(0, 0, 0, 0.35);
   --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.6);
   --backdrop: rgba(0, 0, 0, 0.55);
+  --backdrop-window: rgba(0, 0, 0, 0.68);
   --glass: rgba(19, 20, 24, 0.82);
 }
 
@@ -1125,6 +1128,7 @@ dialog.sheet {
 }
 dialog.sheet[open] { display: flex; flex-direction: column; }
 dialog::backdrop { background: var(--backdrop); }
+dialog.sheet::backdrop, dialog.confirm::backdrop { background: var(--backdrop-window); }
 
 .sheet-head {
   display: flex;
@@ -1830,8 +1834,7 @@ dialog.sheet.wide { width: min(760px, calc(100vw - 32px)); }
 .disc-spin { display: inline-grid; color: var(--spot); }
 .disc-spin svg { width: 20px; height: 20px; }
 .disc-sub { color: var(--muted); font-weight: 500; }
-.disc-head:hover .disc-spin, .disc-head.spinning .disc-spin { animation: disc-spin 2.4s linear infinite; }
-.disc-head.spinning .disc-spin { animation-duration: 4s; }
+.disc-head:hover .disc-spin { animation: disc-spin 2.4s linear infinite; } /* under the pointer only: never for a whole song */
 @keyframes disc-spin { to { transform: rotate(360deg); } }
 .num-disc { display: none; }
 @media (hover: hover) {
@@ -1920,7 +1923,8 @@ dialog.sheet.wide { width: min(760px, calc(100vw - 32px)); }
   background: var(--hover); color: var(--faint);
 }
 .np-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.now-playing.is-playing .np-art img { animation: disc-spin 12s linear infinite; } /* the cover turns like a record */
+/* The cover used to turn like a record while a song played. It stays still now: an animation that never
+   ends, inside a glass bar, kept the browser redrawing for as long as the music played (issue #15). */
 .np-info {
   flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
   border: 0; background: none; padding: 4px 2px; text-align: left; cursor: pointer; color: inherit;
@@ -2481,14 +2485,18 @@ dialog.cc.closing .cc-panel { animation: cc-out 240ms cubic-bezier(0.4, 0, 1, 1)
 }
 
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  dialog.sheet, .notif-panel, .notif-pop, .toast, .suggest, .bang-suggest, .selection-bar, .now-playing, .changes-pop {
+  .notif-panel, .notif-pop, .toast, .suggest, .bang-suggest, .selection-bar, .now-playing, .changes-pop {
     background: var(--glass-pane);
     -webkit-backdrop-filter: var(--glass-blur);
     backdrop-filter: var(--glass-blur);
     border-color: var(--glass-line);
     box-shadow: var(--shadow-lg), var(--glass-edge);
   }
-  dialog.sheet::backdrop, dialog.confirm::backdrop { -webkit-backdrop-filter: blur(6px) saturate(115%); backdrop-filter: blur(6px) saturate(115%); }
+  /* Windows are not glass, and the page behind them is dimmed, not blurred (issue #15). A blur has to be
+     worked out again for every frame that anything on top of it moves, so scrolling a long list in a
+     window (the Inbox, Library health) kept the GPU flat out, most of all in Firefox. Small things that
+     float and don't scroll (the player bar, menus, toasts) keep their glass. */
+  dialog.sheet { border-color: var(--glass-line); box-shadow: var(--shadow-lg), var(--glass-edge); }
   .topbar { -webkit-backdrop-filter: saturate(180%) blur(24px); backdrop-filter: saturate(180%) blur(24px); }
   /* Long lists inside a glass sheet get a little more body so text stays crisp. */
   .sheet-body .inbox-list, .sheet-body .mb-cands, .health-settings { background: transparent; }
@@ -2985,15 +2993,12 @@ dialog:focus { outline: none; }
 .search-roll { position: absolute; inset: 0; pointer-events: none; overflow: hidden; color: var(--faint); }
 .roll-line { position: absolute; inset: 0; display: flex; align-items: center; }
 .roll-line > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.roll-line.in { animation: roll-in 520ms cubic-bezier(0.32, 0.72, 0, 1) both; }
-.roll-line.out { animation: roll-out 420ms cubic-bezier(0.32, 0.72, 0, 1) both; }
-@keyframes roll-in { from { opacity: 0; transform: translateY(0.9em); filter: blur(2px); } }
-@keyframes roll-out { to { opacity: 0; transform: translateY(-0.9em); filter: blur(2px); } }
-@media (prefers-reduced-motion: reduce) {
-  .roll-line.in { animation: roll-fade 300ms ease both; }
-  .roll-line.out { animation: none; opacity: 0; }
-  @keyframes roll-fade { from { opacity: 0; } }
-}
+/* A quick fade, nothing more: the bar they're in is blurred glass, and every frame of an animation
+   inside it has the browser work that blur out again (issue #15). */
+.roll-line.in { animation: roll-fade 160ms ease both; }
+.roll-line.out { display: none; }
+@keyframes roll-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .roll-line.in { animation: none; } }
 /* Search suggestions: your library */
 /* ---- Search as you type (suggest.js): the best matches in your library ------------------------------ */
 .bang-suggest.live { max-height: min(72vh, 620px); overflow-y: auto; overscroll-behavior: contain; }
@@ -3386,7 +3391,7 @@ dialog.confirm.wipe-final-step .sheet-head h2 { width: 100%; }
     border: 1px solid var(--border); border-radius: 22px; overflow: hidden;
     box-shadow: 0 30px 80px rgba(0, 0, 0, 0.28), 0 2px 8px rgba(0, 0, 0, 0.12);
   }
-  dialog.settings::backdrop { background: rgba(0, 0, 0, 0.32); -webkit-backdrop-filter: blur(8px) saturate(115%); backdrop-filter: blur(8px) saturate(115%); }
+  dialog.settings::backdrop { background: var(--backdrop-window); }
   dialog.settings[open]::backdrop { animation: fade-in 320ms ease both; }
   .set-shell { grid-template-columns: 280px minmax(0, 1fr); padding-top: 0; }
   .set-section, .set-results { max-width: 700px; margin: 0 auto; }

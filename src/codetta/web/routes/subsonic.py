@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import random
+import logging
 import re
 import time
 from urllib.parse import urlencode
@@ -57,6 +58,8 @@ PREFLIGHT = {**CORS, "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
              "Access-Control-Allow-Headers": "Content-Type, Range", "Access-Control-Max-Age": "86400"}
 
 
+log = logging.getLogger("codetta")
+
 def register(app, shared) -> None:
     settings = shared.settings
     library = shared.library
@@ -69,6 +72,7 @@ def register(app, shared) -> None:
     covers = CoverCache(settings.config_dir / "cover-cache")
     transcoder = Transcoder(find_ffmpeg(settings.ffmpeg))
     last_seen: dict[str, float] = {}
+    asked: set[tuple[str, str]] = set()  # (app, method) already noted in the log
 
     def relink(cat) -> None:
         if lib_index.status().scanning:
@@ -824,10 +828,22 @@ def register(app, shared) -> None:
             if client and time.time() - last_seen.get(client, 0) > 60:
                 last_seen[client] = time.time()
                 listening.seen(client)
+            if (client, method) not in asked and len(asked) < 2000 and re.fullmatch(r"[A-Za-z0-9]{1,40}", method):
+                # What each app uses, once: enough to see why one doesn't do what's expected, without
+                # keeping a record of anyone's requests (no times after the first, no songs, no addresses).
+                asked.add((client, method))
+                log.info("Music app %s uses %s", _app_name(client), method)
             result = await run_in_threadpool(handle, method, params, multi, request)
         except SubsonicError as exc:
+            if exc.code == NOT_FOUND and exc.message.startswith("Unknown method"):
+                log.info("Music app %s asked for %s, which Codetta doesn't answer", _app_name(params.get("c", "")), _app_name(method))
             return ok(params, error=exc)
         return result if isinstance(result, Response) else ok(params, result)
+
+
+def _app_name(client: str) -> str:
+    """An app's own name for itself, made safe for a log line."""
+    return re.sub(r"[^A-Za-z0-9 ._-]", "", client or "")[:40] or "(unnamed)"
 
 
 def _iso(ts: float) -> str:

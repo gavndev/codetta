@@ -58,6 +58,8 @@ OLDER_SEED = 0.5  # how much the song before the last one counts
 LUCK = 0.2  # so the same song doesn't always lead to the same queue
 FILLER = -0.6  # an interlude or a skit: part of its album, not something to queue by itself
 BETWEEN_SONGS = re.compile(r"\b(interlude|skit|intro|outro|intermission)\b", re.IGNORECASE)
+# Another cut of a song rather than the song: fine when asked for, odd when queued for you.
+OTHER_CUT = re.compile(r"[(\[][^)\]]*\b(instrumental|sped[ -]?up|slowed|a ?cappella|karaoke|nightcore|reverb)\b[^)\]]*[)\]]", re.IGNORECASE)
 SESSION = 30 * 60  # seconds: plays this close together were one sitting
 JOINED = re.compile(r"\s+(?:feat\.?|ft\.?|featuring|with|x|vs\.?)\s+|\s*[&,;/+]\s*", re.IGNORECASE)
 
@@ -192,7 +194,7 @@ class Autoplay:
                 theirs = _genres(t)
                 shared = len(genres & theirs) / math.sqrt(len(genres) * len(theirs)) if genres and theirs else 0.0
                 scores[p] = (fit[p] + bonus.get(p, 0.0) + GENRE * shared + _era(year, _year(t)) + self.rnd.random() * LUCK
-                             + (FILLER if BETWEEN_SONGS.search(_first(t, "title")) else 0.0))
+                             + (FILLER if BETWEEN_SONGS.search(_first(t, "title")) or OTHER_CUT.search(_first(t, "title")) else 0.0))
         ranked = sorted(scores, key=lambda p: (-scores[p], p))
         cap = max(PER_ARTIST, math.ceil(n / 5))
         picked = self._pick(ranked, known, n, cap)
@@ -221,21 +223,29 @@ class Autoplay:
         def album(p: str) -> tuple[str, str]:
             return (who(p), _first(tags.get(p, {}), "album").casefold())
 
+        def song(p: str) -> tuple[str, str]:
+            """A song whatever its version: "Heart of a Woman (sped up)" is "Heart of a Woman" again."""
+            title = re.sub(r"\s*[(\[][^)\]]*[)\]]", "", _first(tags.get(p, {}), "title")).strip().casefold()
+            return (who(p), title or _first(tags.get(p, {}), "title").casefold())
+
         counts: dict[str, int] = {}
+        heard: set[tuple[str, str]] = set()
         last = None
         for p in after:
             counts[who(p)] = counts.get(who(p), 0) + 1
+            heard.add(song(p))
             last = p
         left = [p for p in ranked if p in tags]
         out: list[str] = []
         while left and len(out) < n:
-            fits = [p for p in left if counts.get(who(p), 0) < cap and (last is None or album(p) != album(last))]
+            fits = [p for p in left if counts.get(who(p), 0) < cap and song(p) not in heard and (last is None or album(p) != album(last))]
             if not fits:
                 break
             choice = next((p for p in fits if last is None or who(p) != who(last)), fits[0])
             out.append(choice)
             left.remove(choice)
             counts[who(choice)] = counts.get(who(choice), 0) + 1
+            heard.add(song(choice))
             last = choice
         return out
 
