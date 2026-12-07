@@ -71,6 +71,7 @@ def test_a_listener_plays_but_never_changes_anything(env):
     sam = env["sam"]
     assert sam.get("/api/browse", params={"path": "Coda Tester/Fixture Album"}).status_code == 200
     assert sam.get("/api/stream", params={"path": SONG}).status_code == 200
+    assert sam.get("/api/albums/info", params={"folder": "Coda Tester/Fixture Album"}).status_code == 200  # an album's description
     assert sam.patch("/api/tracks", json={"paths": [SONG], "changes": {"title": "Mine"}}).status_code == 403
     assert sam.post("/api/files/delete", json={"paths": [SONG]}).status_code == 403
     assert sam.get("/api/browse", params={"path": "@deleted"}).status_code == 403

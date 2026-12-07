@@ -11,7 +11,7 @@ import { openToolsMenu, popMenu, renderFolderHead, renderFolders, renderTracks }
 import { playAll, togglePlay } from "./player.js";
 import { currentLanguage, t as tr } from "./i18n.js";
 import { markSongs } from "./hearts.js";
-import { artistAvatar } from "./artists.js";
+import { albumBio, artistAvatar } from "./artists.js";
 import { openPlaylistImport } from "./playlistfiles.js";
 import { statsHead, statsQuery } from "./stats.js";
 
@@ -124,7 +124,8 @@ function albumHead(f) {
       h("div", { class: "yours-album-actions" },
         h("button", { class: "btn primary", type: "button", disabled: !f.tracks.length, onclick: () => playAll(f.tracks) }, icon("play"), "Play"),
         h("button", { class: "btn", type: "button", disabled: f.tracks.length < 2, onclick: () => playAll(f.tracks, true) }, icon("shuffle"), "Shuffle"),
-        a.folder != null ? h("a", { class: "btn", href: hashFor(a.folder), title: "Open the album's folder, to edit its tags" }, icon("folder"), "Show in Library") : null)));
+        a.folder != null ? h("a", { class: "btn", href: hashFor(a.folder), title: "Open the album's folder, to edit its tags" }, icon("folder"), "Show in Library") : null),
+      a.folder != null ? albumBio(a.folder) : null));
 }
 
 // ---- Mixes: playlists that build themselves (server: core/mixes.py) ------------------------------------
