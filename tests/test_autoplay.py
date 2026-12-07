@@ -62,15 +62,20 @@ def test_with_every_connection_off_the_library_keeps_playing():
 
 
 def test_variety_no_repeats_two_per_artist_and_never_the_same_album_twice_in_a_row():
-    r = make().next_tracks([SEED], avoid={"Juno Park/Two/01.flac"}, n=8)
+    r = make().next_tracks([SEED], avoid={"Juno Park/Two/01.flac"}, n=6)
     paths = r["paths"]
-    assert len(set(paths)) == len(paths) and "Juno Park/Two/01.flac" not in paths
+    assert len(paths) == 6 and len(set(paths)) == 6 and "Juno Park/Two/01.flac" not in paths
     counts = {}
     for p in paths:
         counts[artist_of(p)] = counts.get(artist_of(p), 0) + 1
     assert max(counts.values()) <= 2
-    albums = [p.rsplit("/", 1)[0] for p in paths]
-    assert all(a != b for a, b in zip(albums, albums[1:], strict=False))
+    assert all(a.rsplit("/", 1)[0] != b.rsplit("/", 1)[0] for a, b in zip(paths, paths[1:], strict=False))
+    assert all(artist_of(a) != artist_of(b) for a, b in zip(paths, paths[1:], strict=False))  # nobody twice in a row
+
+
+def test_more_of_the_same_people_beats_something_unrelated():
+    r = make().next_tracks([SEED], n=12)  # three Indie Pop artists, and Ines Calder's Ambient
+    assert len(r["paths"]) == 12 and not any(artist_of(p) == "Ines Calder" for p in r["paths"])
 
 
 class FakeAudioMuse:
@@ -86,15 +91,23 @@ class FakeAudioMuse:
         return self.answer
 
 
-def test_audiomuse_answers_are_found_in_the_library_by_title_and_artist():
-    am = FakeAudioMuse([{"title": f"Ines Calder One {n}", "artist": "Ines Calder", "album": "One"} for n in (1, 2)]
-                       + [{"title": f"Theo Lindqvist Two {n}", "artist": "Theo Lindqvist", "album": ""} for n in (1, 2)]
-                       + [{"title": "Not In The Library", "artist": "Nobody", "album": ""}])
-    r = make(on={"audiomuse"}, audiomuse=am).next_tracks([SEED], n=4)
+def test_audiomuse_only_adds_to_songs_that_fit():
+    """Sounding alike is a bonus: it lifts a song that fits, and can't put one that doesn't in front."""
+    am = FakeAudioMuse([{"title": "Ines Calder One 1", "artist": "Ines Calder", "album": "One"},
+                        {"title": "Theo Lindqvist Two 3", "artist": "Theo Lindqvist", "album": ""},
+                        {"title": "Not In The Library", "artist": "Nobody", "album": ""}])
+    firsts = {"Ines Calder": 0, "Theo": 0}
+    for seed in range(20):
+        ap = make(on={"audiomuse"}, audiomuse=am)
+        ap.rnd = random.Random(seed)
+        r = ap.next_tracks([SEED], n=6)
+        assert am.asked[0] == ("Juno Park One 1", "Juno Park")
+        assert "Theo Lindqvist/Two/03.flac" in r["paths"]  # same genre, and it sounds alike
+        assert artist_of(r["paths"][0]) == "Juno Park"  # the playing artist still leads
+        assert r["paths"].index("Theo Lindqvist/Two/03.flac") < 4
+        firsts["Ines Calder"] += "Ines Calder/One/01.flac" in r["paths"][:4]
+    assert firsts["Ines Calder"] == 0  # another genre: sounding alike isn't enough to lead
     assert r["source"] == "audiomuse"
-    assert am.asked[0] == ("Juno Park One 1", "Juno Park")
-    assert sorted(r["paths"]) == ["Ines Calder/One/01.flac", "Ines Calder/One/02.flac",
-                                  "Theo Lindqvist/Two/01.flac", "Theo Lindqvist/Two/02.flac"]
 
 
 def test_a_failing_source_falls_through_quietly():
@@ -103,23 +116,25 @@ def test_a_failing_source_falls_through_quietly():
     assert r["source"] == "library" and len(r["paths"]) == 5
 
 
-def test_listenbrainz_by_recording_id_then_artist_id_skipping_the_playing_artist():
+def test_listenbrainz_similar_artists_by_id_then_by_name():
     asked = []
 
     def fetch(url):
         asked.append(url)
-        return {A1: [{"recording_mbid": "99999999-9999-4999-8999-999999999999", "similar_artist_mbid": A1,
-                      "similar_artist_name": "Juno Park"}],
-                A2: [{"recording_mbid": R2, "similar_artist_mbid": A2, "similar_artist_name": "Mira Sol"}],
-                "44444444-4444-4444-8444-444444444444": [{"recording_mbid": "55555555-5555-4555-8555-555555555555",
-                                                          "similar_artist_name": "Theo Lindqvist"}]}
+        return [{"artist_mbid": A1, "name": "Juno Park"},  # itself: skipped
+                {"artist_mbid": "66666666-6666-4666-8666-666666666666", "name": "Not In The Library"},
+                {"artist_mbid": A2, "name": "Renamed Since"},  # found by its ID, whatever the tags call it
+                {"artist_mbid": "44444444-4444-4444-8444-444444444444", "name": "Ines Calder"}]
 
-    r = make(on={"listenbrainz"}, fetch=fetch).next_tracks([SEED], n=3)
+    ap = make(on={"listenbrainz"}, fetch=fetch)
+    r = ap.next_tracks([SEED], n=8)
     assert r["source"] == "listenbrainz"
-    assert asked and f"/lb-radio/artist/{A1}?" in asked[0]
-    assert "Mira Sol/One/01.flac" in r["paths"]  # the recording ListenBrainz named
-    assert not any(artist_of(p) == "Juno Park" for p in r["paths"])
-    assert any(artist_of(p) == "Theo Lindqvist" for p in r["paths"])  # by name: no IDs in those tags
+    assert asked and asked[0].startswith("https://labs.api.listenbrainz.org/similar-artists/json?") and asked[0].endswith(A1)
+    assert any(artist_of(p) == "Mira Sol" for p in r["paths"])
+    assert any(artist_of(p) == "Ines Calder" for p in r["paths"])  # by name (no IDs in those tags), another genre
+    assert any(artist_of(p) == "Juno Park" for p in r["paths"])  # and the playing artist's own songs
+    ap.next_tracks([SEED], n=8)
+    assert len(asked) == 1  # the second time came from memory
 
 
 def test_listenbrainz_needs_a_musicbrainz_artist_id():
@@ -136,19 +151,151 @@ def test_deezer_related_artists_by_name_and_answers_are_remembered():
         if "/search/artist" in url:  # a namesake with few fans comes first
             return {"data": [{"id": 6, "name": "Juno Park", "nb_fan": 40}, {"id": 7, "name": "Juno Park", "nb_fan": 90000}]}
         assert "/artist/7/related" in url
-        return {"data": [{"id": 8, "name": "Mira Sol"}, {"id": 9, "name": "Ines Calder"}]}
+        return {"data": [{"id": 8, "name": "Ines Calder"}, {"id": 9, "name": "Nobody Here"}]}
 
     ap = make(on={"deezer"}, fetch=fetch)
     r = ap.next_tracks([SEED], n=4)
     assert r["source"] == "deezer"
-    assert {artist_of(p) for p in r["paths"]} == {"Mira Sol", "Ines Calder"}
+    assert {artist_of(p) for p in r["paths"]} == {"Juno Park", "Ines Calder"}
     ap.next_tracks([SEED], n=4)
     assert len(asked) == 2  # the second time came from memory
+
+
+def test_an_artist_both_sources_name_counts_for_more():
+    def fetch(url):
+        if "listenbrainz" in url:
+            return [{"artist_mbid": "44444444-4444-4444-8444-444444444444", "name": "Theo Lindqvist"},
+                    {"artist_mbid": A2, "name": "Mira Sol"}]
+        if "/search/artist" in url:
+            return {"data": [{"id": 7, "name": "Juno Park", "nb_fan": 90000}]}
+        return {"data": [{"id": 8, "name": "Mira Sol"}, {"id": 9, "name": "Ines Calder"}]}
+
+    tracks = lib()
+    for t in tracks.values():
+        t.pop("genre")  # nothing but the sources to go on
+    juno = {p for p in tracks if p.startswith("Juno")}
+    ap = make(on={"deezer", "listenbrainz"}, fetch=fetch, tracks=tracks)
+    scores = {}
+    for seed in range(30):  # Theo Lindqvist is ListenBrainz's first choice; Mira Sol is Deezer's, and both name her
+        ap.rnd = random.Random(seed)
+        first = artist_of(ap.next_tracks([SEED], avoid=juno, n=1)["paths"][0])
+        scores[first] = scores.get(first, 0) + 1
+    assert scores.get("Mira Sol", 0) >= 27
 
 
 def test_no_seeds_still_plays_something():
     r = make(on={"audiomuse", "listenbrainz", "deezer"}).next_tracks([], n=3)
     assert r["source"] == "library" and len(r["paths"]) == 3
+
+
+# --- What fits: the people on the track, the era, the genres, what you play together ------------
+
+def song(artist, title, year, genres, artists=None, album=None):
+    return {"title": [title], "artist": [artist], "albumartist": [(artists or [artist])[0]], "artists": artists or [artist],
+            "album": [album or f"{title} album"], "originaldate": [f"{year}-01-01"], "genre": genres}
+
+
+def rnb():
+    """A library where the old way went wrong: plenty of hip hop from every year."""
+    t = {
+        "seed": song("Brena feat. Yeo", "Talk", 2004, ["R&B", "Soul", "Hip-Hop"], ["Brena", "Yeo"]),
+        "brena-1": song("Brena", "Full Moon", 2002, ["R&B", "Soul"]),
+        "brena-2": song("Brena", "Afro", 2004, ["R&B"]),
+        "yeo-old": song("Yeo", "Dropout", 2004, ["Hip-Hop"]),
+        "yeo-new": song("Yeo", "Vultures", 2024, ["Hip-Hop"]),
+        "guest": song("Fab feat. Yeo", "Guest Spot", 2005, ["Hip-Hop"], ["Fab", "Yeo"]),  # on someone else's album
+        "era-1": song("Jamie F", "Unpredictable", 2005, ["R&B", "Soul"]),
+        "era-2": song("T-Payne", "Rappa", 2005, ["R&B", "Hip-Hop"]),
+        "late-1": song("Newer One", "Streaming", 2023, ["R&B", "Soul"]),
+        "late-2": song("Newer Two", "Viral", 2022, ["R&B", "Hip-Hop"]),
+    }
+    for n in range(30):  # the bulk of the library: hip hop from another time
+        t[f"filler-{n:02}"] = song(f"Rapper {n}", f"Banger {n}", 2019 + n % 5, ["Hip-Hop"])
+    return t
+
+
+def test_a_feature_leads_to_everyone_on_the_track_and_the_songs_they_appear_on():
+    r = make(tracks=rnb()).next_tracks(["seed"], n=6)
+    assert {"brena-1", "brena-2"} & set(r["paths"][:3])  # the playing artist first
+    assert "yeo-old" in r["paths"] and "guest" in r["paths"]  # the featured artist's own song, and one they guest on
+    assert r["because"] == "Brena feat. Yeo" and r["source"] == "library"
+
+
+def test_songs_from_the_same_years_come_before_ones_from_decades_away():
+    for seed in range(20):
+        ap = make(tracks=rnb())
+        ap.rnd = random.Random(seed)
+        paths = ap.next_tracks(["seed"], n=8)["paths"]
+        assert "era-1" in paths and "era-2" in paths  # R&B from 2005
+        for late in ("late-1", "late-2"):  # R&B too, but twenty years on
+            assert late not in paths or paths.index(late) > max(paths.index("era-1"), paths.index("era-2"))
+        if "yeo-new" in paths:  # the featured artist's new songs: still theirs, but after their old ones
+            assert paths.index("yeo-new") > paths.index("yeo-old")
+        assert sum(p.startswith("filler") for p in paths) <= 1  # "it's hip hop too" isn't enough
+
+
+def test_a_remaster_counts_as_the_year_the_song_came_out():
+    tracks = rnb()
+    tracks["era-1"]["date"] = ["2021-06-01"]  # a reissue: originaldate still says 2005
+    tracks["late-1"]["date"] = ["2004-01-01"]
+    paths = make(tracks=tracks).next_tracks(["seed"], n=8)["paths"]
+    assert "era-1" in paths and (("late-1" not in paths) or paths.index("late-1") > paths.index("era-1"))
+
+
+def test_artists_are_taken_apart_only_into_artists_the_library_has():
+    tracks = {
+        "seed": {"title": ["Hug"], "artist": ["Dray"], "albumartist": ["Party Next & Dray"], "album": ["Songs"], "genre": ["A"]},
+        "party": {"title": ["Recognise"], "artist": ["Party Next"], "albumartist": ["Party Next"], "album": ["Two"], "genre": ["B"]},
+        "dray": {"title": ["Good"], "artist": ["Dray feat. Rhi"], "albumartist": ["Dray"], "album": ["Views"], "genre": ["B"]},
+        "fire": {"title": ["September"], "artist": ["Earth, Wind & Fire"], "albumartist": ["Earth, Wind & Fire"], "album": ["Best"], "genre": ["C"]},
+        "earth": {"title": ["Dirt"], "artist": ["Earth"], "albumartist": ["Earth"], "album": ["Soil"], "genre": ["D"]},
+        "wind": {"title": ["Gust"], "artist": ["Somebody"], "albumartist": ["Somebody"], "album": ["Air"], "genre": ["E"]},
+    }
+    ap = make(tracks=tracks)
+    assert [n for n, _ in ap._people(tracks["seed"])] == ["Dray", "Party Next"]
+    assert set(ap.next_tracks(["seed"], n=2)["paths"]) == {"party", "dray"}
+    assert [n for n, _ in ap._people(tracks["fire"])] == ["Earth, Wind & Fire", "Earth"]  # "Wind" and "Fire" aren't artists here
+
+
+def test_songs_you_play_together_get_a_lift():
+    tracks = rnb()
+    hour = 3600.0
+    plays = []
+    for day in range(3):  # three evenings: the seed, then the same filler song
+        plays += [("seed", day * 24 * hour), ("filler-07", day * 24 * hour + 240), ("filler-08", day * 24 * hour + 3 * hour)]
+    plays.append(("filler-09", 240.0))  # once, by chance
+    asked = []
+
+    def history():
+        asked.append(1)
+        return sorted(plays, key=lambda x: x[1])
+
+    ap = make(tracks=tracks)
+    assert ap._together("seed", history()) == {"filler-07": 0.3}
+    with_history, without = 0, 0
+    for seed in range(20):
+        ap.rnd = random.Random(seed)
+        with_history += "filler-07" in ap.next_tracks(["seed"], n=8, history=history)["paths"]
+        ap.rnd = random.Random(seed)
+        without += "filler-07" in ap.next_tracks(["seed"], n=8)["paths"]
+    assert with_history > without and with_history >= 15
+
+
+def test_interludes_and_skits_wait_for_their_album():
+    tracks = rnb()
+    tracks["skit"] = song("Brena", "Phone Call (Skit)", 2004, ["R&B", "Soul"])
+    tracks["interlude"] = song("Jamie F", "Intuition Interlude", 2005, ["R&B", "Soul"])
+    for seed in range(10):
+        ap = make(tracks=tracks)
+        ap.rnd = random.Random(seed)
+        assert not {"skit", "interlude"} & set(ap.next_tracks(["seed"], n=6)["paths"])
+
+
+def test_a_big_batch_for_a_music_app_stays_on_topic():
+    """A music app asks for 30 at once: more per artist, rather than filling up with anything."""
+    paths = make(tracks=rnb()).next_tracks(["seed"], n=30)["paths"]
+    assert len(paths) == 30
+    assert all(not p.startswith("filler") for p in paths[:9])
 
 
 # --- AudioMuse-AI client ------------------------------------------------------------------------
@@ -201,10 +348,3 @@ def test_route_plays_on_from_the_library_and_ignores_paths_outside_it(album_dir,
     paths = [t["path"] for t in r["tracks"]]
     assert r["source"] == "library" and r["source_name"] == "your library"
     assert paths == ["Coda Tester/Fixture Album/03.m4a"]
-
-
-def test_a_source_with_only_a_few_songs_is_topped_up_by_the_next():
-    am = FakeAudioMuse([{"title": "Ines Calder One 1", "artist": "Ines Calder", "album": "One"}])
-    r = make(on={"audiomuse"}, audiomuse=am).next_tracks([SEED], n=5)
-    assert r["source"] == "audiomuse" and len(r["paths"]) == 5
-    assert "Ines Calder/One/01.flac" in r["paths"]

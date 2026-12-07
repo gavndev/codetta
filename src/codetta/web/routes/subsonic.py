@@ -409,7 +409,7 @@ def register(app, shared) -> None:
         autoplay = getattr(shared, "autoplay", None)
         if not seeds or autoplay is None:
             return []
-        found = autoplay.next_tracks(seeds, set(seeds), min(count, 30))
+        found = autoplay.next_tracks(seeds, set(seeds), min(count, 30), history=listening.play_history)
         return [cat.song_out(cat.songs[make_id("s", p)], marks) for p in found["paths"] if make_id("s", p) in cat.songs]
 
     def similar_artists(cat, r, count: int, marks, request, params) -> list:

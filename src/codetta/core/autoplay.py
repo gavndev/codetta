@@ -1,22 +1,28 @@
 """Autoplay: when the queue runs out, keep playing songs like the last ones, from the library.
 
-Sources are asked in order, and the first that finds enough songs in the library wins:
+Every song that could follow is given a score for how well it fits the one that just played,
+and the best fits play, with some variety. What counts, most first:
 
-1. **AudioMuse-AI** (the user's own server): songs that *sound* alike.
-2. **ListenBrainz** (free, no account): artists that people listen to together, found by
-   the playing artist's MusicBrainz ID, and the recordings they're known for.
-3. **Deezer** (no account): Deezer's related artists, found by name.
-4. **The library itself**, always and offline: the same artist's other albums, then the same
-   genre, then anything.
+1. **The same people**: the playing artist's other songs, and those of everyone credited on the
+   track (a feature leads to that artist's own songs, and to songs they appear on).
+2. **Similar artists**: who people listen to together (ListenBrainz, by MusicBrainz ID) and
+   Deezer's related artists (by name). Both are asked, and an artist both name counts for more.
+3. **The same era**: a song from within a few years fits better; one from decades away fits worse.
+4. **The same genres**: the more of the playing song's genres a song shares, the better.
+5. **Your own listening**: songs you've played around the same time as this one.
+6. **AudioMuse-AI** (the user's own server): songs that *sound* alike. A bonus, never the lead:
+   sounding alike isn't the same as belonging together.
 
-Every answer is mapped back to files already in the library (by MusicBrainz IDs where the
-tags have them, otherwise by title and artist): Autoplay never downloads anything. The
-online sources only run while their connection is switched on.
+Everything is found among files already in the library (by MusicBrainz IDs where the tags have
+them, otherwise by title and artist): Autoplay never downloads anything. The online sources
+only run while their connection is switched on; with all of them off, the library's own tags
+(artists, years, genres) and the listening history still do the work.
 """
 
 from __future__ import annotations
 
 import logging
+import math
 import random
 import re
 import threading
@@ -27,14 +33,36 @@ from codetta.core.catalogs import DeezerBusy, deezer_artist
 
 log = logging.getLogger("codetta")
 
-LISTENBRAINZ_API = "https://api.listenbrainz.org/1"
+# Artists people listen to in the same sittings: ListenBrainz's own dataset, most alike first.
+LISTENBRAINZ_SIMILAR = ("https://labs.api.listenbrainz.org/similar-artists/json?algorithm="
+                        "session_based_days_7500_session_300_contribution_5_threshold_10_limit_100_filter_True_skip_30&artist_mbids=")
+SIMILAR_ARTISTS = 20  # how many of them to look for in the library
 DEEZER_API = "https://api.deezer.com"
-PER_ARTIST = 2  # songs by one artist in a batch
-SEEDS = 2  # recent songs a source starts from
+PER_ARTIST = 2  # songs by one artist in a batch of ten (more in a bigger batch)
+SEEDS = 2  # recent songs to go on: the last one leads, the one before it only nudges
 MBID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 SOURCE_NAMES = {"audiomuse": "AudioMuse-AI", "listenbrainz": "ListenBrainz", "deezer": "Deezer", "library": "your library"}
 
+# What a song scores for each way it fits the one that just played.
+ARTIST = 1.0  # by the playing artist
+CREDITED = 0.85  # by, or with, someone else credited on the track
+SIMILAR = 0.8  # by the most similar artist, falling to SIMILAR_LAST for the least
+SIMILAR_LAST = 0.4
+AGREED = 0.2  # ListenBrainz and Deezer both name the artist
+GENRE = 0.4  # every genre shared (less for a few of many)
+SOUND = 0.3  # AudioMuse-AI says it sounds alike
+TOGETHER = 0.3  # played around the same time as this song, three times or more
+ERA = ((3, 0.35), (7, 0.15), (12, 0.0))  # years apart -> score; further apart than the last:
+ERA_FAR = -0.35
+OLDER_SEED = 0.5  # how much the song before the last one counts
+LUCK = 0.2  # so the same song doesn't always lead to the same queue
+FILLER = -0.6  # an interlude or a skit: part of its album, not something to queue by itself
+BETWEEN_SONGS = re.compile(r"\b(interlude|skit|intro|outro|intermission)\b", re.IGNORECASE)
+SESSION = 30 * 60  # seconds: plays this close together were one sitting
+JOINED = re.compile(r"\s+(?:feat\.?|ft\.?|featuring|with|x|vs\.?)\s+|\s*[&,;/+]\s*", re.IGNORECASE)
+
 Fetch = Callable[[str], object]  # url -> parsed JSON (None for 404)
+History = Callable[[], Iterable[tuple]]  # the listener's plays, oldest first: (path, when, ...)
 
 
 def _first(tags: dict, key: str) -> str:
@@ -44,9 +72,34 @@ def _first(tags: dict, key: str) -> str:
     return str(v or "").strip()
 
 
+def _all(tags: dict, key: str) -> list[str]:
+    v = tags.get(key)
+    return [str(x).strip() for x in (v if isinstance(v, list) else [v]) if str(x or "").strip()]
+
+
 def _mbid(tags: dict, key: str) -> str:
     v = _first(tags, key).split(";")[0].split("/")[0].strip().lower()
     return v if MBID.match(v) else ""
+
+
+def _year(tags: dict) -> int:
+    """When the song first came out (a remaster's own date says little about its era)."""
+    for key in ("originaldate", "originalyear", "date", "year"):
+        m = re.match(r"\s*(\d{4})", _first(tags, key))
+        if m and 1000 < int(m.group(1)) < 3000:
+            return int(m.group(1))
+    return 0
+
+
+def _genres(tags: dict) -> set[str]:
+    return {g.strip().casefold() for v in _all(tags, "genre") for g in re.split(r"\s*[;/]\s*", v) if g.strip()}
+
+
+def _era(a: int, b: int) -> float:
+    if not (a and b):
+        return 0.0
+    gap = abs(a - b)
+    return next((score for years, score in ERA if gap <= years), ERA_FAR)
 
 
 class Autoplay:
@@ -63,66 +116,127 @@ class Autoplay:
 
     # --- The answer ---------------------------------------------------------------------------
 
-    def next_tracks(self, seeds: list[str], avoid: Iterable[str] = (), n: int = 10) -> dict:
+    def next_tracks(self, seeds: list[str], avoid: Iterable[str] = (), n: int = 10, history: History | None = None) -> dict:
         """Up to ``n`` library paths to play after ``seeds`` (most recent last), none of them in ``avoid``.
+        ``history``: the listener's plays, for "you play these together".
 
-        ``{"paths": [...], "source": "audiomuse" | ..., "because": "<artist>"}``."""
+        ``{"paths": [...], "source": "audiomuse" | ..., "because": "<artist>"}``: the source is the
+        online one that had a hand in the most songs, or the library when none did."""
         seeds = [s for s in seeds if s][-SEEDS * 3:]
         avoid = set(avoid) | set(seeds)
         tags = self.tags_of(seeds) if seeds else {}
-        seed_tags = [tags[s] for s in reversed(seeds) if s in tags][:SEEDS]  # most recent first
+        recent = [s for s in reversed(seeds) if s in tags][:SEEDS]  # most recent first
+        seed_tags = [tags[s] for s in recent]
         because = (_first(seed_tags[0], "artist") or _first(seed_tags[0], "albumartist")) if seed_tags else ""
-        sources = (("audiomuse", self._audiomuse), ("listenbrainz", self._listenbrainz),
-                   ("deezer", self._deezer), ("library", self._library))
-        picked: list[str] = []
-        state = {"artists": {}, "album": None}  # variety carries across sources
-        source = ""
-        for name, ask in sources:
-            if name != "library" and not self.enabled(name):
-                continue
-            if not seed_tags and name != "library":
-                continue
-            try:
-                found = ask(seed_tags)
-            except Exception as exc:  # noqa: BLE001 - one source failing must not stop the music
-                log.info("Autoplay: %s didn't answer (%s)", SOURCE_NAMES[name], exc)
-                continue
-            more = self._pick(found, avoid | set(picked), n - len(picked), state)
-            if more and not source:
-                source = name  # the first source that found anything is the one named
-            picked += more
-            if len(picked) >= n:
-                break
-        return {"paths": picked, "source": source or "library", "because": because}
+        fit: dict[str, float] = {}  # path -> how close its artist is to the playing one
+        bonus: dict[str, float] = {}  # path -> what else speaks for it
+        hand: dict[str, set[str]] = {}  # path -> the online sources that suggested it
 
-    def _pick(self, candidates: list[str], avoid: set[str], n: int, state: dict | None = None) -> list[str]:
-        """Variety: no repeats, at most PER_ARTIST per artist, never the same album twice in a row.
-        The best few times ``n`` are shuffled so the same seed doesn't always play the same songs.
-        ``state`` carries the artist counts and the last album from one source to the next."""
-        if n <= 0:
-            return []
-        state = state if state is not None else {"artists": {}, "album": None}
-        seen, pool = set(), []
-        for p in candidates:
-            if p not in avoid and p not in seen:
-                seen.add(p)
-                pool.append(p)
-        pool = pool[: n * 4]
-        self.rnd.shuffle(pool)
-        tags = self.tags_of(pool) if pool else {}
-        per_artist: dict[str, int] = state["artists"]
-        out = []
-        for p in pool:
+        def better(path: str, score: float, source: str = "") -> None:
+            if path in avoid:
+                return
+            fit[path] = max(fit.get(path, 0.0), score)
+            if source:
+                hand.setdefault(path, set()).add(source)
+
+        def extra(path: str, score: float, source: str = "") -> None:
+            if path in avoid:
+                return
+            bonus[path] = bonus.get(path, 0.0) + score
+            fit.setdefault(path, 0.0)
+            if source:
+                hand.setdefault(path, set()).add(source)
+
+        for i, t in enumerate(seed_tags):
+            weight = 1.0 if i == 0 else OLDER_SEED
+            people = self._people(t)
+            for j, (name, mbid) in enumerate(people):
+                for p in self._by_artist(name, mbid, limit=80, wide=True):
+                    better(p, weight * (ARTIST if j == 0 else CREDITED))
+            said: dict[str, dict[str, float]] = {}
+            for source, ask in (("listenbrainz", self._listenbrainz), ("deezer", self._deezer)):
+                if not self.enabled(source):
+                    continue
+                try:
+                    said[source] = ask(people)
+                except Exception as exc:  # noqa: BLE001 - one source failing must not stop the music
+                    log.info("Autoplay: %s didn't answer (%s)", SOURCE_NAMES[source], exc)
+            for source, found in said.items():
+                for p in found:
+                    both = [other[p] for other in said.values() if p in other]
+                    better(p, weight * (max(both) + (AGREED if len(both) > 1 else 0.0)), source)
+        if seed_tags:
+            for p in self._same_genres(seed_tags[0]):
+                extra(p, 0.0)  # in the running: its genres and year are scored below
+            if self.enabled("audiomuse"):
+                try:
+                    for p in self._audiomuse(seed_tags[:1]):
+                        extra(p, SOUND, "audiomuse")
+                except Exception as exc:  # noqa: BLE001
+                    log.info("Autoplay: %s didn't answer (%s)", SOURCE_NAMES["audiomuse"], exc)
+            if history is not None:
+                try:
+                    for p, score in self._together(recent[0], history()).items():
+                        extra(p, score)
+                except Exception as exc:  # noqa: BLE001 - the history is a nicety
+                    log.info("Autoplay: couldn't read the listening history (%s)", exc)
+
+        known = self.tags_of(list(fit)) if fit else {}
+        scores: dict[str, float] = {}
+        if seed_tags:
+            year, genres = _year(seed_tags[0]), _genres(seed_tags[0])
+            for p in fit:
+                t = known.get(p)
+                if t is None:
+                    continue
+                theirs = _genres(t)
+                shared = len(genres & theirs) / math.sqrt(len(genres) * len(theirs)) if genres and theirs else 0.0
+                scores[p] = (fit[p] + bonus.get(p, 0.0) + GENRE * shared + _era(year, _year(t)) + self.rnd.random() * LUCK
+                             + (FILLER if BETWEEN_SONGS.search(_first(t, "title")) else 0.0))
+        ranked = sorted(scores, key=lambda p: (-scores[p], p))
+        cap = max(PER_ARTIST, math.ceil(n / 5))
+        picked = self._pick(ranked, known, n, cap)
+        if len(picked) < n:  # more of the same people beats something unrelated
+            picked += self._pick([p for p in ranked if p not in picked], known, n - len(picked), cap * 3, after=picked)
+        if len(picked) < n:  # nothing fits (or nothing was playing): anything, so the music goes on
+            rest = [p for p in self.index.random_paths(max(40, n * 4)) if p not in avoid and p not in picked]
+            self.rnd.shuffle(rest)
+            known.update(self.tags_of(rest))
+            picked += self._pick(rest, known, n - len(picked), cap, after=picked)
+        hands: dict[str, int] = {}
+        for p in picked:
+            for source in hand.get(p, ()):
+                hands[source] = hands.get(source, 0) + 1
+        source = max(sorted(hands), key=lambda s: hands[s]) if hands else "library"
+        return {"paths": picked, "source": source, "because": because}
+
+    def _pick(self, ranked: list[str], tags: dict[str, dict], n: int, cap: int, after: Iterable[str] = ()) -> list[str]:
+        """The best ``n`` of ``ranked`` (best first), with variety: at most ``cap`` songs per artist,
+        never the same album twice in a row, and not the same artist twice in a row while another
+        fits. ``after``: what's already picked, so the counts carry on."""
+        def who(p: str) -> str:
             t = tags.get(p, {})
-            artist = (_first(t, "albumartist") or _first(t, "artist")).lower()
-            album = (artist, _first(t, "album").lower())
-            if per_artist.get(artist, 0) >= PER_ARTIST or album == state["album"]:
-                continue
-            per_artist[artist] = per_artist.get(artist, 0) + 1
-            out.append(p)
-            state["album"] = album
-            if len(out) >= n:
+            return (_first(t, "albumartist") or _first(t, "artist")).casefold()
+
+        def album(p: str) -> tuple[str, str]:
+            return (who(p), _first(tags.get(p, {}), "album").casefold())
+
+        counts: dict[str, int] = {}
+        last = None
+        for p in after:
+            counts[who(p)] = counts.get(who(p), 0) + 1
+            last = p
+        left = [p for p in ranked if p in tags]
+        out: list[str] = []
+        while left and len(out) < n:
+            fits = [p for p in left if counts.get(who(p), 0) < cap and (last is None or album(p) != album(last))]
+            if not fits:
                 break
+            choice = next((p for p in fits if last is None or who(p) != who(last)), fits[0])
+            out.append(choice)
+            left.remove(choice)
+            counts[who(choice)] = counts.get(who(choice), 0) + 1
+            last = choice
         return out
 
     # --- Finding files ------------------------------------------------------------------------
@@ -131,22 +245,77 @@ class Autoplay:
         hits = self.index.paths_where("title", title, limit=50)
         if not hits:
             return []
-        for key in ("artist", "albumartist"):
+        for key in ("artist", "albumartist", "artists"):
             both = hits & self.index.paths_where(key, artist, limit=5000)
             if both:
                 return sorted(both)[:1]
         return []
 
-    def _by_artist(self, name: str = "", mbid: str = "", limit: int = 30) -> list[str]:
+    def _by_artist(self, name: str = "", mbid: str = "", limit: int = 30, wide: bool = False) -> list[str]:
+        """An artist's songs, by ID when the tags have it, else by name. ``wide``: both, and every
+        song they're credited on (a feature on someone else's album)."""
         found: set[str] = set()
         if mbid:
             found |= self.index.paths_where("musicbrainz_artistid", mbid, limit=limit * 4)
-        if not found and name:
-            for key in ("albumartist", "artist"):
+        if name and (wide or not found):
+            for key in ("albumartist", "artist", "artists") if wide else ("albumartist", "artist"):
                 found |= self.index.paths_where(key, name, limit=limit * 4)
         out = sorted(found)
         self.rnd.shuffle(out)
         return out[:limit]
+
+    def _people(self, tags: dict) -> list[tuple[str, str]]:
+        """Everyone credited on a song, the main artist first: ``(name, MusicBrainz ID or "")``.
+        From the "artists" tag when there is one (Picard writes it), otherwise by taking the artist
+        and album artist apart ("A feat. B", "A & B"), keeping only the parts that are artists here."""
+        names = _all(tags, "artists")
+        ids = [i.lower() for v in _all(tags, "musicbrainz_artistid") for i in re.split(r"\s*[;/]\s*", v)]
+        ids = [i for i in ids if MBID.match(i)]
+        people: list[tuple[str, str]] = [(n, ids[k] if len(ids) == len(names) else "") for k, n in enumerate(names)]
+        if not names and len(ids) == 1:
+            people.append((_first(tags, "artist") or _first(tags, "albumartist"), ids[0]))
+        if not people:
+            people.append((_first(tags, "artist") or _first(tags, "albumartist"), ""))
+        seen = {n.casefold() for n, _ in people}
+        for whole in (_first(tags, "artist"), _first(tags, "albumartist")):
+            for part in (x.strip() for x in JOINED.split(whole) if x and x.strip()):
+                if part.casefold() in seen:
+                    continue
+                keys = ("albumartist",) if names else ("albumartist", "artist")
+                if part != whole and not any(self.index.paths_where(k, part, limit=1) for k in keys):
+                    continue  # only someone with songs of their own here: "Earth, Wind & Fire" isn't three artists
+                seen.add(part.casefold())
+                people.append((part, ""))
+        return [(n, i) for n, i in people if n][:5]
+
+    def _same_genres(self, tags: dict, each: int = 80) -> list[str]:
+        """Songs sharing a genre with this one: a sample from each, the rarer genres first
+        (in a library that's mostly hip hop, "hip hop" says little)."""
+        hits = sorted(((sorted(self.index.paths_where("genre", g, limit=2000)), g) for g in sorted(_genres(tags))),
+                      key=lambda x: (len(x[0]), x[1]))
+        out: list[str] = []
+        for paths, _ in hits[:4]:
+            self.rnd.shuffle(paths)
+            out += paths[:each]
+        return out
+
+    def _together(self, seed: str, plays: Iterable[tuple]) -> dict[str, float]:
+        """Songs played within half an hour of ``seed``, more than once: path -> score."""
+        plays = [(row[0], float(row[1])) for row in plays]
+        times = [at for path, at in plays if path == seed][-200:]
+        if not times:
+            return {}
+        sittings: dict[str, set[int]] = {}
+        i = 0
+        for k, at in enumerate(times):
+            while i < len(plays) and plays[i][1] < at - SESSION:
+                i += 1
+            j = i
+            while j < len(plays) and plays[j][1] <= at + SESSION:
+                if plays[j][0] != seed:
+                    sittings.setdefault(plays[j][0], set()).add(k)
+                j += 1
+        return {p: TOGETHER * min(1.0, len(s) / 3) for p, s in sittings.items() if len(s) >= 2}
 
     def _remember(self, key: str, make: Callable[[], object]) -> object:
         with self._lock:
@@ -174,62 +343,54 @@ class Autoplay:
                 out += self._by_title(s["title"], s["artist"])
         return out
 
-    def _listenbrainz(self, seeds: list[dict]) -> list[str]:
-        out: list[str] = []
-        for t in seeds:
-            seed_artist = _mbid(t, "musicbrainz_artistid") or _mbid(t, "musicbrainz_albumartistid")
-            if not seed_artist:
-                continue
-            url = (f"{LISTENBRAINZ_API}/lb-radio/artist/{seed_artist}?mode=easy&max_similar_artists=10"
-                   "&max_recordings_per_artist=8&pop_begin=0&pop_end=100")
+    @staticmethod
+    def _ranked(position: int, of: int) -> float:
+        """SIMILAR for the first similar artist, down to SIMILAR_LAST for the last."""
+        return SIMILAR - (SIMILAR - SIMILAR_LAST) * min(1.0, position / max(1, of - 1))
+
+    def _listenbrainz(self, people: list[tuple[str, str]]) -> dict[str, float]:
+        """Songs by the artists people listen to together with these: path -> score."""
+        out: dict[str, float] = {}
+        mine = {mbid for _, mbid in people if mbid}
+        for _, seed_artist in [x for x in people if x[1]][:2]:
+            url = LISTENBRAINZ_SIMILAR + seed_artist
             data = self._remember(url, lambda u=url: self.fetch(u))
-            if not isinstance(data, dict):
-                continue
-            for artist_mbid, recordings in data.items():
-                if artist_mbid == seed_artist or not isinstance(recordings, list):
+            others = [a for a in (data if isinstance(data, list) else [])
+                      if isinstance(a, dict) and str(a.get("artist_mbid") or "").lower() not in mine]
+            found = 0
+            for a in others:  # most alike first; only those with songs here count towards the list
+                mbid = str(a.get("artist_mbid") or "").lower()
+                paths = self._by_artist(str(a.get("name") or ""), mbid if MBID.match(mbid) else "", limit=12)
+                if not paths:
                     continue
-                name = next((str(r.get("similar_artist_name") or "") for r in recordings if isinstance(r, dict)), "")
-                hits: list[str] = []
-                for r in recordings:
-                    rec = str(r.get("recording_mbid") or "").lower() if isinstance(r, dict) else ""
-                    if MBID.match(rec):
-                        hits += sorted(self.index.paths_where("musicbrainz_trackid", rec, limit=5))
-                out += hits or self._by_artist(name, artist_mbid if MBID.match(artist_mbid) else "", limit=4)
+                for p in paths:
+                    out[p] = max(out.get(p, 0.0), self._ranked(found, SIMILAR_ARTISTS))
+                found += 1
+                if found >= SIMILAR_ARTISTS:
+                    break
         return out
 
-    def _deezer(self, seeds: list[dict]) -> list[str]:
-        out: list[str] = []
-        for t in seeds:
-            name = _first(t, "albumartist") or _first(t, "artist")
-            if not name:
-                continue
+    def _deezer(self, people: list[tuple[str, str]]) -> dict[str, float]:
+        """Songs by Deezer's related artists: path -> score."""
+        out: dict[str, float] = {}
+        mine = {name.casefold() for name, _ in people}
+        for name, _ in people[:2]:
             try:
                 best = self._remember("dz-artist:" + name.lower(), lambda n=name: deezer_artist(self.fetch, n, lenient=True))
             except DeezerBusy:
-                continue  # Deezer is busy for this one: keep what the other seeds found
+                continue  # Deezer is busy for this one: keep what the others found
             if not best:
                 continue
             aid = int(best["id"])
             related = self._remember(f"dz-related:{aid}", lambda a=aid: self.fetch(f"{DEEZER_API}/artist/{a}/related?limit=25"))
-            for a in (related.get("data") or []) if isinstance(related, dict) else []:
-                if isinstance(a, dict) and a.get("name"):
-                    out += self._by_artist(str(a["name"]), limit=4)
-        return out
-
-    def _library(self, seeds: list[dict]) -> list[str]:
-        out: list[str] = []
-        for t in seeds[:1]:
-            artist = _first(t, "albumartist") or _first(t, "artist")
-            album = _first(t, "album").lower()
-            same = self._by_artist(artist, _mbid(t, "musicbrainz_artistid"), limit=60)
-            if album:
-                tags = self.tags_of(same)
-                same = [p for p in same if _first(tags.get(p, {}), "album").lower() != album] or same
-            out += same[:8]
-            genre = _first(t, "genre")
-            if genre:
-                hits = sorted(self.index.paths_where("genre", genre, limit=400))
-                self.rnd.shuffle(hits)
-                out += hits[:40]
-        out += self.index.random_paths(40)
+            names = [str(a["name"]) for a in ((related.get("data") or []) if isinstance(related, dict) else [])
+                     if isinstance(a, dict) and a.get("name") and str(a["name"]).casefold() not in mine]
+            found = 0
+            for other in names:
+                paths = self._by_artist(other, limit=12)
+                if not paths:
+                    continue
+                for p in paths:
+                    out[p] = max(out.get(p, 0.0), self._ranked(found, SIMILAR_ARTISTS))
+                found += 1
         return out
