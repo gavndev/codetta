@@ -4333,3 +4333,93 @@ dialog.sheet { box-shadow: inset 0 1px 0 var(--edge-hi), var(--shadow-lg); }
   :is(.nav-forward, .nav-back, .nav-fade) :is(.yours-head, .album-head) h1, :is(.nav-forward, .nav-back, .nav-fade) :is(.yours-head, .album-head) h1 ~ *,
   :is(.nav-forward, .nav-back, .nav-fade) :is(.yours-tile, .st-tile), :is(.nav-forward, .nav-back, .nav-fade) .yours-sec { animation: none !important; }
 }
+
+/* ---- Depth, carried through ------------------------------------------------------- */
+
+/* Every button is a pill, whatever older rules gave it; icon-only ones are round. */
+.btn, .btn.small, .btn.icon-expand, dialog .btn, .chip-btn { border-radius: 999px; }
+.chip-btn, .health-chip:not(.on) {
+  background: linear-gradient(180deg, var(--raise-top), var(--raise-bottom));
+  box-shadow: inset 0 1px 0 var(--edge-hi), inset 0 -1px 0 var(--edge-lo), var(--lift-1);
+}
+.health-chip.on { box-shadow: inset 0 1px 0 var(--ink-edge), inset 0 -1px 0 rgba(0, 0, 0, 0.3), var(--lift-1); background: linear-gradient(180deg, var(--ink-top), var(--ink-bottom)); border-color: transparent; }
+
+/* The MusicBrainz button keeps its two-colour edge and joins the pills. */
+.mb-find { --mb-r: 999px; border-radius: 999px; box-shadow: var(--lift-1); }
+.mb-find-inner { padding-left: 13px; }
+
+/* Play on a row: a small raised key that fills with the album's colour. */
+.play-btn {
+  background: linear-gradient(180deg, var(--raise-top), var(--raise-bottom));
+  box-shadow: inset 0 1px 0 var(--edge-hi), inset 0 -1px 0 var(--edge-lo), var(--lift-1);
+  transition: transform 260ms var(--pop), border-color var(--dur-fast) ease, gap var(--dur) var(--ease-out),
+    padding var(--dur) var(--ease-out), box-shadow 260ms var(--ease-out), color var(--dur-fast) ease;
+}
+@media (hover: hover) {
+  .play-btn:hover, .play-btn:focus-visible {
+    box-shadow: inset 0 1px 0 var(--edge-hi), inset 0 -1px 0 var(--edge-lo), 0 1px 2px rgba(0, 0, 0, 0.12),
+      0 8px 16px -8px color-mix(in oklab, var(--spot) 70%, rgba(0, 0, 0, 0.5));
+  }
+}
+.play-btn:active { box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.2); }
+
+/* The player's own play button: the solid key, at any size. */
+.np-play { background: linear-gradient(180deg, color-mix(in oklab, var(--spot) 90%, #ffffff), color-mix(in oklab, var(--spot) 92%, #000000)); }
+.ps-play { background: linear-gradient(180deg, var(--ink-top), var(--ink-bottom)); }
+.np-play, .ps-play {
+  box-shadow: inset 0 1px 0 var(--ink-edge), inset 0 -1px 0 rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2),
+    0 8px 18px -8px color-mix(in oklab, var(--spot) 65%, rgba(0, 0, 0, 0.6));
+}
+.ps-play:hover { background: linear-gradient(180deg, var(--ink-top), var(--ink-bottom)); }
+.np-play:active, .ps-play:active { box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.35); }
+
+/* The editor is a sheet laid over the page's edge. */
+@media (min-width: 761px) { .editor { box-shadow: inset 1px 0 0 var(--edge-hi), -22px 0 40px -34px rgba(0, 0, 0, 0.55); } }
+
+/* Top-bar icons rise under the pointer. */
+@media (hover: hover) {
+  .topbar .icon-btn:hover {
+    background: linear-gradient(180deg, var(--raise-top), var(--raise-bottom));
+    box-shadow: inset 0 1px 0 var(--edge-hi), inset 0 -1px 0 var(--edge-lo), var(--lift-1);
+  }
+}
+.topbar .icon-btn { border-radius: 10px; }
+.badge-count { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 5px -1px color-mix(in oklab, var(--spot) 70%, rgba(0, 0, 0, 0.4)); }
+
+/* Switches: a recessed track, a raised knob. */
+input[role="switch"] { box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.22), 0 1px 0 var(--edge-hi); }
+input[role="switch"]:checked { box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.25), 0 1px 0 var(--edge-hi), 0 4px 10px -5px color-mix(in oklab, var(--spot) 80%, transparent); }
+input[role="switch"]::after {
+  background: linear-gradient(180deg, #ffffff, #e9ebeb);
+  box-shadow: inset 0 1px 0 #ffffff, 0 1px 2px rgba(0, 0, 0, 0.3), 0 3px 6px -2px rgba(0, 0, 0, 0.3);
+}
+
+/* Segmented choices: the same recessed track, the chosen one raised out of it. */
+.segmented { box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.1), 0 1px 0 var(--edge-hi); }
+.segmented input:checked + span {
+  background: linear-gradient(180deg, var(--raise-top), var(--raise-bottom));
+  box-shadow: inset 0 1px 0 var(--edge-hi), inset 0 -1px 0 var(--edge-lo), var(--lift-1);
+}
+select {
+  background-color: transparent;
+  box-shadow: inset 0 1px 0 var(--edge-hi), inset 0 -1px 0 var(--edge-lo), var(--lift-1);
+  border-color: var(--border-strong);
+  border-radius: 10px;
+}
+
+/* Settings: its cards are raised, its icons glossy keys like the ones in Your music. */
+.set-card { background: linear-gradient(180deg, var(--card-top), var(--card-bottom)); box-shadow: inset 0 1px 0 var(--edge-hi), var(--lift-1); }
+.set-nav-ico, .cc-toggle:has(input:checked) .cc-ico, .cc-toggle.on .cc-ico, .st-empty-ico, .health-card-icon {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 -2px 3px rgba(0, 0, 0, 0.16), 0 4px 8px -4px rgba(0, 0, 0, 0.4);
+}
+.health-card-icon, .st-empty-ico { box-shadow: inset 0 1px 0 var(--edge-hi), inset 0 -1px 2px rgba(0, 0, 0, 0.08); }
+dialog.settings, .cc-panel { box-shadow: inset 0 1px 0 var(--edge-hi), 0 30px 80px -20px rgba(0, 0, 0, 0.45); }
+
+/* Menus and pop-ups float highest: glass with the lit edge. */
+.tools-menu, .suggest, .bang-suggest, .notif-panel, .changes-pop { box-shadow: inset 0 1px 0 var(--edge-hi), var(--lift-3); }
+
+/* Charts: bars lit from above, so they read as solid. Heights and colours are unchanged. */
+.st-col:not(.quiet) .st-bar { background: linear-gradient(180deg, color-mix(in oklab, var(--spot) 80%, #ffffff), var(--spot) 55%); }
+.st-hbar-fill { background: linear-gradient(180deg, color-mix(in oklab, var(--spot) 80%, #ffffff), var(--spot)); }
+
+@media (prefers-reduced-motion: reduce) { .play-btn { transition: none !important; } }
