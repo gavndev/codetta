@@ -69,6 +69,8 @@ export async function fetchYours(path) {
 
 export const yours = { summary: null };
 
+/** The overview's numbers and lists (playlists, mixes), fetched once and kept until something changes. */
+export const yoursSummary = () => summary();
 async function summary() {
   if (!yours.summary) {
     try { yours.summary = await api("GET", "/api/yours"); } catch { yours.summary = { starred: 0, played: 0, playlists: [] }; }
@@ -85,6 +87,7 @@ export function favouritesChanged(d) {
 function changed(d, { reload = true } = {}) {
   if (d && d.playlists) yours.summary = d;
   for (const key of [...folderCache.keys()]) if (key.startsWith(YOURS)) folderCache.delete(key);
+  document.dispatchEvent(new CustomEvent("codetta:yours-changed")); // the desktop sidebar lists playlists too
   if (reload && state.path.startsWith(YOURS)) loadFolder(state.path, { keepScroll: true });
 }
 
@@ -140,7 +143,7 @@ function sendTimezone() {
 
 /** A mix's cover, drawn by the server (core/mixcovers.py): its colour, the name and a few of its albums.
  *  The same cover music apps show. ``key`` changes when the cover does, so each one is kept. */
-function mixCover(id, key, size = 600) {
+export function mixCover(id, key, size = 600) {
   const src = `/api/mixes/${encodeURIComponent(id)}/cover?size=${size}&lang=${currentLanguage()}${key ? `&v=${key}` : ""}`;
   return h("span", { class: "mix-cover" }, h("img", { src, alt: "", loading: "lazy", decoding: "async",
     onerror: (e) => e.currentTarget.replaceWith(icon("autoplay")) }));
@@ -783,6 +786,7 @@ export function syncTabbar() {
   if (!bar) return;
   const at = state.path.startsWith(YOURS) ? "yours" : "library";
   document.documentElement.classList.toggle("at-home", state.path === YOURS); // the listening layout's home has no way "back"
+  document.dispatchEvent(new CustomEvent("codetta:navigated")); // the desktop sidebar marks where you are
   for (const b of bar.querySelectorAll("[data-tab]")) {
     b.classList.toggle("active", b.dataset.tab === at);
     b.setAttribute("aria-current", b.dataset.tab === at ? "page" : "false");

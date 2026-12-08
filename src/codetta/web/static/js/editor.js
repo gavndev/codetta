@@ -41,6 +41,7 @@ export async function openEditor(paths) {
   if (!tracks.length) { toast("None of these files can be read", "error"); return; }
   const skipped = paths.length - tracks.length;
   state.editor = { paths: tracks.map((t) => t.path), changes: new Map(), extraKeys: [], errors: [] };
+  document.dispatchEvent(new CustomEvent("codetta:layout")); // the desktop panel gives the editor its place
   if (skipped) state.editor.errors.push(`${plural(skipped, "file")} couldn't be read and won't be edited.`);
   els.editor.classList.remove("closing");
   els.editor.hidden = false;
@@ -82,6 +83,7 @@ export function closeEditor(force = false) {
   }
   clearPendingArt(state.editor);
   state.editor = null;
+  document.dispatchEvent(new CustomEvent("codetta:layout")); // the desktop panel gives the editor its place
   playOut(els.editor, "closing", () => { if (!state.editor) els.editor.hidden = true; });
   document.body.style.overflow = "";
   updateRowStates();
