@@ -397,7 +397,8 @@ function npBuild() {
     if (a?.duration) a.currentTime = (e.seek.value / 1000) * a.duration;
     player.seeking = false;
   });
-  box.replaceChildren(h("div", { class: "np-inner" }, e.art, e.info, e.time, e.play, e.next, e.close), e.seek);
+  e.heart = h("span", { class: "np-heart" }); // a quick favourite, without opening the player
+  box.replaceChildren(h("div", { class: "np-inner" }, e.art, e.info, e.heart, e.time, e.play, e.next, e.close), e.seek);
   box.setAttribute("role", "region");
   box.setAttribute("aria-label", "Now playing");
   np.built = true;
@@ -415,6 +416,10 @@ function npRender(playing) {
   e.title.textContent = first(t, "title") || t.name;
   e.artist.textContent = (t.tags.artist || []).join(", ") || first(t, "album");
   setKids(e.art, t.art ? h("img", { src: artUrlFor(t, THUMB), alt: "" }) : icon("note"));
+  if (e.heart.dataset.path !== t.path) { // the same button while the song plays, so its pop isn't cut short
+    e.heart.dataset.path = t.path;
+    setKids(e.heart, heartButton("song", t.path, first(t, "title") || t.name, { cls: "in-bar" }));
+  }
   setKids(e.play, icon(playing ? "pause" : "play"));
   e.play.setAttribute("aria-label", playing ? "Pause" : "Play");
   e.next.disabled = !canGoOn();
