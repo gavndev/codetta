@@ -2,6 +2,12 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.18.4 (2026-12-08)
+Scrolling a window no longer keeps the GPU flat out, and an idle Codetta tab rests.
+
+- **Fix: scrolling a window kept the GPU flat out** (issue #15, Zen Browser on a Mac): windows like the Inbox and Library health were frosted glass over a blurred page, and a blur has to be worked out again for every frame that anything on top of it moves. In Firefox-based browsers that meant 100% GPU for as long as you scrolled. Windows are now solid, with the page behind them dimmed instead of blurred, which made scrolling about five times lighter in our Firefox tests. The player bar, menus and notifications keep their glass. Thanks to BernoldM for sticking with this one.
+- **Nothing moves when nothing's happening:** two things kept the browser busy for as long as a page was open. The search bar's examples rolled past for ever (in Firefox that alone used a good part of a processor core), and the cover in the player bar turned like a record for the whole song. The examples now fade in one after another, once, then the bar rests; the cover stays still.
+
 ## 0.18.3 (2026-12-07)
 A signpost: the Match on MusicBrainz window now points to Tidy up, for when there's a whole library to match.
 
