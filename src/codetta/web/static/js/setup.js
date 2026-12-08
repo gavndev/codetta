@@ -420,7 +420,7 @@ const REPO_FILE_URL = "https://github.com/gavndev/codetta/blob/main/";
 
 /** Changelog text -> nodes: **bold**, `code` and links; everything else stays plain text. Links are
  * https, or a file in Codetta's repository ("docs/install.md#…"), which opens on GitHub. */
-function mdInline(text) {
+export function mdInline(text) {
   const out = [];
   const re = /\*\*([^*]+)\*\*|`([^`]+)`|\[([^\]]+)\]\((https:\/\/[^)\s]+|[A-Za-z0-9_][A-Za-z0-9_./-]*(?:#[A-Za-z0-9_-]+)?)\)/g;
   let last = 0;

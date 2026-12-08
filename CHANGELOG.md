@@ -4,6 +4,8 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 ## Unreleased
 
+- **Fix: Settings → About was wider than a phone's screen.** The version and its two buttons sat on one line that couldn't wrap, so the whole page slid sideways. The buttons now take a line of their own on phones. Every page and window was then checked at three phone widths, and nothing scrolls sideways any more: pages only ever move up and down.
+- **Update notes read properly:** the notes for a new version under Settings → About showed raw `**` marks and dashes. They're now set out like What's new, with bold text and a proper list.
 - **Codetta on your Home Screen:** add Codetta to your phone's Home Screen and it opens as its own app, full screen, with its own icon: on an iPhone, tap Share, then **Add to Home Screen**; on Android or a desktop browser, choose **Install**. You sign in once more the first time, since the installed app keeps its own sign-in. Playback controls on the lock screen work as before.
 - **Recently played, front and centre:** Your music now opens with a **Recently played** shelf: the albums you last listened to, newest first, to pick up where you left off. Switch it to **Songs** to see the last songs instead (Codetta remembers which you prefer), and **See all** opens the full list of your last 100. It fills from plays in Codetta and in your music apps.
 - **Tidy up is now called Auto-match:** "Tidy up" and "Organize" sounded like the same thing. Organize renames and files what you point it at; the other one matches your whole library on MusicBrainz by itself, so that's what it's called now. Nothing about how it works or its settings has changed, and searching Settings for "tidy up" still finds it. Suggested by foomex.

@@ -11,7 +11,7 @@ import { isPhone, renderFolderHead, renderFolders, renderTracks } from "./tools.
 import { isDirty } from "./editor.js";
 import { refreshActivity, startActivityPolling } from "./activity.js";
 import {
-  openNews, runSetup, submitWelcome, welcomeModeChanged,
+  mdInline, openNews, runSetup, submitWelcome, welcomeModeChanged,
 } from "./setup.js";
 import { loadSlskd, openInbox, sk } from "./inbox.js";
 import { closeNotifications, openNotifications, pollNotifications, showStatus } from "./notifications.js";
@@ -363,6 +363,24 @@ export async function refreshUpdate(force = false) {
   renderAbout();
 }
 
+/** A release's notes as they're written in the changelog: a line of summary, then "- " points
+ *  (a point may run on over indented lines). Bold and links are drawn, never shown as ** marks. */
+function releaseNotes(text) {
+  const parts = [];
+  for (const line of text.split(/\r?\n/)) {
+    const last = parts[parts.length - 1];
+    if (line.startsWith("- ")) parts.push({ point: true, text: line.slice(2).trim() });
+    else if (!line.trim()) parts.push(null);
+    else if (last && (line.startsWith("  ") || !last.point)) last.text += ` ${line.trim()}`;
+    else parts.push({ point: false, text: line.trim() });
+  }
+  const shown = parts.filter(Boolean);
+  const points = shown.filter((x) => x.point);
+  return h("div", { class: "release-notes" },
+    shown.filter((x) => !x.point).map((x) => h("p", {}, mdInline(x.text))),
+    points.length ? h("ul", {}, points.map((x) => h("li", {}, mdInline(x.text)))) : null);
+}
+
 const UPDATE_STEPS = "cd /path/to/codetta\ndocker compose pull\ndocker compose up -d";
 
 export function renderAbout() {
@@ -385,7 +403,7 @@ export function renderAbout() {
       u.release_url ? h("a", { href: u.release_url, target: "_blank", rel: "noopener" }, "What's new") : null);
     const notes = (u.notes || "").trim();
     setKids(box,
-      notes ? h("div", { class: "release-notes" }, notes) : null,
+      notes ? releaseNotes(notes) : null,
       h("p", { class: "hint", style: "margin:0 0 6px" }, "To update, run this on your server (use your Codetta folder's path):"),
       h("pre", { class: "update-steps" }, UPDATE_STEPS),
       h("button", { class: "btn small", type: "button", onclick: () => copyText(UPDATE_STEPS) }, icon("copy"), "Copy commands"),
