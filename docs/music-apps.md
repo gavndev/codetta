@@ -15,6 +15,9 @@ Already run Navidrome? Keep it if you like it: Codetta keeps its tags right and 
 Or let Codetta do both: many people now use Codetta as their only music server, with their
 favourites, playlists and [mixes](features.md#mixes) in every app.
 
+Writing a music app? The endpoints and OpenSubsonic extensions Codetta answers are listed in
+[OpenSubsonic API support](opensubsonic.md).
+
 ## Turn it on
 
 1. In Codetta, open **Settings → Music apps** and switch on **Listen in your music apps** (or
