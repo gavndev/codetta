@@ -35,7 +35,7 @@ export function canPlay(format) {
 }
 
 const player = {
-  audio: null, spare: null, path: null, folder: null, folderName: "", track: null, seeking: false, restored: false,
+  audio: null, spare: null, resumeAt: 0, path: null, folder: null, folderName: "", track: null, seeking: false, restored: false,
   queue: [], order: [], pos: -1, // what plays (folder order), the play order (shuffled or not), where we are in it
   shuffle: (() => { try { return localStorage.getItem("codetta-shuffle") === "1"; } catch { return false; } })(),
   // Autoplay: when the queue runs out, similar songs from the library keep playing (on unless switched off).
@@ -201,6 +201,9 @@ function makeAudio() {
   for (const ev of ["play", "pause", "seeked"]) on(ev, () => { if (ev === "play") player.restored = false; saveQueue(); });
   on("timeupdate", () => { if (!a.paused && Date.now() - saved.at > 20000) saveQueue(true); });
   on("loadedmetadata", npProgress);
+  on("playing", resumeSeek);
+  // Only ever one of the two is heard: a spare that starts sounding outside a hand-over is stopped.
+  a.addEventListener("playing", () => { if (a !== player.audio && gap.handing !== a) a.pause(); });
   on("ended", playNext);
   on("error", () => {
     if (!player.path) return;
@@ -229,7 +232,7 @@ const streamUrl = (t) => `/api/stream?path=${encodeURIComponent(t.path)}`;
 // the same player loads the next song when this one ends.
 
 const LEAD = 0.04; // seconds before the end to start the next one: about what a loaded player takes to be heard
-const gap = { timer: 0, armed: null, off: false };
+const gap = { timer: 0, armed: null, off: false, handing: null }; // handing: the spare, while it's being started
 const nextUp = () => (player.pos + 1 < player.order.length ? player.queue[player.order[player.pos + 1]] : null);
 
 function gaplessTick() {
@@ -258,11 +261,16 @@ function handOver(next) {
   if (left > 1.5) { gap.armed = null; return; }
   if (left > LEAD + 0.012) { gap.timer = setTimeout(() => handOver(next), (left - LEAD) * 1000); return; } // woke early: wait out the rest
   s.volume = a.volume;
+  gap.handing = s;
   s.play().then(() => {
+    gap.handing = null;
     // Meanwhile the song may have ended and moved on the usual way, or you skipped: then this start wasn't needed.
     if (player.audio !== a || player.path !== from || nextUp() !== next) { if (player.audio !== s) s.pause(); return; }
     takeOver(next, from);
-  }).catch(() => { gap.off = true; gap.armed = null; }); // not allowed here: the usual way from now on
+  }).catch((err) => {
+    gap.handing = null; gap.armed = null;
+    if (err?.name !== "AbortError") gap.off = true; // not allowed here: the usual way from now on (a start cut short by a skip isn't that)
+  });
 }
 
 /** The spare is playing the next song: it becomes the player, and the old one plays out its last moment. */
@@ -273,9 +281,11 @@ function takeOver(t, from) {
   gap.armed = null;
   player.pos += 1;
   nowPlaying(t);
-  const free = () => { if (player.spare === old && old.dataset.path === from) { delete old.dataset.path; old.removeAttribute("src"); old.load(); } };
+  // The old one has a moment left to play out. Then it's silenced whatever it thinks: if its clock and
+  // its sound had drifted apart, it could otherwise carry on under the new song.
+  const free = () => { if (player.spare === old && old.dataset.path === from) { old.pause(); delete old.dataset.path; old.removeAttribute("src"); old.load(); } };
   old.addEventListener("ended", free, { once: true });
-  setTimeout(free, 1500);
+  setTimeout(free, 400);
   saveQueue();
   syncPlayer();
 }
@@ -345,6 +355,7 @@ export async function togglePlay(t, from = null) {
 
 /** ``t`` is the song playing now: the rows, the lock screen, lyrics and Autoplay follow from here. */
 function nowPlaying(t) {
+  player.resumeAt = 0;
   player.path = t.path;
   player.track = t;
   player.reported = null;
@@ -463,13 +474,29 @@ export async function resumeQueue() {
   lyr.path = null;
   a.preload = "metadata";
   a.dataset.path = t.path;
-  a.src = streamUrl(t);
+  // The place is part of the address ("#t=" starts the file there), set again once the file's length is
+  // known, and once more as the sound starts (resumeSeek): each alone has failed on some browser.
+  a.src = streamUrl(t) + (position > 0 ? `#t=${position}` : "");
+  player.resumeAt = position > 0 ? position : 0;
   if (position > 0) a.addEventListener("loadedmetadata", () => { try { a.currentTime = position; } catch { /* starts from the top */ } }, { once: true });
   lockScreen(t);
   syncPlayer();
   renderPlayerSheet();
   if (!mine) toast(`Picked up from ${d.device || "another device"}. Press play to carry on.`);
 }
+/** A song brought back part-way starts to sound. On iPhone and Safari, a place set before the first
+ *  play moves the clock (the time, the lyrics) but not always the sound, which starts from the top:
+ *  seeking again now, while it's playing, moves both. Other browsers don't need the extra seek. */
+function resumeSeek() {
+  const at = player.resumeAt, a = player.audio;
+  if (!at || !a) return;
+  player.resumeAt = 0;
+  const now = a.currentTime;
+  const webkit = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Edg\//.test(navigator.userAgent);
+  if (Math.abs(now - at) > 5) { try { a.currentTime = at; } catch { /* plays from where it is */ } }
+  else if (webkit) { try { a.currentTime = now; } catch { /* plays from where it is */ } }
+}
+
 document.addEventListener("visibilitychange", () => {
   if ($("#app")?.hidden !== false) return; // not signed in yet
   // Going to the background: only a device that's playing saves (a paused one saved when it paused, and
@@ -481,7 +508,7 @@ document.addEventListener("visibilitychange", () => {
 
 function stopPlayer() {
   if (!player.audio) return;
-  clearTimeout(gap.timer); gap.armed = null;
+  clearTimeout(gap.timer); gap.armed = null; player.resumeAt = 0;
   for (const a of [player.audio, player.spare]) { a.pause(); delete a.dataset.path; a.removeAttribute("src"); a.load(); }
   player.path = null;
   player.track = null;
