@@ -101,6 +101,21 @@ language, and **Settings → General → Language** picks one for that browser. 
 never translated: titles, artists and folder names show exactly as they are.
 More languages are welcome: see [Translating Codetta](translating.md).
 
+## On a desktop
+
+On a wide screen (1100 pixels and up) Codetta is laid out like a music app, with the Library at its
+centre:
+
+- **A sidebar** on the left names every place: Home (Your music), Library, Albums, Songs, Genres,
+  Favourites, Stats and the Inbox, with your mixes and playlists under them.
+- **The player** is a bar along the bottom: the song and its heart, the controls, the format and
+  bitrate, and the volume. The line of progress runs along its top edge. Click the cover for the
+  big player.
+- **Up next and the lyrics** are in a panel on the right while something plays. The button in the
+  player bar closes and opens it, and it makes way for the tag editor when you open a song.
+
+Narrower windows and phones keep a top bar and a floating player.
+
 ## Made for your phone too
 
 Codetta is designed for iPhone and Android as much as for desktop: big touch

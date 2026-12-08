@@ -398,7 +398,30 @@ function npBuild() {
     player.seeking = false;
   });
   e.heart = h("span", { class: "np-heart" }); // a quick favourite, without opening the player
-  box.replaceChildren(h("div", { class: "np-inner" }, e.art, e.info, e.heart, e.time, e.play, e.next, e.close), e.seek);
+  // For the bar docked along the bottom of a desktop (CSS shows these there): the rest of the controls,
+  // what's streaming, the panel's switch and the volume. The line of progress runs along the bar's top edge.
+  e.prev = h("button", { class: "np-more np-prev", type: "button", "aria-label": "Previous track", title: "Previous", onclick: playPrev }, icon("prev"));
+  e.shuffle = h("button", { class: "np-more np-toggle", type: "button", "aria-label": "Shuffle", title: "Shuffle", onclick: () => setShuffle(!player.shuffle) }, icon("shuffle"));
+  e.auto = h("button", { class: "np-more np-toggle", type: "button", "aria-label": "Autoplay", title: "Autoplay: keep playing similar songs when the queue ends",
+    onclick: () => setAutoplay(!player.autoplay) }, icon("autoplay"));
+  e.fmt = h("span", { class: "np-more np-fmt" });
+  e.panel = h("button", { class: "np-more np-toggle np-panel-btn", type: "button", "aria-label": "Up next and lyrics", title: "Up next and lyrics",
+    onclick: () => document.dispatchEvent(new CustomEvent("codetta:toggle-panel")) }, icon("queue"));
+  e.vol = h("input", { class: "np-more np-vol", type: "range", min: "0", max: "100", step: "1", "aria-label": "Volume" });
+  let volume = 100;
+  try { volume = Math.min(100, Math.max(0, Number(localStorage.getItem("codetta-volume") ?? 100))); } catch { /* private mode */ }
+  e.vol.value = String(volume);
+  e.vol.style.setProperty("--pos", `${volume}%`);
+  playerAudio().volume = volume / 100;
+  e.vol.addEventListener("input", () => {
+    playerAudio().volume = e.vol.value / 100;
+    e.vol.style.setProperty("--pos", `${e.vol.value}%`);
+    try { localStorage.setItem("codetta-volume", e.vol.value); } catch { /* private mode */ }
+  });
+  box.replaceChildren(h("div", { class: "np-inner" },
+    h("div", { class: "np-left" }, e.art, e.info, e.heart),
+    h("div", { class: "np-mid" }, e.shuffle, e.prev, e.play, e.next, e.auto, e.time),
+    h("div", { class: "np-right" }, e.fmt, e.panel, h("span", { class: "np-more np-volico", "aria-hidden": "true" }, icon("volume")), e.vol, e.close)), e.seek);
   box.setAttribute("role", "region");
   box.setAttribute("aria-label", "Now playing");
   np.built = true;
@@ -408,7 +431,7 @@ function npRender(playing) {
   const box = $("#now-playing");
   const t = player.track;
   if (!t) {
-    if (!box.hidden && !box.classList.contains("np-leave")) playOut(box, "np-leave", () => { box.hidden = true; });
+    if (!box.hidden && !box.classList.contains("np-leave")) playOut(box, "np-leave", () => { box.hidden = true; document.dispatchEvent(new CustomEvent("codetta:player")); });
     return;
   }
   npBuild();
@@ -423,12 +446,19 @@ function npRender(playing) {
   setKids(e.play, icon(playing ? "pause" : "play"));
   e.play.setAttribute("aria-label", playing ? "Pause" : "Play");
   e.next.disabled = !canGoOn();
+  e.shuffle.classList.toggle("on", player.shuffle); e.shuffle.setAttribute("aria-pressed", String(player.shuffle));
+  e.auto.classList.toggle("on", player.autoplay); e.auto.setAttribute("aria-pressed", String(player.autoplay));
+  e.panel.classList.toggle("on", document.documentElement.classList.contains("panel-open"));
+  const facts = [(t.format || "").toUpperCase(), t.bitrate ? `${Math.round(t.bitrate / 1000)} kbps` : ""].filter(Boolean);
+  setKids(e.fmt, facts.length ? [h("span", { class: "ps-fmt-ico", title: "Streaming from your server" }, icon("wifi")), ...facts.flatMap((f) => [" \u00b7 ", f])] : null);
   box.classList.toggle("is-playing", playing);
   if (box.hidden) {
     box.classList.remove("np-leave");
     box.hidden = false;
     replay(box, "np-enter");
+    document.dispatchEvent(new CustomEvent("codetta:player")); // the desktop layout makes room (and opens its panel)
   }
+  if (ps.host) renderPlayerSheet(); // the panel's Up next and lyrics follow the song
   npProgress();
 }
 
@@ -440,13 +470,14 @@ function npProgress() {
   np.els.seek.value = d ? String(Math.round((a.currentTime / d) * 1000)) : "0";
   np.els.seek.style.setProperty("--pos", d ? `${(a.currentTime / d) * 100}%` : "0%");
   np.els.time.textContent = d ? `${fmtDuration(a.currentTime)} / ${fmtDuration(d)}` : "";
+  if (ps.host) psLyricsTick(); // the desktop panel's lyrics follow along with the player closed
 }
 
 // ---- The full player: big cover, controls, Up next and (synced) lyrics -------------------------------
 
 // The player shows "now" (the cover, big); Lyrics and Up next open beside it on a desktop, and take the
 // screen over on a phone. A second tap on their button closes them again.
-const ps = { tab: "now", els: null, washFor: null };
+const ps = { tab: "now", els: null, washFor: null, host: null }; // host: the desktop panel's two boxes
 const lyr = { path: null, data: null, lines: [], current: -1, word: -1, frame: 0, userScroll: 0 };
 
 async function loadLyrics() {
@@ -506,7 +537,7 @@ function psLyricsTick() {
     const el = items[idx];
     if (el) {
       el.classList.add("current");
-      if (ps.tab === "lyrics" && Date.now() - lyr.userScroll > 2500) {
+      if ((ps.tab === "lyrics" || ps.host) && Date.now() - lyr.userScroll > 2500) {
         // Scroll the lyrics panel only (scrollIntoView would move the whole sheet too).
         const panel = ps.els.lyrics;
         const top = el.offsetTop - (panel.clientHeight - el.offsetHeight) / 2; // the panel is the lines' offsetParent
@@ -533,7 +564,8 @@ function psLyricsTick() {
   }
   clearTimeout(lyr.frame);
   lyr.frame = 0;
-  const following = ps.tab === "lyrics" && !player.audio.paused && !document.hidden && $("#player-dialog")?.open;
+  const showing = $("#player-dialog")?.open ? ps.tab === "lyrics" : !!ps.host; // the lyrics are on screen
+  const following = showing && !player.audio.paused && !document.hidden;
   // About 20 looks a second while a song plays with its lyrics open; nothing at all otherwise.
   if (following && lyr.lines.some((l) => l.words.length)) lyr.frame = setTimeout(psLyricsTick, 50);
 }
@@ -579,7 +611,33 @@ function psBuild() {
     h("div", { class: "ps-seekrow" }, e.now, e.seek, e.left, e.fmt),
     h("div", { class: "ps-controls" }, e.prev, e.play, e.next),
     h("div", { class: "ps-foot" }, e.shuffle, e.autoplay, e.lyricsBtn, e.queueBtn));
+  // Closing the player hands the two lists back to the desktop panel.
+  $("#player-dialog").addEventListener("close", () => { dockPanel(); renderPlayerSheet(); });
   ps.els = e;
+}
+
+/** The desktop's right panel: ``{queue, lyrics}`` to show Up next and the lyrics in while the player
+ *  is closed (the same two lists the player shows: they move between the two), or null. */
+export function hostPanel(host) {
+  ps.host = host;
+  if (host && player.track) psBuild();
+  dockPanel();
+  renderPlayerSheet();
+}
+
+/** Put the two lists where they belong: in the player while it's open, else in the panel. */
+function dockPanel() {
+  const e = ps.els;
+  if (!e) return;
+  const open = $("#player-dialog")?.open;
+  if (ps.host && !open) {
+    if (e.queue.parentElement !== ps.host.queue) ps.host.queue.append(e.queue);
+    if (e.lyrics.parentElement !== ps.host.lyrics) ps.host.lyrics.append(e.lyrics);
+    e.queue.hidden = false; e.lyrics.hidden = false;
+    lyr.current = -1; // drawn in a new place: find the line again
+  } else if (e.queue.parentElement !== e.lyricLine.parentElement) {
+    e.lyricLine.after(e.queue, e.lyrics);
+  }
 }
 
 function psTab(tab) {
@@ -596,12 +654,18 @@ function openPlayerSheet() {
   if (!player.track) return;
   psBuild();
   openDialog($("#player-dialog"));
+  dockPanel();
   renderPlayerSheet();
 }
 
 function renderPlayerSheet() {
   const d = $("#player-dialog");
-  if (!ps.els || !d?.open || !player.track) return;
+  if (ps.host && player.track && !ps.els) { psBuild(); dockPanel(); }
+  if (!ps.els || !player.track) return;
+  if (!d?.open) { // the player is closed: only the desktop panel (if there is one) shows the lists
+    if (ps.host) { dockPanel(); drawQueue(ps.els); loadLyrics(); psLyricsTick(); }
+    return;
+  }
   const e = ps.els;
   const t = player.track;
   const playing = player.audio && !player.audio.paused;
@@ -655,6 +719,12 @@ function renderPlayerSheet() {
   }
   e.queue.hidden = ps.tab !== "queue";
   e.lyrics.hidden = ps.tab !== "lyrics";
+  drawQueue(e);
+  psProgress();
+}
+
+/** Up next: what plays after this song (tap to jump there, × to take one out), Autoplay's songs marked. */
+function drawQueue(e) {
   const upcoming = player.order.slice(player.pos + 1);
   const firstAuto = upcoming.findIndex((qi) => player.queue[qi].auto);
   const autoHead = () => h("li", { class: "ps-auto-head" },
@@ -679,7 +749,6 @@ function renderPlayerSheet() {
       return k === firstAuto ? [autoHead(), row] : [row];
     }))
     : h("p", { class: "ps-empty" }, empty));
-  psProgress();
 }
 
 function psProgress() {

@@ -236,6 +236,7 @@ const ICONS = {
   shuffle: '<svg viewBox="0 0 20 20"><path d="M3 6h2.4c2.6 0 3.6 1.6 4.6 4s2 4 4.6 4H17"/><path d="M3 14h2.4c1.2 0 2-.4 2.7-1.1M11.9 7.1c.7-.7 1.5-1.1 2.7-1.1H17"/><path d="m15 4 2 2-2 2M15 12l2 2-2 2"/></svg>',
   lyrics: '<svg viewBox="0 0 20 20"><path d="M3.5 5h11M3.5 8.5h11M3.5 12h6"/><circle cx="13" cy="15" r="1.8"/><path d="M14.8 15V10l2.4.8"/></svg>',
   queue: '<svg viewBox="0 0 20 20"><path d="M7.5 5.5h9M7.5 10h9M7.5 14.5h9"/><circle cx="3.9" cy="5.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="3.9" cy="10" r="1.1" fill="currentColor" stroke="none"/><circle cx="3.9" cy="14.5" r="1.1" fill="currentColor" stroke="none"/></svg>',
+  home: '<svg viewBox="0 0 20 20"><path d="M3.5 9.2 10 3.6l6.5 5.6v6.3A1.5 1.5 0 0 1 15 17h-2.6v-4.6H7.6V17H5a1.5 1.5 0 0 1-1.5-1.5z"/></svg>',
   wifi: '<svg viewBox="0 0 20 20"><path d="M2.5 8a11 11 0 0 1 15 0M5.2 10.9a7 7 0 0 1 9.6 0M7.9 13.7a3.2 3.2 0 0 1 4.2 0"/><circle cx="10" cy="16" r="1" fill="currentColor" stroke="none"/></svg>',
   replace: '<svg viewBox="0 0 20 20"><circle cx="7.5" cy="7.5" r="4"/><path d="m10.5 10.5 2.5 2.5"/><path d="M12 4.5h5M14.5 2l2.5 2.5-2.5 2.5"/><path d="M9 16.5h8M11.5 14l-2.5 2.5 2.5 2.5"/></svg>',
   rename: '<svg viewBox="0 0 20 20"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h3l1.5 1.5H15A1.5 1.5 0 0 1 16.5 8v1.5"/><path d="M3 6.5v8A1.5 1.5 0 0 0 4.5 16H9"/><path d="m15.4 10.6 1.9 1.9-5 5-2.5.6.6-2.5z"/></svg>',

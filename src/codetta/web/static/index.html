@@ -88,6 +88,8 @@
   </div>
 
   <div class="app" id="app" hidden>
+    <!-- A desktop's sidebar: the places by name, and your mixes and playlists (drawn by desk.js) -->
+    <aside class="side" id="side" aria-label="Sections" hidden></aside>
     <header class="topbar">
       <a class="brand" href="#/" aria-label="Codetta — library home"><span class="wordmark" aria-hidden="true">codetta<span class="spot-dot"></span></span><span class="brand-icon" aria-hidden="true">c</span></a>
       <nav class="crumbs" id="crumbs" aria-label="Folder path"></nav>
@@ -183,6 +185,9 @@
         </section>
       </aside>
     </div>
+
+    <!-- A desktop, while something plays: Up next and the lyrics (drawn by desk.js and player.js) -->
+    <aside class="rpanel" id="rpanel" aria-label="Up next and lyrics" hidden></aside>
 
     <!-- Phones: Library, Your music and the inbox, in a pill at the bottom (drawn by yours.js). In the listening
          layout (appmode.js) it's Home, Library and Search. -->
@@ -732,6 +737,7 @@
   <link rel="modulepreload" href="/static/js/autoplay.js">
   <link rel="modulepreload" href="/static/js/api.js">
   <link rel="modulepreload" href="/static/js/appmode.js">
+  <link rel="modulepreload" href="/static/js/desk.js">
   <link rel="modulepreload" href="/static/js/artists.js">
   <link rel="modulepreload" href="/static/js/browse.js">
   <link rel="modulepreload" href="/static/js/dom.js">
