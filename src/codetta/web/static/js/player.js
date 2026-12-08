@@ -270,7 +270,16 @@ function lockScreen(t) {
 // it was: press play to carry on. Nothing is kept in step live: it's saved, and read when you arrive.
 
 const SAVED_KEY = "codetta-queue-saved"; // the server's stamp of this browser's last save: "that one was mine"
-const saved = { at: 0, timer: 0 };
+const CLOSED_KEY = "codetta-queue-closed"; // the stamp of a queue closed here with ×: it stays closed on this device
+const saved = { at: 0, timer: 0, closing: null };
+
+/** × means "I'm done with this": note which saved queue that was, so coming back to the app doesn't
+ *  put it on screen again. It returns once something newer has played, here or anywhere else. */
+function closeSaved() {
+  clearTimeout(saved.timer);
+  const note = (d) => { try { localStorage.setItem(CLOSED_KEY, String(d.changed)); } catch { /* private mode */ } };
+  saved.closing = api("GET", "/api/queue").then(note).catch(() => { /* it may come back once; × closes it again */ });
+}
 
 function deviceName() {
   const ua = navigator.userAgent;
@@ -288,7 +297,12 @@ function saveQueue(now = false) {
     const order = player.order.slice(start, start + 1000);
     api("PUT", "/api/queue", { paths: order.map((qi) => player.queue[qi].path), current: player.pos - start,
       position: Math.floor(player.audio?.currentTime || 0), device: deviceName() })
-      .then((d) => { try { localStorage.setItem(SAVED_KEY, String(d.changed)); } catch { /* private mode */ } })
+      .then((d) => {
+        try {
+          localStorage.setItem(SAVED_KEY, String(d.changed));
+          if (!player.track) localStorage.setItem(CLOSED_KEY, String(d.changed)); // closed while this was on its way
+        } catch { /* private mode */ }
+      })
       .catch(() => { /* saved again in a moment */ });
   };
   clearTimeout(saved.timer);
@@ -300,11 +314,15 @@ function saveQueue(now = false) {
 export async function resumeQueue() {
   const busy = () => !!player.audio && !player.audio.paused; // playing here: nothing to pick up
   if (busy()) return;
+  await saved.closing; // a × pressed a moment ago is noted first
   let d;
   try { d = await api("GET", "/api/queue"); } catch { return; }
   if (busy() || !d.tracks?.length) return;
   let mine = false;
-  try { mine = localStorage.getItem(SAVED_KEY) === String(d.changed); } catch { /* private mode */ }
+  try {
+    mine = localStorage.getItem(SAVED_KEY) === String(d.changed);
+    if (localStorage.getItem(CLOSED_KEY) === String(d.changed)) return; // closed here, and nothing has played since
+  } catch { /* private mode */ }
   if (player.track && !player.restored && mine) return; // paused here, and nothing has played elsewhere since
   if (Date.now() / 1000 - d.changed > 14 * 86400) return; // a fortnight old: not "where you left off" any more
   const tracks = d.tracks.filter((x) => canPlay(x.format));
@@ -345,6 +363,7 @@ function stopPlayer() {
   player.queue = []; player.order = []; player.pos = -1;
   if ($("#player-dialog").open) closeDialog($("#player-dialog"));
   syncPlayer();
+  closeSaved();
 }
 
 /** Reflect what's playing on the rows (button, progress line, spinning disc). */
