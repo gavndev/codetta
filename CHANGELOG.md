@@ -4,6 +4,8 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 ## Unreleased
 
+- **Fix: the player's "From …" line kept the first album.** It named the album the queue started from, so once Autoplay or a playlist moved on, it still said "From" the old one. It now follows the song that's playing, and tapping it opens that song's album.
+- **Fix: the pause icon sat off centre** in a song row's play button on phones.
 - **Fix: Settings → About was wider than a phone's screen.** The version and its two buttons sat on one line that couldn't wrap, so the whole page slid sideways. The buttons now take a line of their own on phones. Every page and window was then checked at three phone widths, and nothing scrolls sideways any more: pages only ever move up and down.
 - **Update notes read properly:** the notes for a new version under Settings → About showed raw `**` marks and dashes. They're now set out like What's new, with bold text and a proper list.
 - **Codetta on your Home Screen:** add Codetta to your phone's Home Screen and it opens as its own app, full screen, with its own icon: on an iPhone, tap Share, then **Add to Home Screen**; on Android or a desktop browser, choose **Install**. You sign in once more the first time, since the installed app keeps its own sign-in. Playback controls on the lock screen work as before.

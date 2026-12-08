@@ -45,6 +45,9 @@ const player = {
 };
 const shuffled = (list) => { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
+/** The folder a song is in ("" for the top of the library; null when there's no song). */
+const trackFolder = (t) => (t?.path ? t.path.split("/").slice(0, -1).join("/") : null);
+
 /** Play ``t`` with the rest of what's on screen queued after it (shuffled, if shuffle is on). */
 function buildQueue(t, from = null) {
   const list = (from || visibleTracks()).filter((x) => !x.error && canPlay(x.format));
@@ -413,7 +416,8 @@ function psBuild() {
   e.title = h("strong", { class: "ps-title", dir: "auto" });
   e.artist = h("span", { class: "ps-artist", dir: "auto" });
   e.from = h("button", { class: "link-btn ps-from", type: "button", onclick: () => {
-    closeDialog($("#player-dialog")); if (player.folder != null) navigate(player.folder);
+    const folder = trackFolder(player.track);
+    closeDialog($("#player-dialog")); if (folder != null) navigate(folder);
   } });
   e.seek = h("input", { class: "np-seek ps-seek", type: "range", min: "0", max: "1000", value: "0", step: "1", "aria-label": "Position in the track" });
   e.seek.addEventListener("input", () => { player.seeking = true; });
@@ -476,8 +480,11 @@ function renderPlayerSheet() {
   }
   const credit = (t.tags.artist || []).join(", ");
   setKids(e.artist, credit ? artistButton(credit, t.tags.artist || [], { pictures: true, before: () => closeDialog($("#player-dialog")) }) : "");
-  e.from.textContent = player.folderName ? `From ${player.folderName}` : "";
-  e.from.hidden = !player.folderName;
+  // The album of the song that's playing, not of the one the queue started from: Autoplay and
+  // playlists move from album to album.
+  const from = player.track ? first(player.track, "album") || (trackFolder(player.track) || "").split("/").pop() : "";
+  e.from.textContent = from ? `From ${from}` : "";
+  e.from.hidden = !from;
   setKids(e.play, icon(playing ? "pause" : "play"));
   e.play.setAttribute("aria-label", playing ? "Pause" : "Play");
   e.shuffle.classList.toggle("on", player.shuffle);
