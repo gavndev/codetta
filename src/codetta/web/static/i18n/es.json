@@ -2223,7 +2223,7 @@
   "The tags were written, but the files weren't organized: {x}": "Las etiquetas se escribieron, pero los archivos no se organizaron: {x}",
   "The title and artist of the song playing, sent to your own AudioMuse-AI server when Autoplay needs more songs.": "El título y el artista de la canción que suena, enviados a tu propio servidor AudioMuse-AI cuando la reproducción automática necesita más canciones.",
   "The title and text of each notification you chose to send (like an album name in the inbox), to the ntfy, Gotify or webhook address you set.": "El título y el texto de cada notificación que elegiste enviar (como el nombre de un álbum en la bandeja), a la dirección de ntfy, Gotify o webhook que configuraste.",
-  "The track's artist, title, album and length, when you press Find lyrics.": "El artista, título, álbum y duración de la pista, cuando pulsas Buscar letra.",
+  "The track's artist, title, album and length, when you press Find lyrics, or open the lyrics of a playing song that has none in its file.": "El artista, título, álbum y duración de la pista, cuando pulsas Buscar letra o abres la letra de una canción que suena y no la tiene en su archivo.",
   "The tracklist has {x} and the folder has {x2}. Check the pairs below before writing.": "La lista tiene {x} y la carpeta tiene {x2}. Revisa las parejas de abajo antes de escribir.",
   "The tracks to match have no album tags to copy.": "Las pistas de referencia no tienen etiquetas de álbum que copiar.",
   "The username has spaces at the ends or characters that can't be sent.": "El nombre de usuario tiene espacios en los extremos o caracteres que no se pueden enviar.",
@@ -2902,6 +2902,16 @@
   "Conducted by": "Dirigida por",
   "DJ mix by": "Sesión de",
   "Record label": "Sello discográfico",
+  "Looking for lyrics…": "Buscando la letra…",
+  "LRCLIB lists this song as instrumental.": "LRCLIB indica que esta canción es instrumental.",
+  "No lyrics in this file, and none found on LRCLIB.": "No hay letra en este archivo ni se encontró ninguna en LRCLIB.",
+  "No lyrics for this song yet.": "Esta canción aún no tiene letra.",
+  "Lyrics from LRCLIB": "Letra de LRCLIB",
+  "Synced lyrics found on LRCLIB. Save them in this file?": "Se encontró letra sincronizada en LRCLIB. ¿Guardarla en este archivo?",
+  "Lyrics found on LRCLIB. Save them in this file?": "Se encontró letra en LRCLIB. ¿Guardarla en este archivo?",
+  "Save lyrics": "Guardar letra",
+  "Lyrics saved in the file. Activity can undo it.": "Letra guardada en el archivo. Actividad puede deshacerlo.",
+  "Couldn't save the lyrics.": "No se pudo guardar la letra.",
   "No more credits in this song's tags yet. Matching its album on MusicBrainz fills in who wrote and produced it.": "Aún no hay más créditos en las etiquetas de esta canción. Al emparejar su álbum en MusicBrainz se añade quién la compuso y la produjo."
  }
 }

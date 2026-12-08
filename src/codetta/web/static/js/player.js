@@ -388,6 +388,87 @@ export function syncPlayer() {
   renderPlayerSheet();
 }
 
+// ---- Swipes (touch screens) ------------------------------------------------------------------------
+
+/** One finger dragged across ``el``. ``take(s)`` says whether this drag is ours once its direction is
+ *  known (``s.axis`` is "x" or "y", ``s.dx``/``s.dy`` how far); if not, the page scrolls as usual.
+ *  ``move`` follows the finger, ``end`` gets how fast it left (px/ms) and whether it was cut short.
+ *  Sliders and text fields keep their own touches. */
+function onSwipe(el, { take, move, end }) {
+  let s = null;
+  el.addEventListener("touchstart", (ev) => {
+    s = null;
+    if (ev.touches.length !== 1 || ev.target.closest?.("input, textarea, select")) return;
+    const p = ev.touches[0];
+    s = { x: p.clientX, y: p.clientY, at: ev.timeStamp, axis: "", dx: 0, dy: 0, target: ev.target };
+  }, { passive: true });
+  el.addEventListener("touchmove", (ev) => {
+    if (!s) return;
+    const p = ev.touches[0];
+    s.dx = p.clientX - s.x; s.dy = p.clientY - s.y;
+    if (!s.axis) {
+      if (ev.touches.length !== 1) { s = null; return; }
+      if (Math.abs(s.dx) < 10 && Math.abs(s.dy) < 10) return;
+      s.axis = Math.abs(s.dx) > Math.abs(s.dy) ? "x" : "y";
+      if (!take(s)) { s = null; return; }
+    }
+    if (ev.cancelable) ev.preventDefault(); // ours: the page stays put
+    move?.(s);
+  }, { passive: false });
+  const done = (cancelled) => (ev) => {
+    const was = s;
+    s = null;
+    if (!was?.axis) return;
+    const ms = Math.max(1, ev.timeStamp - was.at);
+    end(was, { speed: Math.hypot(was.dx, was.dy) / ms, cancelled });
+  };
+  el.addEventListener("touchend", done(false));
+  el.addEventListener("touchcancel", done(true));
+}
+
+const SWIPE = 60; // how far sideways counts as "next" or "previous"
+
+function swipeSkip(dx) {
+  if (dx < 0) { if (canGoOn()) playNext(); } else playPrev();
+}
+
+/** The pill: up opens the player, sideways skips. Not on the desktop's docked bar. */
+function npSwipes(box) {
+  onSwipe(box, {
+    take: (s) => !document.documentElement.classList.contains("desk") && (s.axis === "x" || s.dy < 0),
+    end: (s, { cancelled }) => {
+      if (cancelled) return;
+      if (s.axis === "y") { if (s.dy < -30) openPlayerSheet(); } else if (Math.abs(s.dx) > SWIPE) swipeSkip(s.dx);
+    },
+  });
+}
+
+/** The player: pull it down to close it (it follows your finger); sideways on the cover skips.
+ *  A list that's scrolled keeps the pull for itself until it's back at its top. */
+function psSwipes(d) {
+  const rest = () => { d.style.removeProperty("translate"); d.style.removeProperty("transition"); };
+  onSwipe(d, {
+    take: (s) => {
+      if (s.axis === "x") return ps.tab === "now";
+      const list = s.target.closest?.(".ps-panel");
+      return s.dy > 0 && !(list && list.scrollTop > 0);
+    },
+    move: (s) => {
+      if (s.axis !== "y") return;
+      d.style.transition = "none";
+      d.style.translate = `0 ${Math.max(0, s.dy)}px`;
+    },
+    end: (s, { speed, cancelled }) => {
+      if (s.axis === "x") { if (!cancelled && Math.abs(s.dx) > SWIPE) swipeSkip(s.dx); return; }
+      const away = !cancelled && (s.dy > 120 || (s.dy > 30 && speed > 0.5));
+      if (reducedMotion()) { rest(); if (away) d.close(); return; }
+      d.style.transition = "translate 190ms ease-out";
+      d.style.translate = away ? `0 ${d.offsetHeight}px` : "0 0";
+      setTimeout(() => { if (away && d.open) d.close(); rest(); }, 200);
+    },
+  });
+}
+
 // ---- Now playing: a pill that grows out of a circle at the bottom centre ----------------------------
 
 const np = { built: false, els: {} };
@@ -443,6 +524,7 @@ function npBuild() {
     h("div", { class: "np-right" }, e.fmt, e.panel, h("span", { class: "np-more np-volico", "aria-hidden": "true" }, icon("volume")), e.vol, e.close)), e.seek);
   box.setAttribute("role", "region");
   box.setAttribute("aria-label", "Now playing");
+  npSwipes(box);
   np.built = true;
 }
 
@@ -497,7 +579,11 @@ function npProgress() {
 // The player shows "now" (the cover, big); Lyrics and Up next open beside it on a desktop, and take the
 // screen over on a phone. A second tap on their button closes them again.
 const ps = { tab: "now", els: null, washFor: null, host: null }; // host: the desktop panel's two boxes
-const lyr = { path: null, data: null, lines: [], current: -1, word: -1, frame: 0, userScroll: 0 };
+const lyr = { path: null, data: null, lines: [], current: -1, word: -1, frame: 0, userScroll: 0,
+  found: new Map(), declined: new Set() }; // what LRCLIB had for a song this visit, and the songs you said "not now" for
+
+/** The lyrics are on screen: the player's Lyrics view, or the desktop panel. */
+const lyricsShowing = () => ($("#player-dialog")?.open ? ps.tab === "lyrics" : !!ps.host);
 
 async function loadLyrics() {
   const t = player.track;
@@ -511,6 +597,55 @@ async function loadLyrics() {
     lyr.lines = d.synced ? parseLrc(d.lyrics) : [];
   } catch { lyr.data = { lyrics: "", synced: false, error: true }; }
   renderLyrics();
+  findLyrics();
+}
+
+/** A song with no lyrics of its own, with the lyrics on screen: ask LRCLIB (when that's switched on)
+ *  and show what it has. Nothing is written until you say so. */
+async function findLyrics() {
+  const t = player.track, d = lyr.data;
+  if (!t || !d || lyr.path !== t.path || d.lyrics || d.error || d.looking || d.looked || !state.status?.lyrics_lookup || !lyricsShowing()) return;
+  let r = lyr.found.get(t.path);
+  if (r === undefined) {
+    d.looking = true;
+    renderLyrics();
+    try {
+      const res = await api("GET", `/api/lyrics/lookup?path=${encodeURIComponent(t.path)}`);
+      r = res.found ? res.result : null;
+      lyr.found.set(t.path, r);
+    } catch { r = null; } // offline, or a song without an artist and title: the usual message
+    d.looking = false;
+  }
+  d.looked = true;
+  const text = r?.synced || r?.plain || "";
+  if (text) {
+    d.lyrics = text; d.synced = !!r.synced; d.unsaved = true;
+    if (lyr.data === d) lyr.lines = d.synced ? parseLrc(text) : [];
+  } else d.instrumental = !!r?.instrumental;
+  if (lyr.data === d) renderLyrics();
+}
+
+/** Above lyrics that came from LRCLIB and aren't in the file: keep them, or not. */
+function foundNote(d) {
+  const t = player.track;
+  if (!d.unsaved || !t) return null;
+  if (isListener() || lyr.declined.has(t.path)) return h("p", { class: "ps-found-from" }, "Lyrics from LRCLIB");
+  const save = h("button", { class: "ps-found-btn primary", type: "button", onclick: async () => {
+    save.disabled = true;
+    try {
+      const res = await api("PATCH", "/api/tracks", { paths: [t.path], changes: { lyrics: [d.lyrics] } });
+      const bad = res.find((x) => !x.ok);
+      if (bad) throw new Error(bad.error || "Couldn't save the lyrics.");
+      delete d.unsaved; d.source = "tag";
+      lyr.found.delete(t.path);
+      toast("Lyrics saved in the file. Activity can undo it.", "success");
+      if (lyr.data === d) renderLyrics();
+    } catch (err) { toast(err.message, "error"); save.disabled = false; }
+  } }, "Save lyrics");
+  const no = h("button", { class: "ps-found-btn", type: "button", onclick: () => { lyr.declined.add(t.path); if (lyr.data === d) renderLyrics(); } }, "Not now");
+  return h("div", { class: "ps-found", role: "status" },
+    h("span", { class: "ps-found-text" }, d.synced ? "Synced lyrics found on LRCLIB. Save them in this file?" : "Lyrics found on LRCLIB. Save them in this file?"),
+    h("span", { class: "ps-found-actions" }, save, no));
 }
 
 function renderLyrics() {
@@ -519,15 +654,23 @@ function renderLyrics() {
   const box = ps.els.lyrics;
   const d = lyr.data;
   if (!d) { setKids(box, h("p", { class: "ps-empty" }, h("span", { class: "spinner", "aria-hidden": "true" }), " Loading lyrics…")); return; }
+  if (d.looking) { setKids(box, h("p", { class: "ps-empty" }, h("span", { class: "spinner", "aria-hidden": "true" }), " Looking for lyrics…")); return; }
   if (!d.lyrics) {
-    setKids(box, h("p", { class: "ps-empty" }, d.error ? "Couldn't load the lyrics." : "No lyrics for this track yet. Add them in the editor (Find lyrics can look them up)."));
+    const none = d.error ? "Couldn't load the lyrics."
+      : d.instrumental ? "LRCLIB lists this song as instrumental."
+      : d.looked && lyr.found.has(lyr.path) ? "No lyrics in this file, and none found on LRCLIB."
+      : isListener() ? "No lyrics for this song yet."
+      : "No lyrics for this track yet. Add them in the editor (Find lyrics can look them up).";
+    setKids(box, h("p", { class: "ps-empty" }, none));
     return;
   }
-  if (!lyr.lines.length) { setKids(box, h("div", { class: "ps-plain", dir: "auto" }, d.lyrics.replace(/\[[a-z]+:[^\]]*\]\s*/gi, "").replace(/<\d{1,3}:\d{2}(?:[.:]\d{1,3})?>/g, ""))); return; }
-  setKids(box, h("ol", { class: "ps-lines" }, lyr.lines.map((l, i) => h("li", {
+  const note = foundNote(d);
+  const kids = (el) => (note ? [note, el] : [el]);
+  if (!lyr.lines.length) { setKids(box, kids(h("div", { class: "ps-plain", dir: "auto" }, d.lyrics.replace(/\[[a-z]+:[^\]]*\]\s*/gi, "").replace(/<\d{1,3}:\d{2}(?:[.:]\d{1,3})?>/g, "")))); return; }
+  setKids(box, kids(h("ol", { class: "ps-lines" }, lyr.lines.map((l, i) => h("li", {
     class: `ps-line${l.words.length ? " by-word" : ""}`, dataset: { i: String(i) }, dir: "auto",
     onclick: () => { if (player.audio) player.audio.currentTime = l.t + 0.01; },
-  }, l.words.length ? l.words.map((w) => h("span", { class: "ps-word" }, w.text)) : "♪"))));
+  }, l.words.length ? l.words.map((w) => h("span", { class: "ps-word" }, w.text)) : "♪")))));
   lyr.current = -1; lyr.word = -1;
   psLyricsTick();
 }
@@ -583,8 +726,7 @@ function psLyricsTick() {
   }
   clearTimeout(lyr.frame);
   lyr.frame = 0;
-  const showing = $("#player-dialog")?.open ? ps.tab === "lyrics" : !!ps.host; // the lyrics are on screen
-  const following = showing && !player.audio.paused && !document.hidden;
+  const following = lyricsShowing() && !player.audio.paused && !document.hidden;
   // About 20 looks a second while a song plays with its lyrics open; nothing at all otherwise.
   if (following && lyr.lines.some((l) => l.words.length)) lyr.frame = setTimeout(psLyricsTick, 50);
 }
@@ -632,6 +774,7 @@ function psBuild() {
     h("div", { class: "ps-foot" }, e.shuffle, e.autoplay, e.lyricsBtn, e.queueBtn));
   // Closing the player hands the two lists back to the desktop panel.
   $("#player-dialog").addEventListener("close", () => { dockPanel(); renderPlayerSheet(); });
+  psSwipes($("#player-dialog"));
   ps.els = e;
 }
 
@@ -664,6 +807,7 @@ function psTab(tab) {
   renderPlayerSheet();
   if (tab === "lyrics") {
     loadLyrics();
+    findLyrics(); // already loaded with nothing in the file: now that they're on screen, look them up
     lyr.current = -1; lyr.userScroll = 0; // now that the panel shows, bring the line being sung into view
     psLyricsTick();
   }
@@ -682,7 +826,7 @@ function renderPlayerSheet() {
   if (ps.host && player.track && !ps.els) { psBuild(); dockPanel(); }
   if (!ps.els || !player.track) return;
   if (!d?.open) { // the player is closed: only the desktop panel (if there is one) shows the lists
-    if (ps.host) { dockPanel(); drawQueue(ps.els); loadLyrics(); psLyricsTick(); }
+    if (ps.host) { dockPanel(); drawQueue(ps.els); loadLyrics(); findLyrics(); psLyricsTick(); }
     return;
   }
   const e = ps.els;

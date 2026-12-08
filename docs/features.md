@@ -803,7 +803,9 @@ on to the next track by itself. The now-playing pill at the bottom has play,
 next and stop; lock-screen and headphone controls work too.
 
 Tap the pill for the full player: a big cover, previous, play, next and
-**shuffle**, then two tabs:
+**shuffle**, then two tabs. On a touch screen you can swipe instead: up on the
+pill opens the player, pulling the player down closes it, and left or right (on
+the pill or the big cover) goes to the next or previous song.
 
 - **Up next:** what plays after this track. Tap one to jump to it, or take it
   out of the queue.
@@ -834,6 +836,13 @@ Plain or synced (LRC) lyrics, in a roomy editor box that tells you which kind
 you have. **Find lyrics** looks the track up on [LRCLIB](https://lrclib.net), a
 free, open lyrics database, and shows a preview; choose synced or plain, review,
 then Save. Navidrome and most players read synced lyrics straight from the tag.
+
+In the player, a song with no lyrics in its file gets the same lookup by itself
+as soon as its lyrics are on screen (the Lyrics button on a phone, the panel on
+a desktop). What LRCLIB has is shown straight away, with a note on top: **Save
+lyrics** writes them into the file (Activity can undo it), **Not now** keeps
+them for this visit only. Nothing is looked up with LRCLIB lyrics switched off
+in Settings → Online features.
 
 ## Advanced mode
 
