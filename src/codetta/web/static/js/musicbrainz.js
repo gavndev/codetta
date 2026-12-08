@@ -53,7 +53,7 @@ const sourceName = () => (mb.source === "auto" && !connectionOn("musicbrainz") ?
 
 /** Open the match dialog for any set of files; ``release`` jumps straight to its review.
  *  ``refresh``: the files' own release fetched again, showing only what changed on MusicBrainz since. */
-export function openMusicBrainzFor(target, { release = null, recordings = {}, onWritten = null, source = "auto", refresh = false } = {}) {
+export function openMusicBrainzFor(target, { release = null, recordings = {}, onWritten = null, onClose = null, source = "auto", refresh = false } = {}) {
   Object.assign(mb, {
     target, source, query: { album: "", artist: "", link: "" }, results: null, error: null,
     release: null, proposal: null, pairs: {}, fields: null, mode: "overwrite", cover: refresh ? "none" : "missing",
@@ -63,6 +63,10 @@ export function openMusicBrainzFor(target, { release = null, recordings = {}, on
   $("#mb-title").textContent = refresh ? "Updates from MusicBrainz" : source !== "auto" ? `Find in ${SOURCE_NAMES[source]}`
     : connectionOn("musicbrainz") ? "Match on MusicBrainz" : "Find album details";
   openDialog($("#mb-dialog"));
+  // Opened from somewhere to come back to (the Inbox): however this window closes, go back there.
+  if (mb.offClose) $("#mb-dialog").removeEventListener("close", mb.offClose);
+  mb.offClose = onClose;
+  if (onClose) $("#mb-dialog").addEventListener("close", onClose, { once: true });
   if (refresh) mbPick("");
   else if (release) mbPick(release);
   else mbSearch({});
