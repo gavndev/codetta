@@ -294,6 +294,11 @@ lookups stay on your network with no rate limit.
 has your **Favourites**, **Most played**, **Recently played** and your
 **playlists**. They're the same ones your music apps see through Codetta, so a
 song you star in Symfonium is a favourite here too, and the other way round.
+Right-click or long-press a song or album here for a player's menu: **Play now** (on a song it
+starts a radio: the song plays and Autoplay fills the queue with songs like it), **Play next**,
+**Add to queue**, **Add to…** and Download, with the Library's file tools under **More…**. Settings
+→ General → **Menus in Your music** switches back to the full menu.
+
 **Recently played** is a shelf at the top: the albums you last listened to,
 newest first, or the last songs if you switch it to **Songs**; **See all** has
 your last 100.

@@ -182,6 +182,36 @@ export async function playAll(list, shuffle = false) {
   await startTrack(t);
 }
 
+/** Play this song now and let Autoplay build what follows from it (a "radio" from one song):
+ *  the queue is just the song, Autoplay is switched on, and the songs like it arrive before it ends. */
+export async function playNow(t) {
+  if (t.error || !canPlay(t.format)) { toast("This browser can't play that file."); return; }
+  if (!player.autoplay) setAutoplay(true);
+  player.played = []; // what follows is like this song, not like what was playing before
+  buildQueue(t, [t]);
+  await startTrack(t);
+}
+
+/** Add songs to the queue: straight after the one playing (``next``), or after everything you queued
+ *  yourself (and before the songs Autoplay added). With nothing playing, they just start. */
+export function queueTracks(list, next = false) {
+  const fresh = list.filter((x) => !x.error && canPlay(x.format));
+  if (!fresh.length) { toast("This browser can't play that."); return; }
+  if (!player.track) { playAll(fresh); return; }
+  let at = player.pos + 1;
+  if (!next) {
+    at = player.order.length;
+    for (let k = player.pos + 1; k < player.order.length; k++) if (player.queue[player.order[k]].auto) { at = k; break; }
+  }
+  for (const x of fresh) {
+    player.queue.push({ ...x, auto: false });
+    player.order.splice(at++, 0, player.queue.length - 1);
+  }
+  renderPlayerSheet();
+  npRender(!!(player.audio && !player.audio.paused));
+  toast(next ? (fresh.length === 1 ? "Playing next" : `${fresh.length} songs play next`) : (fresh.length === 1 ? "Added to the queue" : `Added ${fresh.length} songs to the queue`), "success");
+}
+
 /** Play ``t`` (or pause it, if it's playing), with the songs on screen (or ``from``) as the queue. */
 export async function togglePlay(t, from = null) {
   const a = playerAudio();
