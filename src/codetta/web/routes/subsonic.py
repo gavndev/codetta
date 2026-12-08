@@ -742,7 +742,14 @@ def register(app, shared) -> None:
                 info["musicBrainzId"] = mbid
             return {"albumInfo": info}
         if m in ("getSimilarSongs2", "getSimilarSongs"):
-            songs = similar(cat, need(params, "id"), number(params, "count", 50), marks)
+            raw = need(params, "id")
+            songs = similar(cat, raw, number(params, "count", 50), marks)
+            # What an app's "radio" or "autoplay" got, without saying which song: the kind of thing it
+            # started from, how many it wanted and how many came back.
+            kind = {"s": "a song", "a": "an album", "r": "an artist", "d": "a folder"}.get(read_id(raw)[0], "something")
+            log.info("Music app %s asked for songs like %s (%s wanted, %s): %d found", _app_name(params.get("c", "")), kind,
+                     params.get("count", "no number")[:6], "other settings: " + ", ".join(sorted(k[:20] for k in params if k not in
+                     ("u", "p", "t", "s", "v", "c", "f", "id", "count", "apiKey", "callback"))) or "none", len(songs))
             return {"similarSongs2" if m.endswith("2") else "similarSongs": {"song": songs}}
         if m == "getTopSongs":
             want = sfold(need(params, "artist"))
@@ -837,6 +844,8 @@ def register(app, shared) -> None:
         except SubsonicError as exc:
             if exc.code == NOT_FOUND and exc.message.startswith("Unknown method"):
                 log.info("Music app %s asked for %s, which Codetta doesn't answer", _app_name(params.get("c", "")), _app_name(method))
+            elif method in ("getSimilarSongs", "getSimilarSongs2"):
+                log.info("Music app %s asked for similar songs and got: %s", _app_name(params.get("c", "")), exc.message[:80])
             return ok(params, error=exc)
         return result if isinstance(result, Response) else ok(params, result)
 
