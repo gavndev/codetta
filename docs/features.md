@@ -112,6 +112,13 @@ Screen**; on Android or in a desktop browser, choose **Install**. Codetta then o
 from its own icon, without the browser's bars. The installed app keeps its own sign-in, so you sign
 in once more the first time.
 
+**A listening layout.** Opened from the Home Screen, Codetta starts on a home made for listening: a
+greeting, four big buttons (Albums, Songs, Favourites, Most played), what you played last, and
+your mixes, with **Home**, **Library** and **Search** along the bottom. Library is the same library
+manager as in a browser, and the inbox sits in the top bar. To use this layout in a browser tab
+too, or to keep the library layout when installed, choose under Settings → General → **On a
+phone**.
+
 <p align="center">
   <img src="media/phone.webp" alt="Opening an album on a phone, editing a genre and saving" width="260">
   &nbsp;
