@@ -93,6 +93,23 @@ def test_ui_is_served(client):
         assert client.get(asset).status_code == 200, asset
 
 
+def test_codetta_can_be_added_to_the_home_screen(client):
+    """The page links an install manifest, served without signing in (browsers fetch it with no
+    cookies), and every icon it names is there."""
+    import json
+    page = client.get("/").text
+    assert 'rel="manifest" href="/static/manifest.webmanifest"' in page and 'name="apple-mobile-web-app-capable" content="yes"' in page
+    res = client.get("/static/manifest.webmanifest")
+    assert res.status_code == 200
+    manifest = json.loads(res.text)
+    assert manifest["display"] == "standalone" and manifest["start_url"] == "/" and manifest["name"] == "Codetta"
+    assert {i["sizes"] for i in manifest["icons"]} >= {"192x192", "512x512"}
+    for icon in manifest["icons"]:
+        got = client.get(icon["src"])
+        assert got.status_code == 200 and got.headers["content-type"].startswith(icon["type"]), icon["src"]
+    assert client.get(page.split('rel="apple-touch-icon" href="')[1].split('"')[0]).status_code == 200
+
+
 def test_api_docs_page(client):
     assert client.get("/docs").status_code == 200
 
