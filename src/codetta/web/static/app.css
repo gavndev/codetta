@@ -1299,9 +1299,13 @@ input[role="switch"]:focus-visible { outline: 2px solid var(--accent); outline-o
 .raw-value { overflow-wrap: anywhere; white-space: pre-wrap; unicode-bidi: plaintext; }
 .raw-picture .raw-value, .raw-binary .raw-value { color: var(--muted); font-style: italic; }
 .raw-more { color: var(--faint); font-style: normal; }
-.about-head { display: flex; align-items: center; gap: 8px; }
+.about-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; } /* the buttons drop to their own line when there's no room */
 .about-head h3 { margin: 0; font-size: 15px; line-height: 22px; font-weight: 650; color: var(--text); text-transform: none; letter-spacing: 0; }
-.about-head .btn { margin-left: auto; }
+.about-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+@media (max-width: 760px) { /* a phone: the two buttons share a line of their own, under the name */
+  .about-actions { flex: 1 1 100%; margin-left: 0; }
+  .about-actions .btn { flex: 1 1 0; justify-content: center; white-space: nowrap; }
+}
 /* Version badge, same look on the sign-in screen and in the About section. */
 .version-badge, #about-version { text-transform: none; letter-spacing: 0; display: inline-flex; align-items: center; height: 20px; padding: 0 7px; line-height: 1; font-variant-numeric: normal; }
 .about-status { color: var(--muted); font-size: 13px; margin-top: 6px; }
@@ -1309,9 +1313,11 @@ input[role="switch"]:focus-visible { outline: 2px solid var(--accent); outline-o
 .about-status a { color: var(--accent); }
 .update-box { margin-top: 10px; padding: 12px; border-radius: 10px; background: var(--hover); }
 .release-notes {
-  white-space: pre-wrap; font-size: 12.5px; color: var(--text); max-height: 140px; overflow-y: auto;
+  font-size: 12.5px; line-height: 1.45; color: var(--text); max-height: 180px; overflow-y: auto; overflow-wrap: anywhere;
   margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border);
 }
+.release-notes p { margin: 0 0 8px; }
+.release-notes ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
 .update-steps {
   margin: 0 0 8px; padding: 10px 12px; border-radius: 8px; background: var(--input-bg); border: 1px solid var(--border);
   font: 12px/1.6 var(--mono); white-space: pre; overflow-x: auto;
@@ -3566,7 +3572,7 @@ dialog.confirm.wipe-final-step .sheet-head h2 { width: 100%; }
 .yours-ico[data-kind="starred"] { background: linear-gradient(135deg, #ff5f7e, #d6336c); }
 .yours-ico[data-kind="most"] { background: linear-gradient(135deg, #ffa94d, #e8590c); }
 .yours-ico[data-kind="recent"] { background: linear-gradient(135deg, #4dabf7, #1c7ed6); }
-.yours-pl-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.yours-pl-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .yours-pl-head h2 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
 .yours-pl-head .btn { display: inline-flex; align-items: center; gap: 6px; }
 .yours-pl-actions { display: flex; gap: 8px; }
@@ -4451,3 +4457,10 @@ dialog.settings, .cc-panel { box-shadow: inset 0 1px 0 var(--edge-hi), 0 30px 80
 .cc-foot { padding: 6px 4px 4px; }
 .cc-foot .spacer { flex: 1; }
 dialog.cc:focus { outline: none; }
+/* ==== Nothing scrolls sideways on a phone ====================================================
+   A page, a window or a Settings page only ever scrolls up and down. Whatever is too wide wraps
+   (the fix); these keep one stray wide thing from dragging the whole screen sideways (the net). */
+html, body { overflow-x: clip; }
+.browser, .sheet-body, .set-body, .set-main, .editor-body, .ps-panel { overflow-x: clip; }
+.set-card, .set-section, .sheet-body > *, .update-box { min-width: 0; max-width: 100%; }
+.update-steps { overflow-x: auto; } /* commands keep their line breaks and scroll inside their own box */
