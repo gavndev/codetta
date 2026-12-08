@@ -302,6 +302,15 @@ def test_one_version_of_a_song_and_not_the_instrumental():
         assert [p for p in paths if p.startswith("heart")] in ([], ["heart-0"])
 
 
+def test_a_very_big_pool_is_never_padded_with_songs_that_dont_fit():
+    tracks = rnb()
+    for n in range(40):
+        tracks[f"other-{n:02}"] = song(f"Fiddler {n}", f"Reel {n}", 1975, ["Folk"])  # nothing in common
+    paths = make(tracks=tracks).next_tracks(["seed"], n=500, fill=False)["paths"]
+    assert 9 <= len(paths) < len(tracks) and not any(p.startswith("other") for p in paths)
+    assert len(make(tracks=tracks).next_tracks(["seed"], n=60)["paths"]) == 60  # asked to fill: the music goes on
+
+
 def test_a_big_batch_for_a_music_app_stays_on_topic():
     """A music app asks for 30 at once: more per artist, rather than filling up with anything."""
     paths = make(tracks=rnb()).next_tracks(["seed"], n=30)["paths"]

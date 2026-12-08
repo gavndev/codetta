@@ -413,8 +413,9 @@ def register(app, shared) -> None:
         autoplay = getattr(shared, "autoplay", None)
         if not seeds or autoplay is None:
             return []
-        # An app building a radio asks for a big pool (Narjo: 500) and picks from it itself.
-        found = autoplay.next_tracks(seeds, set(seeds), min(count, 100), history=listening.play_history)
+        # An app building a radio asks for a big pool (Narjo: 500) and picks from it itself. It gets as
+        # many as fit, best first, and no padding: past a few dozen, "anything" isn't similar.
+        found = autoplay.next_tracks(seeds, set(seeds), min(count, 500), history=listening.play_history, fill=count <= 50)
         return [cat.song_out(cat.songs[make_id("s", p)], marks) for p in found["paths"] if make_id("s", p) in cat.songs]
 
     def similar_artists(cat, r, count: int, marks, request, params) -> list:

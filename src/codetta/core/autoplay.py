@@ -118,9 +118,12 @@ class Autoplay:
 
     # --- The answer ---------------------------------------------------------------------------
 
-    def next_tracks(self, seeds: list[str], avoid: Iterable[str] = (), n: int = 10, history: History | None = None) -> dict:
+    def next_tracks(self, seeds: list[str], avoid: Iterable[str] = (), n: int = 10, history: History | None = None,
+                    fill: bool = True) -> dict:
         """Up to ``n`` library paths to play after ``seeds`` (most recent last), none of them in ``avoid``.
-        ``history``: the listener's plays, for "you play these together".
+        ``history``: the listener's plays, for "you play these together". ``fill``: when too few songs
+        fit, top up with anything so the music goes on (off for an app that wants a big pool of
+        similar songs: better a shorter list than one padded with songs that aren't).
 
         ``{"paths": [...], "source": "audiomuse" | ..., "because": "<artist>"}``: the source is the
         online one that had a hand in the most songs, or the library when none did."""
@@ -200,7 +203,7 @@ class Autoplay:
         picked = self._pick(ranked, known, n, cap)
         if len(picked) < n:  # more of the same people beats something unrelated
             picked += self._pick([p for p in ranked if p not in picked], known, n - len(picked), cap * 3, after=picked)
-        if len(picked) < n:  # nothing fits (or nothing was playing): anything, so the music goes on
+        if len(picked) < n and (fill or not picked):  # nothing fits (or nothing was playing): anything, so the music goes on
             rest = [p for p in self.index.random_paths(max(40, n * 4)) if p not in avoid and p not in picked]
             self.rnd.shuffle(rest)
             known.update(self.tags_of(rest))
