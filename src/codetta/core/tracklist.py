@@ -18,7 +18,7 @@ LENGTH_SLACK = 8  # seconds: more than this apart, the pairing gets a warning
 
 _DISC = re.compile(r"^\s*(?:(?:disc|disk|cd)\s*(\d{1,2})|side\s+([a-z]))\s*(?:[:.\-–—].*)?$", re.IGNORECASE)
 _HEADER_WORDS = {"no", "no.", "#", "track", "title", "length", "time", "duration", "writer", "writers", "writer(s)",
-                 "artist", "artists", "producer", "producer(s)", "composer", "lyricist", "position", "pos", "duration"}
+                 "artist", "artists", "producer", "producer(s)", "composer", "lyricist", "position", "pos"}
 _HEADING = re.compile(r"^\s*(?:track\s*list(?:ing)?|tracks|track listing)\s*:?\s*$", re.IGNORECASE)
 
 

@@ -249,7 +249,13 @@ def register(app, shared) -> None:
     @app.put("/api/queue")
     def save_queue(body: QueueIn) -> dict:
         """Save what's playing. Only songs inside the music folder are kept."""
-        paths = existing(body.paths)
+        # A player saves the same queue again and again as the song moves on: songs already in the saved
+        # queue were checked when they went in (and are checked again when it's read), so only new ones
+        # are looked up on disk. A thousand-song queue costs one small write, not a thousand lookups.
+        before = listening.queue()
+        known = set(before[0]) if before else set()
+        fresh = set(existing([p for p in dict.fromkeys(body.paths) if p not in known]))
+        paths = [p for p in body.paths if p in known or p in fresh]
         playing = body.paths[body.current] if body.current < len(body.paths) else None
         current = paths.index(playing) if playing in paths else 0
         listening.save_queue(paths, current if paths else None, int(body.position * 1000) if playing in paths else 0,

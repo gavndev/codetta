@@ -13,7 +13,7 @@ from fastapi import HTTPException, Query
 
 from codetta.core import cue
 from codetta.core.engine import MetadataError
-from codetta.core.library import DELETED, LibraryPathError, is_special
+from codetta.core.library import DELETED, is_special
 from codetta.core.loudness import find_ffmpeg
 from codetta.core.organize import Move, safe_name
 from codetta.web.common import MAX_PATH_CHARS, CueSplitIn

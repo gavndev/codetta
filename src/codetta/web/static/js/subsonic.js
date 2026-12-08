@@ -4,7 +4,6 @@
 import { $, h, setKids } from "./dom.js";
 import { api } from "./api.js";
 import { toast } from "./state.js";
-import { finishStep, setupLogo, stepCount } from "./setup.js";
 
 export const APPS = "Symfonium, Narjo, Arpeggi, Feishin, DSub, Substreamer, Eclipse and other Subsonic apps";
 

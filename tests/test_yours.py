@@ -313,6 +313,12 @@ def test_the_queue_is_saved_and_picked_up_again(tmp_path):
         (music / paths[1]).unlink()  # the playing one itself is gone: start of what's left
         q = c.get("/api/queue").json()
         assert [t["path"] for t in q["tracks"]] == paths[2:] and q["current"] == 0 and q["position"] == 0
+        # Saving the same queue again (a player does, as the song moves on) looks up only what's new in it:
+        # songs already saved stay without a look at the disk, and a deleted one still drops out when read.
+        again = c.put("/api/queue", json={"paths": [*paths, "../../etc/passwd", "Band/Album/nope.flac"], "current": 2, "position": 7})
+        assert again.status_code == 200
+        q = c.get("/api/queue").json()
+        assert [t["path"] for t in q["tracks"]] == paths[2:] and q["position"] == 7
         assert c.put("/api/queue", json={"paths": ["x"] * 1001}).status_code == 422
 
 

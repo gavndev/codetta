@@ -39,6 +39,7 @@ Settings (environment variables):
 from __future__ import annotations
 
 import getpass
+import hashlib
 import hmac
 import os
 import re
@@ -740,11 +741,48 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
     for area in ROUTES:
         area.register(app, shared)
 
+    # The page's own files (scripts, styles, fonts) are asked for under an address that carries a stamp
+    # of their contents: /static/v-<stamp>/js/player.js. The browser may then keep each one for good
+    # (nothing to re-check when the app opens: that was fifty requests every time), and an update
+    # changes the stamp, so the next open fetches the new files and never mixes old with new. There's
+    # no build step: the page is handed out with the stamp written into it, and scripts find each
+    # other by relative addresses, so they stay under the same stamp. /static/… without a stamp still
+    # works (the icons and the manifest, which a phone's home screen remembers by address).
+    static_files = StaticFiles(directory=STATIC_DIR)
+    assets: dict = {"sig": None, "stamp": "", "page": b""}
+    assets_lock = threading.Lock()
+    stamped = re.compile(r'((?:href|src)=")/static/(?!manifest\.|icon|apple-touch-icon)')
+
+    def asset_stamp() -> str:
+        """The stamp, worked out again only when a file under static/ has changed (a new version; or
+        an edit while developing)."""
+        files = sorted(f for f in STATIC_DIR.rglob("*") if f.is_file())
+        sig = tuple((str(f), st.st_size, st.st_mtime_ns) for f in files for st in (f.stat(),))
+        with assets_lock:
+            if assets["sig"] != sig:
+                digest = hashlib.sha256(VERSION.encode())
+                for f in files:
+                    digest.update(f.relative_to(STATIC_DIR).as_posix().encode() + b"\0" + f.read_bytes())
+                stamp = digest.hexdigest()[:16]
+                html = (STATIC_DIR / "index.html").read_text("utf-8")
+                assets.update(sig=sig, stamp=stamp, page=stamped.sub(rf"\g<1>/static/v-{stamp}/", html).encode())
+            return assets["stamp"]
+
     @app.get("/", include_in_schema=False)
     def index():
-        return FileResponse(STATIC_DIR / "index.html", headers={"Cache-Control": "no-cache"})
+        asset_stamp()
+        return Response(assets["page"], media_type="text/html", headers={"Cache-Control": "no-cache"})
 
-    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+    @app.get("/static/v-{stamp}/{rest:path}", include_in_schema=False)
+    async def stamped_file(stamp: str, rest: str, request: Request):
+        resp = await static_files.get_response(rest, request.scope)
+        # Kept for good only under today's stamp: an old page still open after an update gets the new
+        # file for its old address, and that one mustn't stick.
+        if resp.status_code == 200 and hmac.compare_digest(stamp, await run_in_threadpool(asset_stamp)):
+            resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return resp
+
+    app.mount("/static", static_files, name="static")
     # Size limits, cross-site protection and security headers (see web/security.py).
     # Added last so it wraps everything, including the sign-in check's 401s.
     app.add_middleware(SelectiveGZip)  # inside the guard: rejected requests never reach it

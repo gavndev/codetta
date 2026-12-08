@@ -3945,6 +3945,27 @@ dialog.player-sheet.ps-app {
   .ps-app.lyrics-mode .ps-from, .ps-app.queue-mode .ps-from,
   .ps-app.lyrics-mode .ps-lyricline, .ps-app.queue-mode .ps-lyricline { display: none; }
 }
+@media (max-height: 520px) {
+  /* A phone on its side, or a very short window: the player fills it, the cover and title share one
+     line, and everything is a size smaller, so play, next and the buttons below are always in reach. */
+  dialog.player-sheet.ps-app, dialog.player-sheet.ps-app.lyrics-mode, dialog.player-sheet.ps-app.queue-mode {
+    --ps-h: 100dvh; width: 100vw; max-width: 100vw; margin: 0; border-radius: 0; box-shadow: none; }
+  .ps-app .sheet-head { padding: max(4px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); }
+  .ps-app .sheet-body { gap: 6px; row-gap: 6px; overflow-y: auto; overscroll-behavior: contain;
+    padding: 0 max(24px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); }
+  .ps-app .ps-top { flex-direction: row; align-items: center; gap: 14px; }
+  .ps-app .ps-cover { width: 64px; border-radius: 12px; box-shadow: 0 10px 22px -10px rgba(0, 0, 0, 0.8); }
+  .ps-app .ps-cover.cover-shape { width: calc(64px * min(1.6, var(--ar, 1))); max-height: 64px; }
+  .ps-app .ps-title { font-size: 19px; }
+  .ps-app .ps-artist { font-size: 14.5px; }
+  .ps-app .ps-from, .ps-app .ps-lyricline { display: none; }
+  .ps-app .ps-controls { gap: 28px; }
+  .ps-app .ps-controls .ps-btn { width: 52px; height: 52px; }
+  .ps-app .ps-controls .ps-btn svg { width: 28px; height: 28px; }
+  .ps-app .ps-controls .ps-play { width: 60px; height: 60px; }
+  .ps-app .ps-controls .ps-play svg { width: 38px; height: 38px; }
+  .player-sheet.ps-app .ps-panel { min-height: 120px; }
+}
 /* Favourites: artists as round pictures on their own shelf. */
 .yours-artist .yours-artist-pic { display: grid; place-items: center; border-radius: 50%; overflow: hidden; background: none; box-shadow: none; }
 .yours-artist .yours-artist-pic .artist-av { width: 100%; height: 100%; }

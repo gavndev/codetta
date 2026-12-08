@@ -140,7 +140,7 @@ export async function startI18n() {
   if (code === "en" || !LANGUAGES[code]) return;
   let data;
   try {
-    const res = await fetch(`/static/i18n/${code}.json?v=1`);
+    const res = await fetch(new URL(`../i18n/${code}.json`, import.meta.url)); // beside this script: the same stamp, so an update brings the new words
     if (!res.ok) return;
     data = await res.json();
   } catch { return; } // no catalog: English it is

@@ -9,7 +9,7 @@ import { setBang } from "./search.js";
 import { folderCovers } from "./tools.js";
 import { confirmDiscard } from "./editor.js";
 import { refreshActivity } from "./activity.js";
-import { confidenceChooser, connectionOn } from "./setup.js";
+import { connectionOn } from "./setup.js";
 import { openMusicBrainzFor } from "./musicbrainz.js";
 import { skReady } from "./inbox.js";
 import { openSettings } from "./settings.js";

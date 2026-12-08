@@ -139,7 +139,6 @@ function yoursTrack(path) {
 }
 
 function playerSongMenu(t, el, at) {
-  const folder = t.path.includes("/") ? t.path.slice(0, t.path.lastIndexOf("/")) : "";
   return [
     { icon: "play", label: "Play now", run: () => playNow(t) },
     { icon: "next", label: "Play next", run: () => queueTracks([t], true) },

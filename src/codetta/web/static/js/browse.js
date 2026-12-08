@@ -4,7 +4,6 @@
 import { $, closeDialog, h, icon, openDialog, playOut, replay, setKids } from "./dom.js";
 import { bestMatches } from "./suggest.js";
 import { api } from "./api.js";
-import { t as tr } from "./i18n.js";
 import { els, first, plural, state, toast } from "./state.js";
 import { updateSpot } from "./theme.js";
 import { bang, filterPlaceholder, roll, selectButtons, showMbLoading, syncRoll } from "./search.js";

@@ -166,6 +166,47 @@ def main() -> None:
             big_body = os.urandom(8 * 1024 * 1024) * 8  # 64 MB, streamed
             timed("import: one 64 MB file", lambda: c.put("/api/import", params={"batch": batch, "path": "big.bin"}, content=big_body).raise_for_status())
 
+            # --- Everyday tagging: what one save in the editor costs -----------------------------
+            one = [track_path(200, 1)]
+            timed("edit: one tag on one song", lambda: c.patch("/api/tracks", json={"paths": one, "changes": {"comment": str(time.time())}}).raise_for_status(), "", runs=5)
+            ten = [track_path(202, t) for t in range(1, 11)]
+            timed("edit: one tag on a 10-song album", lambda: c.patch("/api/tracks", json={"paths": ten, "changes": {"comment": str(time.time())}}).raise_for_status(), "", runs=3)
+            timed("open that album straight after", lambda: c.get("/api/browse", params={"path": album_path(202)}).raise_for_status())
+
+            # --- Listening: Your music, the player's pages ---------------------------------------
+            # (Routes an older version doesn't have are reported as "n/a", so versions can be compared.)
+            def get(url, **params):
+                r = c.get(url, params=params)
+                r.raise_for_status()
+                return r.json()
+
+            def maybe(label, fn, note="", runs=1):
+                try:
+                    return timed(label, fn, note, runs)
+                except Exception as exc:  # noqa: BLE001
+                    rows.append((label, "n/a", type(exc).__name__))
+                    print(f"  {label:<46} {'n/a':>10}  {type(exc).__name__}", flush=True)
+                    return None
+
+            played = [track_path(a, t) for a in range(0, 600, 3) for t in (1, 4, 7)][:600]
+            maybe("count 600 plays", lambda: [c.post("/api/played", json={"path": p}).raise_for_status() for p in played], "0.x ms each is the aim")
+            maybe("Your music: first open", lambda: get("/api/yours"), "builds the catalogue")
+            maybe("Your music: open again", lambda: get("/api/yours"), "", runs=5)
+            albums = maybe("Your music: every album", lambda: get("/api/yours", view="albums"), "", runs=3) or {}
+            maybe("Your music: every song", lambda: get("/api/yours", view="songs"), "", runs=3)
+            first = next((a.get("id") for a in albums.get("albums", []) if a.get("id")), None)
+            if first:
+                maybe("Your music: one album's page", lambda: get("/api/yours", view="album", album=first), "", runs=5)
+            maybe("search as you type, first letter", lambda: get("/api/search/suggest", q="s"), "builds its index")
+            for q in ["so", "song 7", "artist 0042"]:
+                maybe(f"search as you type “{q}”", lambda q=q: get("/api/search/suggest", q=q), "", runs=5)
+            maybe("Stats: this month", lambda: get("/api/stats", period="month"), "", runs=3)
+            maybe("Stats: all time", lambda: get("/api/stats", period="all"), "", runs=3)
+            maybe("Autoplay: the next 10 songs", lambda: c.post("/api/autoplay/next", json={"seeds": played[:3], "avoid": played[:50], "n": 10}).raise_for_status(), "", runs=3)
+            maybe("pick up where you left off: save", lambda: c.put("/api/queue", json={"paths": played[:200], "current": 3, "position": 42, "device": "bench"}).raise_for_status(), "200 songs", runs=3)
+            maybe("pick up where you left off: load", lambda: get("/api/queue"), "200 songs", runs=3)
+            maybe("stream: first bytes of a song", lambda: c.get("/api/stream", params={"path": track_path(0, 1)}, headers={"Range": "bytes=0-65535"}).raise_for_status(), "", runs=5)
+
             # --- Inbox ------------------------------------------------------------------------
             c.put("/api/connections", json={"enabled": {"musicbrainz": False}})
             timed("inbox: set up on 1,000 loose files", lambda: c.put("/api/inbox/settings", json={"folder": "Downloads"}).raise_for_status())

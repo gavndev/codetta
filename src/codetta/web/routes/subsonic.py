@@ -38,7 +38,6 @@ from codetta.core.subsonic import (
     CatalogCache,
     SubsonicError,
     SubsonicStore,
-    artist_id,
     check_login,
     envelope,
     make_id,

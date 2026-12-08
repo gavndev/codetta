@@ -21,7 +21,8 @@ PUBLIC = {("GET", "/rest/{method}"), ("POST", "/rest/{method}"), ("OPTIONS", "/r
           ("GET", "/"), ("GET", "/api/health"), ("GET", "/api/changelog"), ("GET", "/api/auth/status"),
           ("POST", "/api/auth/setup"), ("POST", "/api/auth/login"), ("POST", "/api/auth/logout"),
           ("POST", "/api/auth/password"),  # checks the session itself (tested below)
-          ("GET", "/api/auth/desktop")}  # the desktop app's window signing in: 404 without its launch secret (test_desktop.py)
+          ("GET", "/api/auth/desktop"),  # the desktop app's window signing in: 404 without its launch secret (test_desktop.py)
+          ("GET", "/static/v-{stamp}/{rest:path}")}  # the page's own scripts and styles, as /static/ (test_security.py)
 
 
 @pytest.fixture

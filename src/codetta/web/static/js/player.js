@@ -140,13 +140,6 @@ function setShuffle(on) {
   npRender(!!(player.audio && !player.audio.paused));
 }
 
-function removeFromQueue(pos) {
-  if (pos === player.pos || pos < 0 || pos >= player.order.length) return;
-  player.order.splice(pos, 1);
-  if (pos < player.pos) player.pos -= 1;
-  renderPlayerSheet();
-}
-
 // Up next, by hand. A waiting song is named by ``qi``, its place in player.queue: that stays the same
 // while the list is reordered and as songs finish, so a menu opened a moment ago still means the same song.
 const waiting = () => player.order.slice(player.pos + 1);
@@ -554,6 +547,11 @@ export function syncPlayer() {
     const btn = $(".play-btn", row);
     if (!btn) continue;
     const on = current && playing;
+    // Only the row whose button changes is redrawn: a folder of a thousand songs has a thousand of these,
+    // and this runs on every play and pause.
+    const shown = on ? "pause" : "play";
+    if (btn.dataset.shows === shown) continue;
+    btn.dataset.shows = shown;
     btn.replaceChildren(icon(on ? "pause" : "play"), h("span", { class: "play-label" }, on ? "Pause" : "Play"));
     btn.setAttribute("aria-label", `${on ? "Pause" : "Play"} ${first(track, "title") || track.name}`);
   }

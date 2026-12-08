@@ -921,3 +921,30 @@ def test_listeners_reach_only_what_they_may(music, tmp_path):
         res = kid.post("/api/auth/password", json={"current_password": "correct horse 1", "new_password": "stolen pw 99"})
         assert res.status_code == 401
         assert owner.get("/api/browse", params={"path": ""}).status_code == 200
+
+
+def test_the_pages_own_files_are_kept_by_the_browser_under_a_stamp(client):
+    """Scripts and styles are asked for under /static/v-<stamp>/…, which the browser keeps for good;
+    the stamp follows the files' contents, so an update is a new address."""
+    import re
+
+    page = client.get("/")
+    assert page.headers["cache-control"] == "no-cache"  # the page itself is always checked: it carries the stamp
+    stamps = set(re.findall(r'"/static/v-([0-9a-f]{16})/', page.text))
+    assert len(stamps) == 1
+    stamp = stamps.pop()
+    assert f'src="/static/v-{stamp}/app.js' in page.text and f'href="/static/v-{stamp}/js/player.js"' in page.text
+    assert 'href="/static/manifest.webmanifest"' in page.text  # a home-screen app is remembered by this address
+    assert 'href="/static/icon.svg' in page.text
+    for path in ("app.js", "js/player.js", "app.css", "fonts/schibsted-grotesk.woff2", "i18n/es.json"):
+        res = client.get(f"/static/v-{stamp}/{path}")
+        assert res.status_code == 200 and "immutable" in res.headers["cache-control"], path
+        assert res.content == client.get(f"/static/{path}").content
+        assert res.headers["x-content-type-options"] == "nosniff"
+    # An old page's address after an update: the file, but not to keep.
+    old = client.get("/static/v-0000000000000000/js/player.js")
+    assert old.status_code == 200 and "immutable" not in old.headers.get("cache-control", "")
+    assert client.get("/static/js/player.js").headers["cache-control"] == "no-cache"
+    # Nothing outside the page's folder, stamped or not.
+    for bad in ("../../../pyproject.toml", "..%2f..%2f..%2fpyproject.toml", "%2e%2e/%2e%2e/core/auth.py", "/etc/passwd", "nope.js"):
+        assert client.get(f"/static/v-{stamp}/{bad}").status_code in (400, 404), bad

@@ -14,7 +14,6 @@ works the same on every format.
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 
 from mutagen._vorbis import is_valid_key as _is_valid_vorbis_key
