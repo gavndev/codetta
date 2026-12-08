@@ -722,6 +722,14 @@ function yoursPosition(t) {
   return f.positions.get(t) ?? null;
 }
 
+/** A song's quality badge on its album's page, marked when it only repeats the album's own badge
+ *  (a phone leaves those out, so the title has the room). */
+function rowBadge(t) {
+  const badge = qualityBadge(t.quality);
+  if (badge && badge.dataset.tier === state.folder?.yours?.album?.quality?.tier) badge.classList.add("q-same");
+  return badge;
+}
+
 function trackRow(t, { oneAlbum, albumArtist, disc }) {
   const title = first(t, "title");
   const artist = (t.tags.artist || []).join(", ");
@@ -758,7 +766,7 @@ function trackRow(t, { oneAlbum, albumArtist, disc }) {
       : h("span", { class: "art-none", title: "No album art" }, icon("note"))),
     h("div", { class: "col-title" },
       h("span", { class: "main", translate: "no" }, h("span", { class: "main-text" }, title || h("span", { class: "untitled" }, t.name)),
-        state.folder?.yours?.view === "album" ? qualityBadge(t.quality) : null, // right after the title
+        state.folder?.yours?.view === "album" ? rowBadge(t) : null, // right after the title
         t.error ? null : heartButton("song", t.path, title || t.name, { cls: "in-row" })),
       subLine(t, { artist, album, title, oneAlbum, albumArtist }),
       title ? h("span", { class: "fname", translate: "no", dir: "auto" }, t.name) : null), // the file itself, at a glance

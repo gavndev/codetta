@@ -648,7 +648,9 @@ function playedSection(y) {
     albums.length && songs.length ? h("div", { class: "order-toggle", role: "group", "aria-label": "Show albums or songs" },
       [["albums", "Albums"], ["songs", "Songs"]].map(([v, label]) => h("button", {
         type: "button", "aria-pressed": String(kind === v), onclick: () => { if (kind !== v) pick(v); } }, label))) : null,
-    h("div", { class: "yours-shelf" }, kind === "albums" ? albums.map(albumCard) : songs.map((t) => songCard(t, songs))));
+    // Albums are a shelf of covers. Songs are a short strip: three to a column, swiped sideways.
+    kind === "albums" ? h("div", { class: "yours-shelf" }, albums.map(albumCard))
+      : h("div", { class: "yours-strip" }, songs.map((t) => songRow(t, songs))));
 }
 
 /** Albums, or songs as cards: the "See all" pages (songs as a list are ordinary track rows). */
