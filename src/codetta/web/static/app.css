@@ -4823,3 +4823,23 @@ html, body { overflow-x: clip; }
 .browser, .sheet-body, .set-body, .set-main, .editor-body, .ps-panel { overflow-x: clip; }
 .set-card, .set-section, .sheet-body > *, .update-box { min-width: 0; max-width: 100%; }
 .update-steps { overflow-x: auto; } /* commands keep their line breaks and scroll inside their own box */
+
+/* ---- The playing pill on a phone: the song's name first ---------------------------------------------
+   The pill is for reading what's playing and for pause, next and stop. The heart lives in the player
+   (a tap away), pause is the same quiet size as next, and the cover is a square the pill's height, so
+   the title and artist get most of the width. The pill and the bar under it are one width: a stack. */
+@media (max-width: 760px) {
+  .np-heart { display: none; }
+  .np-inner { gap: 2px; padding: 0 6px 0 9px; }
+  .np-art { width: 50px; height: 50px; border-radius: 12px; }
+  .np-info { margin: 0 4px 0 10px; }
+  .np-title { font-size: 15.5px; line-height: 1.25; }
+  .np-artist { font-size: 13.5px; }
+  .np-play { background: none; box-shadow: none; color: var(--text); }
+  .np-play:hover { transform: none; }
+  .np-play:active { box-shadow: none; transform: scale(0.9); }
+  .np-play svg { width: 24px; height: 24px; }
+  .np-next svg { width: 22px; height: 22px; }
+  .tabbar { width: min(580px, calc(100vw - 32px)); }
+  .tabbar button { flex: 1 1 0; min-width: 0; }
+}
