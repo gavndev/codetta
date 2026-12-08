@@ -1853,7 +1853,7 @@ dialog.sheet.wide { width: min(760px, calc(100vw - 32px)); }
 .col-play { position: relative; align-self: stretch; }
 .play-btn {
   position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
-  display: inline-flex; align-items: center; gap: 0; height: 32px; min-width: 32px; padding: 0 8px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 0; height: 32px; min-width: 32px; padding: 0 8px;
   border: 1px solid var(--border-strong); border-radius: 16px; background: var(--bg); color: var(--text);
   font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap;
   transition: transform var(--dur-fast) var(--ease-out), border-color var(--dur-fast) ease, gap var(--dur) var(--ease-out),
