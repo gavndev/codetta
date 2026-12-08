@@ -233,15 +233,30 @@ const streamUrl = (t) => `/api/stream?path=${encodeURIComponent(t.path)}`;
 // players allow (a few hundredths of a second), not exact to the sample.
 // A browser that won't let a second player start by itself (it says so once) keeps the usual way:
 // the same player loads the next song when this one ends.
+// Phones and tablets always keep the usual way. With the screen locked an iPhone won't start a second
+// player, and trying leaves the lock screen paused on the next song with the music stopped; with the
+// screen on, the second player takes a moment to be heard there, so there was a pause either way.
+// Android in the background is untried, and stopping music is worse than a short gap.
+
+const HANDHELD = /iPhone|iPad|iPod|Android/.test(navigator.userAgent)
+  || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1); // an iPad calling itself a Mac
 
 const LEAD = 0.04; // seconds before the end to start the next one: about what a loaded player takes to be heard
-const gap = { timer: 0, armed: null, off: false, handing: null }; // handing: the spare, while it's being started
+const gap = { timer: 0, armed: null, off: HANDHELD, handing: null }; // handing: the spare, while it's being started
+/** When this song ends, in seconds. A browser sometimes only estimates a file's length (MP3s without a
+ *  length table) and can fall short; the length read from the file itself counts when the browser's
+ *  is clearly under it, so the next song never starts over the end of this one. */
+function songEnd(a) {
+  const known = Number(player.track?.duration) || 0;
+  return known - a.duration > 1 ? known : a.duration;
+}
+
 const nextUp = () => (player.pos + 1 < player.order.length ? player.queue[player.order[player.pos + 1]] : null);
 
 function gaplessTick() {
   const a = player.audio, s = player.spare, next = nextUp();
   if (!a || !s || gap.off || player.restored || !next || !Number.isFinite(a.duration) || !a.duration) return;
-  const left = (a.duration - a.currentTime) / (a.playbackRate || 1);
+  const left = (songEnd(a) - a.currentTime) / (a.playbackRate || 1);
   if (s.dataset.path !== next.path) { // what's next changed (or nothing's loaded yet): load it, once this song is under way
     if (a.currentTime < 5 && left > 15) return;
     clearTimeout(gap.timer); gap.armed = null;
@@ -260,7 +275,7 @@ function gaplessTick() {
 function handOver(next) {
   const a = player.audio, s = player.spare, from = player.path;
   if (gap.armed !== next.path || !a || a.paused || nextUp() !== next || s.dataset.path !== next.path) { gap.armed = null; return; }
-  const left = (a.duration - a.currentTime) / (a.playbackRate || 1);
+  const left = (songEnd(a) - a.currentTime) / (a.playbackRate || 1);
   if (left > 1.5) { gap.armed = null; return; }
   if (left > LEAD + 0.012) { gap.timer = setTimeout(() => handOver(next), (left - LEAD) * 1000); return; } // woke early: wait out the rest
   s.volume = a.volume;

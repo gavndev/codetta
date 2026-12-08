@@ -808,11 +808,12 @@ the rest of the album (or of your search results) after it, and Codetta moves
 on to the next track by itself. The now-playing pill at the bottom has play,
 next and stop; lock-screen and headphone controls work too.
 
-Songs follow each other without a gap: a few seconds into a song the player
-loads the next one ahead, and starts it as this one reaches its last moment, so
-albums that run on from track to track stay in one piece. It's as tight as a
-browser allows (a few hundredths of a second), and a browser that won't start
-the next song that way simply plays it when this one ends, as before.
+On a computer, songs follow each other without a gap: a few seconds into a song
+the player loads the next one ahead, and starts it as this one reaches its last
+moment, so albums that run on from track to track stay in one piece. It's as
+tight as a browser allows (a few hundredths of a second). Phones and tablets
+play the next song when this one ends, with a short pause: an iPhone won't
+start a second player while its screen is locked, so the music would stop.
 
 Tap the pill for the full player: a big cover (at its own shape; tap it to see
 it full size), previous, play, next and
