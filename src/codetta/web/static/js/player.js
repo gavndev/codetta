@@ -1,7 +1,7 @@
 // The player: a quick listen, the now-playing pill and the full player.
 // Part of Codetta's page; app.js is the entry point (see the note at its top).
 
-import { $, closeDialog, fitCover, h, icon, openDialog, playOut, reducedMotion, replay, setKids } from "./dom.js";
+import { $, closeDialog, h, icon, ownShape, openDialog, playOut, reducedMotion, replay, setKids } from "./dom.js";
 import { api } from "./api.js";
 import { THUMB, els, first, fmtDuration, state, toast, isListener } from "./state.js";
 import { discInfo, navigate, visibleTracks } from "./browse.js";
@@ -10,6 +10,7 @@ import { artistButton } from "./artists.js";
 import { heartButton } from "./hearts.js";
 import { lineAt, parseLrc, wordAt } from "./lyrics.js";
 import { coverColour, coverTone } from "./theme.js";
+import { openCoverView } from "./coverview.js";
 
 /** Is Autoplay on (in this browser)? */
 export const autoplayOn = () => player.autoplay;
@@ -33,7 +34,7 @@ export function canPlay(format) {
 }
 
 const player = {
-  audio: null, path: null, folder: null, folderName: "", track: null, seeking: false, restored: false,
+  audio: null, spare: null, path: null, folder: null, folderName: "", track: null, seeking: false, restored: false,
   queue: [], order: [], pos: -1, // what plays (folder order), the play order (shuffled or not), where we are in it
   shuffle: (() => { try { return localStorage.getItem("codetta-shuffle") === "1"; } catch { return false; } })(),
   // Autoplay: when the queue runs out, similar songs from the library keep playing (on unless switched off).
@@ -142,25 +143,97 @@ function removeFromQueue(pos) {
   renderPlayerSheet();
 }
 
-function playerAudio() {
-  if (player.audio) return player.audio;
+/** Two of them: the one you hear (``player.audio``) and a spare that loads the next song ahead and
+ *  takes over as this one ends (see "No gap between songs" below). Each only speaks while it's the one playing. */
+function makeAudio() {
   const a = new Audio();
   a.preload = "none";
-  for (const ev of ["play", "pause", "ended", "emptied"]) a.addEventListener(ev, syncPlayer);
-  a.addEventListener("timeupdate", npProgress);
-  a.addEventListener("timeupdate", reportPlay);
+  const on = (ev, fn) => a.addEventListener(ev, (e) => { if (a === player.audio) fn(e); });
+  for (const ev of ["play", "pause", "ended", "emptied"]) on(ev, syncPlayer);
+  on("timeupdate", npProgress);
+  on("timeupdate", reportPlay);
+  on("timeupdate", gaplessTick);
   // Pick up where you left off: what's playing is saved as it changes, and now and then while it plays.
-  for (const ev of ["play", "pause", "seeked"]) a.addEventListener(ev, () => { if (ev === "play") player.restored = false; saveQueue(); });
-  a.addEventListener("timeupdate", () => { if (!a.paused && Date.now() - saved.at > 20000) saveQueue(true); });
-  a.addEventListener("loadedmetadata", npProgress);
-  a.addEventListener("ended", playNext);
-  a.addEventListener("error", () => {
+  for (const ev of ["play", "pause", "seeked"]) on(ev, () => { if (ev === "play") player.restored = false; saveQueue(); });
+  on("timeupdate", () => { if (!a.paused && Date.now() - saved.at > 20000) saveQueue(true); });
+  on("loadedmetadata", npProgress);
+  on("ended", playNext);
+  on("error", () => {
     if (!player.path) return;
     toast("This browser can't play that file.", "error");
     stopPlayer();
   });
-  player.audio = a;
   return a;
+}
+
+function playerAudio() {
+  if (player.audio) return player.audio;
+  player.audio = makeAudio();
+  player.spare = makeAudio();
+  return player.audio;
+}
+
+const streamUrl = (t) => `/api/stream?path=${encodeURIComponent(t.path)}`;
+
+// ---- No gap between songs ------------------------------------------------------------------------------
+// A few seconds into a song, the spare player starts loading the one after it, so it's ready before
+// it's needed. As the song reaches its last moment the spare starts, and the two change places: no
+// wait for the network, and no pause while the browser opens the next file. Albums that run on from
+// song to song (live sets, mixes, classical) stay in one piece. It's as tight as a browser's own
+// players allow (a few hundredths of a second), not exact to the sample.
+// A browser that won't let a second player start by itself (it says so once) keeps the usual way:
+// the same player loads the next song when this one ends.
+
+const LEAD = 0.04; // seconds before the end to start the next one: about what a loaded player takes to be heard
+const gap = { timer: 0, armed: null, off: false };
+const nextUp = () => (player.pos + 1 < player.order.length ? player.queue[player.order[player.pos + 1]] : null);
+
+function gaplessTick() {
+  const a = player.audio, s = player.spare, next = nextUp();
+  if (!a || !s || gap.off || player.restored || !next || !Number.isFinite(a.duration) || !a.duration) return;
+  const left = (a.duration - a.currentTime) / (a.playbackRate || 1);
+  if (s.dataset.path !== next.path) { // what's next changed (or nothing's loaded yet): load it, once this song is under way
+    if (a.currentTime < 5 && left > 15) return;
+    clearTimeout(gap.timer); gap.armed = null;
+    s.dataset.path = next.path;
+    s.preload = "auto";
+    s.src = streamUrl(next);
+    s.load();
+    return;
+  }
+  if (left > 1.5) { if (gap.armed) { clearTimeout(gap.timer); gap.armed = null; } return; } // not the end (or you went back)
+  if (gap.armed === next.path || a.paused || s.readyState < 3) return;
+  gap.armed = next.path;
+  gap.timer = setTimeout(() => handOver(next), Math.max(0, (left - LEAD) * 1000));
+}
+
+function handOver(next) {
+  const a = player.audio, s = player.spare, from = player.path;
+  if (gap.armed !== next.path || !a || a.paused || nextUp() !== next || s.dataset.path !== next.path) { gap.armed = null; return; }
+  const left = (a.duration - a.currentTime) / (a.playbackRate || 1);
+  if (left > 1.5) { gap.armed = null; return; }
+  if (left > LEAD + 0.012) { gap.timer = setTimeout(() => handOver(next), (left - LEAD) * 1000); return; } // woke early: wait out the rest
+  s.volume = a.volume;
+  s.play().then(() => {
+    // Meanwhile the song may have ended and moved on the usual way, or you skipped: then this start wasn't needed.
+    if (player.audio !== a || player.path !== from || nextUp() !== next) { if (player.audio !== s) s.pause(); return; }
+    takeOver(next, from);
+  }).catch(() => { gap.off = true; gap.armed = null; }); // not allowed here: the usual way from now on
+}
+
+/** The spare is playing the next song: it becomes the player, and the old one plays out its last moment. */
+function takeOver(t, from) {
+  const old = player.audio;
+  player.audio = player.spare;
+  player.spare = old;
+  gap.armed = null;
+  player.pos += 1;
+  nowPlaying(t);
+  const free = () => { if (player.spare === old && old.dataset.path === from) { delete old.dataset.path; old.removeAttribute("src"); old.load(); } };
+  old.addEventListener("ended", free, { once: true });
+  setTimeout(free, 1500);
+  saveQueue();
+  syncPlayer();
 }
 
 /** Count a play once it's really been listened to (half the song, or 4 minutes), as scrobblers do. */
@@ -226,18 +299,26 @@ export async function togglePlay(t, from = null) {
   await startTrack(t);
 }
 
-async function startTrack(t) {
-  const a = playerAudio();
+/** ``t`` is the song playing now: the rows, the lock screen, lyrics and Autoplay follow from here. */
+function nowPlaying(t) {
   player.path = t.path;
   player.track = t;
   player.reported = null;
   if (player.played.at(-1) !== t.path) player.played.push(t.path);
   if (player.played.length > 2000) player.played.splice(0, player.played.length - 2000);
   lyr.path = null; // fetched again for the new track when shown
-  a.src = `/api/stream?path=${encodeURIComponent(t.path)}`;
   player.restored = false;
   lockScreen(t);
   if (player.autoplay && player.pos + 1 >= player.order.length) extendQueue(); // ready before this one ends
+}
+
+async function startTrack(t) {
+  const a = playerAudio();
+  clearTimeout(gap.timer); gap.armed = null;
+  if (player.spare && !player.spare.paused) player.spare.pause(); // a hand-over that was just starting
+  a.dataset.path = t.path;
+  a.src = streamUrl(t);
+  nowPlaying(t);
   try {
     await a.play();
   } catch (err) {
@@ -337,7 +418,8 @@ export async function resumeQueue() {
   player.track = t; player.path = t.path; player.reported = null; player.played = [t.path]; player.restored = true;
   lyr.path = null;
   a.preload = "metadata";
-  a.src = `/api/stream?path=${encodeURIComponent(t.path)}`;
+  a.dataset.path = t.path;
+  a.src = streamUrl(t);
   if (position > 0) a.addEventListener("loadedmetadata", () => { try { a.currentTime = position; } catch { /* starts from the top */ } }, { once: true });
   lockScreen(t);
   syncPlayer();
@@ -355,9 +437,8 @@ document.addEventListener("visibilitychange", () => {
 
 function stopPlayer() {
   if (!player.audio) return;
-  player.audio.pause();
-  player.audio.removeAttribute("src");
-  player.audio.load();
+  clearTimeout(gap.timer); gap.armed = null;
+  for (const a of [player.audio, player.spare]) { a.pause(); delete a.dataset.path; a.removeAttribute("src"); a.load(); }
   player.path = null;
   player.track = null;
   player.queue = []; player.order = []; player.pos = -1;
@@ -514,7 +595,8 @@ function npBuild() {
   e.vol.style.setProperty("--pos", `${volume}%`);
   playerAudio().volume = volume / 100;
   e.vol.addEventListener("input", () => {
-    playerAudio().volume = e.vol.value / 100;
+    player.audio.volume = e.vol.value / 100;
+    player.spare.volume = e.vol.value / 100;
     e.vol.style.setProperty("--pos", `${e.vol.value}%`);
     try { localStorage.setItem("codetta-volume", e.vol.value); } catch { /* private mode */ }
   });
@@ -734,7 +816,8 @@ function psLyricsTick() {
 function psBuild() {
   if (ps.els) return;
   const e = {};
-  e.cover = h("div", { class: "ps-cover" });
+  e.cover = h("div", { class: "ps-cover" }); // a tap shows the cover by itself, full size
+  e.cover.addEventListener("click", () => { const t = player.track; if (t?.art) openCoverView(artUrlFor(t), { title: first(t, "album") }); });
   e.title = h("strong", { class: "ps-title", dir: "auto" });
   e.artist = h("span", { class: "ps-artist", dir: "auto" });
   e.from = h("button", { class: "link-btn ps-from", type: "button", onclick: () => {
@@ -832,8 +915,10 @@ function renderPlayerSheet() {
   const e = ps.els;
   const t = player.track;
   const playing = player.audio && !player.audio.paused;
-  e.cover.classList.remove("cover-odd");
-  setKids(e.cover, t.art ? fitCover(h("img", { src: artUrlFor(t), alt: "" })) : icon("note"));
+  // The cover at its own shape. The shape stays while the same cover is redrawn, so it doesn't jump.
+  if (!t.art) { e.cover.classList.remove("cover-shape"); e.cover.style.removeProperty("--ar"); }
+  setKids(e.cover, t.art ? ownShape(h("img", { src: artUrlFor(t), alt: "" })) : icon("note"));
+  e.cover.classList.toggle("has-art", !!t.art);
   e.cover.classList.toggle("playing", !!playing);
   e.title.textContent = first(t, "title") || t.name;
   if (e.heart.dataset.path !== t.path) { // the same button while the song plays, so its pop isn't cut short

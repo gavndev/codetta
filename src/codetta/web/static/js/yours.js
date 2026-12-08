@@ -3,7 +3,8 @@
 // see (kept by the server in listening.sqlite3); nothing here changes your files.
 // Part of Codetta's page; app.js is the entry point (see the note at its top).
 
-import { $, ask, drawInBatches, fitCover, h, icon, setKids } from "./dom.js";
+import { $, ask, drawInBatches, fitCover, h, icon, ownShape, setKids } from "./dom.js";
+import { openCoverView } from "./coverview.js";
 import { api } from "./api.js";
 import { TILE, els, first, fmtDuration, plural, state, toast } from "./state.js";
 import { SEARCH, YOURS, fold, folderCache, hashFor, loadFolder, navigate, visibleTracks } from "./browse.js";
@@ -160,13 +161,23 @@ export function openCredits(t) {
 }
 
 /** An album's own page: cover, title, artist, date · songs · length, its badge, its label and tags, then Play and Shuffle. */
+/** The cover on an album's page: at its own shape (not cut or padded to a square), and a tap shows
+ *  the picture itself, as it is in the file. */
+function albumPageCover(a) {
+  if (!a.cover) return h("span", { class: "yours-album-cover" }, icon("note"));
+  const src = `/api/art?path=${encodeURIComponent(a.cover.path)}${a.cover.hash ? `&v=${a.cover.hash}` : ""}`;
+  const img = ownShape(h("img", { src: `${src}&size=600`, alt: "", decoding: "async" }));
+  return h("button", { class: "yours-album-cover", type: "button", "aria-label": "Show the album art full size", title: "Show full size",
+    onclick: () => openCoverView(src, { title: a.name }) }, img);
+}
+
 function albumHead(f) {
   const a = f.yours.album;
   const mins = Math.round((a.duration || 0) / 60);
   const facts = a.facts || {};
   const labels = facts.labels || [];
   return h("div", { class: "yours-album-head" },
-    h("span", { class: "yours-album-cover" }, albumArt(a)),
+    albumPageCover(a),
     h("div", { class: "yours-album-text" },
       h("h1", { dir: "auto", translate: "no" }, a.name),
       h("p", { class: "yours-album-artist", dir: "auto", translate: "no" }, a.artist),

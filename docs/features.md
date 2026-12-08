@@ -382,6 +382,7 @@ you cancel, open a result, or tap Search again with nothing typed.
 An album in Your music opens a page of its own, like a music app: big cover, artist, year, number
 of songs and length, **Play** and **Shuffle**, and its songs in track order. **Show in Library**
 opens its folder for editing, and the folder's page in the Library has **Show in Your music** to come back.
+The cover keeps its own shape (a long sleeve stays long), and a tap shows it full size, as it is in the file.
 
 Each song and the album get a badge for their audio quality: **Hi-Res** (lossless above CD quality:
 24-bit, or over 48 kHz), **Lossless**, or the format and bitrate (like **MP3 320**). An album shows
@@ -807,7 +808,14 @@ the rest of the album (or of your search results) after it, and Codetta moves
 on to the next track by itself. The now-playing pill at the bottom has play,
 next and stop; lock-screen and headphone controls work too.
 
-Tap the pill for the full player: a big cover, previous, play, next and
+Songs follow each other without a gap: a few seconds into a song the player
+loads the next one ahead, and starts it as this one reaches its last moment, so
+albums that run on from track to track stay in one piece. It's as tight as a
+browser allows (a few hundredths of a second), and a browser that won't start
+the next song that way simply plays it when this one ends, as before.
+
+Tap the pill for the full player: a big cover (at its own shape; tap it to see
+it full size), previous, play, next and
 **shuffle**, then two tabs. On a touch screen you can swipe instead: up on the
 pill opens the player, pulling the player down closes it, and left or right (on
 the pill or the big cover) goes to the next or previous song.

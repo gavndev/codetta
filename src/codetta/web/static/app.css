@@ -3825,6 +3825,10 @@ dialog.player-sheet.ps-app {
 /* The cover takes the room the rest leaves: as wide as the player when it's tall, smaller when it's short. */
 .ps-app .ps-cover { align-self: center; width: min(100%, max(132px, calc(var(--ps-h) - 528px))); border-radius: 16px; transform: none;
   background: rgba(255, 255, 255, 0.08); box-shadow: 0 24px 50px -18px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.08); }
+/* Its own shape: a wide cover is as wide as a square one and shorter, a tall one as tall and narrower. */
+.ps-app .ps-cover.cover-shape { aspect-ratio: var(--ar, 1); width: min(100%, calc(max(132px, calc(var(--ps-h) - 528px)) * min(1, var(--ar, 1)))); }
+.ps-app .ps-cover.has-art { cursor: zoom-in; }
+.ps-app .ps-cover.cover-shape img { object-fit: contain; }
 .ps-app .ps-meta { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; row-gap: 2px; width: 100%; }
 .ps-app .ps-title-row { display: contents; }
 .ps-app .ps-title { grid-column: 1; font-size: 24px; line-height: 1.15; font-weight: 780; letter-spacing: -0.015em;
@@ -3901,6 +3905,7 @@ dialog.player-sheet.ps-app {
   /* Lyrics or Up next has the screen: the cover and title shrink to one line on top. */
   .ps-app.lyrics-mode .ps-top, .ps-app.queue-mode .ps-top { flex-direction: row; align-items: center; gap: 14px; }
   .ps-app.lyrics-mode .ps-cover, .ps-app.queue-mode .ps-cover { width: 64px; border-radius: 12px; box-shadow: 0 10px 22px -10px rgba(0, 0, 0, 0.8); }
+  .ps-app.lyrics-mode .ps-cover.cover-shape, .ps-app.queue-mode .ps-cover.cover-shape { width: calc(64px * min(1.6, var(--ar, 1))); max-height: 64px; }
   .ps-app.lyrics-mode .ps-title, .ps-app.queue-mode .ps-title { font-size: 19px; }
   .ps-app.lyrics-mode .ps-artist, .ps-app.queue-mode .ps-artist { font-size: 14.5px; }
   .ps-app.lyrics-mode .ps-from, .ps-app.queue-mode .ps-from,
@@ -4270,6 +4275,11 @@ html:not([data-role="listener"]) .listener-only { display: none !important; }
   display: grid; place-items: center; color: var(--faint); box-shadow: var(--shadow); }
 .yours-album-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .yours-album-cover svg { width: 48px; height: 48px; }
+/* A cover that isn't square keeps its shape: the box is as tall as a square one and as wide as the
+   cover makes it (a long sleeve is wider, an obi or a J-card narrower). Nothing is cut or padded. */
+button.yours-album-cover { padding: 0; border: 0; font: inherit; cursor: zoom-in; }
+button.yours-album-cover:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.yours-album-cover.cover-shape { width: min(360px, calc(200px * var(--ar, 1))); height: auto; aspect-ratio: var(--ar, 1); }
 .yours-album-text { min-width: 0; }
 .yours-album-text h1 { font-size: 34px; line-height: 1.1; letter-spacing: -0.02em; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
@@ -4301,6 +4311,7 @@ a.album-tag:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
 @media (max-width: 760px) {
   .yours-album-head { flex-direction: column; align-items: center; text-align: center; gap: 14px; }
   .yours-album-cover { width: min(64vw, 260px); height: min(64vw, 260px); }
+  .yours-album-cover.cover-shape { width: min(100%, calc(min(64vw, 260px) * var(--ar, 1))); height: auto; }
   .yours-album-text h1 { font-size: 26px; }
   .yours-album-meta, .yours-album-actions { justify-content: center; }
   .yours-album-head, .yours-album-text { width: 100%; }

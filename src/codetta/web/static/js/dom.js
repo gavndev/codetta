@@ -138,7 +138,7 @@ export function ask({ title, message = "", details = null, confirmLabel = "OK", 
 /** Covers come in every shape: CD and vinyl squares, a Japanese CD with its obi (taller), a cassette
  *  J-card, a long soundtrack sleeve. In a square spot, a cover that isn't square is shown whole, over a
  *  soft, blurred copy of itself, instead of being cut to fit. Returns the image (for chaining). */
-export function fitCover(img) {
+export function fitCover(img) { // for the square spots: grids, rows, small tiles
   const check = () => {
     const r = img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 1;
     const box = img.parentElement;
@@ -150,6 +150,20 @@ export function fitCover(img) {
     box.prepend(h("img", { class: "cover-blur", src: img.currentSrc || img.src, alt: "", "aria-hidden": "true", decoding: "async" }));
   };
   if (img.complete && img.naturalWidth) setTimeout(check, 0); else img.addEventListener("load", check, { once: true });
+  return img;
+}
+
+/** A big cover in a box of its own (an album's page, the player): the box takes the cover's shape
+ *  instead of a square, so the whole cover shows with nothing added around it. ``--ar`` on the box is
+ *  width / height; the stylesheet sizes the box from it. Returns the image (for chaining). */
+export function ownShape(img) {
+  const apply = () => {
+    const box = img.parentElement;
+    if (!box || !img.naturalWidth || !img.naturalHeight) return;
+    box.style.setProperty("--ar", String(coverRatio({ width: img.naturalWidth, height: img.naturalHeight })));
+    box.classList.add("cover-shape");
+  };
+  if (img.complete && img.naturalWidth) queueMicrotask(apply); else img.addEventListener("load", apply, { once: true });
   return img;
 }
 
