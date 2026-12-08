@@ -90,7 +90,7 @@ class Listening:
 
     @contextlib.contextmanager
     def _transaction(self):
-        """All of a playlist change or none of it. The connection commits each statement on its own
+        """All of a change or none of it, written to disk once. The connection commits each statement on its own
         (isolation_level=None), so a failure half-way (a full disk, say) used to leave a playlist
         emptied of its songs, or songs left over from a deleted one."""
         with self._lock:
@@ -111,7 +111,7 @@ class Listening:
 
     def star(self, kind: str, keys: Iterable[str], on: bool = True, fps: dict[str, str] | None = None) -> None:
         now = time.time() if on else None
-        with self._lock:
+        with self._transaction():  # one write to disk for the lot (a whole album hearted at once), and all or none
             for key in keys:
                 self.db.execute("INSERT INTO marks (kind, key, starred, fp) VALUES (?, ?, ?, ?) "
                                 "ON CONFLICT(kind, key) DO UPDATE SET starred = excluded.starred",
@@ -128,7 +128,7 @@ class Listening:
         """One play of the song at ``path`` (and of its album and artist, given as (kind, id) in ``also``),
         also kept in the play history with when it was and where (``client``: "Codetta" or a music app)."""
         when = when or time.time()
-        with self._lock:
+        with self._transaction():  # the play and its counts together: one write to disk, and never one without the others
             self.db.execute("INSERT OR IGNORE INTO plays (path, at, client) VALUES (?, ?, ?)", (path, when, (client or "")[:100]))
             for kind, key, f in [("s", path, fp), *[(k, i, "") for k, i in also]]:
                 self.db.execute("INSERT INTO marks (kind, key, plays, last_played, fp) VALUES (?, ?, 1, ?, ?) "
@@ -205,7 +205,9 @@ class Listening:
         pairs = [(a, b) for a, b in pairs if a and b and a != b]
         if not pairs:
             return
-        with self._lock:
+        # One transaction for the whole move: a reorganized library moves thousands of songs at once, and
+        # each statement used to be written to disk on its own (eight per song). And all of them follow, or none.
+        with self._transaction():
             for old, new in pairs:
                 # Both have history (a song played under both names): add them together, never lose either.
                 self.db.execute(

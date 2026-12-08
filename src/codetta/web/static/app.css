@@ -3945,6 +3945,15 @@ dialog.player-sheet.ps-app {
   .ps-app.lyrics-mode .ps-from, .ps-app.queue-mode .ps-from,
   .ps-app.lyrics-mode .ps-lyricline, .ps-app.queue-mode .ps-lyricline { display: none; }
 }
+@media (pointer: coarse) {
+  /* Under a thumb, everything in the player you can tap is at least 44px tall, without moving anything:
+     the heart fills its circle, and the album link, the artist and the slider reach a little past
+     what they show. */
+  .ps-app .ps-heart .heart-btn { width: 44px; height: 44px; }
+  .ps-app .ps-from { min-height: 44px; margin-block: -6px; }
+  .ps-app .ps-artist .artist-link { padding-block: 11px; margin-block: -11px; }
+  .player-sheet.ps-app .ps-seek { height: 44px; margin-block: -5px; }
+}
 @media (max-height: 520px) {
   /* A phone on its side, or a very short window: the player fills it, the cover and title share one
      line, and everything is a size smaller, so play, next and the buttons below are always in reach. */
