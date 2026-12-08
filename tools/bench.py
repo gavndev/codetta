@@ -44,8 +44,17 @@ def timed(label, fn, note="", runs=1):
         times.append(time.perf_counter() - t)
     best = min(times) if runs > 1 else times[0]
     rows.append((label, f"{best * 1000:,.0f} ms" if best < 10 else f"{best:,.1f} s", note))
-    print(f"  {label:<46} {rows[-1][1]:>10}  {note}", flush=True)
+    print(f"  {label:<46} {rows[-1][1]:>10}  {now_mb():>5,.0f} MB  {note}", flush=True)  # memory in use after it
     return out
+
+
+def now_mb() -> float:
+    """Memory this process holds right now (Linux; 0 elsewhere)."""
+    try:
+        with open("/proc/self/statm") as f:
+            return int(f.read().split()[1]) * os.sysconf("SC_PAGE_SIZE") / 2**20
+    except (OSError, ValueError):
+        return 0.0
 
 
 def album_path(a: int) -> str:

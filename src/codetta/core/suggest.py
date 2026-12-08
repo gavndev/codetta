@@ -22,6 +22,7 @@ import math
 import re
 from collections import Counter
 from dataclasses import dataclass, field
+from functools import lru_cache
 
 from codetta.core.artists import pieces
 from codetta.core.genres import genre_key
@@ -32,6 +33,7 @@ MIN_SCORE = 0.3  # weaker matches aren't suggested
 _AND = re.compile(r"\s*&\s*")
 
 
+@lru_cache(maxsize=100_000)  # the same artists, albums and titles come round on every search: fold each once
 def norm(text: str) -> str:
     """Comparison form: "A$AP Rocky" -> "asap rocky", "Simon & Garfunkel" -> "simon and garfunkel"."""
     return sfold(_AND.sub(" and ", (text or "").replace("$", "s")))
@@ -137,11 +139,19 @@ def weighted_names(credits: list[str]) -> list[tuple[str, float]]:
     """(norm name, weight) for every artist the credits name: the lead in full, the others a little less."""
     out: dict[str, float] = {}
     for credit in credits:
-        for i, name in enumerate(credit_names(credit)):
-            k = norm(name)
-            if k:
-                out[k] = max(out.get(k, 0.0), 1.0 if i == 0 or name == credit else FEATURED)
+        for k, weight in _credit_weights(credit or ""):
+            out[k] = max(out.get(k, 0.0), weight)
     return list(out.items())
+
+
+@lru_cache(maxsize=50_000)  # one credit is on many songs: split and fold it once
+def _credit_weights(credit: str) -> tuple[tuple[str, float], ...]:
+    out: dict[str, float] = {}
+    for i, name in enumerate(credit_names(credit)):
+        k = norm(name)
+        if k:
+            out[k] = max(out.get(k, 0.0), 1.0 if i == 0 or name == credit else FEATURED)
+    return tuple(out.items())
 
 
 def credit_names(credit: str) -> list[str]:
