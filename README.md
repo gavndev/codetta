@@ -266,6 +266,12 @@ Bug reports, ideas and pull requests are all welcome. [Open an issue](https://gi
 [ARCHITECTURE.md](ARCHITECTURE.md) before writing code. Testing new releases and improving the docs
 help just as much. Forks are welcome too; please give yours a different name.
 
+## Support
+
+Codetta is free and open source, and it stays that way. If it's saved you some time and you'd like
+to say thanks, there's a tip jar on [Ko-fi](https://ko-fi.com/gavndev). A star on GitHub or telling a
+friend helps just as much.
+
 ## License
 
 Codetta is free software under the [GNU AGPL v3.0](LICENSE) (or later): use it,

@@ -4,6 +4,7 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 ## Unreleased
 
+- **A tip jar, if you want one:** Codetta is free and stays free. For those who asked how to say thanks, Settings → About has a **Support Codetta** link to Ko-fi, and the repository has a Sponsor button. Nothing in the app depends on it and it never asks.
 - **A new layout on desktops:** on a wide screen Codetta now has a **sidebar** on the left with every place by name (Home, Library, Albums, Songs, Genres, Favourites, Stats, Inbox) and your mixes and playlists under them, in place of the row of unlabelled icons. The **player** is a bar along the bottom: the song and its heart on the left, the controls in the middle, and the format and bitrate, the volume and a button for the panel on the right, with the line of progress along its top edge. While something plays, **Up next and the lyrics** sit in a panel on the right, the lyrics following the song word by word; close it for the Library's full width, and it steps aside by itself when you open the tag editor. Click the cover in the bar for the big player. Phones and narrow windows keep the layout they had.
 - **Volume in the player bar** (desktop): a slider, remembered in this browser.
 - **A heart in the playing bar:** favourite the song that's playing straight from the bar at the bottom, without opening the player.
