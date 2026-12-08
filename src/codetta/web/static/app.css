@@ -3572,11 +3572,12 @@ dialog.confirm.wipe-final-step .sheet-head h2 { width: 100%; }
 .yours-tile .folder-text { display: grid; gap: 2px; min-width: 0; }
 .yours-tile .folder-name { font-weight: 650; }
 .yours-tile .folder-meta { color: var(--muted); font-size: 13px; }
-.yours-ico { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 12px; color: #fff; }
-.yours-ico svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.yours-ico[data-kind="starred"] { background: linear-gradient(135deg, #ff5f7e, #d6336c); }
-.yours-ico[data-kind="most"] { background: linear-gradient(135deg, #ffa94d, #e8590c); }
-.yours-ico[data-kind="recent"] { background: linear-gradient(135deg, #4dabf7, #1c7ed6); }
+/* Each place has its own colour, worn by the icon itself: flat, on the card, with no block behind it. */
+.yours-ico { display: grid; place-items: center; flex: none; width: 40px; height: 40px; color: var(--muted); }
+.yours-ico svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.yours-ico[data-kind="starred"] { color: #f0568a; }
+.yours-ico[data-kind="most"] { color: #f08a3c; }
+.yours-ico[data-kind="recent"] { color: #4c9df0; }
 .yours-pl-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .yours-pl-head h2 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
 .yours-pl-head .btn { display: inline-flex; align-items: center; gap: 6px; }
@@ -4005,8 +4006,8 @@ html.app-mode.at-home .crumbs { display: none; } /* home is where you start: not
   background: var(--surface); border: 1px solid var(--border); color: var(--text); text-decoration: none; text-align: center;
   font-size: 12.5px; font-weight: 620; line-height: 1.15; }
 .yours-quick-btn:active { background: var(--hover); }
-.yours-ico[data-kind="albums"] { background: linear-gradient(135deg, #38d9a9, #0ca678); }
-.yours-ico[data-kind="songs"] { background: linear-gradient(135deg, #748ffc, #4263eb); }
+.yours-ico[data-kind="albums"] { color: #1fb58a; }
+.yours-ico[data-kind="songs"] { color: #6d8bff; }
 .yours-quick-btn > span:last-child { max-width: 100%; overflow-wrap: anywhere; }
 
 /* ---- Phones: a pill at the bottom for Library, Your music and the inbox ---- */
@@ -4293,7 +4294,7 @@ html:not([data-role="listener"]) .listener-only { display: none !important; }
 /* ---- Your music: Stats (js/stats.js) ---------------------------------------------------------------------
    Four numbers, then charts in one colour (the spot), then ranked lists. Text always wears the text
    colours; only the marks carry the spot. */
-.yours-ico[data-kind="stats"] { background: linear-gradient(135deg, #9775fa, #6741d9); }
+.yours-ico[data-kind="stats"] { color: #9b7bff; }
 .st-head .st-periods { margin: 14px 0 0 -10px; }
 .st-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 8px 0 32px; }
 .st-tile { display: grid; gap: 4px; align-content: start; padding: 16px; border-radius: 16px; border: 1px solid var(--border);
@@ -4570,10 +4571,6 @@ dialog.sheet { box-shadow: inset 0 1px 0 var(--edge-hi), var(--shadow-lg); }
 }
 .yours-tile:active, .health-card:active { transform: scale(0.985); transition-duration: 90ms; }
 
-/* The coloured squares read as glossy keys, not flat stickers. */
-.yours-ico {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -2px 3px rgba(0, 0, 0, 0.18), 0 6px 12px -6px rgba(0, 0, 0, 0.45);
-}
 
 .folder-cover {
   border-radius: 10px;
