@@ -3867,6 +3867,32 @@ dialog.player-sheet.ps-app {
 .yours-artist .folder-name:has(> .heart-btn) { justify-content: center; }
 .folders.yours-host:has(.yours-fav-artists) { margin-bottom: 4px; }
 
+/* ---- The listening layout (appmode.js): Codetta as a music app on a phone -------------------------
+   Opened from the Home Screen, a phone gets a home that's about listening (a greeting, four big
+   buttons, what you played last, your mixes) and Home / Library / Search along the bottom. The
+   library manager is all still there under Library; the inbox moves to the top bar. */
+.only-app, .tabbar .only-app { display: none; }
+html.app-mode .only-lib, html.app-mode #tab-inbox { display: none; }
+html.app-mode .tabbar button.only-app { display: grid; }
+html.app-mode .tabbar svg.only-app, html.app-mode .tabbar span.only-app { display: block; }
+html.app-mode #tab-yours { order: -1; }
+html.app-mode:not([data-role="listener"]) #inbox-btn { display: inline-flex; margin-left: auto; }
+html.app-mode:not([data-role="listener"]) .topbar-actions > #tagfilter-btn { margin-left: 0; }
+html.app-mode.at-home .crumbs { display: none; } /* home is where you start: nothing to go back to */
+.yours-hello { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; flex: 1 1 100%; }
+.yours-head.yours-hello h1 { font-size: 29px; line-height: 1.15; min-width: 0; overflow-wrap: anywhere; }
+.yours-hello-stats { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--text);
+  background: var(--surface); border: 1px solid var(--border); }
+.yours-hello-stats svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.yours-quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 10px 0 26px; }
+.yours-quick-btn { display: grid; justify-items: center; align-content: start; gap: 8px; min-width: 0; padding: 14px 4px 12px; border-radius: 18px;
+  background: var(--surface); border: 1px solid var(--border); color: var(--text); text-decoration: none; text-align: center;
+  font-size: 12.5px; font-weight: 620; line-height: 1.15; }
+.yours-quick-btn:active { background: var(--hover); }
+.yours-ico[data-kind="albums"] { background: linear-gradient(135deg, #38d9a9, #0ca678); }
+.yours-ico[data-kind="songs"] { background: linear-gradient(135deg, #748ffc, #4263eb); }
+.yours-quick-btn > span:last-child { max-width: 100%; overflow-wrap: anywhere; }
+
 /* ---- Phones: a pill at the bottom for Library, Your music and the inbox ---- */
 .tabbar { display: none; }
 @media (max-width: 760px) {

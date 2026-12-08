@@ -17,6 +17,7 @@ import { loadSlskd, openInbox, sk } from "./inbox.js";
 import { closeNotifications, openNotifications, pollNotifications, showStatus } from "./notifications.js";
 import { bindEvents } from "./wiring.js";
 import { openSettings } from "./settings.js";
+import { appMode } from "./appmode.js";
 
 // ---- Sign in ----------------------------------------------------------------------------------------
 
@@ -456,6 +457,8 @@ async function startApp() {
   }
   // First run (or first start after an update that adds a setup step).
   if (!listener) runSetup(); // a listener has nothing to set up
+  // The listening layout opens on its home, unless a link asked for somewhere else.
+  if (appMode() && !location.hash.replace(/^#\/?/, "")) history.replaceState(null, "", "#yours");
   await loadFolder(pathFromHash());
   if (listener) return; // no activity, inbox or update checks: those are the owner's
   refreshActivity();

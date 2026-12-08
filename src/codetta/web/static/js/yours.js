@@ -14,6 +14,7 @@ import { markSongs } from "./hearts.js";
 import { albumBio, artistAvatar } from "./artists.js";
 import { openPlaylistImport } from "./playlistfiles.js";
 import { statsHead, statsQuery } from "./stats.js";
+import { appMode, onLayoutChange } from "./appmode.js";
 
 export const yoursKey = (view = "", id = "") => YOURS + (["playlist", "genre", "album", "mix"].includes(view) ? `${view}:${id}` : view);
 const parse = (key) => {
@@ -180,6 +181,16 @@ export function yoursHead(f) {
   if (y.view === "mix") return mixHead(f);
   if (y.view === "stats") return statsHead(f);
   if (y.view === "album") return albumHead(f);
+  if (!y.view && appMode()) {
+    // The listening layout's home: a greeting, with Stats a tap away.
+    const hour = new Date().getHours();
+    const name = state.auth?.username || "";
+    const hello = hour < 12 ? (name ? `Good morning, ${name}` : "Good morning") : hour < 18 ? (name ? `Good afternoon, ${name}` : "Good afternoon")
+      : (name ? `Good evening, ${name}` : "Good evening");
+    return h("div", { class: "yours-head yours-hello" },
+      h("h1", { dir: "auto" }, hello),
+      h("a", { class: "yours-hello-stats", href: hashFor(yoursKey("stats")), "aria-label": "Stats", title: "Stats: your listening in numbers" }, icon("chart")));
+  }
   if (!y.view) {
     return h("div", { class: "yours-head" },
       h("h1", {}, "Your music"),
@@ -672,8 +683,13 @@ export function renderYoursBody(f) {
   const tile = (view, label, ico, sub) => h("a", { class: "yours-tile", href: hashFor(yoursKey(view)), "data-path": yoursKey(view) },
     h("span", { class: "yours-ico", "data-kind": view }, icon(ico)), h("span", { class: "folder-text" },
       h("span", { class: "folder-name" }, label), h("span", { class: "folder-meta" }, sub)));
+  // The listening layout: four big buttons to the places you go most, not the manager's tiles.
+  const quick = (view, label, ico) => h("a", { class: "yours-quick-btn", href: hashFor(yoursKey(view)), "data-path": yoursKey(view) },
+    h("span", { class: "yours-ico", "data-kind": view }, icon(ico)), h("span", {}, label));
   setKids(els.folders,
-    h("div", { class: "yours-tiles" },
+    appMode() ? h("div", { class: "yours-quick" },
+      quick("albums", "Albums", "disc"), quick("songs", "Songs", "note"), quick("starred", "Favourites", "heart"), quick("most", "Most played", "pulse"))
+    : h("div", { class: "yours-tiles" },
       tile("starred", "Favourites", "heart", [[y.starred_artists, "artist"], [y.starred_albums, "album"], [y.starred, "song"]]
         .filter(([n]) => n).map(([n, w]) => plural(n, w)).join("\u00a0· ") || "Nothing yet"),
       tile("most", "Most played", "pulse", y.played ? "Your top 100" : "Nothing yet"),
@@ -764,6 +780,7 @@ export function syncTabbar() {
   const bar = $("#tabbar");
   if (!bar) return;
   const at = state.path.startsWith(YOURS) ? "yours" : "library";
+  document.documentElement.classList.toggle("at-home", state.path === YOURS); // the listening layout's home has no way "back"
   for (const b of bar.querySelectorAll("[data-tab]")) {
     b.classList.toggle("active", b.dataset.tab === at);
     b.setAttribute("aria-current", b.dataset.tab === at ? "page" : "false");
@@ -779,6 +796,12 @@ export function setupYours() {
   $("#tab-yours").addEventListener("click", () => navigate(YOURS));
   $("#yours-btn").addEventListener("click", () => navigate(YOURS));
   $("#tab-inbox").addEventListener("click", () => $("#inbox-btn").click());
+  $("#tab-search").addEventListener("click", () => { // the search box is at the top of every page: go to it
+    document.scrollingElement?.scrollTo({ top: 0 });
+    $("#browser")?.scrollTo({ top: 0 });
+    els.filter.focus();
+  });
+  onLayoutChange(() => { syncTabbar(); if (state.path.startsWith(YOURS)) { renderFolderHead(); renderFolders(); } });
   $("#sel-add").addEventListener("click", (e) => openAddTo(e.currentTarget));
   // The inbox count lives on the top bar's button; the pill shows the same number.
   const count = $("#inbox-count");

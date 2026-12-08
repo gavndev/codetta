@@ -7,6 +7,7 @@ import { api } from "./api.js";
 import { isListener, state, toast } from "./state.js";
 import { t as tr } from "./i18n.js";
 import { getTheme, setTheme } from "./theme.js";
+import { layoutChoice, setLayout } from "./appmode.js";
 import { isPhone, folderView, setFolderView } from "./tools.js";
 import { setAdvanced, stopLogPolling } from "./editor.js";
 import { badgesOn, setBadgesOn } from "./yours.js";
@@ -79,6 +80,9 @@ function drawGeneral() {
     row("Folders", "How folders are shown when you browse your library.",
       segmented("Folders", [["list", "List"], ["grid", "Grid"]], folderView(), setFolderView),
       { keys: "view list grid folders layout", local: true }),
+    row("On a phone", "Listening puts your music first: a home with your mixes and what you played last, and Home, Library and Search along the bottom. Automatic uses it when Codetta is opened from your Home Screen.",
+      segmented("Layout on a phone", [["auto", "Automatic"], ["app", "Listening"], ["library", "Library"]], layoutChoice(), setLayout),
+      { keys: "layout phone app home screen listening mode installed pwa", local: true }),
     row("Advanced", "Shows how each tag is stored in the file, and the server log (under About).",
       toggle(state.advanced, (on) => { setAdvanced(on); syncAccountTiles(); toast(on ? "Advanced mode on" : "Advanced mode off"); }),
       { keys: "advanced raw tags native names log debug", local: true }));
