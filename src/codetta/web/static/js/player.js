@@ -54,8 +54,11 @@ const trackFolder = (t) => (t?.path ? t.path.split("/").slice(0, -1).join("/") :
 /** Play ``t`` with the rest of what's on screen queued after it (shuffled, if shuffle is on). */
 function buildQueue(t, from = null) {
   const list = (from || visibleTracks()).filter((x) => !x.error && canPlay(x.format));
-  player.queue = list.includes(t) ? list : [t];
-  const start = player.queue.indexOf(t);
+  // By where the file is, not by being the very same object: a page redrawn since holds fresh copies
+  // of its songs, and the one tapped must still find its place among them (or it would play alone).
+  const at = list.findIndex((x) => x === t || x.path === t.path);
+  player.queue = at >= 0 ? list : [t];
+  const start = Math.max(0, at);
   const rest = player.queue.map((_, i) => i).filter((i) => i !== start);
   player.order = player.shuffle ? [start, ...shuffled(rest)] : player.queue.map((_, i) => i);
   player.pos = player.shuffle ? 0 : start;
@@ -348,6 +351,12 @@ export async function togglePlay(t, from = null) {
   if (player.path === t.path) {
     if (a.paused) a.play().catch(() => {}); else a.pause();
     return;
+  }
+  // Tapping a song plays the list from there, in its order, like the Play button: only the Shuffle
+  // button (or the player's shuffle, once it's playing) mixes it up.
+  if (player.shuffle) {
+    player.shuffle = false;
+    try { localStorage.setItem("codetta-shuffle", "0"); } catch { /* private mode */ }
   }
   buildQueue(t, from);
   await startTrack(t);
