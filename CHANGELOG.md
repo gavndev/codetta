@@ -4,6 +4,7 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 ## Unreleased
 
+- **Pick up where you left off, on any device:** Codetta's player now remembers what you were playing: the song, how far in, and the queue after it. Open Codetta on your phone after listening on your computer (or come back to the same tab tomorrow) and it's there, paused at the same spot: press play to carry on. It's saved on your server, in the same place your music apps keep their queue, so a queue left in a music app can be picked up in Codetta too. Each person has their own. It isn't live remote control: a device catches up when you open or return to it.
 - **Easier to read on a phone:** song titles in a list were cut to a few letters ("MOTH BA…") because the badge, heart, time and play button all shared the line. A title can now run to two lines, a quality badge that only repeats the album's own is left out, and the time and play button take less room. A long title in the player gets a second line too, and a long artist name shrinks to fit instead of breaking in the middle of a word.
 - **Recently played songs in a short strip:** on Your music, the Songs side of Recently played is now a compact strip, three songs to a column, that you swipe sideways. Albums stay a shelf of covers.
 - **Fix: both artists' pictures in the player.** A song by two artists who share a folder ("PARTYNEXTDOOR & Drake") showed initials in the player. It now shows each artist's picture, as their folder does.

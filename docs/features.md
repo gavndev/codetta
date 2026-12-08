@@ -786,6 +786,11 @@ Tap the pill for the full player: a big cover, previous, play, next and
   tag, or from a `.lrc` file with the same name next to it (as Navidrome reads
   them); when the tag has only plain words and the file is timed, the file wins.
 
+**Pick up where you left off.** What's playing (the song, how far in, the queue) is saved on your
+server as it changes. Open Codetta on another device, or come back later, and it's there, paused
+where it was; press play to carry on. Music apps keep their queue in the same place, so one can
+pick up from the other. A device catches up when you open or return to it, not while it sits open.
+
 Formats your browser can't play (WMA, DSF, WavPack, TTA, Speex) don't get a
 play button. Multi-disc albums show a **Disc 1**, **Disc 2** line between
 discs (with the disc subtitle, if any), and pointing at a track shows its

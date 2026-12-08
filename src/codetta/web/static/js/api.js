@@ -24,7 +24,8 @@ function netBusy(delta) {
 }
 
 export async function api(method, url, body) {
-  const quiet = method === "GET" && QUIET.test(url.split("?")[0]);
+  // Saving what's playing happens in the background too (it isn't something you did).
+  const quiet = (method === "GET" && QUIET.test(url.split("?")[0])) || url === "/api/queue";
   if (!quiet) netBusy(1);
   let res;
   try {

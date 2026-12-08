@@ -285,3 +285,32 @@ def test_recently_played_albums_and_songs_newest_first(tmp_path):
         assert [t["path"] for t in d["played_songs"]] == ["Radiohead/In Rainbows/02.flac", "Leftovers/loose.flac",
                                                            "Björk/Vespertine/01.flac", "Radiohead/In Rainbows/01.flac"]
         assert [a["name"] for a in d["played_albums"]] == ["In Rainbows", "Vespertine"]  # once each; Homogenic never played
+
+
+def test_the_queue_is_saved_and_picked_up_again(tmp_path):
+    """Pick up where you left off: Codetta's player saves its queue, and any device reads it back
+    (the same place music apps save theirs). Songs that are gone drop out; nothing outside the
+    music folder gets in."""
+    music = tmp_path / "music"
+    engine = MetadataEngine()
+    for n in ("01", "02", "03"):
+        (music / "Band/Album").mkdir(parents=True, exist_ok=True)
+        shutil.copy2(FIXTURES_DIR / "sample.flac", music / f"Band/Album/{n}.flac")
+        engine.update_tags(music / f"Band/Album/{n}.flac", {"title": f"Song {n}", "artist": "Band", "album": "Album", "albumartist": "Band"})
+    paths = [f"Band/Album/{n}.flac" for n in ("01", "02", "03")]
+    with TestClient(create_app(Settings(music_dir=music, config_dir=tmp_path / "config", auth=False))) as c:
+        wait_for_index(c, 3)
+        assert c.get("/api/queue").json() == {"tracks": [], "current": 0, "position": 0, "changed": 0, "device": ""}
+        saved = c.put("/api/queue", json={"paths": [*paths, "../../etc/passwd"], "current": 1, "position": 42.5, "device": "Codetta on iPhone"})
+        assert saved.status_code == 200 and saved.json()["changed"] > 0
+        q = c.get("/api/queue").json()
+        assert [t["path"] for t in q["tracks"]] == paths and q["current"] == 1 and q["position"] == 42.5
+        assert q["device"] == "Codetta on iPhone" and q["changed"] == saved.json()["changed"]
+        assert q["tracks"][1]["tags"]["title"] == ["Song 02"]
+        (music / paths[0]).unlink()  # a song deleted since: the one that was playing is still the one playing
+        q = c.get("/api/queue").json()
+        assert [t["path"] for t in q["tracks"]] == paths[1:] and q["current"] == 0 and q["position"] == 42.5
+        (music / paths[1]).unlink()  # the playing one itself is gone: start of what's left
+        q = c.get("/api/queue").json()
+        assert [t["path"] for t in q["tracks"]] == paths[2:] and q["current"] == 0 and q["position"] == 0
+        assert c.put("/api/queue", json={"paths": ["x"] * 1001}).status_code == 422

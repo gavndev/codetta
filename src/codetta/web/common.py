@@ -165,6 +165,7 @@ LISTENER_ROUTES = frozenset({
     # Their own listening
     ("GET", "/api/yours"), ("GET", "/api/yours/starred"), ("POST", "/api/yours/star"),
     ("POST", "/api/yours/favourite"), ("POST", "/api/yours/hearts"), ("POST", "/api/played"),
+    ("GET", "/api/queue"), ("PUT", "/api/queue"),
     ("POST", "/api/autoplay/next"), ("GET", "/api/mixes/settings"), ("PUT", "/api/mixes/settings"), ("GET", "/api/mixes/{mix_id}/cover"),
     ("POST", "/api/playlists"), ("PUT", "/api/playlists/{pid}"), ("DELETE", "/api/playlists/{pid}"),
     ("POST", "/api/playlists/spotify"),
@@ -370,6 +371,14 @@ class ListenBrainzIn(BaseModel):
 
 class PlayedIn(BaseModel):
     path: str = Field(..., min_length=1, max_length=MAX_PATH_CHARS)
+
+
+class QueueIn(BaseModel):
+    """What Codetta's own player is playing, saved so another device (or this one, later) can pick it up."""
+    paths: list[str] = Field(default=[], max_length=MAX_PATHS_PER_REQUEST)  # the queue, in playing order
+    current: int = Field(0, ge=0, le=MAX_PATHS_PER_REQUEST)  # which of them is playing
+    position: float = Field(0, ge=0, le=86_400)  # seconds into it
+    device: str = Field("", max_length=60)  # "Codetta on iPhone"
 
 
 class AudioMuseSettingsIn(BaseModel):

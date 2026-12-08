@@ -33,7 +33,7 @@ export function canPlay(format) {
 }
 
 const player = {
-  audio: null, path: null, folder: null, folderName: "", track: null, seeking: false,
+  audio: null, path: null, folder: null, folderName: "", track: null, seeking: false, restored: false,
   queue: [], order: [], pos: -1, // what plays (folder order), the play order (shuffled or not), where we are in it
   shuffle: (() => { try { return localStorage.getItem("codetta-shuffle") === "1"; } catch { return false; } })(),
   // Autoplay: when the queue runs out, similar songs from the library keep playing (on unless switched off).
@@ -149,6 +149,9 @@ function playerAudio() {
   for (const ev of ["play", "pause", "ended", "emptied"]) a.addEventListener(ev, syncPlayer);
   a.addEventListener("timeupdate", npProgress);
   a.addEventListener("timeupdate", reportPlay);
+  // Pick up where you left off: what's playing is saved as it changes, and now and then while it plays.
+  for (const ev of ["play", "pause", "seeked"]) a.addEventListener(ev, () => { if (ev === "play") player.restored = false; saveQueue(); });
+  a.addEventListener("timeupdate", () => { if (!a.paused && Date.now() - saved.at > 20000) saveQueue(true); });
   a.addEventListener("loadedmetadata", npProgress);
   a.addEventListener("ended", playNext);
   a.addEventListener("error", () => {
@@ -232,7 +235,21 @@ async function startTrack(t) {
   if (player.played.length > 2000) player.played.splice(0, player.played.length - 2000);
   lyr.path = null; // fetched again for the new track when shown
   a.src = `/api/stream?path=${encodeURIComponent(t.path)}`;
-  if ("mediaSession" in navigator) { // lock screen / headphone controls
+  player.restored = false;
+  lockScreen(t);
+  if (player.autoplay && player.pos + 1 >= player.order.length) extendQueue(); // ready before this one ends
+  try {
+    await a.play();
+  } catch (err) {
+    if (err.name !== "AbortError") { toast("This browser can't play that file.", "error"); stopPlayer(); }
+  }
+  syncPlayer();
+}
+
+/** The lock screen and headphone controls for the song that's loaded. */
+function lockScreen(t) {
+  const a = player.audio;
+  if ("mediaSession" in navigator) {
     navigator.mediaSession.metadata = new MediaMetadata({
       title: first(t, "title") || t.name, artist: (t.tags.artist || []).join(", "), album: first(t, "album"),
       artwork: t.art ? [{ src: artUrlFor(t, 512), sizes: "512x512" }] : [],
@@ -245,14 +262,78 @@ async function startTrack(t) {
       navigator.mediaSession.setActionHandler("previoustrack", playPrev);
     } catch { /* older browsers */ }
   }
-  if (player.autoplay && player.pos + 1 >= player.order.length) extendQueue(); // ready before this one ends
-  try {
-    await a.play();
-  } catch (err) {
-    if (err.name !== "AbortError") { toast("This browser can't play that file.", "error"); stopPlayer(); }
-  }
-  syncPlayer();
 }
+
+// ---- Pick up where you left off -----------------------------------------------------------------------
+// What's playing (the queue, the song, how far in) is saved on the server, in the same place music apps
+// save theirs. Open Codetta on another device, or come back to this one, and it's there, paused where
+// it was: press play to carry on. Nothing is kept in step live: it's saved, and read when you arrive.
+
+const SAVED_KEY = "codetta-queue-saved"; // the server's stamp of this browser's last save: "that one was mine"
+const saved = { at: 0, timer: 0 };
+
+function deviceName() {
+  const ua = navigator.userAgent;
+  const what = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android"
+    : /Windows/.test(ua) ? "Windows" : /Macintosh|Mac OS/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "";
+  return what ? `Codetta on ${what}` : "Codetta";
+}
+
+function saveQueue(now = false) {
+  if (!player.track || player.restored) return; // nothing playing, or only shown: the saved one stands
+  const run = () => {
+    if (!player.track) return;
+    saved.at = Date.now();
+    const start = Math.max(0, player.pos - 100); // up to a thousand songs, from a little before the one playing
+    const order = player.order.slice(start, start + 1000);
+    api("PUT", "/api/queue", { paths: order.map((qi) => player.queue[qi].path), current: player.pos - start,
+      position: Math.floor(player.audio?.currentTime || 0), device: deviceName() })
+      .then((d) => { try { localStorage.setItem(SAVED_KEY, String(d.changed)); } catch { /* private mode */ } })
+      .catch(() => { /* saved again in a moment */ });
+  };
+  clearTimeout(saved.timer);
+  if (now) run(); else saved.timer = setTimeout(run, 1200);
+}
+
+/** Bring back what was last playing (here or on another device), paused where it was. Only when
+ *  nothing is playing here; a queue brought back but not yet played is refreshed the same way. */
+export async function resumeQueue() {
+  const busy = () => !!player.audio && !player.audio.paused; // playing here: nothing to pick up
+  if (busy()) return;
+  let d;
+  try { d = await api("GET", "/api/queue"); } catch { return; }
+  if (busy() || !d.tracks?.length) return;
+  let mine = false;
+  try { mine = localStorage.getItem(SAVED_KEY) === String(d.changed); } catch { /* private mode */ }
+  if (player.track && !player.restored && mine) return; // paused here, and nothing has played elsewhere since
+  if (Date.now() / 1000 - d.changed > 14 * 86400) return; // a fortnight old: not "where you left off" any more
+  const tracks = d.tracks.filter((x) => canPlay(x.format));
+  const wanted = d.tracks[d.current];
+  const at = Math.max(0, tracks.indexOf(wanted));
+  const t = tracks[at];
+  if (!t) return;
+  const position = t === wanted ? d.position : 0;
+  if (player.restored && player.path === t.path && Math.abs((player.audio?.currentTime || 0) - position) < 2) return; // already showing it
+  const a = playerAudio();
+  player.queue = tracks; player.order = tracks.map((_, i) => i); player.pos = at;
+  player.track = t; player.path = t.path; player.reported = null; player.played = [t.path]; player.restored = true;
+  lyr.path = null;
+  a.preload = "metadata";
+  a.src = `/api/stream?path=${encodeURIComponent(t.path)}`;
+  if (position > 0) a.addEventListener("loadedmetadata", () => { try { a.currentTime = position; } catch { /* starts from the top */ } }, { once: true });
+  lockScreen(t);
+  syncPlayer();
+  renderPlayerSheet();
+  if (!mine) toast(`Picked up from ${d.device || "another device"}. Press play to carry on.`);
+}
+document.addEventListener("visibilitychange", () => {
+  if ($("#app")?.hidden !== false) return; // not signed in yet
+  // Going to the background: only a device that's playing saves (a paused one saved when it paused, and
+  // saving again later would put its old place over what another device has played since).
+  if (document.hidden) { if (player.track && !player.restored && player.audio && !player.audio.paused) saveQueue(true); return; }
+  // Coming back with nothing playing here: see whether there's something newer to pick up.
+  if (player.audio?.paused !== false) resumeQueue();
+});
 
 function stopPlayer() {
   if (!player.audio) return;
