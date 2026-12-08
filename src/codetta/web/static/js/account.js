@@ -18,6 +18,7 @@ import { closeNotifications, openNotifications, pollNotifications, showStatus } 
 import { bindEvents } from "./wiring.js";
 import { openSettings } from "./settings.js";
 import { appMode } from "./appmode.js";
+import { resumeQueue } from "./player.js";
 
 // ---- Sign in ----------------------------------------------------------------------------------------
 
@@ -460,6 +461,7 @@ async function startApp() {
   // The listening layout opens on its home, unless a link asked for somewhere else.
   if (appMode() && !location.hash.replace(/^#\/?/, "")) history.replaceState(null, "", "#yours");
   await loadFolder(pathFromHash());
+  resumeQueue(); // what was last playing, here or on another device, ready to carry on
   if (listener) return; // no activity, inbox or update checks: those are the owner's
   refreshActivity();
   startActivityPolling();

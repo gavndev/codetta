@@ -16,7 +16,7 @@ from codetta.core.people import ForPerson, PerPerson, current_person
 from codetta.core import mixcovers
 from codetta.core import mixes as mixes_mod
 from codetta.core.quality import album_quality, quality
-from codetta.web.common import VERSION, FavouriteIn, MixesIn, GenreRenameIn, HeartsIn, ListenBrainzIn, PlayedIn, PlaylistChangeIn, PlaylistIn, StarIn
+from codetta.web.common import VERSION, FavouriteIn, MixesIn, GenreRenameIn, HeartsIn, ListenBrainzIn, PlayedIn, PlaylistChangeIn, QueueIn, MAX_PATHS_PER_REQUEST, PlaylistIn, StarIn
 
 LIST_SIZE = 100  # most played / recently played
 SONGS_MAX = 10_000  # Your music → Songs lists this many at most (search finds the rest)
@@ -225,6 +225,36 @@ def register(app, shared) -> None:
         listening.played(body.path, fp=fingerprint(tags, track.get("duration") or 0), also=also, client="Codetta")
         scrobbler.listened(song_meta(tags, track.get("duration")), player="Codetta")
         return {"ok": True}
+
+    # --- Pick up where you left off: the queue Codetta's player (or a music app) last saved ----------
+
+    @app.get("/api/queue")
+    def saved_queue() -> dict:
+        """The queue this person last saved, from Codetta's own player on any device or from a music app
+        (they share it): its songs, which one was playing and how far in. ``changed``: when, and it's
+        what a player compares to know whether the save was its own."""
+        shared.require_library()
+        q = listening.queue()
+        if not q:
+            return {"tracks": [], "current": 0, "position": 0, "changed": 0, "device": ""}
+        paths, current, position, changed, client = q
+        playing = paths[current] if current is not None and 0 <= current < len(paths) else None
+        kept = existing(paths)[:MAX_PATHS_PER_REQUEST]  # songs deleted or moved since just drop out
+        tracks = [t.model_dump() for t in shared.tracks_out(kept) if not t.error]
+        at = next((i for i, t in enumerate(tracks) if t["path"] == playing), 0)
+        return {"tracks": tracks, "current": at, "position": (position / 1000 if playing and tracks and tracks[at]["path"] == playing else 0),
+                "changed": changed, "device": client}
+
+    @app.put("/api/queue")
+    def save_queue(body: QueueIn) -> dict:
+        """Save what's playing. Only songs inside the music folder are kept."""
+        paths = existing(body.paths)
+        playing = body.paths[body.current] if body.current < len(body.paths) else None
+        current = paths.index(playing) if playing in paths else 0
+        listening.save_queue(paths, current if paths else None, int(body.position * 1000) if playing in paths else 0,
+                             body.device.strip() or "Codetta")
+        q = listening.queue()
+        return {"changed": q[3] if q else 0}
 
     # --- Your music: favourites, most and recently played, playlists (the same ones music apps see) ----
 
