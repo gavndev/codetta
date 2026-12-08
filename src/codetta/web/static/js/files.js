@@ -21,6 +21,7 @@ import { openEditor } from "./editor.js";
 import { playAll, playNow, queueDrop, queueJump, queueSelecting, queueSong, queueToNext, queueTracks } from "./player.js";
 import { openAddTo, openCredits } from "./yours.js";
 import { leaveSearchBox, suggestCell } from "./suggest.js";
+import { heartSong, songHearted } from "./hearts.js";
 
 // ---- Context menu: right-click on a computer, a long press on a phone ---------------------------------
 //
@@ -139,12 +140,19 @@ function yoursTrack(path) {
   return trackByPath(path) || [y.played_songs, y.recent_songs, y.updated_songs].flat().find((t) => t?.path === path) || null;
 }
 
+/** "Add to favourites", or "Remove from favourites" for a song that is one. */
+function favouriteItem(t) {
+  const on = songHearted(t.path) || (state.folder?.yours?.starred || []).includes(t.path);
+  return { icon: "heart", label: on ? "Remove from favourites" : "Add to favourites", run: () => heartSong(t.path, !on) };
+}
+
 function playerSongMenu(t, el, at) {
   return [
     { icon: "play", label: "Play now", run: () => playNow(t) },
     { icon: "next", label: "Play next", run: () => queueTracks([t], true) },
     { icon: "queue", label: "Add to queue", run: () => queueTracks([t]) },
     "-",
+    favouriteItem(t),
     { icon: "plus", label: "Add to…", run: () => openAddTo(el, [t.path]) },
     { icon: "folder", label: first(t, "album") ? "Go to album" : "Show in Library", run: () => goToTrack(t.path) },
     { icon: "user", label: "Song credits", run: () => openCredits(t) },
@@ -165,6 +173,7 @@ function queueSongMenu(t, qi, panel, at) {
     { icon: "next", label: "Play next", run: () => queueToNext([qi]) },
     { icon: "close", label: "Remove from the queue", run: () => queueDrop([qi]) },
     "-",
+    favouriteItem(t),
     { icon: "plus", label: "Add to…", run: () => openAddTo(here, [t.path]) },
     { icon: "folder", label: first(t, "album") ? "Go to album" : "Show in Library", run: away(() => goToTrack(t.path)) },
     { icon: "user", label: "Song credits", run: () => openCredits(t) },

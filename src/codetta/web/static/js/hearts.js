@@ -58,6 +58,22 @@ export function markSongs(paths, on) {
   for (const p of paths) set("song", p, on);
 }
 
+/** Whether a song is a favourite, as far as the page knows (a song with no heart drawn yet: not known, so false). */
+export const songHearted = (path) => known.song.get(path) === true;
+
+/** Favourite a song (or take it back out) from a menu: hearts on screen follow, and it says so. */
+export async function heartSong(path, on) {
+  const before = known.song.get(path);
+  set("song", path, on);
+  try {
+    favouritesChanged(await api("POST", "/api/yours/star", { paths: [path], on }));
+    toast(on ? "Added to favourites" : "Removed from favourites", "success");
+  } catch (err) {
+    if (before === undefined) known.song.delete(path); else set("song", path, before);
+    toast(err.message, "error");
+  }
+}
+
 async function toggle(btn) {
   const { kind, key } = btn.dataset;
   const on = btn.getAttribute("aria-pressed") !== "true";

@@ -2,6 +2,10 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **Favourite a song from its menu:** long-press or right-click a song in Your music, in Up next or under the search box, and **Add to favourites** is there (or **Remove from favourites** for one that already is). On a phone's album page, where a song only shows a heart once it's a favourite, this is how you add one.
+
 ## 0.19.0 (2026-12-08)
 
 Codetta now plays your music as well as it looks after it: a new player, a listening app from your phone's Home Screen, a desktop layout with a sidebar, mixes, stats, and Autoplay that stays on topic. It also opens faster, and a long list of small things got fixed along the way.
