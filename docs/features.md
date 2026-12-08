@@ -383,6 +383,17 @@ Each song and the album get a badge for their audio quality: **Hi-Res** (lossles
 its lowest song, so a Hi-Res badge means every song is. Tap a badge for the exact details (FLAC ·
 24-bit · 96 kHz). Badges can be switched off in Settings → Listening.
 
+Under the title an album's page also shows its **record label** (tap it to see everything in your
+library from that label) and a row of tags that scrolls sideways: the album's genres (tap one to
+open the genre), the kind of release (Single, EP, Soundtrack, Compilation, Live and so on), the
+edition named at the end of its title ("Deluxe edition"), **Explicit** or **Clean**, the number of
+discs, what it came on (CD, Vinyl, Digital Media), and the year it was first released when your copy
+is a later edition. It all comes from the tags in your files, so an album matched on MusicBrainz
+shows the most.
+
+**Song credits.** Long-press or right-click a song and choose **Song credits** for who performed,
+wrote, produced, engineered, mixed, arranged and remixed it, as far as its tags say.
+
 **Recently added** on Your music lists music by when it arrived in your library, so editing tags,
 moving or renaming doesn't bring an album back to the top. **Recently updated** next to it shows
 what changed last.

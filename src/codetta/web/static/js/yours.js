@@ -114,17 +114,67 @@ export function qualityBadge(q, { album = false } = {}) {
     onclick: (e) => { e.stopPropagation(); toast(detail); } }, label);
 }
 
-/** An album's own page: cover, title, artist, year · songs · length, its badge, then Play and Shuffle. */
+// What kind of release an album is, as MusicBrainz names them in the "releasetype" tag.
+const RELEASE_TYPES = { single: "Single", ep: "EP", soundtrack: "Soundtrack", compilation: "Compilation", live: "Live", remix: "Remix",
+  "dj-mix": "DJ mix", "mixtape/street": "Mixtape", demo: "Demo", spokenword: "Spoken word", audiobook: "Audiobook",
+  "audio drama": "Audio drama", interview: "Interview", broadcast: "Broadcast", "field recording": "Field recording" };
+
+/** "Nov 20, 2026" from the date tag, in the page's language. */
+function longDate(iso) {
+  const d = new Date(`${iso}T12:00:00`);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString(currentLanguage(), { year: "numeric", month: "short", day: "numeric" });
+}
+
+/** An album's tags as a row of chips that scrolls sideways: its genres (each opens the genre), what
+ *  kind of release it is, the edition, explicit or clean, how many discs, what it came on. */
+function albumTags(a) {
+  const f = a.facts || {};
+  const chip = (ico, label, extra = {}) => h(extra.href ? "a" : "span", { class: "album-tag", ...extra }, ico ? icon(ico) : null, h("span", {}, label));
+  const chips = [
+    ...(a.genres || []).map((g) => chip("tag", g, { href: hashFor(yoursKey("genre", g)), translate: "no", dir: "auto", title: tr("Open this genre") })),
+    ...(f.types || []).map((t) => chip(t === "compilation" ? "layers" : "note", tr(RELEASE_TYPES[t] || t))),
+    f.edition ? chip("spark", f.edition, { translate: "no", dir: "auto" }) : null,
+    f.explicit === "explicit" ? h("span", { class: "album-tag" }, h("span", { class: "e-mark", "aria-hidden": "true" }, "E"), h("span", {}, "Explicit")) : null,
+    f.explicit === "clean" ? chip("check", "Clean") : null,
+    f.discs ? chip("disc", plural(f.discs, "disc")) : null,
+    f.media ? chip("disc", f.media, { translate: "no" }) : null,
+    f.original ? chip("undo", tr("First released {year}").replace("{year}", f.original)) : null,
+  ].filter(Boolean);
+  return chips.length ? h("div", { class: "album-tags", role: "list", "aria-label": "About this album" },
+    chips.map((c) => { c.setAttribute("role", "listitem"); return c; })) : null;
+}
+
+const CREDIT_ROLES = [["composer", "Written by"], ["lyricist", "Lyrics by"], ["producer", "Produced by"], ["engineer", "Engineered by"],
+  ["mixer", "Mixed by"], ["arranger", "Arranged by"], ["remixer", "Remixed by"], ["conductor", "Conducted by"], ["djmixer", "DJ mix by"]];
+
+/** Who made a song, from its tags: the artists, then each credit that's filled in. */
+export function openCredits(t) {
+  const all = (key) => [...new Set((t.tags?.[key] || []).flatMap((v) => String(v).split(";")).map((v) => v.trim()).filter(Boolean))];
+  const rows = [["Performed by", all("artists").length ? all("artists") : all("artist")],
+    ...CREDIT_ROLES.map(([key, label]) => [label, all(key)]), ["Record label", all("label")]].filter(([, names]) => names.length);
+  const credited = rows.some(([label]) => label !== "Performed by" && label !== "Record label");
+  ask({ title: first(t, "title") || t.name, confirmLabel: "Done", cancelLabel: null, cls: "credits-dialog",
+    details: h("div", {},
+      h("dl", { class: "credits" }, rows.flatMap(([label, names]) => [h("dt", {}, label), h("dd", { dir: "auto", translate: "no" }, names.join(", "))])),
+      credited ? null : h("p", { class: "hint" }, "No more credits in this song's tags yet. Matching its album on MusicBrainz fills in who wrote and produced it.")) });
+}
+
+/** An album's own page: cover, title, artist, date · songs · length, its badge, its label and tags, then Play and Shuffle. */
 function albumHead(f) {
   const a = f.yours.album;
   const mins = Math.round((a.duration || 0) / 60);
+  const facts = a.facts || {};
+  const labels = facts.labels || [];
   return h("div", { class: "yours-album-head" },
     h("span", { class: "yours-album-cover" }, albumArt(a)),
     h("div", { class: "yours-album-text" },
       h("h1", { dir: "auto", translate: "no" }, a.name),
       h("p", { class: "yours-album-artist", dir: "auto", translate: "no" }, a.artist),
-      h("p", { class: "yours-album-meta" }, [a.year, plural(a.songs, "song"), mins ? `${mins} min` : ""].filter(Boolean).join("\u00a0· "),
+      h("p", { class: "yours-album-meta" }, [(facts.date && longDate(facts.date)) || a.year, plural(a.songs, "song"), mins ? `${mins} min` : ""].filter(Boolean).join("\u00a0· "),
         qualityBadge(a.quality, { album: true })),
+      labels.length ? h("p", { class: "yours-album-label" }, labels.map((name, i) => [i ? ", " : "", h("a", { href: hashFor(SEARCH + `label:"${name}"`),
+        translate: "no", dir: "auto", title: tr("Everything in your library from this label") }, name)])) : null,
+      albumTags(a),
       h("div", { class: "yours-album-actions" },
         h("button", { class: "btn primary", type: "button", disabled: !f.tracks.length, onclick: () => playAll(f.tracks) }, icon("play"), "Play"),
         h("button", { class: "btn", type: "button", disabled: f.tracks.length < 2, onclick: () => playAll(f.tracks, true) }, icon("shuffle"), "Shuffle"),

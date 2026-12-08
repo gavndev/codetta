@@ -64,4 +64,5 @@ def test_the_album_page_lists_its_songs_with_badges(tmp_path):
         assert [t["tags"]["title"][0] for t in d["tracks"]] == ["Song 1", "Song 2"]
         assert all(t["quality"]["tier"] in ("lossless", "hires") for t in d["tracks"])
         assert d["album"]["quality"]["tier"] in ("lossless", "hires")
+        assert d["album"]["facts"]["labels"] == [] and d["album"]["facts"]["discs"] == 0  # what the tag row shows (core/albumfacts.py)
         assert c.get("/api/yours", params={"view": "album", "album": "a-nope"}).status_code == 404

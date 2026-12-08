@@ -19,7 +19,7 @@ import { appStarted, copyText, showAuth } from "./account.js";
 import { copySelected, pasteSelected } from "./selection.js";
 import { openEditor } from "./editor.js";
 import { playAll, playNow, queueTracks } from "./player.js";
-import { openAddTo } from "./yours.js";
+import { openAddTo, openCredits } from "./yours.js";
 
 // ---- Context menu: right-click on a computer, a long press on a phone ---------------------------------
 //
@@ -147,6 +147,7 @@ function playerSongMenu(t, el, at) {
     "-",
     { icon: "plus", label: "Add to…", run: () => openAddTo(el, [t.path]) },
     { icon: "folder", label: first(t, "album") ? "Go to album" : "Show in Library", run: () => goToTrack(t.path) },
+    { icon: "user", label: "Song credits", run: () => openCredits(t) },
     { icon: "download", label: "Download", run: () => downloadFile(t.path) },
     isListener() ? null : "-",
     isListener() ? null : { icon: "pencil", label: "Edit tags", run: () => openEditor([t.path]) },

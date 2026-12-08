@@ -140,6 +140,10 @@
   "value": [
    "valor",
    "valores"
+  ],
+  "disc": [
+   "disco",
+   "discos"
   ]
  },
  "strings": {
@@ -2864,6 +2868,40 @@
   "“{x}” isn't there any more.": "“{x}” ya no está ahí.",
   "… {x} more lines": "… {x} líneas más",
   "…and {preview} more": "…y {preview} más",
-  "…and {shown} more": "…y {shown} más"
+  "…and {shown} more": "…y {shown} más",
+  "Single": "Sencillo",
+  "EP": "EP",
+  "Soundtrack": "Banda sonora",
+  "Compilation": "Recopilatorio",
+  "Live": "En directo",
+  "Remix": "Remezcla",
+  "DJ mix": "Sesión de DJ",
+  "Mixtape": "Mixtape",
+  "Demo": "Maqueta",
+  "Spoken word": "Palabra hablada",
+  "Audiobook": "Audiolibro",
+  "Audio drama": "Audiodrama",
+  "Interview": "Entrevista",
+  "Broadcast": "Emisión",
+  "Field recording": "Grabación de campo",
+  "Explicit": "Explícito",
+  "Clean": "Versión limpia",
+  "First released {year}": "Publicado por primera vez en {year}",
+  "Open this genre": "Abrir este género",
+  "Everything in your library from this label": "Todo lo que hay de este sello en tu biblioteca",
+  "About this album": "Sobre este álbum",
+  "Song credits": "Créditos de la canción",
+  "Performed by": "Interpretada por",
+  "Written by": "Compuesta por",
+  "Lyrics by": "Letra de",
+  "Produced by": "Producida por",
+  "Engineered by": "Ingeniería de",
+  "Mixed by": "Mezclada por",
+  "Arranged by": "Arreglos de",
+  "Remixed by": "Remezclada por",
+  "Conducted by": "Dirigida por",
+  "DJ mix by": "Sesión de",
+  "Record label": "Sello discográfico",
+  "No more credits in this song's tags yet. Matching its album on MusicBrainz fills in who wrote and produced it.": "Aún no hay más créditos en las etiquetas de esta canción. Al emparejar su álbum en MusicBrainz se añade quién la compuso y la produjo."
  }
 }

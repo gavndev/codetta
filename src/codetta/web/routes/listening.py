@@ -14,6 +14,7 @@ from codetta.core.listenbrainz import ListenBrainzError, Scrobbler
 from codetta.core.listening import Listening, moves_in
 from codetta.core.people import ForPerson, PerPerson, current_person
 from codetta.core import mixcovers
+from codetta.core.albumfacts import album_facts
 from codetta.core import mixes as mixes_mod
 from codetta.core.quality import album_quality, quality
 from codetta.web.common import VERSION, FavouriteIn, MixesIn, GenreRenameIn, HeartsIn, ListenBrainzIn, PlayedIn, PlaylistChangeIn, QueueIn, MAX_PATHS_PER_REQUEST, PlaylistIn, StarIn
@@ -364,7 +365,8 @@ def register(app, shared) -> None:
         tracks = [{**song_out(cat.songs[sid]), "quality": quality(cat.songs[sid].track)} for sid in a.songs]
         return {"name": a.name, "tracks": tracks, "total": len(tracks),
                 "album": {**listed, "duration": a.duration, "genres": a.genres[:6],
-                          "quality": album_quality([t["quality"] for t in tracks])},
+                          "quality": album_quality([t["quality"] for t in tracks]),
+                          "facts": album_facts(a.name, [t.get("tags") or {} for t in tracks])},
                 "plays": {t["path"]: songs[t["path"]].plays for t in tracks if t["path"] in songs},
                 "starred": [t["path"] for t in tracks if t["path"] in songs and songs[t["path"]].starred]}
 
