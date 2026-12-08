@@ -347,8 +347,14 @@ or removes files it wrote itself; switching it off removes them.
   playlist called Liked Songs.
 
 **Genres** gathers your songs by their genre tag, the genres with the most songs
-first, each on a coloured tile. "Hip Hop" and "hip hop" count as one genre, and a
+first, each on a coloured tile. Spellings of one genre count as one genre
+("Hip-Hop", "Hip Hop" and "hiphop"; "R&B", "RnB" and "Rhythm & Blues"), named the
+way most of your songs spell it, and a
 song tagged with several genres (like `Rock; Electronic`) is in each of them.
+Neighbours stay apart: Hip-Hop and Rap are two genres. Nothing in your files is
+changed by this; a genre's page says how else it's spelled, and its **Rename**
+button writes one spelling to every song (or a new name, or merges it into
+another genre), as one Activity entry you can undo.
 Tap a genre for its albums and every song in it, ready to play, select or edit.
 **See all** lists every genre. Genres show up once songs have a title, an artist
 and a genre tag; **Find in MusicBrainz** can fill those in.
@@ -814,6 +820,12 @@ moment, so albums that run on from track to track stay in one piece. It's as
 tight as a browser allows (a few hundredths of a second). Phones and tablets
 play the next song when this one ends, with a short pause: an iPhone won't
 start a second player while its screen is locked, so the music would stop.
+
+A lost connection doesn't end the listening. If a song stops loading (a phone
+moving from Wi-Fi to mobile data, the server restarting), the queue and your
+place in the song are kept: Codetta tries again for about a minute and carries
+on from where it was, and after that it waits, paused, for you to press play. A
+file the browser can't play, or one that's gone, is skipped with a message.
 
 Tap the pill for the full player: a big cover (at its own shape; tap it to see
 it full size), previous, play, next and
