@@ -2713,13 +2713,8 @@ dialog.player-sheet { width: min(480px, calc(100vw - 32px)); }
 
 .ps-lyrics { position: relative; }
 /* Lyrics showing: the cover steps aside so the words get the room. */
-.player-sheet.lyrics-mode .ps-top { flex-direction: row; text-align: left; gap: 12px; }
-.player-sheet.lyrics-mode .ps-cover { width: 64px; border-radius: 10px; transform: none; box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.4); }
-.player-sheet.lyrics-mode .ps-meta { align-items: flex-start; }
-.player-sheet.lyrics-mode .ps-panel { max-height: 46vh; min-height: 46vh; }
 @media (max-width: 760px) {
   dialog.player-sheet { width: 100vw; }
-  .player-sheet.lyrics-mode .ps-panel { max-height: 44vh; min-height: 44vh; }
 }
 
 .health-more { display: block; margin: 14px auto 4px; }
@@ -3754,92 +3749,116 @@ button.yours-card { font: inherit; color: inherit; text-align: start; cursor: po
 }
 /* The full player: the song's heart next to its title. */
 .ps-title-row { display: flex; align-items: center; justify-content: center; gap: 2px; max-width: 100%; min-width: 0; }
-.player-sheet.lyrics-mode .ps-title-row { justify-content: flex-start; }
 .ps-heart { display: inline-flex; flex: none; }
 .ps-heart .heart-btn svg { width: 20px; height: 20px; }
 
-/* ---- The player on a phone: the whole screen, in the cover's colour ----------------------------
-   "Now" is the cover, big, with the line being sung under the title and three large controls.
-   Lyrics and Up next each take the screen over (a small cover and the title stay on top); a second
-   tap on their button comes back. The colour is the playing song's cover, darkened enough that
-   white text reads on any of them, so the screen looks the same in the light and dark themes. */
-.ps-lyricline, .ps-fmt, .ps-foot { display: none; }
+/* ---- The player: the cover's colour, the cover big, three large controls ------------------------
+   "Now" is the cover with the line being sung under the title. Lyrics and Up next open beside it on
+   a desktop (the window grows a second column) and take the screen over on a phone, where a small
+   cover and the title stay on top; a second tap on their button closes them. The colour is the
+   playing song's cover, darkened enough that white text reads on any of them, so the player looks
+   the same in the light and dark themes. */
+dialog.player-sheet.ps-app {
+  --ps-wash: #4b4e58; /* until the cover's colour is known, and for grey covers */
+  --ps-1: color-mix(in oklab, var(--ps-wash) 46%, #000);
+  --ps-2: color-mix(in oklab, var(--ps-wash) 26%, #060607);
+  --ps-3: color-mix(in oklab, var(--ps-wash) 10%, #0d0d0f);
+  --text: #fff; --muted: rgba(255, 255, 255, 0.72); --faint: rgba(255, 255, 255, 0.5); --rule: rgba(255, 255, 255, 0.14);
+  --hover: rgba(255, 255, 255, 0.1); --accent: #fff; --accent-soft: rgba(255, 255, 255, 0.16); --spot: #fff;
+  --border-strong: rgba(255, 255, 255, 0.34); --surface-raised: rgba(255, 255, 255, 0.14);
+  --ps-h: min(860px, calc(100dvh - 48px));
+  width: 440px; max-width: calc(100vw - 32px); height: var(--ps-h); max-height: var(--ps-h); border: 0; border-radius: 28px; color: #fff;
+  background: linear-gradient(180deg, var(--ps-1) 0%, var(--ps-2) 46%, var(--ps-3) 100%);
+  box-shadow: 0 40px 90px -30px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+.ps-app .sheet-head { padding: 10px 12px 0; }
+.ps-app .sheet-head .icon-btn { color: #fff; }
+.ps-app .sheet-body { flex: 1; min-height: 0; justify-content: space-between; gap: 12px; overflow: hidden; padding: 4px 24px 22px; }
+
+.ps-app .ps-top { align-items: stretch; gap: 22px; text-align: left; }
+/* The cover takes the room the rest leaves: as wide as the player when it's tall, smaller when it's short. */
+.ps-app .ps-cover { align-self: center; width: min(100%, max(132px, calc(var(--ps-h) - 500px))); border-radius: 16px; transform: none;
+  background: rgba(255, 255, 255, 0.08); box-shadow: 0 24px 50px -18px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.08); }
+.ps-app .ps-meta { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; row-gap: 2px; width: 100%; }
+.ps-app .ps-title-row { display: contents; }
+.ps-app .ps-title { grid-column: 1; font-size: 25px; line-height: 1.15; font-weight: 780; letter-spacing: -0.015em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ps-app .ps-heart { grid-column: 2; grid-row: 1 / span 2; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14); }
+.ps-app .ps-artist { grid-column: 1; min-width: 0; font-size: 17px; }
+.ps-app .ps-from { grid-column: 1 / -1; justify-self: start; min-height: 32px; padding: 0; font-size: 13.5px; color: rgba(255, 255, 255, 0.72); }
+
+.ps-app .ps-lyricline { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0; border: 0; background: none;
+  font: inherit; font-size: 15.5px; font-weight: 650; color: rgba(255, 255, 255, 0.9); text-align: left; cursor: pointer; }
+.ps-app .ps-lyricline[hidden] { display: none; }
+.ps-app .ps-lyricline b { flex: none; font-weight: 400; opacity: 0.7; }
+.ps-app .ps-lyricline span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.ps-app .ps-seekrow { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 0; column-gap: 8px; }
+.ps-app .ps-seek { grid-column: 1 / -1; grid-row: 1; }
+.player-sheet.ps-app .ps-seek { height: 34px; }
+.ps-app .ps-seek::-webkit-slider-runnable-track { height: 6px; margin-top: 0; border-radius: 3px;
+  background: linear-gradient(#fff, #fff) left / var(--pos, 0%) 100% no-repeat, rgba(255, 255, 255, 0.22); }
+.ps-app .ps-seek::-moz-range-track { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.22); }
+.ps-app .ps-seek::-moz-range-progress { height: 6px; border-radius: 3px; background: #fff; }
+.ps-app .ps-seek::-webkit-slider-thumb { opacity: 1; width: 14px; height: 14px; margin-top: -4px; background: #fff; }
+.ps-app .ps-seek::-moz-range-thumb { opacity: 1; width: 14px; height: 14px; background: #fff; }
+.ps-app .ps-time { grid-row: 2; text-align: left; color: rgba(255, 255, 255, 0.62); }
+.ps-app .ps-time:last-of-type { text-align: right; }
+/* Between the two times: how the song is reaching you (streamed from the server), its format and bitrate. */
+.ps-app .ps-fmt { display: flex; align-items: center; justify-content: center; gap: 0; grid-row: 2; grid-column: 2; min-width: 0;
+  font-size: 12px; letter-spacing: 0.02em; color: rgba(255, 255, 255, 0.62); white-space: pre; font-variant-numeric: tabular-nums; }
+.ps-fmt-ico { display: inline-grid; }
+.ps-fmt-ico svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+.ps-app .ps-controls { gap: 34px; }
+.ps-app .ps-controls .ps-btn { width: 64px; height: 64px; color: #fff; background: none; box-shadow: none; }
+.ps-app .ps-controls .ps-btn svg { width: 34px; height: 34px; }
+.ps-app .ps-controls .ps-play { width: 80px; height: 80px; }
+.ps-app .ps-controls .ps-play svg { width: 50px; height: 50px; }
+.ps-app .ps-controls .ps-btn:hover:not(:disabled), .ps-app .ps-controls .ps-btn:active:not(:disabled) { background: rgba(255, 255, 255, 0.1); }
+
+.ps-app .ps-foot { display: flex; justify-content: space-between; }
+.ps-app .ps-foot .ps-btn { width: 46px; height: 46px; color: #fff; background: rgba(255, 255, 255, 0.12); box-shadow: none; }
+.ps-app .ps-foot .ps-btn:hover { background: rgba(255, 255, 255, 0.2); }
+.ps-app .ps-foot .ps-btn.on { background: #fff; color: #1c1c1f; }
+
+.player-sheet.ps-app .ps-panel { flex: 1 1 0; min-height: 0; max-height: none; }
+.ps-app .ps-lyrics { -webkit-mask-image: linear-gradient(180deg, transparent, #000 9%, #000 80%, transparent); mask-image: linear-gradient(180deg, transparent, #000 9%, #000 80%, transparent); }
+.ps-app .ps-lines { padding: 22% 0 46%; }
+.ps-app .ps-line { padding: 8px 0; font-size: 26px; font-weight: 780; line-height: 1.22; letter-spacing: -0.015em; color: rgba(255, 255, 255, 0.3); transform: none; }
+.ps-app .ps-line:hover { color: rgba(255, 255, 255, 0.5); }
+.ps-app .ps-line.current { color: #fff; transform: none; }
+.ps-app .ps-line.current.by-word { color: rgba(255, 255, 255, 0.55); }
+.ps-app .ps-plain { font-size: 18px; color: rgba(255, 255, 255, 0.9); }
+.ps-app .ps-item-title { font-size: 16px; }
+
+@media (min-width: 761px) {
+  /* A desktop has the room: Lyrics or Up next opens as a second column, and "now" stays where it is. */
+  dialog.player-sheet.ps-app.lyrics-mode, dialog.player-sheet.ps-app.queue-mode { width: 920px; }
+  .ps-app.lyrics-mode .sheet-body, .ps-app.queue-mode .sheet-body { display: grid; grid-template-columns: 392px minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto auto; column-gap: 36px; row-gap: 12px; }
+  .ps-app.lyrics-mode .ps-top, .ps-app.queue-mode .ps-top { grid-column: 1; grid-row: 1; }
+  .ps-app.lyrics-mode .ps-lyricline, .ps-app.queue-mode .ps-lyricline { grid-column: 1; grid-row: 2; }
+  .ps-app.lyrics-mode .ps-seekrow, .ps-app.queue-mode .ps-seekrow { grid-column: 1; grid-row: 4; }
+  .ps-app.lyrics-mode .ps-controls, .ps-app.queue-mode .ps-controls { grid-column: 1; grid-row: 5; }
+  .ps-app.lyrics-mode .ps-foot, .ps-app.queue-mode .ps-foot { grid-column: 1; grid-row: 6; }
+  .ps-app.lyrics-mode .ps-panel, .ps-app.queue-mode .ps-panel { grid-column: 2; grid-row: 1 / -1; }
+  .ps-app .ps-lines { padding: 30% 0 46%; }
+  .ps-app.lyrics-mode .ps-lyricline { visibility: hidden; } /* the words are right beside it */
+}
 @media (max-width: 760px) {
-  dialog.player-sheet.ps-phone {
-    --ps-wash: #4b4e58; /* until the cover's colour is known, and for grey covers */
-    --ps-1: color-mix(in oklab, var(--ps-wash) 46%, #000);
-    --ps-2: color-mix(in oklab, var(--ps-wash) 26%, #060607);
-    --ps-3: color-mix(in oklab, var(--ps-wash) 10%, #0d0d0f);
-    --text: #fff; --muted: rgba(255, 255, 255, 0.72); --faint: rgba(255, 255, 255, 0.5); --rule: rgba(255, 255, 255, 0.14);
-    --hover: rgba(255, 255, 255, 0.1); --accent: #fff; --accent-soft: rgba(255, 255, 255, 0.16); --spot: #fff;
-    --border-strong: rgba(255, 255, 255, 0.34); --surface-raised: rgba(255, 255, 255, 0.14);
-    width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border: 0; border-radius: 0; color: #fff;
-    background: linear-gradient(180deg, var(--ps-1) 0%, var(--ps-2) 46%, var(--ps-3) 100%); box-shadow: none;
-  }
-  .ps-phone .sheet-head { padding: max(8px, env(safe-area-inset-top)) 12px 0; }
-  .ps-phone .sheet-head .icon-btn { color: #fff; }
-  .ps-phone .ps-grabber { background: rgba(255, 255, 255, 0.34); }
-  .ps-phone .sheet-body { flex: 1; min-height: 0; justify-content: space-between; gap: 12px; overflow: hidden;
-    padding: 4px 24px max(18px, env(safe-area-inset-bottom)); }
-
-  .ps-phone .ps-top { align-items: stretch; gap: 22px; text-align: left; }
-  /* The cover takes the room the rest leaves: as wide as the screen on a tall phone, smaller on a short one. */
-  .ps-phone .ps-cover { align-self: center; width: min(100%, max(132px, calc(100dvh - 500px))); border-radius: 16px; transform: none; background: rgba(255, 255, 255, 0.08);
-    box-shadow: 0 24px 50px -18px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.08); }
-  .ps-phone .ps-meta { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; row-gap: 2px; width: 100%; }
-  .ps-phone .ps-title-row { display: contents; }
-  .ps-phone .ps-title { grid-column: 1; font-size: 25px; line-height: 1.15; font-weight: 780; letter-spacing: -0.015em;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ps-phone .ps-heart { grid-column: 2; grid-row: 1 / span 2; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
-    background: rgba(255, 255, 255, 0.14); }
-  .ps-phone .ps-artist { grid-column: 1; min-width: 0; font-size: 17px; }
-  .ps-phone .ps-from { grid-column: 1 / -1; justify-self: start; min-height: 32px; padding: 0; font-size: 13.5px; color: rgba(255, 255, 255, 0.72); }
-
-  .ps-phone .ps-lyricline { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0; border: 0; background: none;
-    font: inherit; font-size: 15.5px; font-weight: 650; color: rgba(255, 255, 255, 0.9); text-align: left; cursor: pointer; }
-  .ps-phone .ps-lyricline[hidden] { display: none; }
-  .ps-phone .ps-lyricline b { flex: none; font-weight: 400; opacity: 0.7; }
-  .ps-phone .ps-lyricline span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-  .ps-phone .ps-seekrow { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 0; column-gap: 8px; }
-  .ps-phone .ps-seek { grid-column: 1 / -1; grid-row: 1; }
-  .player-sheet.ps-phone .ps-seek { height: 34px; }
-  .ps-phone .ps-seek::-webkit-slider-runnable-track { height: 6px; margin-top: 0; border-radius: 3px;
-    background: linear-gradient(#fff, #fff) left / var(--pos, 0%) 100% no-repeat, rgba(255, 255, 255, 0.22); }
-  .ps-phone .ps-seek::-moz-range-track { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.22); }
-  .ps-phone .ps-seek::-moz-range-progress { height: 6px; border-radius: 3px; background: #fff; }
-  .ps-phone .ps-seek::-webkit-slider-thumb { opacity: 1; width: 14px; height: 14px; margin-top: -4px; background: #fff; }
-  .ps-phone .ps-seek::-moz-range-thumb { opacity: 1; width: 14px; height: 14px; background: #fff; }
-  .ps-phone .ps-time { grid-row: 2; text-align: left; color: rgba(255, 255, 255, 0.62); }
-  .ps-phone .ps-time:last-of-type { text-align: right; }
-  .ps-phone .ps-fmt { display: block; grid-row: 2; grid-column: 2; text-align: center; font-size: 12px; letter-spacing: 0.03em; color: rgba(255, 255, 255, 0.62); }
-
-  .ps-phone .ps-controls { gap: 34px; }
-  .ps-phone .ps-controls .ps-btn { width: 64px; height: 64px; color: #fff; background: none; box-shadow: none; }
-  .ps-phone .ps-controls .ps-btn svg { width: 34px; height: 34px; }
-  .ps-phone .ps-controls .ps-play { width: 80px; height: 80px; }
-  .ps-phone .ps-controls .ps-play svg { width: 50px; height: 50px; }
-  .ps-phone .ps-controls .ps-btn:active:not(:disabled) { background: rgba(255, 255, 255, 0.1); }
-
-  .ps-phone .ps-foot { display: flex; justify-content: space-between; }
-  .ps-phone .ps-foot .ps-btn { width: 46px; height: 46px; color: #fff; background: rgba(255, 255, 255, 0.12); box-shadow: none; }
-  .ps-phone .ps-foot .ps-btn.on { background: #fff; color: #1c1c1f; }
-
+  dialog.player-sheet.ps-app { --ps-h: 100dvh; width: 100vw; max-width: 100vw; margin: 0; border-radius: 0; box-shadow: none; }
+  .ps-app .sheet-head { padding: max(8px, env(safe-area-inset-top)) 12px 0; }
+  .ps-app .ps-grabber { background: rgba(255, 255, 255, 0.34); }
+  .ps-app .sheet-body { padding: 4px 24px max(18px, env(safe-area-inset-bottom)); }
   /* Lyrics or Up next has the screen: the cover and title shrink to one line on top. */
-  .ps-phone.lyrics-mode .ps-top, .ps-phone.queue-mode .ps-top { flex-direction: row; align-items: center; gap: 14px; }
-  .ps-phone.lyrics-mode .ps-cover, .ps-phone.queue-mode .ps-cover { width: 64px; border-radius: 12px; box-shadow: 0 10px 22px -10px rgba(0, 0, 0, 0.8); }
-  .ps-phone.lyrics-mode .ps-title, .ps-phone.queue-mode .ps-title { font-size: 19px; }
-  .ps-phone.lyrics-mode .ps-artist, .ps-phone.queue-mode .ps-artist { font-size: 14.5px; }
-  .ps-phone.lyrics-mode .ps-from, .ps-phone.queue-mode .ps-from,
-  .ps-phone.lyrics-mode .ps-lyricline, .ps-phone.queue-mode .ps-lyricline { display: none; }
-  .player-sheet.ps-phone .ps-panel { flex: 1 1 0; min-height: 0; max-height: none; }
-  .ps-phone .ps-lyrics { -webkit-mask-image: linear-gradient(180deg, transparent, #000 9%, #000 80%, transparent); mask-image: linear-gradient(180deg, transparent, #000 9%, #000 80%, transparent); }
-  .ps-phone .ps-lines { padding: 22% 0 46%; }
-  .ps-phone .ps-line { padding: 8px 0; font-size: 26px; font-weight: 780; line-height: 1.22; letter-spacing: -0.015em; color: rgba(255, 255, 255, 0.3); transform: none; }
-  .ps-phone .ps-line.current { color: #fff; transform: none; }
-  .ps-phone .ps-line.current.by-word { color: rgba(255, 255, 255, 0.55); }
-  .ps-phone .ps-plain { font-size: 18px; color: rgba(255, 255, 255, 0.9); }
-  .ps-phone .ps-item-title { font-size: 16px; }
+  .ps-app.lyrics-mode .ps-top, .ps-app.queue-mode .ps-top { flex-direction: row; align-items: center; gap: 14px; }
+  .ps-app.lyrics-mode .ps-cover, .ps-app.queue-mode .ps-cover { width: 64px; border-radius: 12px; box-shadow: 0 10px 22px -10px rgba(0, 0, 0, 0.8); }
+  .ps-app.lyrics-mode .ps-title, .ps-app.queue-mode .ps-title { font-size: 19px; }
+  .ps-app.lyrics-mode .ps-artist, .ps-app.queue-mode .ps-artist { font-size: 14.5px; }
+  .ps-app.lyrics-mode .ps-from, .ps-app.queue-mode .ps-from,
+  .ps-app.lyrics-mode .ps-lyricline, .ps-app.queue-mode .ps-lyricline { display: none; }
 }
 /* Favourites: artists as round pictures on their own shelf. */
 .yours-artist .yours-artist-pic { display: grid; place-items: center; border-radius: 50%; overflow: hidden; background: none; box-shadow: none; }

@@ -328,10 +328,9 @@ function npProgress() {
 
 // ---- The full player: big cover, controls, Up next and (synced) lyrics -------------------------------
 
-// On a phone the player is a full screen: "now" (the cover, big), with Lyrics and Up next each taking
-// the screen over when opened. On a desktop it's a window with Up next and Lyrics as two tabs.
-const onPhone = () => window.matchMedia("(max-width: 760px)").matches;
-const ps = { tab: "queue", els: null, phone: null, washFor: null };
+// The player shows "now" (the cover, big); Lyrics and Up next open beside it on a desktop, and take the
+// screen over on a phone. A second tap on their button closes them again.
+const ps = { tab: "now", els: null, washFor: null };
 const lyr = { path: null, data: null, lines: [], current: -1, word: -1, frame: 0, userScroll: 0 };
 
 async function loadLyrics() {
@@ -367,7 +366,7 @@ function renderLyrics() {
   psLyricsTick();
 }
 
-/** The one line under the title (phones): there only for lyrics that follow the song. */
+/** The one line under the title: there only for lyrics that follow the song. */
 function showLyricLine() {
   const line = ps.els?.lyricLine;
   if (line) line.hidden = !lyr.lines.length;
@@ -424,10 +423,7 @@ function psLyricsTick() {
 }
 
 function psBuild() {
-  const phone = onPhone();
-  if (ps.els && ps.phone === phone) return;
-  ps.phone = phone;
-  ps.tab = phone ? "now" : ps.tab === "lyrics" ? "lyrics" : "queue";
+  if (ps.els) return;
   const e = {};
   e.cover = h("div", { class: "ps-cover" });
   e.title = h("strong", { class: "ps-title", dir: "auto" });
@@ -451,33 +447,22 @@ function psBuild() {
   e.prev = h("button", { class: "ps-btn", type: "button", "aria-label": "Previous track", onclick: playPrev }, icon("prev"));
   e.play = h("button", { class: "ps-btn ps-play", type: "button", onclick: () => player.track && togglePlay(player.track) });
   e.next = h("button", { class: "ps-btn", type: "button", "aria-label": "Next track", onclick: playNext }, icon("next"));
-  const rest = phone ? "now" : "queue"; // where a second tap on Lyrics (or Up next) goes back to
+  const rest = "now"; // where a second tap on Lyrics (or Up next) goes back to
   e.lyricsBtn = h("button", { class: "ps-btn ps-tabbtn", type: "button", "aria-label": "Lyrics", onclick: () => psTab(ps.tab === "lyrics" ? rest : "lyrics") }, icon("lyrics"));
   e.queueBtn = h("button", { class: "ps-btn ps-tabbtn", type: "button", "aria-label": "Up next", onclick: () => psTab(ps.tab === "queue" ? rest : "queue") }, icon("queue"));
-  // The line being sung, under the title on a phone: tap it for the full lyrics.
+  // The line being sung, under the title: tap it for the full lyrics.
   e.lyricLine = h("button", { class: "ps-lyricline", type: "button", hidden: true, "aria-label": "Open the lyrics", onclick: () => psTab("lyrics") },
     h("b", { "aria-hidden": "true" }, "\u266a"), h("span", { dir: "auto" }));
   e.fmt = h("span", { class: "ps-fmt" });
-  e.tabs = h("div", { class: "ps-tabs", role: "tablist" },
-    h("button", { type: "button", role: "tab", dataset: { tab: "queue" }, onclick: () => psTab("queue") }, "Up next"),
-    h("button", { type: "button", role: "tab", dataset: { tab: "lyrics" }, onclick: () => psTab("lyrics") }, "Lyrics"));
   e.queue = h("div", { class: "ps-panel ps-queue" });
   e.lyrics = h("div", { class: "ps-panel ps-lyrics" });
   for (const ev of ["wheel", "touchmove"]) e.lyrics.addEventListener(ev, () => { lyr.userScroll = Date.now(); }, { passive: true });
   const top = h("div", { class: "ps-top" }, e.cover,
     h("div", { class: "ps-meta" }, h("div", { class: "ps-title-row" }, e.title, e.heart = h("span", { class: "ps-heart" })), e.artist, e.from));
-  if (phone) {
-    setKids($("#player-body"), top, e.lyricLine, e.queue, e.lyrics,
-      h("div", { class: "ps-seekrow" }, e.now, e.seek, e.left, e.fmt),
-      h("div", { class: "ps-controls" }, e.prev, e.play, e.next),
-      h("div", { class: "ps-foot" }, e.shuffle, e.autoplay, e.lyricsBtn, e.queueBtn));
-  } else {
-    setKids($("#player-body"), top,
-      h("div", { class: "ps-seekrow" }, e.now, e.seek, e.left),
-      h("div", { class: "ps-controls" }, e.shuffle, e.prev, e.play, e.next, e.autoplay, e.lyricsBtn),
-      e.tabs, e.queue, e.lyrics);
-  }
-  lyr.path = null; // the lyrics are drawn again into the new panel
+  setKids($("#player-body"), top, e.lyricLine, e.queue, e.lyrics,
+    h("div", { class: "ps-seekrow" }, e.now, e.seek, e.left, e.fmt),
+    h("div", { class: "ps-controls" }, e.prev, e.play, e.next),
+    h("div", { class: "ps-foot" }, e.shuffle, e.autoplay, e.lyricsBtn, e.queueBtn));
   ps.els = e;
 }
 
@@ -530,14 +515,15 @@ function renderPlayerSheet() {
   e.lyricsBtn.setAttribute("aria-pressed", String(ps.tab === "lyrics"));
   e.queueBtn.classList.toggle("on", ps.tab === "queue");
   e.queueBtn.setAttribute("aria-pressed", String(ps.tab === "queue"));
-  for (const b of e.tabs.children) b.setAttribute("aria-selected", String(b.dataset.tab === ps.tab));
-  d.classList.toggle("ps-phone", !!ps.phone);
+  d.classList.add("ps-app");
   d.classList.toggle("now-mode", ps.tab === "now");
-  d.classList.toggle("queue-mode", !!ps.phone && ps.tab === "queue");
+  d.classList.toggle("queue-mode", ps.tab === "queue");
   d.classList.toggle("lyrics-mode", ps.tab === "lyrics");
-  e.fmt.textContent = (t.format || "").toUpperCase();
-  if (ps.phone || ps.tab === "lyrics") loadLyrics(); // a phone always shows the line being sung
-  if (ps.phone && ps.washFor !== t.path) {
+  // What's coming down the line: the file's own format and bitrate (Codetta's player streams the file as it is).
+  const facts = [(t.format || "").toUpperCase(), t.bitrate ? `${Math.round(t.bitrate / 1000)} kbps` : ""].filter(Boolean);
+  setKids(e.fmt, facts.length ? [h("span", { class: "ps-fmt-ico", title: "Streaming from your server" }, icon("wifi")), ...facts.flatMap((f) => [" \u00b7 ", f])] : null);
+  loadLyrics(); // the line being sung shows under the title
+  if (ps.washFor !== t.path) {
     // The screen takes the cover's colour (the song's own, not the page behind's).
     ps.washFor = t.path;
     d.style.removeProperty("--ps-wash");
@@ -590,7 +576,7 @@ function psProgress() {
   }
   ps.els.now.textContent = fmtDuration(a.currentTime || 0);
   ps.els.left.textContent = d ? `-${fmtDuration(Math.max(0, d - a.currentTime))}` : "";
-  if (ps.tab === "lyrics" || ps.phone) psLyricsTick();
+  psLyricsTick();
 }
 
 export function openTrack(track) {
