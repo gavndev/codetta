@@ -13,6 +13,27 @@ import re
 SEPARATOR = re.compile(r"([;,|])")  # kept when splitting, so a value is put back together exactly
 MAX_NAME = 200
 
+# One genre, spelled several ways. Files tagged by different tools and stores rarely agree: "Hip-Hop",
+# "Hip Hop" and "hiphop"; "R&B", "RnB" and "Rhythm & Blues"; "Rock & Roll" and "Rock 'n' Roll".
+# ``genre_key`` gives them one key, so Your music shows one genre (named the way most songs spell it).
+# Nothing is changed in the files: renaming the genre is what writes one spelling to all of them.
+# Only spellings are joined, never neighbours: Hip-Hop and Rap, or R&B and Contemporary R&B, stay apart.
+_WORDS = {"rnb": "rb", "dnb": "drumbass", "hiphop": "hiphop"}
+_INSIDE = (("rhythmblues", "rb"), ("rocknroll", "rockroll"), ("drumnbass", "drumbass"))
+
+
+def genre_key(name: str) -> str:
+    """The key spellings of one genre share: no case, accents, spaces or punctuation, "&" and "'n'"
+    as "and" (then left out), and the few names with a short form ("RnB", "Rhythm & Blues")."""
+    from codetta.core.index import sfold
+
+    text = sfold((name or "").replace("&", " and ").replace("+", " and "))
+    words = [_WORDS.get(w, w) for w in text.split() if w not in ("and", "n")]
+    key = "".join(words) or text.replace(" ", "")
+    for long, short in _INSIDE:
+        key = key.replace(long, short)
+    return key or (name or "").strip().casefold()
+
 
 def check_name(name: str) -> str:
     """The new name, tidied; ValueError (for people) when it can't be a genre."""
@@ -27,9 +48,10 @@ def check_name(name: str) -> str:
 
 
 def rename_in(values: list[str], old: str, new: str) -> list[str] | None:
-    """``values`` (a genre tag) with the genre ``old`` (any case) called ``new``; None when ``old``
-    isn't there. A second ``new`` that the rename would make (the song had both) is left out."""
-    old_key, new_key = old.strip().casefold(), new.strip().casefold()
+    """``values`` (a genre tag) with the genre ``old`` (in any of its spellings, see ``genre_key``)
+    called ``new``; None when ``old`` isn't there. A second ``new`` that the rename would make (the
+    song had both) is left out."""
+    old_key, new_key = genre_key(old), genre_key(new)
     seen_new = False
     changed = False
     out = []
@@ -38,10 +60,11 @@ def rename_in(values: list[str], old: str, new: str) -> list[str] | None:
         kept: list[str] = []
         for i in range(0, len(pieces), 2):
             text = pieces[i]
-            key = text.strip().casefold()
-            if key == old_key:
+            key = genre_key(text) if text.strip() else ""
+            if key == old_key or (key == new_key and text.strip() != new):  # the genre, or the new name spelled another way
                 lead, trail = text[: len(text) - len(text.lstrip())], text[len(text.rstrip()):]
-                text, key, changed = lead + new + trail, new_key, True
+                changed = changed or text.strip() != new
+                text, key = lead + new + trail, new_key
             if key == new_key:
                 if seen_new:  # already there once: this one goes, with the separator before it
                     continue

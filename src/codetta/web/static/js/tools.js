@@ -393,7 +393,9 @@ export function renderFolderHead() {
       folderTools(f).length ? iconButton("more", "More", (e) => openToolsMenu(e.currentTarget, folderTools(f).filter((t) => !t.primary)),
         { title: "More tools for these songs", cls: "tool-desktop tool-labelled" }) : null,
       folderTools(f).length ? iconButton("more", "More", (e) => openToolsMenu(e.currentTarget, folderTools(f)), { cls: "tool-more" }) : null,
-      selectButtons(f))]);
+      selectButtons(f),
+      f.yours.view === "album" && f.yours.album?.folder != null
+        ? h("a", { class: "btn phone-only show-in-lib", href: hashFor(f.yours.album.folder), title: "Open the album's folder, to edit its tags" }, icon("folder"), "Show in Library") : null)]);
     els.tracks.classList.toggle("selecting", state.selectMode);
     return;
   }
@@ -665,15 +667,18 @@ export function renderTracks() {
   const readable = f.tracks.filter((t) => !t.error);
   const sameAll = (fn) => readable.length > 1 && readable.every((t) => fn(t) === fn(readable[0]));
   const artistOf = (t) => (t.tags.artist || []).join(", ");
-  const oneAlbum = !f.search && sameAll((t) => first(t, "album")) && first(readable[0], "album") !== ""
-    && sameAll((t) => t.art?.hash || "");
-  const albumArtist = oneAlbum ? first(readable[0], "albumartist") || (sameAll(artistOf) ? artistOf(readable[0]) : "") : "";
+  const albumView = f.yours?.view === "album"; // an album's own page is one album, whatever its songs' tags say
+  const oneAlbum = albumView || (!f.search && sameAll((t) => first(t, "album")) && first(readable[0], "album") !== ""
+    && sameAll((t) => t.art?.hash || ""));
+  const albumArtist = albumView ? (f.yours.album?.artist || "")
+    : oneAlbum ? first(readable[0], "albumartist") || (sameAll(artistOf) ? artistOf(readable[0]) : "") : "";
   const sameArtist = oneAlbum && albumArtist !== "" && readable.every((t) => artistOf(t) === albumArtist);
   const oneFormat = !f.search && sameAll((t) => t.format || "");
   els.tracks.classList.toggle("one-album", oneAlbum);
   els.tracks.classList.toggle("same-artist", sameArtist);
   els.tracks.classList.toggle("one-format", oneFormat);
   els.tracks.classList.toggle("album-page", ["album", "mix"].includes(f.yours?.view)); // album and mix pages: no file names
+  els.tracks.classList.toggle("album-view", albumView); // on a phone: number, title and time, and a tap plays
   const col = (show, width) => (show ? [width] : []);
   const cols = (withAlbum) => ["44px", "40px", ...col(!oneAlbum, "48px"), "minmax(0, 2.2fr)", ...col(!sameArtist, "minmax(0, 1.4fr)"),
     ...col(!oneAlbum && withAlbum, "minmax(0, 1.4fr)"), ...col(!oneFormat, "76px"), "60px", "56px"].join(" ");

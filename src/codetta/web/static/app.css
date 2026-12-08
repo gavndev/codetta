@@ -4409,6 +4409,23 @@ a.album-tag:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
   .artist-head h1 { font-size: clamp(20px, 7.2vw, 30px); overflow-wrap: break-word; }
 }
 .yours-album-actions a.btn { text-decoration: none; color: inherit; }
+@media (min-width: 761px) { .folder-actions a.btn.show-in-lib { display: none; } } /* on a phone only: wider screens have it beside Play */
+@media (max-width: 760px) {
+  /* An album's page on a phone. Play and Shuffle share one row, each half of it. Show in Library sits with
+     the tools under the description. The songs are a tracklist: number, title, time; a tap plays one. */
+  .yours-album-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+  .yours-album-actions .btn { min-height: 48px; justify-content: center; font-size: 16px; }
+  .yours-album-actions .show-in-lib { display: none; }
+  .folder-actions .show-in-lib { min-height: 44px; }
+  .tracks.album-view .track-row .col-art, .tracks.album-view .track-row .col-play { display: none; }
+  .tracks.album-view .track-row, .tracks.album-view:not(.selecting) .track-row { grid-template-columns: 46px minmax(0, 1fr) auto; min-height: 56px; }
+  .tracks.album-view.selecting .track-row { grid-template-columns: 48px 46px minmax(0, 1fr) auto; }
+  .tracks.album-view .track-row .col-num { display: block; text-align: left; padding-left: 2px; font-size: 15px; }
+  .tracks.album-view .track-row .col-title .main-text { font-size: 16.5px; }
+  .tracks.album-view .track-row .col-dur { padding-right: 2px; font-size: 13.5px; }
+  .tracks.album-view .track-row .heart-btn.in-row[aria-pressed="false"]:not(.say) { display: none; } /* a favourite keeps its heart; adding one is in the song's menu */
+  .tracks.album-view .track-row.is-current .col-num { color: var(--spot); }
+}
 @media (max-width: 760px) {
   /* A small badge with a full-size tap area. */
   .q-badge { position: relative; }

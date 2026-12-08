@@ -13,6 +13,7 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 
+from codetta.core.genres import genre_key
 from codetta.core.lbimport import CLIENT as IMPORTED
 
 DAY = 86400
@@ -137,8 +138,12 @@ def summarize(history: list[tuple[str, float, str]], songs: dict[str, SongInfo],
             album_plays[key] += 1
             album_of.setdefault(key, info)
             album_path.setdefault(key, path)
+        counted = set()
         for g in info.genres:
-            k = g.casefold()
+            k = genre_key(g)  # "Hip-Hop" and "Hip Hop" are one genre here too
+            if k in counted:
+                continue
+            counted.add(k)
             genre_plays[k] += 1
             genre_spelled.setdefault(k, g)
 

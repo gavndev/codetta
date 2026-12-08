@@ -89,3 +89,10 @@ def test_every_window_can_be_closed():
             continue
         classes = cls.split()
         assert "sheet" in classes or did in ("settings-dialog", "account-dialog"), f"#{did} isn't wired to close"
+
+
+def test_scripts_reach_static_files_by_relative_addresses():
+    """The page's files are served under /static/v-<stamp>/ and kept by the browser for good. A script
+    that asked for "/static/…" itself would step outside the stamp and could get an old copy after an update."""
+    for js in [*sorted((STATIC / "js").glob("*.js")), STATIC / "app.js", STATIC / "theme.js"]:
+        assert "/static/" not in js.read_text("utf-8"), js.name

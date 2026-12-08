@@ -201,11 +201,8 @@ function makeAudio() {
   // Only ever one of the two is heard: a spare that starts sounding outside a hand-over is stopped.
   a.addEventListener("playing", () => { if (a !== player.audio && gap.handing !== a) a.pause(); });
   on("ended", playNext);
-  on("error", () => {
-    if (!player.path) return;
-    toast("This browser can't play that file.", "error");
-    stopPlayer();
-  });
+  on("error", songFailed);
+  on("playing", () => { trouble.tries = 0; trouble.skipped = 0; trouble.at = 0; }); // it's sounding: whatever went wrong is over
   return a;
 }
 
@@ -357,7 +354,7 @@ export function queueTracks(list, next = false) {
 export async function togglePlay(t, from = null) {
   const a = playerAudio();
   if (player.path === t.path) {
-    if (a.paused) a.play().catch(() => {}); else a.pause();
+    if (a.paused) resumePlaying(); else a.pause();
     return;
   }
   // Tapping a song plays the list from there, in its order, like the Play button: only the Shuffle
@@ -391,12 +388,75 @@ async function startTrack(t) {
   a.dataset.path = t.path;
   a.src = streamUrl(t);
   nowPlaying(t);
+  clearTimeout(trouble.timer);
   try {
     await a.play();
-  } catch (err) {
-    if (err.name !== "AbortError") { toast("This browser can't play that file.", "error"); stopPlayer(); }
-  }
+  } catch { /* a file that won't load is the "error" event's (songFailed); a start the browser didn't allow
+               (a phone in the background) leaves the song there, paused, for a tap */ }
   syncPlayer();
+}
+
+// ---- When a song won't load --------------------------------------------------------------------------
+// A phone moves between Wi-Fi and mobile data, a server restarts, a file turns out to be one this browser
+// can't read. None of them should end the listening: the queue and the place in the song are kept.
+// - The server can't be reached: try again for about a minute, from where the song had got to, then
+//   wait, paused, for a tap on play.
+// - The server answers and the file is there, but it won't play (or the file is gone): say so once and
+//   move on to the next song. Three in a row and it stops trying, paused.
+
+const trouble = { tries: 0, skipped: 0, timer: 0, at: 0, path: null };
+const WAITS = [1, 2, 4, 8, 15, 30]; // seconds between tries while the server can't be reached
+
+/** Load the song again from ``at`` seconds in, and play. */
+function reloadAt(t, at) {
+  const a = player.audio;
+  if (!a || player.track !== t) return;
+  a.dataset.path = t.path;
+  a.src = streamUrl(t) + (at > 1 ? `#t=${Math.floor(at)}` : "");
+  player.resumeAt = at > 1 ? at : 0;
+  if (at > 1) a.addEventListener("loadedmetadata", () => { try { a.currentTime = at; } catch { /* from the top */ } }, { once: true });
+  a.play().catch(() => { /* still not loading: the "error" event comes back here; not allowed: paused for a tap */ }).finally(syncPlayer);
+}
+
+async function songFailed() {
+  const a = player.audio, t = player.track;
+  if (!a?.error || !t || !player.path) return; // an old song's failure arriving late
+  const code = a.error.code; // 2: the connection, 3: the file's contents, 4: can't open it (or couldn't fetch it)
+  trouble.at = Math.max(trouble.at && player.path === trouble.path ? trouble.at : 0, a.currentTime || player.resumeAt || 0);
+  trouble.path = t.path;
+  clearTimeout(trouble.timer);
+  let reach = "down";
+  try {
+    const res = await fetch(streamUrl(t), { headers: { Range: "bytes=0-1" }, cache: "no-store" });
+    reach = res.ok ? "ok" : res.status === 401 ? "signed-out" : res.status === 404 ? "gone" : "down";
+  } catch { /* no answer at all */ }
+  if (player.track !== t || !a.error) return; // you moved on meanwhile
+  if (reach === "signed-out") { stopPlayer(); return; }
+  // The server and the file are fine, and it failed part-way or on the connection: a blip. Straight back in.
+  if (reach === "ok" && (code === 2 || trouble.at > 1) && trouble.tries < 3) { trouble.tries += 1; reloadAt(t, trouble.at); return; }
+  if (reach === "ok" || reach === "gone") { // this file itself
+    toast(reach === "gone" ? "That song's file isn't there any more." : "This browser can't play that file.", "error");
+    trouble.tries = 0; trouble.at = 0; trouble.skipped += 1;
+    if (trouble.skipped < 3 && canGoOn()) playNext(); else { trouble.skipped = 0; syncPlayer(); }
+    return;
+  }
+  if (trouble.tries < WAITS.length) { // can't reach the server: wait a little longer each time
+    const wait = WAITS[trouble.tries];
+    trouble.tries += 1;
+    trouble.timer = setTimeout(() => { if (player.track === t) reloadAt(t, trouble.at); }, wait * 1000);
+    return;
+  }
+  trouble.tries = 0;
+  toast("Can't reach your Codetta server. Press play to try again.", "error");
+  syncPlayer();
+}
+
+/** Play, from a pause or from a song that had stopped loading. */
+function resumePlaying() {
+  const a = player.audio;
+  if (!a || !player.track) return;
+  if (a.error || !a.getAttribute("src")) { trouble.tries = 0; reloadAt(player.track, trouble.path === player.path ? trouble.at : 0); return; }
+  a.play().catch(() => {});
 }
 
 /** The lock screen and headphone controls for the song that's loaded. */
@@ -407,7 +467,7 @@ function lockScreen(t) {
       title: first(t, "title") || t.name, artist: (t.tags.artist || []).join(", "), album: first(t, "album"),
       artwork: t.art ? [{ src: artUrlFor(t, 512), sizes: "512x512" }] : [],
     });
-    navigator.mediaSession.setActionHandler("play", () => a.play());
+    navigator.mediaSession.setActionHandler("play", resumePlaying);
     navigator.mediaSession.setActionHandler("pause", () => a.pause());
     navigator.mediaSession.setActionHandler("seekto", (d) => { if (d.seekTime != null) a.currentTime = d.seekTime; });
     try {
@@ -526,6 +586,7 @@ document.addEventListener("visibilitychange", () => {
 function stopPlayer() {
   if (!player.audio) return;
   clearTimeout(gap.timer); gap.armed = null; player.resumeAt = 0;
+  clearTimeout(trouble.timer); trouble.tries = 0; trouble.at = 0;
   for (const a of [player.audio, player.spare]) { a.pause(); delete a.dataset.path; a.removeAttribute("src"); a.load(); }
   player.path = null;
   player.track = null;
@@ -1213,5 +1274,10 @@ function psProgress() {
 export function openTrack(track) {
   if (track.error) { toast(`Can't read this file: ${track.error}`, "error"); return; }
   if (isListener()) { if (canPlay(track.format)) togglePlay(track); return; } // nothing to edit: play it
+  // On a phone, Your music is for listening: a tap on a song plays it (Edit tags is in its long-press menu).
+  // With "Menus in Your music" set to the full ones, a tap opens the editor as it does in the Library.
+  let listening = true;
+  try { listening = localStorage.getItem("codetta-yours-menu") !== "full"; } catch { /* private mode */ }
+  if (listening && state.folder?.yours && window.matchMedia("(max-width: 760px)").matches && canPlay(track.format)) { togglePlay(track); return; }
   openEditor([track.path]);
 }

@@ -20,6 +20,7 @@ import { copySelected, pasteSelected } from "./selection.js";
 import { openEditor } from "./editor.js";
 import { playAll, playNow, queueDrop, queueJump, queueSelecting, queueSong, queueToNext, queueTracks } from "./player.js";
 import { openAddTo, openCredits } from "./yours.js";
+import { leaveSearchBox, suggestCell } from "./suggest.js";
 
 // ---- Context menu: right-click on a computer, a long press on a phone ---------------------------------
 //
@@ -181,10 +182,12 @@ function queueTarget(el) {
   return t ? { player: true, from: panel, items: (at) => queueSongMenu(t, qi, panel, at) } : null;
 }
 
-function playerAlbumMenu(path, at) {
+function playerAlbumMenu(path, at, albumId = null) {
   const songs = async () => {
     try {
-      const d = folderCache.get(path) || await api("GET", `/api/browse?path=${encodeURIComponent(path)}`);
+      // By its ID when there is one: an album in disc folders is more than the songs in one folder.
+      const d = albumId ? await api("GET", `/api/yours?view=album&album=${encodeURIComponent(albumId)}`)
+        : folderCache.get(path) || await api("GET", `/api/browse?path=${encodeURIComponent(path)}`);
       return d.tracks.filter((t) => !t.error);
     } catch (err) { toast(err.message, "error"); return []; }
   };
@@ -385,6 +388,19 @@ async function showInfo(path) {
   });
 }
 
+/** A song or an album in the matches under the search box: the same menus as in Your music. What opens
+ *  a page leaves the search box first, so the page isn't filtered by what was typed. */
+function suggestTarget(el) {
+  const hit = suggestCell(el);
+  if (!hit) return null;
+  const { e, cell } = hit;
+  const leaving = new Set(["Go to album", "Show in Library", "Edit tags", "More…"]);
+  const wrap = (items) => items.map((it) => (it && it !== "-" && leaving.has(it.label) ? { ...it, run: () => { leaveSearchBox(); it.run(); } } : it));
+  if (e.kind === "song" && e.track && !e.track.error) return { player: true, items: (at) => wrap(playerSongMenu(e.track, cell, at)) };
+  if (e.kind === "album" && (e.folder || e.id)) return { player: true, items: (at) => wrap(playerAlbumMenu(e.folder, at, e.tagged ? e.id : null)) };
+  return null;
+}
+
 function contextTarget(el) {
   const row = el.closest(".track-row:not(.head)");
   const song = el.closest(".yours-song[data-path]"); // a song shown as a card
@@ -405,7 +421,8 @@ function contextTarget(el) {
 export function setupContextMenu() {
   // The page's songs and folders, and (anywhere: the player is a window of its own) the songs in Up next.
   const pageTarget = (el) => (state.folder?.mb ? null : contextTarget(el));
-  for (const [host, find] of [[els.tracks, pageTarget], [els.folders, pageTarget], [document.body, queueTarget]]) {
+  const floating = (el) => queueTarget(el) || suggestTarget(el); // Up next in the player; the matches under the search box
+  for (const [host, find] of [[els.tracks, pageTarget], [els.folders, pageTarget], [document.body, floating]]) {
     host.addEventListener("contextmenu", (e) => {
       const target = find(e.target);
       if (!target || (isListener() && !target.player)) return; // move, rename, delete: the owner's

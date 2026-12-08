@@ -24,6 +24,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 
 from codetta.core.artists import pieces
+from codetta.core.genres import genre_key
 from codetta.core.index import sfold
 
 VARIOUS = {"various artists", "various", "va", "unknown artist", "unknown"}
@@ -193,9 +194,10 @@ class Suggester:
                                     {"path": s.path, "name": title, "title": title, "artist": artist, "album": album.name if album else ""},
                                     (s.path,), others, " ".join([norm(title), *(k for k, _ in others)])))
             for g in _split(_all(tags, "genre")):
-                k = norm(g)
+                k = genre_key(g) if norm(g) else ""  # every spelling of a genre is one match, as in Your music
                 if k:
-                    genre_songs.setdefault(k, []).append(s.path)
+                    if not genre_songs.setdefault(k, []) or genre_songs[k][-1] != s.path:
+                        genre_songs[k].append(s.path)
                     genre_spelled.setdefault(k, Counter())[g] += 1
         for k, paths in songs_of.items():
             name = spelled[k].most_common(1)[0][0]
@@ -221,7 +223,9 @@ class Suggester:
                                      paths, others, " ".join([norm(a.name), *(k for k, _ in others)])))
         for k, paths in genre_songs.items():
             name = genre_spelled[k].most_common(1)[0][0]
-            self.genres.append(Entry("genre", name, k, math.log1p(len(paths)), {"name": name, "songs": len(paths)}, tuple(paths)))
+            self.genres.append(Entry("genre", name, norm(name), math.log1p(len(paths)), {"name": name, "songs": len(paths)}, tuple(paths),
+                                     tuple((norm(sp), 1.0) for sp in genre_spelled[k] if norm(sp) != norm(name)),
+                                     " ".join(dict.fromkeys(norm(sp) for sp in genre_spelled[k]))))
 
     def suggest(self, query: str, plays: dict[str, int] | None = None, limits: dict[str, int] | None = None) -> dict:
         """The best matches of each kind, and the one best of all (``top``)."""
@@ -259,7 +263,7 @@ class Suggester:
         artists = ranked(self.artists, 1.0)
         albums = ranked(self.albums, 0.97, also_other=0.7)
         songs = ranked(self.songs, 0.93, also_other=0.8)
-        genres = ranked(self.genres, 0.9)
+        genres = ranked(self.genres, 0.9, also_other=1.0)  # by any of its spellings
         if not (artists or albums or songs or genres):  # nothing as typed: allow for a typo
             artists = nearly(self.artists, 1.0)
             albums = nearly(self.albums, 0.97)

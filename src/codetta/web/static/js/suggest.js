@@ -75,24 +75,35 @@ function picture(e, size) {
   return thumb(null, "sg-icon sg-" + e.kind);
 }
 
+// What each cell stands for, so a long press or right-click on one can open that song's or album's menu (files.js).
+const cells = new WeakMap();
+const cell = (el, e) => { cells.set(el, e); return el; };
+/** The match a cell under ``el`` shows, and the cell: ``{ e, cell }``, or null. */
+export function suggestCell(el) {
+  const found = el.closest?.(".sg-row, .sg-top");
+  return found && cells.has(found) ? { e: cells.get(found), cell: found } : null;
+}
+/** Leave the search box, for a menu item that opens a page. */
+export function leaveSearchBox() { leaveBox(); }
+
 function row(e, onPick) {
-  return h("button", { class: "sg-row sg-" + e.kind, type: "button", role: "option",
+  return cell(h("button", { class: "sg-row sg-" + e.kind, type: "button", role: "option",
     onpointerdown: (ev) => ev.preventDefault(), // keep the keyboard up until something is picked
     onclick: () => onPick(e) },
   picture(e, 34),
   h("span", { class: "sg-text" },
     h("span", { class: "sg-name", dir: "auto", translate: "no" }, e.name || e.title),
     h("span", { class: "sg-sub", dir: "auto" }, subOf(e))),
-  e.kind === "song" ? h("span", { class: "sg-play", "aria-hidden": "true" }, icon("play")) : icon("chevron"));
+  e.kind === "song" ? h("span", { class: "sg-play", "aria-hidden": "true" }, icon("play")) : icon("chevron")), e);
 }
 
 function topCard(e, onPick) {
-  return h("button", { class: "sg-top sg-" + e.kind, type: "button", role: "option",
+  return cell(h("button", { class: "sg-top sg-" + e.kind, type: "button", role: "option",
     onpointerdown: (ev) => ev.preventDefault(), onclick: () => onPick(e) },
   picture(e, 56),
   h("span", { class: "sg-text" },
     h("span", { class: "sg-name", dir: "auto", translate: "no" }, e.name || e.title),
-    h("span", { class: "sg-sub" }, h("b", {}, KIND[e.kind]), subOf(e) ? ` · ${subOf(e)}` : "")));
+    h("span", { class: "sg-sub" }, h("b", {}, KIND[e.kind]), subOf(e) ? ` · ${subOf(e)}` : ""))), e);
 }
 
 const same = (a, b) => a && b && a.kind === b.kind && (a.kind === "song" ? a.path === b.path : (a.id ?? a.name) === (b.id ?? b.name));

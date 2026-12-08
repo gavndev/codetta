@@ -243,7 +243,7 @@ def test_rename_a_genre(tmp_path):
     with TestClient(create_app(Settings(music_dir=music, config_dir=tmp_path / "config", auth=False))) as c:
         wait_for_index(c, 5)
         preview = c.post("/api/genres/rename", json={"name": "Hip-Hop", "new_name": "  Hip   Hop "}).json()
-        assert (preview["name"], preview["songs"], preview["merging"]) == ("Hip Hop", 3, 2)  # 3 change; 2 already had Hip Hop
+        assert (preview["name"], preview["songs"], preview["merging"]) == ("Hip Hop", 3, 0)  # 3 change; it's one genre spelled two ways, not a merge
         assert genre("A/One/01.flac") == ["Hip-Hop"]  # a preview writes nothing
         done = c.post("/api/genres/rename", json={"name": "Hip-Hop", "new_name": "Hip Hop", "dry_run": False}).json()
         assert done["changed"] == 3 and done["failed"] == 0
@@ -252,9 +252,19 @@ def test_rename_a_genre(tmp_path):
         assert genre("B/Two/01.flac") == ["Hip Hop"]  # had both: now one
         assert genre("B/Two/02.flac") == ["Experimental Hip-Hop"]  # a different genre
         entry = c.get("/api/activity", params={"limit": 1}).json()[0]
-        assert "Merged genre “Hip-Hop” into “Hip Hop”" in entry["message"] and entry["can_undo"]
+        assert "Renamed genre “Hip-Hop” to “Hip Hop”" in entry["message"] and entry["can_undo"]
         assert c.post(f"/api/activity/{entry['id']}/undo").status_code == 200
         assert genre("B/Two/01.flac") == ["Hip Hop", "Hip-Hop"] and genre("A/One/02.flac") == ["Trap; hip-hop"]
+        # Your music shows the spellings as one genre, and says how else it's spelled.
+        listed = c.get("/api/yours", params={"view": "genres"}).json()["genres"]
+        assert sorted((g["name"], g["songs"]) for g in listed) == [("Experimental Hip-Hop", 1), ("Hip-Hop", 4), ("Trap", 1)]
+        page = c.get("/api/yours", params={"view": "genre", "genre": "hip hop"}).json()
+        assert page["name"] == "Hip-Hop" and len(page["tracks"]) == 4
+        assert {s["name"] for s in page["spellings"]} == {"Hip-Hop", "hip-hop", "Hip Hop"}
+        # Renaming it to its own name writes that one spelling to every song that had another.
+        tidy = c.post("/api/genres/rename", json={"name": "Hip-Hop", "new_name": "Hip-Hop", "dry_run": False}).json()
+        assert tidy["changed"] == 3 and genre("C/Three/01.flac") == ["Hip-Hop"] and genre("A/One/02.flac") == ["Trap; Hip-Hop"]
+        assert genre("B/Two/01.flac") == ["Hip-Hop"] and genre("A/One/01.flac") == ["Hip-Hop"]
         assert c.post("/api/genres/rename", json={"name": "Polka", "new_name": "Folk"}).status_code == 404
         assert c.post("/api/genres/rename", json={"name": "Hip-Hop", "new_name": "Rap; Trap"}).status_code == 422
 
@@ -336,3 +346,30 @@ def test_a_library_folder_knows_its_album_page(client):
     assert client.get("/api/yours/album-of", params={"path": "Artist"}).json()["id"] == aid  # one level up: disc folders
     assert client.get("/api/yours/album-of", params={"path": "Nowhere"}).json() == {"id": None}
     assert client.get("/api/yours/album-of", params={"path": ""}).json() == {"id": None}
+
+
+def test_one_genre_spelled_several_ways_is_one_genre():
+    """Files rarely agree on a genre's spelling. Spellings share a key; neighbours don't."""
+    from codetta.core.genres import genre_key, rename_in
+
+    same = [["Hip-Hop", "Hip Hop", "hip hop", "HipHop", "hip_hop", "Hip‐Hop"],
+            ["R&B", "RnB", "R'n'B", "R and B", "Rhythm & Blues", "Rhythm and Blues", "rhythm 'n' blues"],
+            ["Rock & Roll", "Rock and Roll", "Rock 'n' Roll", "Rock'n'Roll", "rock n roll"],
+            ["Drum & Bass", "Drum and Bass", "Drum'n'Bass", "DnB", "drum n bass"],
+            ["Synth-Pop", "Synthpop", "synth pop"], ["Contemporary R&B", "Contemporary RnB"], ["Pop/Rock", "Pop Rock", "Pop & Rock"],
+            ["Électro", "Electro"]]
+    keys = []
+    for group in same:
+        assert len({genre_key(g) for g in group}) == 1, group
+        keys.append(genre_key(group[0]))
+    assert len(set(keys)) == len(keys)  # each group its own
+    for a, b in [("Hip-Hop", "Rap"), ("R&B", "Contemporary R&B"), ("Rock", "Rock & Roll"), ("Pop", "Pop Rock"), ("House", "Deep House")]:
+        assert genre_key(a) != genre_key(b), (a, b)
+    assert genre_key("&") and genre_key("N") and genre_key("  ") == ""
+    # Renaming a genre takes every spelling of it, and leaves the song's other genres alone.
+    assert rename_in(["Hip Hop; Trap"], "Hip-Hop", "Hip-Hop") == ["Hip-Hop; Trap"]
+    assert rename_in(["hiphop", "Rap"], "Hip-Hop", "Hip-Hop") == ["Hip-Hop", "Rap"]
+    assert rename_in(["Hip-Hop; Rap"], "Hip-Hop", "Hip-Hop") is None  # already spelled that way: nothing to change
+    assert rename_in(["Hip Hop; Hip-Hop; Rap"], "Hip-Hop", "Hip-Hop") == ["Hip-Hop; Rap"]  # both spellings: once
+    assert rename_in(["Rhythm & Blues"], "R&B", "Soul") == ["Soul"]
+    assert rename_in(["Rock"], "Hip-Hop", "Hip-Hop") is None

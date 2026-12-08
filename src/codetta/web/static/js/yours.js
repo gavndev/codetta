@@ -189,7 +189,7 @@ function albumHead(f) {
       h("div", { class: "yours-album-actions" },
         h("button", { class: "btn primary", type: "button", disabled: !f.tracks.length, onclick: () => playAll(f.tracks) }, icon("play"), "Play"),
         h("button", { class: "btn", type: "button", disabled: f.tracks.length < 2, onclick: () => playAll(f.tracks, true) }, icon("shuffle"), "Shuffle"),
-        a.folder != null ? h("a", { class: "btn", href: hashFor(a.folder), title: "Open the album's folder, to edit its tags" }, icon("folder"), "Show in Library") : null),
+        a.folder != null ? h("a", { class: "btn show-in-lib", href: hashFor(a.folder), title: "Open the album's folder, to edit its tags" }, icon("folder"), "Show in Library") : null),
       a.folder != null ? albumBio(a.folder) : null));
 }
 
@@ -281,11 +281,16 @@ export function yoursHead(f) {
   if (y.view === "genre") {
     const n = f.tracks.length;
     const songs = y.total > n ? `The first ${n.toLocaleString()} of ${y.total.toLocaleString()} songs` : plural(n, "song");
+    // The same genre spelled other ways in some files ("Hip Hop" next to "Hip-Hop") is shown here as one.
+    const others = (y.spellings || []).filter((s) => s.name !== f.name);
     return h("div", { class: "yours-head" }, h("h1", { dir: "auto", translate: "no" }, f.name),
       h("p", {}, y.albums.length ? `${songs} · ${plural(y.albums.length, "album")}` : songs),
+      others.length ? h("p", { class: "hint genre-spellings" },
+        tr("Also spelled {names} in some files. They're shown together here, and Rename can write one spelling to all of them.",
+          { names: others.map((s) => `“${s.name}”`).join(", ") })) : null,
       h("div", { class: "yours-tools" },
         h("button", { class: "btn", type: "button", title: "Rename this genre on every song, or merge it into another",
-          onclick: (e) => renameGenre(f.name, e.currentTarget) }, icon("rename"), "Rename")),
+          onclick: (e) => renameGenre(f.name, e.currentTarget, others.length > 0) }, icon("rename"), "Rename")),
       genreBio(f.name));
   }
   if (y.view === "albums" || y.view === "songs") {
@@ -511,19 +516,19 @@ const genreCard = (g) => {
 
 /** Rename a genre on every song that has it. Typing shows how many songs change, and whether the new
  * name is a genre that already exists (then the two become one). Undoable from Activity. */
-async function renameGenre(name, button) {
+async function renameGenre(name, button, spelledOtherWays = false) {
   const input = h("input", { type: "text", value: name, maxlength: "200", autocomplete: "off", spellcheck: "false", dir: "auto" });
   const note = h("p", { class: "hint rename-genre-note", "aria-live": "polite" });
   let timer = null, last = null;
   const preview = async () => {
     const want = input.value.trim();
     const ok = $("#confirm-ok");
-    if (!want || want === name) { note.textContent = ""; ok.disabled = !want || want === name; return; }
+    if (!want || (want === name && !spelledOtherWays)) { note.textContent = ""; ok.disabled = true; return; }
     try {
       const d = await api("POST", "/api/genres/rename", { name, new_name: want });
       if (input.value.trim() !== want) return; // typed on meanwhile
       last = d;
-      note.replaceChildren(...[h("strong", {}, `${plural(d.songs, "song")}: “${name}” → “${d.name}”`),
+      note.replaceChildren(...[h("strong", {}, want === name ? tr("{n} spelled another way → “{x}”", { n: plural(d.songs, "song"), x: d.name }) : `${plural(d.songs, "song")}: “${name}” → “${d.name}”`),
         d.merging ? h("span", {}, ` ${tr("“{x}” already has {n}: they'll become one genre.", { x: d.name, n: plural(d.merging, "song") })}`) : null]
         .filter(Boolean));
       ok.disabled = !d.songs;
@@ -531,7 +536,7 @@ async function renameGenre(name, button) {
     } catch (err) { note.textContent = err.message; ok.disabled = true; }
   };
   input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(preview, 250); });
-  setTimeout(() => { input.focus(); input.select(); }, 80);
+  setTimeout(() => { input.focus(); input.select(); if (spelledOtherWays) preview(); }, 80);
   const confirmed = await ask({ title: "Rename genre",
     message: "Every song with this genre gets the new name. Their other genres stay as they are, and Activity can undo it.",
     details: h("div", {}, h("label", { class: "field" }, h("span", { class: "field-label" }, "New name"), input), note),
@@ -539,7 +544,7 @@ async function renameGenre(name, button) {
   clearTimeout(timer);
   $("#confirm-ok").disabled = false;
   const want = input.value.trim();
-  if (!confirmed || !want || want === name) return;
+  if (!confirmed || !want || (want === name && !spelledOtherWays)) return;
   button.disabled = true;
   button.textContent = tr("Renaming…");
   try {

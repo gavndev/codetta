@@ -68,7 +68,9 @@ def tagged_library(cat) -> dict:
 
 def _genres(albums: list[dict], songs: list) -> dict:
     """Your music's Genres, from the properly tagged songs: each genre with its songs and the albums
-    they're on. "Hip Hop" and "hip hop" are one genre, named the way most songs spell it."""
+    they're on. "Hip-Hop", "Hip Hop" and "hiphop" are one genre (core/genres.py ``genre_key``), named
+    the way most songs spell it."""
+    from codetta.core.genres import genre_key
     from codetta.core.subsonic import _split, sfold
 
     by_id = {a["id"]: a for a in albums}
@@ -77,9 +79,12 @@ def _genres(albums: list[dict], songs: list) -> dict:
         tags = s.track.get("tags") or {}
         values = tags.get("genre") or []
         for g in _split(values if isinstance(values, list) else [values]):
-            key = g.casefold()
-            grp = groups.setdefault(key, {"spellings": Counter(), "songs": [], "albums": Counter()})
+            key = genre_key(g)
+            grp = groups.setdefault(key, {"spellings": Counter(), "songs": [], "albums": Counter(), "seen": set()})
             grp["spellings"][g] += 1
+            if s.path in grp["seen"]:  # tagged with two spellings of it: still one song
+                continue
+            grp["seen"].add(s.path)
             grp["songs"].append(s)
             if s.album_id in by_id:
                 grp["albums"][s.album_id] += 1
@@ -88,7 +93,8 @@ def _genres(albums: list[dict], songs: list) -> dict:
         name = grp["spellings"].most_common(1)[0][0]
         on = [by_id[aid] for aid, _ in grp["albums"].most_common()]
         covers = [a["cover"] for a in on if a["cover"]][:4]
-        genres.append({"name": name, "key": key, "songs": len(grp["songs"]), "albums": len(on), "covers": covers})
+        genres.append({"name": name, "key": key, "songs": len(grp["songs"]), "albums": len(on), "covers": covers,
+                       "spellings": [{"name": n, "songs": c} for n, c in grp["spellings"].most_common(8)]})
         songs_of[key] = grp["songs"]
         albums_of[key] = sorted(on, key=lambda a: (sfold(a["artist"]), a["year"] or 0, sfold(a["name"])))
     genres.sort(key=lambda g: (-g["songs"], sfold(g["name"])))
@@ -617,13 +623,15 @@ def register(app, shared) -> None:
             if view == "genres":
                 return {"name": "Genres", "genres": genres_with_plays(lib), "tracks": []}
             if view == "genre":
-                key = genre.strip().casefold()
+                from codetta.core.genres import genre_key
+                key = genre_key(genre)
                 match = next((g for g in lib["genres"] if g["key"] == key), None)
                 if match is None:
                     raise HTTPException(404, "No songs have that genre any more")
                 found = lib["genre_songs"][key]
                 shown = found[:SONGS_MAX]
-                return {"name": match["name"], "albums": lib["genre_albums"][key], "tracks": [song_out(s) for s in shown],
+                return {"name": match["name"], "spellings": match["spellings"],
+                        "albums": lib["genre_albums"][key], "tracks": [song_out(s) for s in shown],
                         "total": len(found), "plays": {s.path: songs[s.path].plays for s in shown if s.path in songs},
                         "starred": [s.path for s in shown if s.path in songs and songs[s.path].starred]}
             shown = lib["songs"][:SONGS_MAX]
@@ -716,7 +724,7 @@ def register(app, shared) -> None:
         """Rename a genre on every song in the library that has it, or merge it into a genre that
         already exists. Only that genre changes in each song's tag. ``dry_run`` (the default) counts
         the songs; otherwise it writes, as one undoable Activity entry."""
-        from codetta.core.genres import check_name, rename_in
+        from codetta.core.genres import check_name, genre_key, rename_in
         from codetta.core.subsonic import _split
 
         shared.require_library()
@@ -736,12 +744,13 @@ def register(app, shared) -> None:
                 plan[path] = {"genre": renamed or None}
                 if len(examples) < 5:
                     examples.append({"path": path, "old": "; ".join(values), "new": "; ".join(renamed)})
-        if not plan and old.casefold() != new.casefold():
+        same = genre_key(old) == genre_key(new)  # the same genre, one spelling for all of it
+        if not plan and not same:
             raise HTTPException(404, "No songs have that genre any more.")
         others = 0  # songs that already have the new name: they join up with the renamed ones
-        if old.casefold() != new.casefold():
+        if not same:
             others = sum(1 for _, track in shared.lib_index.iter_tracks()
-                         if new.casefold() in {g.casefold() for g in _split(list((track.get("tags") or {}).get("genre") or []))})
+                         if genre_key(new) in {genre_key(g) for g in _split(list((track.get("tags") or {}).get("genre") or []))})
         out = {"name": new, "songs": len(plan), "merging": others, "examples": examples}
         if body.dry_run or not plan:
             return out
@@ -760,7 +769,8 @@ def register(app, shared) -> None:
                 plan[path] = {"genre": renamed or None}
         if not plan:
             return {**out, "songs": 0, "changed": 0, "failed": 0, "errors": []}
-        what = f"Merged genre “{old}” into “{new}”" if others else f"Renamed genre “{old}” to “{new}”"
+        what = (f"Genre “{new}” spelled one way" if same and old == new
+                else f"Merged genre “{old}” into “{new}”" if others else f"Renamed genre “{old}” to “{new}”")
         done, failed = apply_per_file(plan, f"{what}: {len(plan)} song{'s' if len(plan) != 1 else ''}")
         return {**out, "changed": len(done), "failed": len(failed), "errors": failed[:20]}
 
