@@ -8,6 +8,7 @@ import { isListener, state, toast } from "./state.js";
 import { t as tr } from "./i18n.js";
 import { getTheme, setTheme } from "./theme.js";
 import { layoutChoice, setLayout } from "./appmode.js";
+import { setYoursMenu, yoursMenu } from "./files.js";
 import { isPhone, folderView, setFolderView } from "./tools.js";
 import { setAdvanced, stopLogPolling } from "./editor.js";
 import { badgesOn, setBadgesOn } from "./yours.js";
@@ -83,6 +84,9 @@ function drawGeneral() {
     row("On a phone", "Listening puts your music first: a home with your mixes and what you played last, and Home, Library and Search along the bottom. Automatic uses it when Codetta is opened from your Home Screen.",
       segmented("Layout on a phone", [["auto", "Automatic"], ["app", "Listening"], ["library", "Library"]], layoutChoice(), setLayout),
       { keys: "layout phone app home screen listening mode installed pwa", local: true }),
+    row("Menus in Your music", "Right-click or long-press a song or album in Your music. Player keeps it to playing and queueing, with More… for the rest; Everything shows the Library's full menu.",
+      segmented("Menus in Your music", [["player", "Player"], ["full", "Everything"]], yoursMenu(), setYoursMenu),
+      { keys: "menu context right click long press your music player simple full", local: true }),
     row("Advanced", "Shows how each tag is stored in the file, and the server log (under About).",
       toggle(state.advanced, (on) => { setAdvanced(on); syncAccountTiles(); toast(on ? "Advanced mode on" : "Advanced mode off"); }),
       { keys: "advanced raw tags native names log debug", local: true }));

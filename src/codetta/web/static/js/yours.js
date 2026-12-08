@@ -751,10 +751,10 @@ async function deletePlaylist(id, name) {
 }
 
 /** The selection bar's "Add to…": favourites, a playlist, a new one; in a list, take songs out of it. */
-export async function openAddTo(anchor) {
+export async function openAddTo(anchor, given = null) {
   // In the order they're listed (not the order they were ticked), as a music app does.
   const order = new Map((state.folder?.tracks || []).map((t, i) => [t.path, i]));
-  const paths = [...state.selected].sort((a, b) => (order.get(a) ?? 1e9) - (order.get(b) ?? 1e9));
+  const paths = given || [...state.selected].sort((a, b) => (order.get(a) ?? 1e9) - (order.get(b) ?? 1e9));
   if (!paths.length) return;
   const s = await summary();
   const y = state.folder?.yours;
