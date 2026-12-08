@@ -175,12 +175,26 @@ class MetadataEngine:
             MetadataError: the file looks supported but could not be parsed.
         """
         path = Path(path)
-        if not path.is_file():
-            raise FileNotFoundError(f"No such audio file: {path}")
-        if path.suffix.lower() not in SUPPORTED_EXTENSIONS:
-            raise UnsupportedFormatError(f"Unsupported file type '{path.suffix}': {path}")
+        _check_file(path)
+        return self._metadata(_open_audio(path), path)
 
+    def load_with_artwork(self, path: str | Path) -> tuple[TrackMetadata, Artwork | None]:
+        """The tags and audio properties, and the front cover (or first picture; None if there's none
+        or it can't be read), opening the file once where the format allows. What the library index
+        wants for every file: reading the two separately parsed each file three times."""
+        path = Path(path)
+        _check_file(path)
         audio = _open_audio(path)
+        meta = self._metadata(audio, path)
+        format_name = _format_of(audio)
+        try:
+            raw = _raw_of(audio, format_name, path)
+            art = read_picture(raw, format_name)
+        except Exception:  # noqa: BLE001 - a broken picture must not hide the track
+            art = None
+        return meta, art
+
+    def _metadata(self, audio, path: Path) -> TrackMetadata:
         format_name = _format_of(audio)
 
         tags = {
@@ -292,8 +306,8 @@ class MetadataEngine:
     def read_artwork(self, path: str | Path) -> Artwork | None:
         """The file's front cover (or first picture), or None if it has none."""
         path = Path(path)
-        self.load_metadata(path)  # validates path and format
-        audio, format_name = _open_raw(path)
+        _check_file(path)
+        audio, format_name = _open_raw(path)  # also checks it really is one of Codetta's formats
         return read_picture(audio, format_name)
 
     def update_artwork(self, path: str | Path, image: bytes | None, batch: WriteBatch | None = None) -> Artwork | None:
@@ -456,13 +470,27 @@ def _open_raw(path: Path):
     """
     audio = _open_audio(path)
     format_name = _format_of(audio)
+    return _raw_of(audio, format_name, path), format_name
+
+
+def _raw_of(audio, format_name: str, path: Path):
+    """``audio`` as the class pictures are read from: itself, or (formats opened through mutagen's
+    "easy" classes) the file opened again with the full one."""
     raw_class = {"mp3": MP3, "mp2": MP3, "m4a": MP4, "tta": TrueAudio}.get(format_name)
-    if raw_class is not None:
-        try:
-            audio = raw_class(path)
-        except (mutagen.MutagenError, OSError) as exc:
-            raise MetadataError(f"Could not read {path}: {exc}") from exc
-    return audio, format_name
+    if raw_class is None:
+        return audio
+    try:
+        return raw_class(path)
+    except (mutagen.MutagenError, OSError) as exc:
+        raise MetadataError(f"Could not read {path}: {exc}") from exc
+
+
+def _check_file(path: Path) -> None:
+    """``path`` is a file with one of Codetta's extensions, or the error that says which it isn't."""
+    if not path.is_file():
+        raise FileNotFoundError(f"No such audio file: {path}")
+    if path.suffix.lower() not in SUPPORTED_EXTENSIONS:
+        raise UnsupportedFormatError(f"Unsupported file type '{path.suffix}': {path}")
 
 
 def _sniff_format(path: Path) -> type | None:

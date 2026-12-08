@@ -21,18 +21,12 @@ def describe_file(path: Path, rel: str) -> dict:
     global _engine
     if _engine is None:
         _engine = MetadataEngine()
-    meta = _engine.load_metadata(path)
+    meta, a = _engine.load_with_artwork(path)  # one read of the file for both, where the format allows
     try:
         mtime = os.stat(path).st_mtime_ns
     except OSError:
         mtime = None
-    art = None
-    try:
-        a = _engine.read_artwork(path)
-        if a is not None:
-            art = {"hash": hashlib.sha256(a.data).hexdigest()[:16], "width": a.width, "height": a.height}
-    except Exception:  # noqa: BLE001 - a broken picture must not hide the track
-        art = None
+    art = {"hash": hashlib.sha256(a.data).hexdigest()[:16], "width": a.width, "height": a.height} if a is not None else None
     return {"path": rel, "name": rel.rsplit("/", 1)[-1], "format": meta.format, "tags": meta.tags,
             "duration": meta.duration, "bitrate": meta.bitrate, "sample_rate": meta.sample_rate,
             "channels": meta.channels, "bits": meta.bits_per_sample, "codec": meta.codec, "audio_md5": meta.audio_md5, "mtime": mtime, "art": art, "error": None, "partial": False}

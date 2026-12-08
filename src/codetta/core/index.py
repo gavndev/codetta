@@ -97,6 +97,17 @@ def _pack(track: dict) -> bytes:
 def _unpack(blob: bytes) -> dict:
     return json.loads(zlib.decompress(blob))
 
+
+def _share_strings(track: dict, shared: dict[str, str]) -> dict:
+    """``track`` with its tag names and values pointing at one shared copy of each string. Read from
+    the index, every song has its own "artist", its own "Rock", its own "2016": in a big library
+    that's most of what the catalogue holds. Titles and other one-off values gain nothing and lose nothing."""
+    tags = track.get("tags")
+    if isinstance(tags, dict):
+        track["tags"] = {shared.setdefault(k, k): [shared.setdefault(v, v) if isinstance(v, str) else v for v in values]
+                         if isinstance(values, list) else values for k, values in tags.items()}
+    return {shared.setdefault(k, k): (shared.setdefault(v, v) if isinstance(v, str) and len(v) < 40 else v) for k, v in track.items()}
+
 # Scripts written without spaces between words: match anywhere, not on word starts.
 _NO_SPACES = re.compile(r"[฀-๿⺀-鿿가-힯豈-﫿぀-ヿ]")
 
@@ -642,7 +653,8 @@ class LibraryIndex:
         """Every indexed track as (path, size, mtime in ns, details): what music apps browse."""
         with self._lock:
             rows = self.db.execute("SELECT path, size, mtime, track FROM files ORDER BY path").fetchall()
-        return [(p, s or 0, m or 0, _unpack(t)) for p, s, m, t in rows]
+        shared: dict[str, str] = {}  # one copy of each tag name and each repeated value, for the whole catalogue
+        return [(p, s or 0, m or 0, _share_strings(_unpack(t), shared)) for p, s, m, t in rows]
 
     def fingerprint(self) -> tuple:
         """Changes whenever a file is added, removed or re-read (cheap: no track details)."""

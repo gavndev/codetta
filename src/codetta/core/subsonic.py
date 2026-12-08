@@ -201,9 +201,27 @@ class Song:
     album_id: str = ""
     artist_id: str = ""
     added: float = 0.0  # when it was added to the library (not changed by tag edits); after artist_id: built by position
-    base: dict = field(default_factory=dict)
-    text: str = ""
     fp: str = ""
+    # What music apps are sent for this song, and the text a search looks in. Worked out the first
+    # time they're asked for, then kept: a library nobody opens in a music app never builds them
+    # (they were a third of the catalogue's memory, and half the time it took to build).
+    _cat: Catalog | None = field(default=None, repr=False, compare=False)
+    _base: dict | None = field(default=None, repr=False, compare=False)
+    _text: str | None = field(default=None, repr=False, compare=False)
+
+    @property
+    def base(self) -> dict:
+        if self._base is None:
+            self._base = self._cat._song_base(self)
+        return self._base
+
+    @property
+    def text(self) -> str:
+        if self._text is None:
+            t = self.track.get("tags") or {}
+            self._text = " ".join(sfold(x) for x in (_first(t, "title"), _first(t, "artist"),
+                                                     self._cat.albums[self.album_id].name, self.path.rsplit("/", 1)[-1]) if x)
+        return self._text
 
 
 class Catalog:
@@ -245,7 +263,7 @@ class Catalog:
         else:
             key = f"\x1ffolder\x1f{folder}"
         album_id = make_id("a", key)
-        song = Song(make_id("s", path), path, track, size or 0, (mtime or 0) / 1e9, album_id, artist_id(lead))
+        song = Song(make_id("s", path), path, track, size or 0, (mtime or 0) / 1e9, album_id, artist_id(lead), _cat=self)
         song.fp = fingerprint(tags, track.get("duration") or 0)
         song.added = self._added.get(path) or song.mtime
         self.songs[song.id] = song
@@ -284,11 +302,6 @@ class Catalog:
         for artist in self.artists.values():
             for ids in (artist.albums, artist.appears):
                 ids.sort(key=lambda a: (self.albums[a].year or 0, sfold(self.albums[a].name)))
-        for song in self.songs.values():
-            song.base = self._song_base(song)
-            t = song.track.get("tags") or {}
-            song.text = " ".join(sfold(x) for x in (_first(t, "title"), _first(t, "artist"),
-                                                     self.albums[song.album_id].name, song.path.rsplit("/", 1)[-1]) if x)
 
     # --- Shapes the API sends (built once per catalogue; user details added per request) ------
 

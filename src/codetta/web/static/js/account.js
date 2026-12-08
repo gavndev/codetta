@@ -5,7 +5,7 @@ import { $, ask, closeDialog, h, icon, openDialog, replay, setKids } from "./dom
 import { api } from "./api.js";
 import { els, state, toast, isListener } from "./state.js";
 import { applyTheme, getTheme, THEME_ICON } from "./theme.js";
-import { isSearch, loadFolder, navigate, pathFromHash, renderFilterChips } from "./browse.js";
+import { isSearch, loadFolder, navigate, pathFromHash, prefetchFolder, renderFilterChips } from "./browse.js";
 import { bang, loadSearchIdeas, renderBangSuggestions, setBang, syncRoll } from "./search.js";
 import { isPhone, renderFolderHead, renderFolders, renderTracks } from "./tools.js";
 import { isDirty } from "./editor.js";
@@ -447,6 +447,11 @@ async function startApp() {
   $("#account-btn").hidden = false; // with sign-in off it opens Settings (connections, advanced mode)
   if (!state.auth?.auth_enabled) { $("#account-btn").title = "Settings"; $("#account-btn").setAttribute("aria-label", "Settings"); }
   renderAvatar();
+  // The listening layout opens on its home, unless a link asked for somewhere else.
+  if (appMode() && !location.hash.replace(/^#\/?/, "")) history.replaceState(null, "", "#yours");
+  // Ask for the first page now, alongside the settings below, not after them: one wait less before
+  // there's something on screen (it matters most on a phone's connection).
+  prefetchFolder(pathFromHash());
   try {
     const [status, fields] = await Promise.all([api("GET", "/api/status"), api("GET", "/api/fields")]);
     state.fields = fields.fields;
@@ -461,8 +466,6 @@ async function startApp() {
   }
   // First run (or first start after an update that adds a setup step).
   if (!listener) runSetup(); // a listener has nothing to set up
-  // The listening layout opens on its home, unless a link asked for somewhere else.
-  if (appMode() && !location.hash.replace(/^#\/?/, "")) history.replaceState(null, "", "#yours");
   setupDesk();
   await loadFolder(pathFromHash());
   resumeQueue(); // what was last playing, here or on another device, ready to carry on
