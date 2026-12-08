@@ -282,6 +282,9 @@ lookups stay on your network with no rate limit.
 has your **Favourites**, **Most played**, **Recently played** and your
 **playlists**. They're the same ones your music apps see through Codetta, so a
 song you star in Symfonium is a favourite here too, and the other way round.
+**Recently played** is a shelf at the top: the albums you last listened to,
+newest first, or the last songs if you switch it to **Songs**; **See all** has
+your last 100.
 Select songs anywhere and use **Add to…** to add them to favourites or a
 playlist, or to make a new one; inside a playlist, Add to… can also take songs
 out, and **Reorder** lets you drag songs into a new order (or move them with the

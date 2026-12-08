@@ -266,6 +266,24 @@ def register(app, shared) -> None:
             memo["folders_of"], memo["by_folder"] = lib, by
         return memo["by_folder"]
 
+    def recently_played(songs: dict, n: int = PREVIEW) -> tuple[list[dict], list[dict]]:
+        """The last songs played, and the albums they're on (an album once, by its latest play), newest first."""
+        lib = library_now()
+        if memo.get("paths_of") is not lib:
+            memo["paths_of"], memo["by_path"] = lib, {s.path: s for s in lib["songs"]}
+            memo["album_by_id"] = {a["id"]: a for a in lib["albums"]}
+        by_path, by_id = memo["by_path"], memo["album_by_id"]
+        latest = sorted(((m.last_played, p) for p, m in songs.items() if m.last_played and p in by_path), reverse=True)
+        albums, seen = [], set()
+        for _, path in latest:
+            aid = by_path[path].album_id
+            if aid in by_id and aid not in seen:
+                seen.add(aid)
+                albums.append(by_id[aid])
+                if len(albums) >= n:
+                    break
+        return [song_out(by_path[p]) for _, p in latest[:n]], albums
+
     def starred_ids(kind: str) -> list[str]:
         """Favourite albums ("a") or artists ("r"), the newest first."""
         marks = listening.marks().get(kind, {})
@@ -546,7 +564,9 @@ def register(app, shared) -> None:
                 # Recently added: when files arrived (a tag edit doesn't count). Recently updated: last changed.
                 added = sorted(lib["songs"], key=lambda s: -s.added)[:PREVIEW]
                 updated = sorted(lib["songs"], key=lambda s: -s.mtime)[:PREVIEW]
+                played_songs, played_albums = recently_played(songs)
                 return {**summary(), "albums": len(lib["albums"]), "songs": len(lib["songs"]),
+                        "played_songs": played_songs, "played_albums": played_albums,
                         "recent_albums": sorted(lib["albums"], key=lambda a: -a["added"])[:PREVIEW],
                         "recent_songs": [song_out(s) for s in added],
                         "updated_albums": sorted(lib["albums"], key=lambda a: -a["updated"])[:PREVIEW],

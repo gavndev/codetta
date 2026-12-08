@@ -257,3 +257,31 @@ def test_rename_a_genre(tmp_path):
         assert genre("B/Two/01.flac") == ["Hip Hop", "Hip-Hop"] and genre("A/One/02.flac") == ["Trap; hip-hop"]
         assert c.post("/api/genres/rename", json={"name": "Polka", "new_name": "Folk"}).status_code == 404
         assert c.post("/api/genres/rename", json={"name": "Hip-Hop", "new_name": "Rap; Trap"}).status_code == 422
+
+
+def test_recently_played_albums_and_songs_newest_first(tmp_path):
+    """The overview's Recently played: the last songs, and their albums once each, by latest play."""
+    music = tmp_path / "music"
+    engine = MetadataEngine()
+    files = {
+        "Radiohead/In Rainbows/01.flac": {"title": "15 Step", "artist": "Radiohead", "album": "In Rainbows", "albumartist": "Radiohead"},
+        "Radiohead/In Rainbows/02.flac": {"title": "Bodysnatchers", "artist": "Radiohead", "album": "In Rainbows", "albumartist": "Radiohead"},
+        "Björk/Vespertine/01.flac": {"title": "Hidden Place", "artist": "Björk", "album": "Vespertine", "albumartist": "Björk"},
+        "Björk/Homogenic/01.flac": {"title": "Hunter", "artist": "Björk", "album": "Homogenic", "albumartist": "Björk"},
+        "Leftovers/loose.flac": {"title": "Loose", "artist": "Someone", "album": None, "albumartist": None},  # a song with no album
+    }
+    for rel, tags in files.items():
+        (music / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(FIXTURES_DIR / "sample.flac", music / rel)
+        engine.update_tags(music / rel, tags)
+    with TestClient(create_app(Settings(music_dir=music, config_dir=tmp_path / "config", auth=False))) as c:
+        wait_for_index(c, 5)
+        d = c.get("/api/yours").json()
+        assert d["played_albums"] == [] and d["played_songs"] == []  # nothing played yet
+        for rel in ("Radiohead/In Rainbows/01.flac", "Björk/Vespertine/01.flac", "Leftovers/loose.flac", "Radiohead/In Rainbows/02.flac"):
+            assert c.post("/api/played", json={"path": rel}).status_code == 200
+            time.sleep(0.02)
+        d = c.get("/api/yours").json()
+        assert [t["path"] for t in d["played_songs"]] == ["Radiohead/In Rainbows/02.flac", "Leftovers/loose.flac",
+                                                           "Björk/Vespertine/01.flac", "Radiohead/In Rainbows/01.flac"]
+        assert [a["name"] for a in d["played_albums"]] == ["In Rainbows", "Vespertine"]  # once each; Homogenic never played
