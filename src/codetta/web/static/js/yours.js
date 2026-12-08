@@ -581,6 +581,7 @@ export function renderYoursFavourites(f) {
 }
 
 const ORDER_KEYS = { albums: "codetta-yours-albums-order", songs: "codetta-yours-songs-order" };
+const PLAYED_KEY = "codetta-yours-played"; // Recently played shows "albums" or "songs"
 
 /** "added" (new to the library) or "updated" (tags last changed) for Albums or Songs; this browser remembers it. */
 function yoursOrder(section) {
@@ -617,6 +618,26 @@ function section(kind, title, count, added, updated, empty) {
     count ? orderToggle(kind) : null,
     count ? h("div", { class: grid ? "yours-shelf" : "yours-rows" }, items.slice(0, grid ? 12 : 6).map(build))
       : h("p", { class: "hint yours-empty" }, empty));
+}
+
+/** Recently played, at the top of the overview: the albums (or the songs) you last listened to, to
+ *  pick up where you left off. Nothing until something has been played. */
+function playedSection(y) {
+  const albums = y.played_albums || [], songs = y.played_songs || [];
+  if (!albums.length && !songs.length) return null;
+  let want = "albums";
+  try { if (localStorage.getItem(PLAYED_KEY) === "songs") want = "songs"; } catch { /* private mode */ }
+  const kind = want === "albums" && !albums.length ? "songs" : want; // played songs with no proper album yet
+  const pick = (v) => { try { localStorage.setItem(PLAYED_KEY, v); } catch { /* private mode */ } renderFolders(); };
+  return h("section", { class: "yours-sec yours-played" },
+    h("div", { class: "yours-sec-head" },
+      h("h2", {}, "Recently played"),
+      h("span", { class: "spacer" }),
+      h("a", { class: "yours-all", href: hashFor(yoursKey("recent")) }, "See all")),
+    albums.length && songs.length ? h("div", { class: "order-toggle", role: "group", "aria-label": "Show albums or songs" },
+      [["albums", "Albums"], ["songs", "Songs"]].map(([v, label]) => h("button", {
+        type: "button", "aria-pressed": String(kind === v), onclick: () => { if (kind !== v) pick(v); } }, label))) : null,
+    h("div", { class: "yours-shelf" }, kind === "albums" ? albums.map(albumCard) : songs.map((t) => songCard(t, songs))));
 }
 
 /** Albums, or songs as cards: the "See all" pages (songs as a list are ordinary track rows). */
@@ -656,8 +677,11 @@ export function renderYoursBody(f) {
       tile("starred", "Favourites", "heart", [[y.starred_artists, "artist"], [y.starred_albums, "album"], [y.starred, "song"]]
         .filter(([n]) => n).map(([n, w]) => plural(n, w)).join("\u00a0· ") || "Nothing yet"),
       tile("most", "Most played", "pulse", y.played ? "Your top 100" : "Nothing yet"),
-      tile("recent", "Recently played", "undo", y.played ? "The last 100" : "Nothing yet"),
+      // Recently played has its own shelf below once there's something in it; until then, its tile.
+      (y.played_albums || []).length || (y.played_songs || []).length ? null
+        : tile("recent", "Recently played", "undo", "Nothing yet"),
       tile("stats", "Stats", "chart", "Your listening in numbers")),
+    playedSection(y),
     mixShelf(y.mixes),
     section("albums", "Albums", y.albums || 0, y.recent_albums || [], y.updated_albums || y.recent_albums || [], NO_ALBUMS),
     section("songs", "Songs", y.songs || 0, y.recent_songs || [], y.updated_songs || y.recent_songs || [], NO_SONGS),
