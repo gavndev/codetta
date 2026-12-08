@@ -544,7 +544,10 @@ function renderPlayerSheet() {
     if (t.art) {
       const url = artUrlFor(t);
       coverColour(url).then((rgb) => rgb || coverTone(url)).then((rgb) => {
-        if (ps.washFor === t.path && rgb) d.style.setProperty("--ps-wash", `rgb(${rgb.join(" ")})`);
+        if (ps.washFor !== t.path || !rgb) return;
+        // A dark cover would give a black screen: lift its colour so the wash still shows it.
+        const lift = Math.max(1, 150 / Math.max(1, ...rgb));
+        d.style.setProperty("--ps-wash", `rgb(${rgb.map((v) => Math.min(255, Math.round(v * lift))).join(" ")})`);
       });
     }
   }
