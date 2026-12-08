@@ -107,6 +107,11 @@ Codetta is designed for iPhone and Android as much as for desktop: big touch
 targets, a full-screen editor sheet, **Select** mode like the Photos app, and
 covers straight from your photo library (HEIC included).
 
+**As an app on your Home Screen.** On an iPhone, open Codetta, tap Share, then **Add to Home
+Screen**; on Android or in a desktop browser, choose **Install**. Codetta then opens full screen
+from its own icon, without the browser's bars. The installed app keeps its own sign-in, so you sign
+in once more the first time.
+
 <p align="center">
   <img src="media/phone.webp" alt="Opening an album on a phone, editing a genre and saving" width="260">
   &nbsp;
