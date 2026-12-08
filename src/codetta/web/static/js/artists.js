@@ -83,13 +83,15 @@ function addArtistPictures(el, credits, size = 22) {
 }
 
 /** An artist name that can be tapped; ``pictures``: their pictures beside the name (a size in px). */
-export function artistButton(text, credits, { cls = "", before, pictures = 0 } = {}) {
+export function artistButton(text, credits, { cls = "", before, pictures = 0, faces = null } = {}) {
   const btn = h("button", {
     class: `artist-link ${cls}`.trim(), type: "button", translate: "yes", // its label; the name inside stays as it is
     title: "Go to this artist",
     onclick: (e) => { e.stopPropagation(); openArtist(e.currentTarget, credits, before); },
   }, h("span", { class: "artist-link-text", dir: "auto", title: text.length > 60 ? text : null }, text)); // the name: never translated
-  if (pictures) addArtistPictures(btn, credits, pictures === true ? 22 : pictures);
+  // ``faces``: who to picture when the credit is a folder of its own ("A & B" filed together would be
+  // one artist with no picture): the song's own list of artists.
+  if (pictures) addArtistPictures(btn, faces?.length > 1 ? faces : credits, pictures === true ? 22 : pictures);
   return btn;
 }
 

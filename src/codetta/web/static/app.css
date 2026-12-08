@@ -3629,6 +3629,15 @@ dialog.confirm.wipe-final-step .sheet-head h2 { width: 100%; }
 .yours-shelf > * { scroll-snap-align: start; }
 /* List: rows with a small cover. */
 .yours-rows, .folders.yours-list { display: block; border-top: 1.5px solid var(--text); }
+/* Recently played songs: a short strip, three to a column, swiped sideways (the next column peeks in). */
+.yours-strip { display: grid; grid-auto-flow: column; grid-template-rows: repeat(3, auto); grid-auto-columns: min(340px, 84%); column-gap: 18px;
+  overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: thin; margin-top: 8px; padding-bottom: 6px; }
+.yours-strip > * { scroll-snap-align: start; }
+.yours-strip .yours-row:nth-child(3n) { border-bottom-color: transparent; }
+@media (max-width: 760px) {
+  .yours-strip { margin: 4px -16px 0; padding: 0 16px 6px; scroll-padding: 0 16px; scrollbar-width: none; }
+  .yours-strip::-webkit-scrollbar { display: none; }
+}
 .yours-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 6px 6px 6px 2px;
   border: 0; border-bottom: 1px solid var(--rule); background: none; color: var(--text); font: inherit; text-align: start;
   text-decoration: none; cursor: pointer; }
@@ -3777,12 +3786,12 @@ dialog.player-sheet.ps-app {
 
 .ps-app .ps-top { align-items: stretch; gap: 22px; text-align: left; }
 /* The cover takes the room the rest leaves: as wide as the player when it's tall, smaller when it's short. */
-.ps-app .ps-cover { align-self: center; width: min(100%, max(132px, calc(var(--ps-h) - 500px))); border-radius: 16px; transform: none;
+.ps-app .ps-cover { align-self: center; width: min(100%, max(132px, calc(var(--ps-h) - 528px))); border-radius: 16px; transform: none;
   background: rgba(255, 255, 255, 0.08); box-shadow: 0 24px 50px -18px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.08); }
 .ps-app .ps-meta { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; row-gap: 2px; width: 100%; }
 .ps-app .ps-title-row { display: contents; }
-.ps-app .ps-title { grid-column: 1; font-size: 25px; line-height: 1.15; font-weight: 780; letter-spacing: -0.015em;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ps-app .ps-title { grid-column: 1; font-size: 24px; line-height: 1.15; font-weight: 780; letter-spacing: -0.015em;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; } /* a long title gets a second line */
 .ps-app .ps-heart { grid-column: 2; grid-row: 1 / span 2; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
   background: rgba(255, 255, 255, 0.14); }
 .ps-app .ps-artist { grid-column: 1; min-width: 0; font-size: 17px; }
@@ -4144,6 +4153,20 @@ html:not([data-role="listener"]) .listener-only { display: none !important; }
 .q-badge[data-tier="lossless"] { color: var(--text); }
 .track-row .main .q-badge { margin-left: 8px; }
 .tracks.album-page .fname { display: none; }
+@media (max-width: 760px) {
+  /* Song rows on a phone: the title comes first. It may run to two lines instead of being cut to a few
+     letters, a badge that only repeats the album's is left out, and the time and play button take less. */
+  .track-row .main .q-badge.q-same { display: none; }
+  .track-row .col-title .main-text { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+    overflow: hidden; overflow-wrap: anywhere; line-height: 1.25; }
+  .track-row .col-title .main:has(> .heart-btn) { align-items: center; }
+  .track-row .col-dur { font-size: 13px; padding-right: 8px; }
+  .tracks .track-row { grid-template-columns: 48px 52px minmax(0, 1fr) auto 48px; }
+  .tracks:not(.selecting) .track-row { grid-template-columns: 62px minmax(0, 1fr) auto 48px; }
+  .tracks .play-btn { height: 40px; min-width: 40px; border-radius: 20px; right: 6px; }
+  /* A long artist name gets a smaller size rather than breaking in the middle of a word. */
+  .artist-head h1 { font-size: clamp(20px, 7.2vw, 30px); overflow-wrap: break-word; }
+}
 .yours-album-actions a.btn { text-decoration: none; color: inherit; }
 @media (max-width: 760px) {
   /* A small badge with a full-size tap area. */
