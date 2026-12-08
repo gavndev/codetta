@@ -1782,6 +1782,14 @@ dialog.sheet.wide { width: min(760px, calc(100vw - 32px)); }
 
 .album-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
 .album-chips .spot-chip { margin-top: 0; }
+.album-chips:not(:has(> :not([hidden]))) { display: none; } /* nothing in it (yet) */
+/* A Library album page's way over to the same album in Your music. */
+.yours-link { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; text-decoration: none; background: none;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--spot) 40%, transparent); }
+.yours-link[hidden] { display: none; }
+.yours-link:hover { background: var(--accent-soft); }
+.yours-link svg { width: 12px; height: 12px; fill: currentColor; stroke: none; }
+@media (max-width: 760px) { .yours-link { min-height: 36px; padding: 0 14px; border-radius: 18px; } }
 .mb-find {
   --mb-plum: #ba478f; --mb-orange: #eb743b;
   display: inline-flex; padding: 1.5px; border: 0; border-radius: 7px; cursor: pointer; color: var(--text);
@@ -4014,6 +4022,12 @@ html.app-mode #tab-yours { order: -1; }
 html.app-mode:not([data-role="listener"]) #inbox-btn { display: inline-flex; margin-left: auto; }
 html.app-mode:not([data-role="listener"]) .topbar-actions > #tagfilter-btn { margin-left: 0; }
 html.app-mode.at-home .crumbs { display: none; } /* home is where you start: nothing to go back to */
+/* One search, not two: the bar stays put away until Search (in the bar at the bottom) brings it out,
+   and while there are results on the page. The pages get its row. */
+html.app-mode .search-wrap:not(.active):not(.shown) { display: none; }
+html.app-mode .search-wrap.active { animation: search-out 180ms var(--ease-out); }
+@keyframes search-out { from { opacity: 0; transform: translateY(-8px); } }
+@media (prefers-reduced-motion: reduce) { html.app-mode .search-wrap.active { animation: none; } }
 .yours-hello { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; flex: 1 1 100%; }
 .yours-head.yours-hello h1 { font-size: 29px; line-height: 1.15; min-width: 0; overflow-wrap: anywhere; }
 .yours-hello-stats { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--text);

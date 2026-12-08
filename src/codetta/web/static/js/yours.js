@@ -191,6 +191,18 @@ function sendTimezone() {
   api("PUT", "/api/mixes/settings", { tz }).catch(() => {});
 }
 
+const albumOf = new Map(); // a Library folder -> its album's ID in Your music (null: not a tagged album)
+
+/** "Show in Your music" for a Library album page: a link to the same album's listening page. It
+ *  appears once the server has said which album the folder is (asked once per folder a visit). */
+export function yoursLink(folder) {
+  const a = h("a", { class: "spot-chip yours-link", hidden: true, title: "Open this album's page in Your music, to listen" }, icon("play"), "Show in Your music");
+  const show = (id) => { if (id) { a.href = hashFor(yoursKey("album", id)); a.hidden = false; } };
+  if (albumOf.has(folder)) show(albumOf.get(folder));
+  else api("GET", `/api/yours/album-of?path=${encodeURIComponent(folder)}`).then((d) => { albumOf.set(folder, d.id); show(d.id); }).catch(() => {});
+  return a;
+}
+
 /** A mix's cover, drawn by the server (core/mixcovers.py): its colour, the name and a few of its albums.
  *  The same cover music apps show. ``key`` changes when the cover does, so each one is kept. */
 export function mixCover(id, key, size = 600) {
@@ -842,9 +854,30 @@ export function syncTabbar() {
     b.setAttribute("aria-current", b.dataset.tab === at ? "page" : "false");
   }
   $("#yours-btn")?.setAttribute("aria-pressed", String(at === "yours")); // the top bar's heart shows where you are too
+  syncSearchTab();
   const count = $("#inbox-count");
   const mirror = $("#tab-inbox-count");
   if (count && mirror) { mirror.hidden = count.hidden; mirror.textContent = count.textContent; }
+}
+
+/** The listening layout's Search: lit while the search bar is out, in place of Home or Library.
+ *  Search results keep the bar out even when nobody's typing in it (a reload, a link to a search). */
+function syncSearchTab() {
+  const bar = $("#tabbar"), wrap = $("#search-wrap");
+  if (!bar || !wrap) return;
+  const searching = state.path.startsWith(SEARCH);
+  if (wrap.classList.contains("shown") !== searching) wrap.classList.toggle("shown", searching);
+  // Moved on from the results (opened one, went Home): the bar goes back once the box is empty and left alone.
+  if (!searching && wrap.classList.contains("active")) {
+    clearTimeout(syncSearchTab.timer);
+    syncSearchTab.timer = setTimeout(() => {
+      if (!state.path.startsWith(SEARCH) && !els.filter.value && !wrap.contains(document.activeElement) && !$("#bang-chip:not([hidden])")) wrap.classList.remove("active");
+    }, 200);
+  }
+  const out = searching || wrap.classList.contains("active");
+  $("#tab-search").classList.toggle("active", out);
+  const at = state.path.startsWith(YOURS) ? "yours" : "library";
+  for (const b of bar.querySelectorAll("[data-tab]")) b.classList.toggle("active", !out && b.dataset.tab === at);
 }
 
 export function setupYours() {
@@ -852,11 +885,16 @@ export function setupYours() {
   $("#tab-yours").addEventListener("click", () => navigate(YOURS));
   $("#yours-btn").addEventListener("click", () => navigate(YOURS));
   $("#tab-inbox").addEventListener("click", () => $("#inbox-btn").click());
-  $("#tab-search").addEventListener("click", () => { // the search box is at the top of every page: go to it
-    document.scrollingElement?.scrollTo({ top: 0 });
-    $("#browser")?.scrollTo({ top: 0 });
+  // The listening layout keeps the search bar put away: Search brings it out (and the keyboard up),
+  // and a second tap with nothing typed puts it back.
+  const wrap = $("#search-wrap");
+  $("#tab-search").addEventListener("pointerdown", (e) => e.preventDefault()); // the tap shouldn't take focus from the box first
+  $("#tab-search").addEventListener("click", () => {
+    if (wrap.classList.contains("active") && !els.filter.value) { els.filter.blur(); wrap.classList.remove("active"); return; }
+    wrap.classList.add("active"); // shown before it's focused, or iOS won't raise the keyboard
     els.filter.focus();
   });
+  new MutationObserver(syncSearchTab).observe(wrap, { attributes: true, attributeFilter: ["class"] });
   onLayoutChange(() => { syncTabbar(); if (state.path.startsWith(YOURS)) { renderFolderHead(); renderFolders(); } });
   $("#sel-add").addEventListener("click", (e) => openAddTo(e.currentTarget));
   // The inbox count lives on the top bar's button; the pill shows the same number.

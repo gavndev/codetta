@@ -372,11 +372,16 @@ On a phone, Library, Your music and the inbox sit in a pill at the bottom of
 the screen, like an iPhone app, which leaves the top bar for search, the tag
 filter, notifications and your account.
 
+Opened from the Home Screen, that pill is Home, Library and Search, and the
+search bar is put away to give the pages its row: tap **Search** and it comes
+out with the keyboard up. It stays while there are results, and goes back when
+you cancel, open a result, or tap Search again with nothing typed.
+
 ## Album pages and audio quality badges
 
 An album in Your music opens a page of its own, like a music app: big cover, artist, year, number
 of songs and length, **Play** and **Shuffle**, and its songs in track order. **Show in Library**
-opens its folder for editing.
+opens its folder for editing, and the folder's page in the Library has **Show in Your music** to come back.
 
 Each song and the album get a badge for their audio quality: **Hi-Res** (lossless above CD quality:
 24-bit, or over 48 kHz), **Lossless**, or the format and bitrate (like **MP3 320**). An album shows

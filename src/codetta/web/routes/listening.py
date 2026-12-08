@@ -17,7 +17,7 @@ from codetta.core import mixcovers
 from codetta.core.albumfacts import album_facts
 from codetta.core import mixes as mixes_mod
 from codetta.core.quality import album_quality, quality
-from codetta.web.common import VERSION, FavouriteIn, MixesIn, GenreRenameIn, HeartsIn, ListenBrainzIn, PlayedIn, PlaylistChangeIn, QueueIn, MAX_PATHS_PER_REQUEST, PlaylistIn, StarIn
+from codetta.web.common import MAX_PATH_CHARS, VERSION, FavouriteIn, MixesIn, GenreRenameIn, HeartsIn, ListenBrainzIn, PlayedIn, PlaylistChangeIn, QueueIn, MAX_PATHS_PER_REQUEST, PlaylistIn, StarIn
 
 LIST_SIZE = 100  # most played / recently played
 SONGS_MAX = 10_000  # Your music → Songs lists this many at most (search finds the rest)
@@ -646,6 +646,19 @@ def register(app, shared) -> None:
         plays = {p: songs[p].plays for p in paths if p in songs}
         starred = [p for p in paths if p in songs and songs[p].starred]
         return {"name": name, "tracks": [t.model_dump() for t in shared.tracks_out(paths)], "plays": plays, "starred": starred, **extra}
+
+    @app.get("/api/yours/album-of")
+    def album_of_folder(path: str = Query("", max_length=MAX_PATH_CHARS, description="A folder, relative to the music folder")) -> dict:
+        """The album page in Your music for a folder in the Library: the album most of the folder's
+        songs are on (``id`` is null for a folder that isn't a tagged album)."""
+        shared.require_library()
+        lib = library_now()
+        known = {a["id"] for a in lib["albums"]}
+        here = path.strip("/")
+        counts = Counter(s.album_id for s in lib["songs"] if s.path.rsplit("/", 1)[0] == here and s.album_id in known)
+        if not counts:  # an album in disc folders: its songs are one level down
+            counts = Counter(s.album_id for s in lib["songs"] if s.path.startswith(here + "/") and s.album_id in known) if here else Counter()
+        return {"id": counts.most_common(1)[0][0] if counts else None}
 
     @app.get("/api/yours/starred")
     def starred_paths(paths: list[str] = Query(default=[], max_length=2000)) -> dict:

@@ -20,7 +20,7 @@ import { openFromNames } from "./fromnames.js";
 import { openTracklist } from "./tracklist.js";
 import { openCoverExport } from "./coverexport.js";
 import { albumBio, artistButton, artistHead } from "./artists.js";
-import { qualityBadge, renderYoursBody, renderYoursFavourites, renderYoursGenre, renderYoursLibrary, reorderGrip, yoursHead, yoursView } from "./yours.js";
+import { qualityBadge, yoursLink, renderYoursBody, renderYoursFavourites, renderYoursGenre, renderYoursLibrary, reorderGrip, yoursHead, yoursView } from "./yours.js";
 import { renderYoursStats } from "./stats.js";
 import { heartButton } from "./hearts.js";
 import { copySelected, pasteSelected } from "./selection.js";
@@ -441,10 +441,11 @@ export function renderFolderHead() {
             v === (common("albumartist") || common("artist")) && i === 0 ? h("b", {}, artistButton(v, [v], { pictures: true })) : h("b", { dir: "auto" }, v)]),
           counts.length ? [common("albumartist") || common("artist") || common("date") ? "\u00a0· " : "",
             h("span", { class: "nowrap" }, `${counts.join("\u00a0· ")}${runtime(f.tracks)}`)] : "", skippedNote),
-        genres || canMatch || canSoulseek ? h("div", { class: "album-chips" },
+        h("div", { class: "album-chips" },
           genres ? h("span", { class: "spot-chip", dir: "auto" }, genres) : null,
+          isSpecialPath(state.path) ? null : yoursLink(f.path),
           canMatch ? mbFindButton("beside-genre") : null,
-          canSoulseek ? skFindButton("beside-genre") : null) : null),
+          canSoulseek ? skFindButton("beside-genre") : null)),
       isSpecialPath(state.path) ? null : albumBio(f.path))
     : isArtistFolder(f) ? artistHead(f, counts)
     : h("div", {},

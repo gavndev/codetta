@@ -314,3 +314,19 @@ def test_the_queue_is_saved_and_picked_up_again(tmp_path):
         q = c.get("/api/queue").json()
         assert [t["path"] for t in q["tracks"]] == paths[2:] and q["current"] == 0 and q["position"] == 0
         assert c.put("/api/queue", json={"paths": ["x"] * 1001}).status_code == 422
+
+
+def test_a_library_folder_knows_its_album_page(client):
+    engine = MetadataEngine()
+    for n in (1, 2, 3):
+        engine.update_tags(client.music / A / f"0{n}.flac", {"albumartist": "Artist"})
+    aid = None
+    for _ in range(200):  # the catalogue reads the library in the background
+        aid = client.get("/api/yours/album-of", params={"path": A}).json()["id"]
+        if aid:
+            break
+        time.sleep(0.05)
+    assert aid and client.get("/api/yours", params={"view": "album", "album": aid}).json()["album"]["folder"] == A
+    assert client.get("/api/yours/album-of", params={"path": "Artist"}).json()["id"] == aid  # one level up: disc folders
+    assert client.get("/api/yours/album-of", params={"path": "Nowhere"}).json() == {"id": None}
+    assert client.get("/api/yours/album-of", params={"path": ""}).json() == {"id": None}
