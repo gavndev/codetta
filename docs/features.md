@@ -39,7 +39,7 @@ artist, album or tag, each with an example from your library) and for
 **Search elsewhere**.
 
 <p align="center">
-  <img src="media/search.webp" alt="The idle search bar rolling through ideas from the library, then searching for artist Frank Ocean and genre electronic" width="900">
+  <img src="media/search.webp" alt="The idle search bar rolling through ideas from the library, then searching for genre: ambient" width="900">
 </p>
 
 ### Bangs: search somewhere else from the same box
@@ -58,7 +58,7 @@ album there, or start a Find in slskd. Each bang only works when its connection
 is switched on (Settings → Connections), and only the words you type are sent.
 
 <p align="center">
-  <img src="media/bangs.webp" alt="Typing bangs in the search bar: the Deezer chip and its note about release years, Deezer and iTunes albums with the ones already in the library marked, then !mb for artists on MusicBrainz" width="900">
+  <img src="media/bangs.webp" alt="Typing !mb in the search bar: the MusicBrainz chip, then artists and releases for Fleetwood Mac from MusicBrainz" width="900">
 </p>
 
 ## Fix a whole album in one go
@@ -80,7 +80,7 @@ albums. You always get a preview first, and you choose whether to only fill
 empty tags or overwrite them.
 
 <p align="center">
-  <img src="media/presets.webp" alt="Previewing the Single preset on a folder of loose downloads, then applying it to five files" width="900">
+  <img src="media/presets.webp" alt="Previewing the Single preset on a folder of loose downloads, then applying it to all five" width="900">
 </p>
 
 ## Undo anything
@@ -91,7 +91,7 @@ if you change it back. Files that were edited again since are left alone,
 never overwritten.
 
 <p align="center">
-  <img src="media/undo.webp" alt="Changing the genre of ten tracks at once, then undoing all ten from the activity log" width="900">
+  <img src="media/undo.webp" alt="Changing the genre of ten tracks at once, then undoing it from the activity log" width="900">
 </p>
 
 ## In your language
@@ -135,7 +135,7 @@ too, or to keep the library layout when installed, choose under Settings → Gen
 phone**.
 
 <p align="center">
-  <img src="media/phone.webp" alt="Opening an album on a phone, editing a genre and saving" width="260">
+  <img src="media/phone.webp" alt="Opening an album on a phone, editing a song's genre and saving" width="260">
   &nbsp;
   <img src="screenshots/phone-album.png" alt="Album view on a phone" width="260">
   &nbsp;
@@ -264,7 +264,7 @@ free personal token from discogs.com (Settings → Developers → Generate new
 token), saved in Settings → Connections → Discogs and never shown again.
 
 <p align="center">
-  <img src="media/match.webp" alt="Matching Rumours on MusicBrainz, opening Other editions and switching to the recommended CD edition, with every change listed per file" width="900">
+  <img src="media/match.webp" alt="Matching Rumours on MusicBrainz: the releases found, the one picked, then Other editions to switch to a CD edition, with the changes listed per file" width="900">
 </p>
 
 Pick a release, and the review screen shows every file next to the track it was
@@ -388,7 +388,7 @@ moving or renaming doesn't bring an album back to the top. **Recently updated** 
 what changed last.
 
 <p align="center">
-  <img src="media/album-page.webp" alt="Opening Blond from Your music: the album page with its Lossless badge, tapping badges for the exact format, then playing the album" width="900">
+  <img src="media/album-page.webp" alt="Opening Blond from Recently played in Your music: the album page with its Hi-Res and Lossless badges, then playing the album, with Up next in the panel on the right" width="900">
 </p>
 
 ## Mixes
@@ -421,7 +421,7 @@ apps:
   your music apps, or turns Mixes off altogether.
 
 <p align="center">
-  <img src="media/mixes.webp" alt="The Mixes shelf in Your music, then opening the Hip Hop Mix and pressing Play" width="900">
+  <img src="media/mixes.webp" alt="The Mixes shelf in Your music, with covers for Morning, Afternoon, Evening and Night Mix, On Repeat and Rediscover, then opening the Hip Hop Mix and pressing Play" width="900">
 </p>
 
 ## Stats
@@ -701,7 +701,7 @@ are matched one by one, an album is never split across folders, and every
 album is one entry in Activity, so it can be undone. Pause it any time.
 
 <p align="center">
-  <img src="media/tidy.webp" alt="Turning on Auto-match with tags, names and folders, previewing the new file names, then watching the progress bar work through the library" width="900">
+  <img src="media/tidy.webp" alt="Turning on Auto-match with tags, names and folders in Settings, previewing the new file names, then the Auto-match card on the Library page as it starts on the albums" width="900">
 </p>
 
 ## Import inbox
@@ -729,7 +729,7 @@ instead: it fixes albums where they are, without copying anything through the in
 or drag files onto the page. They land in the inbox and take the same route.
 
 <p align="center">
-  <img src="media/inbox.webp" alt="The inbox with four downloaded songs matched to their albums, two already in the library, one not found, and Hyperballad filed into Björk/Post (1995)" width="900">
+  <img src="media/inbox.webp" alt="The inbox with four downloaded songs: three matched to their albums, one of them already in the library, one not found. Reviewing Hyperballad and writing its tags from Björk's Post" width="900">
 </p>
 
 ## Soulseek through slskd
@@ -780,6 +780,10 @@ away, network shares included. Jellyfin, Emby and Plex scan only their music
 libraries. See [Using Codetta with your music server](media-servers.md).
 
 ## Listen
+
+<p align="center">
+  <img src="media/player.webp" alt="Playing a song on a desktop: the player bar along the bottom, Up next and the lyrics following the song word by word in the panel on the right, then the big player with its lyrics" width="900">
+</p>
 
 Every track has a play button at the end of its row. It streams the file
 itself from your server (no conversion, nothing cached). Pressing play queues

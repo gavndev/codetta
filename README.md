@@ -56,17 +56,21 @@ organize files into tidy folders, and let new music from your downloads folder
 be matched and filed for you. Your files are updated **safely**, and anything
 Codetta does can be **undone**.
 
-**Then play it.** Codetta is a music server too. Your albums get pages of their own, with
-Hi-Res and Lossless badges, and **mixes build themselves from how you listen**: a Morning Mix,
-On Repeat, Rediscover, your favourite genres and artists. Symfonium, Feishin and other
-Subsonic apps play straight from Codetta, with your favourites, playlists and mixes. Use it
+**Then play it.** Codetta is a music server and a player too. Your albums get pages of their
+own, with Hi-Res and Lossless badges, and **mixes build themselves from how you listen**: a
+Morning Mix, On Repeat, Rediscover, your favourite genres and artists. Its own player has a
+queue, lyrics that follow the song word by word, and **Autoplay** that keeps similar songs coming.
+Symfonium, Feishin and other Subsonic apps play straight from Codetta as well, with your
+favourites, playlists and mixes. Use it
 next to [Navidrome](https://www.navidrome.org/), Jellyfin or Plex (they pick up every change
 straight away), or on its own: everything stays on your server.
 
 > [!NOTE]
-> **Codetta is in beta.** The latest, 0.19, brings Mixes with their own covers, album pages with
-> audio quality badges, and a Recently added that means added. 0.18 let your household listen too,
-> each with their own favourites and playlists, and sent notifications to your phone.
+> **Codetta is in beta.** The latest, 0.19, is the biggest yet: a new look, a player rebuilt for
+> phone and desktop with word-by-word lyrics, a listening home when it's on your Home Screen,
+> Mixes with their own covers, album pages with audio quality badges, and an Autoplay that picks
+> songs that really go together. 0.18 let your household listen too, each with their own
+> favourites and playlists, and sent notifications to your phone.
 > Everything is in the [changelog](CHANGELOG.md). Codetta is careful with your files and used daily
 > on real libraries, but keep a backup of your music, as you would with any tool that edits files.
 
@@ -131,7 +135,7 @@ anything is written. Switch editions, set the edition you prefer, and match loos
 files by sound. Discogs, Deezer and iTunes step in for albums MusicBrainz doesn't have.
 
 <p align="center">
-  <img src="docs/media/match.webp" alt="Matching Rumours on MusicBrainz, opening Other editions and switching to the recommended CD edition, with every change listed per file" width="900">
+  <img src="docs/media/match.webp" alt="Matching Rumours on MusicBrainz: the releases found, the one picked, then Other editions to switch to a CD edition, with the changes listed per file" width="900">
 </p>
 
 ### Organize, auto-match, keep it healthy
@@ -141,7 +145,7 @@ files by sound. Discogs, Deezer and iTunes step in for albums MusicBrainz doesn'
 - **Library health** finds albums your player shows split in two, missing tracks and covers, and real duplicates, with one-tap fixes.
 
 <p align="center">
-  <img src="docs/media/tidy.webp" alt="Turning on Auto-match with tags, names and folders, previewing the new file names, then watching the progress bar work through the library" width="900">
+  <img src="docs/media/tidy.webp" alt="Turning on Auto-match with tags, names and folders in Settings, previewing the new file names, then the Auto-match card on the Library page as it starts on the albums" width="900">
 </p>
 
 ### Bring in new music
@@ -151,7 +155,7 @@ or by sound) and files it with your folder pattern, on its own or after a quick 
 import from your computer or phone.
 
 <p align="center">
-  <img src="docs/media/inbox.webp" alt="The inbox with four downloaded songs matched to their albums, two already in the library, one not found, and Hyperballad filed into Björk/Post (1995)" width="900">
+  <img src="docs/media/inbox.webp" alt="The inbox with four downloaded songs: three matched to their albums, one of them already in the library, one not found. Reviewing Hyperballad and writing its tags from Björk's Post" width="900">
 </p>
 
 ### Search, and search beyond your library
@@ -161,7 +165,7 @@ results like a folder. Start with a bang to search elsewhere from the same box: 
 `!dg` Discogs, `!dz` Deezer, `!it` iTunes. Albums you already have are marked.
 
 <p align="center">
-  <img src="docs/media/bangs.webp" alt="Typing bangs in the search bar: the Deezer chip and its note about release years, Deezer and iTunes albums with the ones already in the library marked, then !mb for artists on MusicBrainz" width="900">
+  <img src="docs/media/bangs.webp" alt="Typing !mb in the search bar: the MusicBrainz chip, then artists and releases for Fleetwood Mac from MusicBrainz" width="900">
 </p>
 
 ### Copy tags from one song to others
@@ -170,7 +174,7 @@ Right-click a song or a folder (long-press on a phone), **Copy tags…**, then *
 other songs: the quick fix for strays that split an album in two in your player.
 
 <p align="center">
-  <img src="docs/media/copy-paste.webp" alt="Copying Rumours' album tags from Second Hand News, then pasting them onto two stray tracks tagged Rumours (2004 Remaster), with every change listed before it's written" width="900">
+  <img src="docs/media/copy-paste.webp" alt="Copying the album, date and genre from Second Hand News, then pasting them onto two stray tracks tagged Rumours (2004 Remaster), with every change listed before saving" width="900">
 </p>
 
 ## Listen to it
@@ -189,23 +193,39 @@ ones you get.
 
 ### Your music, like a music app
 
-**Your music** has your favourites, most and recently played, playlists, genres, and every album
-with a page of its own: big cover, Play and Shuffle, and a badge for each song (**Hi-Res**,
-**Lossless**, or the format and bitrate). Import playlists from other players or Spotify.
+**Your music** opens with what you played last, then your favourites, most played, playlists,
+genres, and every album with a page of its own: big cover, Play and Shuffle, a few lines about
+the album, and a badge for each song (**Hi-Res**, **Lossless**, or the format and bitrate).
+Long-press or right-click a song for **Play now**, which starts a radio from it. Import playlists
+from other players or Spotify.
 
 <p align="center">
-  <img src="docs/media/album-page.webp" alt="Opening Blond from Your music: the album page with its Lossless badge, tapping badges for the exact format, then playing the album" width="900">
+  <img src="docs/media/album-page.webp" alt="Opening Blond from Recently played in Your music: the album page with its Hi-Res and Lossless badges, then playing the album, with Up next in the panel on the right" width="900">
 </p>
 
-### In your music apps, on your phone
+### A player of its own
 
-Switch it on, and **Symfonium, Feishin, Narjo, Arpeggi, ARVIO** (on your TV) and other Subsonic apps
-play straight from Codetta: covers, lyrics, favourites, playlists, mixes, offline downloads and
-similar-song radio. Or just open Codetta on your phone: add it to your home screen and it opens
-like an app, with a full-screen player. [More →](docs/music-apps.md)
+Press play anywhere and Codetta plays it: on a desktop, a player bar along the bottom with **Up
+next** and the **lyrics** beside your library; on a phone, a full-screen player coloured by the
+cover. Synced lyrics follow the song **word by word**. When the queue runs out, **Autoplay** carries
+on with songs that go with it: the same artists and the ones they feature, similar artists, the
+same years and genres, and what you tend to play together. Stop on one device and **pick up where
+you left off** on another. [More →](docs/features.md#listen)
 
 <p align="center">
-  <img src="docs/media/phone-listening.webp" alt="Codetta on a phone: Your music, the Morning Mix with its cover, then the full-screen player with what's up next" width="320">
+  <img src="docs/media/player.webp" alt="Playing a song on a desktop: the player bar along the bottom, Up next and the lyrics following the song word by word in the panel on the right, then the big player with its lyrics" width="900">
+</p>
+
+### On your phone, and in your music apps
+
+Add Codetta to your Home Screen and it opens like an app, on a home made for listening: what you
+played last, your mixes, and Home, Library and Search along the bottom. Or switch on music apps, and
+**Symfonium, Feishin, Narjo, Arpeggi, ARVIO** (on your TV) and other Subsonic apps play straight
+from Codetta: covers, lyrics, favourites, playlists, mixes, offline downloads and similar-song
+radio. [More →](docs/music-apps.md)
+
+<p align="center">
+  <img src="docs/media/phone-listening.webp" alt="Codetta on a phone, opened from the Home Screen: the listening home, the Morning Mix with its cover, then the full-screen player and what's up next" width="320">
 </p>
 
 ### For everyone at home

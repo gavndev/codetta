@@ -378,6 +378,8 @@ export function renderSearchHead(f) {
   const notes = [];
   if (s.total > f.tracks.length) notes.push(`Showing the first ${f.tracks.length.toLocaleString()}. Add more to the search to narrow it down.`);
   if (s.indexing) notes.push(`Still reading your library (${s.indexed.toLocaleString()} files so far), so some tracks may be missing.`);
+  // Plain words (no "artist:" and the like): the artist, albums and lists they name, above the songs.
+  const best = s.words.length && !s.clauses.length ? bestMatches(s.words.join(" ")) : null;
   els.folderHead.replaceChildren(
     h("div", {},
       h("h1", {}, "Search"),
@@ -386,8 +388,7 @@ export function renderSearchHead(f) {
       ...notes.map((n) => h("p", { class: "search-note" }, n))),
     h("div", { class: "folder-actions" },
       selectButtons(f)),
-    // Plain words (no "artist:" and the like): the artist, albums and lists they name, above the songs.
-    s.words.length && !s.clauses.length ? bestMatches(s.words.join(" ")) : null,
+    ...(best ? [best] : []), // replaceChildren() would print a missing one as the word "null"
   );
   els.tracks.classList.toggle("selecting", state.selectMode);
 }
