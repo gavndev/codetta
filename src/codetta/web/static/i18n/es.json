@@ -1526,6 +1526,7 @@
   "Open on Deezer": "Abrir en Deezer",
   "Open on {source}": "Abrir en {source}",
   "Open the album's folder, to edit its tags": "Abre la carpeta del álbum para editar sus etiquetas",
+  "Open the lyrics": "Abrir la letra",
   "Open the player (queue, lyrics)": "Abrir el reproductor (cola, letra)",
   "Open {folder}": "Abrir {folder}",
   "Optional. With your token, what you play is kept in your ListenBrainz listening history (and improves its recommendations). Codetta keeps the token on this server and never shows it again.": "Opcional. Con tu token, lo que escuchas se guarda en tu historial de ListenBrainz (y mejora sus recomendaciones). Codetta guarda el token en este servidor y no vuelve a mostrarlo.",

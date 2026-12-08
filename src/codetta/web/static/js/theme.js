@@ -66,7 +66,7 @@ function hslToRgb([h, s, l]) {
 }
 
 /** The cover's most characteristic colour: the strongest saturated hue, or null for grey covers. */
-function coverColour(url) {
+export function coverColour(url) {
   return new Promise((resolve) => {
     const img = new Image();
     img.decoding = "async";
@@ -87,6 +87,29 @@ function coverColour(url) {
         }
         const best = bins.reduce((a, b) => (b.w > a.w ? b : a));
         resolve(best.w < 6 ? null : [best.r, best.g, best.b].map((v) => Math.round(v / best.w)));
+      } catch { resolve(null); }
+    };
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+}
+
+/** A cover's overall tone: its average colour, for covers with no strong colour of their own
+ *  (a cream sleeve, a black-and-white photograph). Null when the picture can't be read. */
+export function coverTone(url) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.decoding = "async";
+    img.onload = () => {
+      try {
+        const n = 16, c = document.createElement("canvas");
+        c.width = c.height = n;
+        const ctx = c.getContext("2d", { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0, n, n);
+        const px = ctx.getImageData(0, 0, n, n).data;
+        const sum = [0, 0, 0];
+        for (let i = 0; i < px.length; i += 4) for (let k = 0; k < 3; k++) sum[k] += px[i + k];
+        resolve(sum.map((v) => Math.round(v / (px.length / 4))));
       } catch { resolve(null); }
     };
     img.onerror = () => resolve(null);

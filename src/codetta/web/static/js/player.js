@@ -9,6 +9,7 @@ import { artUrlFor, openEditor } from "./editor.js";
 import { artistButton } from "./artists.js";
 import { heartButton } from "./hearts.js";
 import { lineAt, parseLrc, wordAt } from "./lyrics.js";
+import { coverColour, coverTone } from "./theme.js";
 
 /** Is Autoplay on (in this browser)? */
 export const autoplayOn = () => player.autoplay;
@@ -327,7 +328,10 @@ function npProgress() {
 
 // ---- The full player: big cover, controls, Up next and (synced) lyrics -------------------------------
 
-const ps = { tab: "queue", els: null };
+// On a phone the player is a full screen: "now" (the cover, big), with Lyrics and Up next each taking
+// the screen over when opened. On a desktop it's a window with Up next and Lyrics as two tabs.
+const onPhone = () => window.matchMedia("(max-width: 760px)").matches;
+const ps = { tab: "queue", els: null, phone: null, washFor: null };
 const lyr = { path: null, data: null, lines: [], current: -1, word: -1, frame: 0, userScroll: 0 };
 
 async function loadLyrics() {
@@ -346,6 +350,7 @@ async function loadLyrics() {
 
 function renderLyrics() {
   if (!ps.els) return;
+  showLyricLine();
   const box = ps.els.lyrics;
   const d = lyr.data;
   if (!d) { setKids(box, h("p", { class: "ps-empty" }, h("span", { class: "spinner", "aria-hidden": "true" }), " Loading lyrics…")); return; }
@@ -362,6 +367,12 @@ function renderLyrics() {
   psLyricsTick();
 }
 
+/** The one line under the title (phones): there only for lyrics that follow the song. */
+function showLyricLine() {
+  const line = ps.els?.lyricLine;
+  if (line) line.hidden = !lyr.lines.length;
+}
+
 /** Highlight the line being sung, and the word within it, and keep the line in view (unless
  *  you've just scrolled yourself). Called as the song moves on; while it plays with the lyrics
  *  open, it keeps itself going every frame so the words fill smoothly. */
@@ -370,6 +381,9 @@ function psLyricsTick() {
   const t = player.audio.currentTime;
   const idx = lineAt(lyr.lines, t + 0.15);
   const items = ps.els.lyrics.querySelectorAll(".ps-line");
+  if (idx !== lyr.current && ps.els.lyricLine) {
+    ps.els.lyricLine.querySelector("span").textContent = lyr.lines[idx]?.text || "\u266a";
+  }
   if (idx !== lyr.current) {
     const was = items[lyr.current];
     if (was) { was.classList.remove("current"); for (const w of was.children) { w.classList.remove("sung", "singing"); w.style.removeProperty("--p"); } }
@@ -377,7 +391,7 @@ function psLyricsTick() {
     const el = items[idx];
     if (el) {
       el.classList.add("current");
-      if (Date.now() - lyr.userScroll > 2500) {
+      if (ps.tab === "lyrics" && Date.now() - lyr.userScroll > 2500) {
         // Scroll the lyrics panel only (scrollIntoView would move the whole sheet too).
         const panel = ps.els.lyrics;
         const top = el.offsetTop - (panel.clientHeight - el.offsetHeight) / 2; // the panel is the lines' offsetParent
@@ -410,7 +424,10 @@ function psLyricsTick() {
 }
 
 function psBuild() {
-  if (ps.els) return;
+  const phone = onPhone();
+  if (ps.els && ps.phone === phone) return;
+  ps.phone = phone;
+  ps.tab = phone ? "now" : ps.tab === "lyrics" ? "lyrics" : "queue";
   const e = {};
   e.cover = h("div", { class: "ps-cover" });
   e.title = h("strong", { class: "ps-title", dir: "auto" });
@@ -434,26 +451,44 @@ function psBuild() {
   e.prev = h("button", { class: "ps-btn", type: "button", "aria-label": "Previous track", onclick: playPrev }, icon("prev"));
   e.play = h("button", { class: "ps-btn ps-play", type: "button", onclick: () => player.track && togglePlay(player.track) });
   e.next = h("button", { class: "ps-btn", type: "button", "aria-label": "Next track", onclick: playNext }, icon("next"));
-  e.lyricsBtn = h("button", { class: "ps-btn ps-tabbtn", type: "button", "aria-label": "Lyrics", onclick: () => psTab(ps.tab === "lyrics" ? "queue" : "lyrics") }, icon("lyrics"));
+  const rest = phone ? "now" : "queue"; // where a second tap on Lyrics (or Up next) goes back to
+  e.lyricsBtn = h("button", { class: "ps-btn ps-tabbtn", type: "button", "aria-label": "Lyrics", onclick: () => psTab(ps.tab === "lyrics" ? rest : "lyrics") }, icon("lyrics"));
+  e.queueBtn = h("button", { class: "ps-btn ps-tabbtn", type: "button", "aria-label": "Up next", onclick: () => psTab(ps.tab === "queue" ? rest : "queue") }, icon("queue"));
+  // The line being sung, under the title on a phone: tap it for the full lyrics.
+  e.lyricLine = h("button", { class: "ps-lyricline", type: "button", hidden: true, "aria-label": "Open the lyrics", onclick: () => psTab("lyrics") },
+    h("b", { "aria-hidden": "true" }, "\u266a"), h("span", { dir: "auto" }));
+  e.fmt = h("span", { class: "ps-fmt" });
   e.tabs = h("div", { class: "ps-tabs", role: "tablist" },
     h("button", { type: "button", role: "tab", dataset: { tab: "queue" }, onclick: () => psTab("queue") }, "Up next"),
     h("button", { type: "button", role: "tab", dataset: { tab: "lyrics" }, onclick: () => psTab("lyrics") }, "Lyrics"));
   e.queue = h("div", { class: "ps-panel ps-queue" });
   e.lyrics = h("div", { class: "ps-panel ps-lyrics" });
   for (const ev of ["wheel", "touchmove"]) e.lyrics.addEventListener(ev, () => { lyr.userScroll = Date.now(); }, { passive: true });
-  setKids($("#player-body"),
-    h("div", { class: "ps-top" }, e.cover,
-      h("div", { class: "ps-meta" }, h("div", { class: "ps-title-row" }, e.title, e.heart = h("span", { class: "ps-heart" })), e.artist, e.from)),
-    h("div", { class: "ps-seekrow" }, e.now, e.seek, e.left),
-    h("div", { class: "ps-controls" }, e.shuffle, e.prev, e.play, e.next, e.autoplay, e.lyricsBtn),
-    e.tabs, e.queue, e.lyrics);
+  const top = h("div", { class: "ps-top" }, e.cover,
+    h("div", { class: "ps-meta" }, h("div", { class: "ps-title-row" }, e.title, e.heart = h("span", { class: "ps-heart" })), e.artist, e.from));
+  if (phone) {
+    setKids($("#player-body"), top, e.lyricLine, e.queue, e.lyrics,
+      h("div", { class: "ps-seekrow" }, e.now, e.seek, e.left, e.fmt),
+      h("div", { class: "ps-controls" }, e.prev, e.play, e.next),
+      h("div", { class: "ps-foot" }, e.shuffle, e.autoplay, e.lyricsBtn, e.queueBtn));
+  } else {
+    setKids($("#player-body"), top,
+      h("div", { class: "ps-seekrow" }, e.now, e.seek, e.left),
+      h("div", { class: "ps-controls" }, e.shuffle, e.prev, e.play, e.next, e.autoplay, e.lyricsBtn),
+      e.tabs, e.queue, e.lyrics);
+  }
+  lyr.path = null; // the lyrics are drawn again into the new panel
   ps.els = e;
 }
 
 function psTab(tab) {
   ps.tab = tab;
   renderPlayerSheet();
-  if (tab === "lyrics") loadLyrics();
+  if (tab === "lyrics") {
+    loadLyrics();
+    lyr.current = -1; lyr.userScroll = 0; // now that the panel shows, bring the line being sung into view
+    psLyricsTick();
+  }
 }
 
 function openPlayerSheet() {
@@ -461,7 +496,6 @@ function openPlayerSheet() {
   psBuild();
   openDialog($("#player-dialog"));
   renderPlayerSheet();
-  if (ps.tab === "lyrics") loadLyrics();
 }
 
 function renderPlayerSheet() {
@@ -493,8 +527,27 @@ function renderPlayerSheet() {
   e.autoplay.setAttribute("aria-pressed", String(player.autoplay));
   e.next.disabled = !canGoOn();
   e.lyricsBtn.classList.toggle("on", ps.tab === "lyrics");
+  e.lyricsBtn.setAttribute("aria-pressed", String(ps.tab === "lyrics"));
+  e.queueBtn.classList.toggle("on", ps.tab === "queue");
+  e.queueBtn.setAttribute("aria-pressed", String(ps.tab === "queue"));
   for (const b of e.tabs.children) b.setAttribute("aria-selected", String(b.dataset.tab === ps.tab));
+  d.classList.toggle("ps-phone", !!ps.phone);
+  d.classList.toggle("now-mode", ps.tab === "now");
+  d.classList.toggle("queue-mode", !!ps.phone && ps.tab === "queue");
   d.classList.toggle("lyrics-mode", ps.tab === "lyrics");
+  e.fmt.textContent = (t.format || "").toUpperCase();
+  if (ps.phone || ps.tab === "lyrics") loadLyrics(); // a phone always shows the line being sung
+  if (ps.phone && ps.washFor !== t.path) {
+    // The screen takes the cover's colour (the song's own, not the page behind's).
+    ps.washFor = t.path;
+    d.style.removeProperty("--ps-wash");
+    if (t.art) {
+      const url = artUrlFor(t);
+      coverColour(url).then((rgb) => rgb || coverTone(url)).then((rgb) => {
+        if (ps.washFor === t.path && rgb) d.style.setProperty("--ps-wash", `rgb(${rgb.join(" ")})`);
+      });
+    }
+  }
   e.queue.hidden = ps.tab !== "queue";
   e.lyrics.hidden = ps.tab !== "lyrics";
   const upcoming = player.order.slice(player.pos + 1);
@@ -534,7 +587,7 @@ function psProgress() {
   }
   ps.els.now.textContent = fmtDuration(a.currentTime || 0);
   ps.els.left.textContent = d ? `-${fmtDuration(Math.max(0, d - a.currentTime))}` : "";
-  if (ps.tab === "lyrics") psLyricsTick();
+  if (ps.tab === "lyrics" || ps.phone) psLyricsTick();
 }
 
 export function openTrack(track) {
