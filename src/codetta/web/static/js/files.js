@@ -1,7 +1,7 @@
 // The context menu, importing music, Recently deleted and Report a problem.
 // Part of Codetta's page; app.js is the entry point (see the note at its top).
 
-import { $, ask, closeDialog, h, icon, replay, setKids } from "./dom.js";
+import { $, ask, closeDialog, floatMenu, h, icon, replay, setKids } from "./dom.js";
 import { api } from "./api.js";
 import { els, first, fmtDuration, isListener, isSpecialPath, plural, state, toast } from "./state.js";
 import { YOURS, folderCache, isSearch, loadFolder, navigate, renderSelectionBar, toggleSelect, trackByPath } from "./browse.js";
@@ -18,7 +18,7 @@ import { loadInbox, skReady } from "./inbox.js";
 import { appStarted, copyText, showAuth } from "./account.js";
 import { copySelected, pasteSelected } from "./selection.js";
 import { openEditor } from "./editor.js";
-import { playAll, playNow, queueTracks } from "./player.js";
+import { playAll, playNow, queueDrop, queueJump, queueSelecting, queueSong, queueToNext, queueTracks } from "./player.js";
 import { openAddTo, openCredits } from "./yours.js";
 
 // ---- Context menu: right-click on a computer, a long press on a phone ---------------------------------
@@ -35,7 +35,7 @@ function closeContextMenu() {
   ctx.menu = null;
 }
 
-function openContextMenu(x, y, items) {
+function openContextMenu(x, y, items, from = null) {
   closeContextMenu();
   document.querySelector(".tools-menu")?.remove();
   // Groups are split by "-". A group left empty (its items don't apply here) leaves no double line.
@@ -44,7 +44,7 @@ function openContextMenu(x, y, items) {
     ? h("div", { class: "ctx-sep", role: "separator" })
     : h("button", { class: `tools-item${t.danger ? " danger" : ""}`, type: "button", role: "menuitem",
       onclick: () => { closeContextMenu(); t.run(); } }, icon(t.icon), t.label)));
-  document.body.append(menu);
+  floatMenu(menu, from);
   // Next to the pointer, but always fully on screen, and above the phone's tab bar and the bar of the
   // song that's playing (never behind them). Too tall for the space: it scrolls.
   const tops = ["tabbar", "now-playing"].map((id) => document.getElementById(id)?.getBoundingClientRect())
@@ -72,7 +72,7 @@ function openContextMenu(x, y, items) {
   };
   const off = () => { document.removeEventListener("pointerdown", away, true); document.removeEventListener("keydown", key, true);
     window.removeEventListener("scroll", scrolled, true); };
-  const scrolled = () => { closeContextMenu(); off(); };
+  const scrolled = (e) => { if (e.target?.closest?.(".ps-lyrics")) return; closeContextMenu(); off(); }; // lyrics following the song isn't you scrolling
   setTimeout(() => {
     document.addEventListener("pointerdown", away, true);
     document.addEventListener("keydown", key, true);
@@ -153,6 +153,33 @@ function playerSongMenu(t, el, at) {
     isListener() ? null : { icon: "pencil", label: "Edit tags", run: () => openEditor([t.path]) },
     isListener() ? null : { icon: "more", label: "More…", run: () => openContextMenu(at.x, at.y, trackMenu(t)) },
   ];
+}
+
+/** A song waiting in Up next (``qi`` is its place in the player's queue): what a song's menu has in
+ *  Your music, with the queue's own moves on top. The player closes for anything that opens a page. */
+function queueSongMenu(t, qi, panel, at) {
+  const here = { getBoundingClientRect: () => new DOMRect(at.x, at.y, 0, 0), closest: (s) => panel.closest(s) }; // the row may be redrawn meanwhile
+  const away = (fn) => () => { const d = $("#player-dialog"); if (d?.open) closeDialog(d); fn(); };
+  return [
+    { icon: "play", label: "Play now", run: () => queueJump(qi) },
+    { icon: "next", label: "Play next", run: () => queueToNext([qi]) },
+    { icon: "close", label: "Remove from the queue", run: () => queueDrop([qi]) },
+    "-",
+    { icon: "plus", label: "Add to…", run: () => openAddTo(here, [t.path]) },
+    { icon: "folder", label: first(t, "album") ? "Go to album" : "Show in Library", run: away(() => goToTrack(t.path)) },
+    { icon: "user", label: "Song credits", run: () => openCredits(t) },
+    { icon: "download", label: "Download", run: () => downloadFile(t.path) },
+    isListener() ? null : "-",
+    isListener() ? null : { icon: "pencil", label: "Edit tags", run: away(() => openEditor([t.path])) },
+  ];
+}
+
+function queueTarget(el) {
+  const row = el.closest?.(".ps-queue .ps-item[data-qi]");
+  if (!row || queueSelecting() || el.closest(".ps-grip, .ps-remove")) return null;
+  const qi = Number(row.dataset.qi), t = queueSong(qi);
+  const panel = row.closest(".ps-queue");
+  return t ? { player: true, from: panel, items: (at) => queueSongMenu(t, qi, panel, at) } : null;
 }
 
 function playerAlbumMenu(path, at) {
@@ -377,17 +404,19 @@ function contextTarget(el) {
 }
 
 export function setupContextMenu() {
-  for (const host of [els.tracks, els.folders]) {
+  // The page's songs and folders, and (anywhere: the player is a window of its own) the songs in Up next.
+  const pageTarget = (el) => (state.folder?.mb ? null : contextTarget(el));
+  for (const [host, find] of [[els.tracks, pageTarget], [els.folders, pageTarget], [document.body, queueTarget]]) {
     host.addEventListener("contextmenu", (e) => {
-      const target = contextTarget(e.target);
-      if (!target || state.folder?.mb || (isListener() && !target.player)) return; // move, rename, delete: the owner's
+      const target = find(e.target);
+      if (!target || (isListener() && !target.player)) return; // move, rename, delete: the owner's
       e.preventDefault();
       if (Date.now() - ctx.openedAt < 700) return; // a long press already opened it (Android fires both)
-      openContextMenu(e.clientX, e.clientY, target.items({ x: e.clientX, y: e.clientY }));
+      openContextMenu(e.clientX, e.clientY, target.items({ x: e.clientX, y: e.clientY }), target.from);
     });
     host.addEventListener("pointerdown", (e) => {
-      if (e.pointerType === "mouse" || state.folder?.mb) return;
-      const target = contextTarget(e.target);
+      if (e.pointerType === "mouse") return;
+      const target = find(e.target);
       if (!target || (isListener() && !target.player)) return;
       const start = { x: e.clientX, y: e.clientY };
       clearTimeout(ctx.press?.timer);
@@ -395,7 +424,7 @@ export function setupContextMenu() {
         ctx.press = null;
         ctx.suppressClick = true; // the finger lifting must not also open the track
         navigator.vibrate?.(10);
-        openContextMenu(start.x, start.y, target.items(start));
+        openContextMenu(start.x, start.y, target.items(start), target.from);
       }, LONG_PRESS_MS) };
     });
     const cancel = (e) => {

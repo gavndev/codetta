@@ -820,8 +820,11 @@ it full size), previous, play, next and
 pill opens the player, pulling the player down closes it, and left or right (on
 the pill or the big cover) goes to the next or previous song.
 
-- **Up next:** what plays after this track. Tap one to jump to it, or take it
-  out of the queue.
+- **Up next:** what plays after this track. Tap one to jump to it, drag it by
+  its grip to move it, or take it out with ×. A long press (or right-click)
+  opens the song's menu: Play now, Play next, Remove from the queue, Add to…,
+  Go to album, Song credits, Download, Edit tags. **Select** picks several at
+  once, to play next, add to a playlist or Favourites, or remove.
 - **Lyrics:** synced lyrics (LRC) follow the song line by line, with the line
   being sung in the middle, and word by word within it, karaoke style: each
   word fills as it's sung. Lyrics that time every word themselves (enhanced

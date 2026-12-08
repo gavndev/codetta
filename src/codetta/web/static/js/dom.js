@@ -153,6 +153,17 @@ export function fitCover(img) { // for the square spots: grids, rows, small tile
   return img;
 }
 
+/** Put a floating menu on the page. Opened from inside a window (a <dialog>, such as the player), it
+ *  joins the browser's top layer beside it; left in the page, the window would cover it. */
+export function floatMenu(menu, from = null) {
+  const win = from?.closest?.("dialog[open]") || null;
+  (win || document.body).append(menu); // inside the window: while it's open, the page outside it can't be touched
+  if (win && typeof menu.showPopover === "function") {
+    menu.popover = "manual"; // and in the top layer, so the window's own edges don't cut it off
+    menu.showPopover();
+  }
+}
+
 /** A big cover in a box of its own (an album's page, the player): the box takes the cover's shape
  *  instead of a square, so the whole cover shows with nothing added around it. ``--ar`` on the box is
  *  width / height; the stylesheet sizes the box from it. Returns the image (for chaining). */

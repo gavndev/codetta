@@ -1,7 +1,7 @@
 // Batch tools: find & replace in tags, rename a folder, actions.
 // Part of Codetta's page; app.js is the entry point (see the note at its top).
 
-import { $, ask, closeDialog, coverRatio, drawInBatches, fitCover, h, icon, openDialog, replay, setKids } from "./dom.js";
+import { $, ask, closeDialog, coverRatio, drawInBatches, fitCover, floatMenu, h, icon, openDialog, replay, setKids } from "./dom.js";
 import { api } from "./api.js";
 import { THUMB, TILE, changeLine, els, first, fmtDuration, fmtLabel, isListener, isSpecialPath, plural, runtime, state, toast, trackNo } from "./state.js";
 import {
@@ -156,7 +156,7 @@ export function popMenu(anchor, menu) {
   document.querySelector(".tools-menu")?.remove();
   const r = anchor.getBoundingClientRect();
   menu.style.top = `${r.bottom + 8}px`;
-  document.body.append(menu);
+  floatMenu(menu, anchor);
   const left = Math.min(Math.max(12, r.left), window.innerWidth - menu.offsetWidth - 12);  // stays on screen
   menu.style.left = `${left}px`;
   // The phone's bottom pill (and the selection bar) cover the bottom of the screen: the menu stops above them.
