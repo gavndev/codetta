@@ -4,6 +4,7 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 ## Unreleased
 
+- **An empty file says it's empty:** a file that's 0 bytes (a copy or download that made the file and never filled it) was reported as "Not a recognised audio file", which sent you looking at the format. It now says the file is empty and didn't finish copying.
 - **Lighter on memory:** on a big library Codetta held far more than it needed. Each song kept its own copy of every tag name and of values thousands of songs share (the artist, the genre, the year), and everything a music app might ask about every song was worked out up front, whether or not an app ever asked. Shared values are now kept once, and what music apps need is worked out when they ask. On a 20,000-song test library, Codetta now peaks at about a third less memory (roughly 340 MB, down from 500).
 - **Quicker to the first page:** when Codetta opens, it now asks for the first page at the same time as its settings instead of after them, so there's one wait less before something is on screen.
 - **Files are read once for the index, not three times:** reading a file's tags and its cover were separate passes over the file. They're one now: the first scan of a 20,000-song library went from 7.5 seconds to 5.6, and saves are a little quicker too.

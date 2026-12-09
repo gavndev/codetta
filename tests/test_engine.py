@@ -565,3 +565,18 @@ def test_id3_genres_that_read_as_old_codes_are_refused_with_a_reason(engine, fix
             engine.update_tags(path, {"genre": genre})
     assert sha256(path) == before
     assert engine.update_tags(path, {"genre": "(Hip-Hop)"}).tags["genre"] == ["(Hip-Hop)"]  # other brackets are fine
+
+
+def test_an_empty_file_says_it_is_empty(tmp_path):
+    """A copy that made the file and never filled it (0 bytes) isn't "the wrong format": say what happened."""
+    from codetta.core.engine import MetadataEngine, MetadataError, UnsupportedFormatError
+
+    empty = tmp_path / "01 Song.m4a"
+    empty.write_bytes(b"")
+    with pytest.raises(MetadataError) as err:
+        MetadataEngine().load_metadata(empty)
+    assert "empty (0 bytes)" in str(err.value) and not isinstance(err.value, UnsupportedFormatError)
+    junk = tmp_path / "02 Song.m4a"
+    junk.write_bytes(b"not audio at all, just some text")
+    with pytest.raises(UnsupportedFormatError):
+        MetadataEngine().load_metadata(junk)

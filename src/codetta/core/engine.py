@@ -459,6 +459,12 @@ def _open_audio(path: Path):
     except (mutagen.MutagenError, OSError) as exc:
         raise MetadataError(f"Could not read {path}: {exc}") from exc
     if audio is None or type(audio) not in _FORMAT_NAMES:
+        try:
+            empty = path.stat().st_size == 0
+        except OSError:
+            empty = False
+        if empty:  # a copy or download that made the file and never filled it: say that, not "wrong format"
+            raise MetadataError(f"This file is empty (0 bytes), so it didn't finish copying or downloading: {path}")
         raise UnsupportedFormatError(f"Not a recognised audio file: {path}")
     return audio
 
