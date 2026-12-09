@@ -2,6 +2,11 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **More than one music folder, officially:** every library you have can live inside the music folder, each mounted as a folder of its own (one line each in the compose file), and Codetta treats them as one: search, Home, Mixes, Stats and music apps see them all, and Organize moves albums between them even across drives, with Undo. **Settings → Library → Music folders** lists each library it found and says which ones are read-only. See [More than one music folder](docs/install.md#more-than-one-music-folder). Thanks to zahidhanif for asking.
+- **A read-only folder says so:** saving tags in a folder Codetta can't write to now says the folder is read-only, named the way you see it, instead of a system error with the server's own path.
+
 ## 0.19.3 (2026-12-09)
 
 Covers that aren't square keep their own shape everywhere.

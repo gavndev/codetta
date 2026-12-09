@@ -62,6 +62,8 @@ services:
 
 Keeping your settings in this separate file means updates never overwrite them.
 
+Have more than one library? See [More than one music folder](#more-than-one-music-folder).
+
 ## 5. Start it
 
 ```sh
@@ -83,6 +85,34 @@ from your home network, Tailscale or the server itself.
 Pick an album you know well, make a small change, and check it in your music
 app after its next library scan. Happy? Then it's ready for the rest of your
 library.
+
+## More than one music folder
+
+Codetta has one music folder, and every library you have can live inside it. With Docker, mount
+each library as a folder inside `/music`, one line each:
+
+```yaml
+services:
+  codetta:
+    volumes:
+      - /path/to/library-one:/music/Library One
+      - /mnt/second-drive/music:/music/Library Two
+      - /mnt/nas/archive:/music/Archive:ro   # read-only: Codetta plays it, never changes it
+```
+
+They show up side by side in the Library, and everything else treats them as one library:
+search, Home, Mixes, Stats, the Inbox and music apps. Organize can move an album from one to
+another even across drives: it copies, checks the copy, and only then removes the original, and
+Undo moves it back. A name with spaces needs no quotes in this form.
+
+**Settings → Library → Music folders** lists each library Codetta found this way, and says which
+ones it can't write to. On a read-only one you can browse, search and play, and saving tags says
+the folder is read-only instead of changing anything.
+
+Not using Docker (pip, the snap, the desktop app)? Point Codetta at one folder and put a link to
+each other library inside it (`ln -s /mnt/second-drive/music ~/Music/Library\ Two`). The snap can
+only reach your home folder and, after `sudo snap connect codetta:removable-media`, `/media` and
+`/mnt`.
 
 ## Updating
 

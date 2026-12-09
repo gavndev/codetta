@@ -93,6 +93,33 @@ class Library:
             raise LibraryPathError(f"Unknown folder: {rel.parts[0]}")
         return self.root.joinpath(*rel.parts)
 
+    def own_folders(self, limit: int = 50) -> list[dict]:
+        """The music folder's top-level folders that are a library of their own: another drive or share
+        mounted inside it (Docker: ``- /path/to/library-two:/music/Library Two``), or a link to a folder
+        elsewhere. Each with whether Codetta can write to it. More than one library is just this: they
+        sit side by side in one music folder, and search, Home and Organize see them all."""
+        out: list[dict] = []
+        try:
+            root_dev = self.root.stat().st_dev
+            with os.scandir(self.root) as entries:
+                items = sorted((e for e in entries if not is_skipped(e.name)), key=lambda e: natural_key(e.name))
+        except OSError:
+            return out
+        for entry in items:
+            try:
+                if not entry.is_dir():
+                    continue
+                path = Path(entry.path)
+                linked = entry.is_symlink()
+                mounted = os.path.ismount(path) or path.stat().st_dev != root_dev
+            except OSError:
+                continue
+            if linked or mounted:
+                out.append({"name": entry.name, "kind": "link" if linked else "drive", "writable": os.access(path, os.W_OK)})
+            if len(out) >= limit:
+                break
+        return out
+
     def relative(self, path: Path) -> str:
         """The library-relative form of ``path`` (always with forward slashes)."""
         path = Path(os.path.abspath(path))

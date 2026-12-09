@@ -370,8 +370,11 @@ class MetadataEngine:
                 fd, temp_name = tempfile.mkstemp(
                     prefix=".codetta-", suffix=target.suffix, dir=target.parent
                 )
+            except PermissionError:
+                # Named by the path it was asked for, not where a link leads: that's the one people know.
+                raise MetadataError(f"Can't save here: the folder is read-only for Codetta ({Path(path).parent})") from None
             except OSError as exc:
-                raise MetadataError(f"Cannot write to folder {target.parent}: {exc}") from exc
+                raise MetadataError(f"Cannot write to folder {Path(path).parent}: {exc.strerror or exc}") from exc
             os.close(fd)
             temp_path = Path(temp_name)
             shutil.copy2(target, temp_path)  # also copies permissions

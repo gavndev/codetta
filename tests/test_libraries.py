@@ -1,0 +1,86 @@
+"""More than one library: each one a folder inside the music folder (another drive or share mounted
+there, or a link to a folder elsewhere). Search, Home and Organize see them all as one library."""
+
+import errno
+import os
+import shutil
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from codetta.core.engine import MetadataEngine
+from codetta.web.app import Settings, create_app
+from tests.conftest import FIXTURES_DIR
+
+
+@pytest.fixture
+def two(tmp_path):
+    """A music folder with one library of its own, and a second library elsewhere linked into it."""
+    music, elsewhere, config = tmp_path / "music", tmp_path / "second-drive", tmp_path / "config"
+    engine = MetadataEngine()
+    for root, artist in ((music / "Main", "Ana Lund"), (elsewhere, "Bo Reyes")):
+        album = root / artist / "Album"
+        album.mkdir(parents=True)
+        shutil.copy2(FIXTURES_DIR / "sample.flac", album / "01 Song.flac")
+        engine.update_tags(album / "01 Song.flac", {"title": f"{artist} Song", "artist": artist, "albumartist": artist, "album": "Album"})
+    os.symlink(elsewhere, music / "Second", target_is_directory=True)
+    with TestClient(create_app(Settings(music_dir=music, config_dir=config, auth=False))) as c:
+        for _ in range(200):
+            if len(c.get("/api/search", params={"q": "song"}).json().get("tracks", [])) == 2:
+                break
+            time.sleep(0.05)
+        yield c, music, elsewhere
+
+
+def test_a_second_library_is_part_of_everything(two):
+    c, music, elsewhere = two
+    assert {t["path"] for t in c.get("/api/search", params={"q": "song"}).json()["tracks"]} == {
+        "Main/Ana Lund/Album/01 Song.flac", "Second/Bo Reyes/Album/01 Song.flac"}
+    assert c.get("/api/browse", params={"path": "Second/Bo Reyes/Album"}).status_code == 200
+    assert c.get("/api/stream", params={"path": "Second/Bo Reyes/Album/01 Song.flac"}).status_code == 200
+    # Settings says which folders are libraries of their own, and whether Codetta can write to them.
+    assert c.get("/api/status").json()["music_folders"] == [{"name": "Second", "kind": "link", "writable": True}]
+    # Tags are written in the second library like anywhere else.
+    edit = c.patch("/api/tracks", json={"paths": ["Second/Bo Reyes/Album/01 Song.flac"], "changes": {"comment": "here"}})
+    assert edit.status_code == 200 and MetadataEngine().load_metadata(elsewhere / "Bo Reyes/Album/01 Song.flac").tags["comment"] == ["here"]
+
+
+def test_moving_between_libraries_on_different_drives_and_back(two, monkeypatch):
+    """Organize and Move across two drives copy, check and only then remove; Undo brings it back."""
+    c, music, elsewhere = two
+    real_rename = os.rename
+
+    def across(a, b, *args, **kwargs):  # the two libraries are on different drives
+        if ("second-drive" in str(os.path.realpath(a))) != ("second-drive" in str(os.path.realpath(os.path.dirname(b)))):
+            raise OSError(errno.EXDEV, "Invalid cross-device link")
+        return real_rename(a, b, *args, **kwargs)
+
+    monkeypatch.setattr(os, "rename", across)
+    monkeypatch.setattr("codetta.core.organize.os.rename", across)
+    moved = c.post("/api/files/move", json={"paths": ["Main/Ana Lund/Album/01 Song.flac"], "to": "Second"})
+    assert moved.status_code == 200, moved.text
+    assert (elsewhere / "01 Song.flac").exists() and not (music / "Main/Ana Lund/Album/01 Song.flac").exists()
+    entry = c.get("/api/activity", params={"limit": 1}).json()[0]
+    assert c.post(f"/api/activity/{entry['id']}/undo").status_code == 200
+    assert (music / "Main/Ana Lund/Album/01 Song.flac").exists() and not (elsewhere / "01 Song.flac").exists()
+
+
+def test_a_read_only_library_plays_and_says_so(two):
+    c, music, elsewhere = two
+    if os.geteuid() == 0:
+        pytest.skip("root can write anywhere")
+    album = elsewhere / "Bo Reyes/Album"
+    os.chmod(album, 0o555)
+    os.chmod(elsewhere, 0o555)
+    try:
+        assert c.get("/api/status").json()["music_folders"] == [{"name": "Second", "kind": "link", "writable": False}]
+        assert c.get("/api/stream", params={"path": "Second/Bo Reyes/Album/01 Song.flac"}).status_code == 200
+        edit = c.patch("/api/tracks", json={"paths": ["Second/Bo Reyes/Album/01 Song.flac"], "changes": {"comment": "no"}})
+        result = edit.json()[0]
+        assert result["ok"] is False and "read-only" in result["error"]
+        assert "second-drive" not in result["error"] and "pytest" not in result["error"]  # never the server's own path
+        assert "comment" not in MetadataEngine().load_metadata(album / "01 Song.flac").tags
+    finally:
+        os.chmod(elsewhere, 0o755)
+        os.chmod(album, 0o755)

@@ -67,6 +67,8 @@ def register(app, shared) -> None:
             "music_dir": str(library.root),
             "music_dir_found": library.exists(),
             "music_dir_writable": library.exists() and os.access(library.root, os.W_OK),
+            # Libraries of their own inside the music folder (another drive, a share, a link): see docs/install.md.
+            "music_folders": library.own_folders() if library.exists() else [],
             "lyrics_lookup": connections.enabled("lyrics"),
             "musicbrainz": connections.enabled("musicbrainz"),
             # Album matching works with any of MusicBrainz, Deezer or iTunes switched on.

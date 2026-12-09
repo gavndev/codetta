@@ -107,8 +107,26 @@ async function fill(sel, build) {
   }
 }
 
+/** Settings → Library → Music folders: where Codetta reads, and every library of its own inside it
+ *  (another drive or share, or a link). More than one library = more than one folder in here. */
+async function foldersSettings() {
+  const s = await api("GET", "/api/status");
+  const own = s.music_folders || [];
+  return h("div", { class: "set-pad set-folders" },
+    h("p", {}, "Codetta reads your music from ", h("code", { translate: "no" }, s.music_dir), s.music_dir_writable ? "." : ", and can't save changes there."),
+    own.length ? h("ul", { class: "set-folder-list" }, own.map((f) => h("li", {},
+      h("strong", { dir: "auto", translate: "no" }, f.name),
+      h("span", { class: "hint" }, f.kind === "link" ? tr("a link to a folder elsewhere") : tr("its own drive or share"),
+        f.writable ? null : tr(" · read-only: Codetta plays it but can't change it"))))) : null,
+    h("p", { class: "hint" }, own.length
+      ? "Each is its own library inside the music folder: search, Home and Organize see them all, and Organize can move albums between them."
+      : "More than one library? Put each one inside the music folder (with Docker, one line per library in the compose file) and Codetta sees them all as one.",
+    " ", h("a", { href: "https://github.com/gavndev/codetta/blob/main/docs/install.md#more-than-one-music-folder", target: "_blank", rel: "noopener noreferrer" }, "How")));
+}
+
 function drawLibrary() {
   return Promise.all([
+    fill("#set-folders", foldersSettings),
     fill("#set-pattern", patternSettings),
     fill("#set-care", careSettings),
     fill("#set-confidence", () => h("div", { class: "set-pad" }, confidenceChooser("settings"))),
