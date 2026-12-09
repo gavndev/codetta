@@ -19,7 +19,7 @@ import { appStarted, copyText, showAuth } from "./account.js";
 import { copySelected, pasteSelected } from "./selection.js";
 import { openEditor } from "./editor.js";
 import { playAll, playNow, queueDrop, queueJump, queueSelecting, queueSong, queueToNext, queueTracks } from "./player.js";
-import { openAddTo, openCredits } from "./yours.js";
+import { albumQuiet, loadQuiet, openAddTo, openCredits, setAlbumQuiet } from "./yours.js";
 import { leaveSearchBox, suggestCell } from "./suggest.js";
 import { heartSong, songHearted } from "./hearts.js";
 
@@ -191,7 +191,7 @@ function queueTarget(el) {
   return t ? { player: true, from: panel, items: (at) => queueSongMenu(t, qi, panel, at) } : null;
 }
 
-function playerAlbumMenu(path, at, albumId = null) {
+function playerAlbumMenu(path, at, albumId = null, name = "") {
   const songs = async () => {
     try {
       // By its ID when there is one: an album in disc folders is more than the songs in one folder.
@@ -209,6 +209,9 @@ function playerAlbumMenu(path, at, albumId = null) {
     "-",
     { icon: "folder", label: "Show in Library", run: () => navigate(path) },
     { icon: "download", label: "Download as .zip", run: () => downloadZip(path) },
+    albumQuiet(albumId) === null ? null : albumQuiet(albumId)
+      ? { icon: "upload", label: "Send to ListenBrainz again", run: () => setAlbumQuiet(albumId, name || path.split("/").pop(), false) }
+      : { icon: "close", label: "Don't send to ListenBrainz", run: () => setAlbumQuiet(albumId, name || path.split("/").pop(), true) },
     isListener() ? null : "-",
     isListener() ? null : { icon: "more", label: "More…", run: () => openContextMenu(at.x, at.y, folderMenu(path)) },
   ];
@@ -418,7 +421,10 @@ function contextTarget(el) {
     const t = path ? yoursTrack(path) : null;
     if (t && !t.error) return { player: true, items: (at) => playerSongMenu(t, row || song, at) };
     const album = el.closest(".folder.yours-card[data-path]:not(.yours-song)");
-    if (album && !isSpecialPath(album.dataset.path)) return { player: true, items: (at) => playerAlbumMenu(album.dataset.path, at) };
+    if (album && !isSpecialPath(album.dataset.path)) {
+      loadQuiet(); // known by the next menu if not by this one
+      return { player: true, items: (at) => playerAlbumMenu(album.dataset.path, at, album.dataset.album || null, album.dataset.name || "") };
+    }
   }
   if (row?.dataset.path) { const t = trackByPath(row.dataset.path); return t && !t.error ? { items: () => trackMenu(t) } : null; }
   if (song) { const t = yoursTrack(song.dataset.path); return t && !t.error ? { items: () => trackMenu(t) } : null; } // a file, not a folder

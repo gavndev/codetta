@@ -2,8 +2,11 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.19.2 (2026-12-09)
 
+Smart shuffle, a choice of how Autoplay picks, albums you can keep out of ListenBrainz, and Auto-match that wakes up for new music.
+
+- **Keep an album out of ListenBrainz:** long-press or right-click an album in Home and choose **Don't send to ListenBrainz**, or use the line under the description on its page. Its plays still count in Codetta (Stats, Mixes, Most played); only the scrobble is skipped, from Codetta's player and from music apps alike. Handy for your own music, or anything you'd rather not show on your profile. Each person's choice is their own, and it survives tag edits and moves.
 - **Fix: Auto-match sat at "Getting ready" after new music arrived.** Once a pass through the library finished, albums added later waited until Codetta restarted, with the progress stuck at something like "423 of 425 checked". Looking at its progress now wakes it to check the new ones.
 - **Auto-match's window follows along:** while it works, the count, the bar and the album it's on update every couple of seconds, so you can watch it instead of reopening the window.
 - **Why an album isn't in Home:** Home lists songs with a title and an artist. A Library album page that isn't in Home now says what's missing ("Not in Home: no artist tag") where **Show in Home** would be, instead of showing nothing.

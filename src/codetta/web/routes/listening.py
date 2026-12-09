@@ -17,7 +17,7 @@ from codetta.core import mixcovers
 from codetta.core.albumfacts import album_facts
 from codetta.core import mixes as mixes_mod
 from codetta.core.quality import album_quality, quality
-from codetta.web.common import MAX_PATH_CHARS, VERSION, FavouriteIn, MixesIn, GenreRenameIn, HeartsIn, ListenBrainzIn, PlayedIn, PlaylistChangeIn, QueueIn, MAX_PATHS_PER_REQUEST, PlaylistIn, StarIn
+from codetta.web.common import MAX_PATH_CHARS, VERSION, FavouriteIn, MixesIn, GenreRenameIn, QuietIn, HeartsIn, ListenBrainzIn, PlayedIn, PlaylistChangeIn, QueueIn, MAX_PATHS_PER_REQUEST, PlaylistIn, StarIn
 
 LIST_SIZE = 100  # most played / recently played
 SONGS_MAX = 10_000  # Your music → Songs lists this many at most (search finds the rest)
@@ -230,8 +230,48 @@ def register(app, shared) -> None:
         if album_key:
             also.append(("a", make_id("a", album_key)))
         listening.played(body.path, fp=fingerprint(tags, track.get("duration") or 0), also=also, client="Codetta")
-        scrobbler.listened(song_meta(tags, track.get("duration")), player="Codetta")
+        if not kept_quiet(body.path):
+            scrobbler.listened(song_meta(tags, track.get("duration")), player="Codetta")
         return {"ok": True}
+
+    # --- Albums kept out of ListenBrainz (each person's own) ----------------------------------------
+    # Plays still count here (Stats, Mixes, Most played); only the scrobble is skipped. By album ID,
+    # the same one Home and music apps use, so tag edits and moves don't undo it.
+
+    def quiet_albums() -> set[str]:
+        return set(listening.pref("quiet_albums", []) or [])
+
+    def kept_quiet(path: str) -> bool:
+        quiet = quiet_albums()
+        if not quiet:
+            return False
+        try:
+            from codetta.core.subsonic import make_id
+            song = shared.music_catalog.get().songs.get(make_id("s", path))
+        except Exception:  # noqa: BLE001 - no catalogue yet: scrobble as usual
+            return False
+        return bool(song and song.album_id in quiet)
+
+    shared.share(kept_quiet=kept_quiet, quiet_albums=quiet_albums)
+
+    def quiet_out() -> dict:
+        return {"quiet": sorted(quiet_albums()), "connected": bool(scrobbler.token) and lb_enabled()}
+
+    @app.get("/api/yours/scrobble")
+    def get_quiet() -> dict:
+        """The albums this person keeps out of ListenBrainz, and whether ListenBrainz is set up for them."""
+        return quiet_out()
+
+    @app.put("/api/yours/scrobble")
+    def put_quiet(body: QuietIn) -> dict:
+        """Send an album's plays to ListenBrainz, or stop sending them (``send`` false)."""
+        quiet = quiet_albums()
+        if body.send:
+            quiet.discard(body.album)
+        else:
+            quiet.add(body.album)
+        listening.set_pref("quiet_albums", sorted(quiet)[:2000])
+        return quiet_out()
 
     # --- Pick up where you left off: the queue Codetta's player (or a music app) last saved ----------
 

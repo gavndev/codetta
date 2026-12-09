@@ -163,7 +163,7 @@ LISTENER_ROUTES = frozenset({
     ("GET", "/api/artists"), ("GET", "/api/artists/info"), ("GET", "/api/albums/info"), ("GET", "/api/artists/picture"),
     ("GET", "/api/albums/like"), ("GET", "/api/albums/elsewhere"), ("GET", "/api/genres/info"),
     # Their own listening
-    ("GET", "/api/yours"), ("GET", "/api/yours/album-of"), ("GET", "/api/yours/starred"), ("POST", "/api/yours/star"),
+    ("GET", "/api/yours"), ("GET", "/api/yours/album-of"), ("GET", "/api/yours/scrobble"), ("PUT", "/api/yours/scrobble"), ("GET", "/api/yours/starred"), ("POST", "/api/yours/star"),
     ("POST", "/api/yours/favourite"), ("POST", "/api/yours/hearts"), ("POST", "/api/played"),
     ("GET", "/api/queue"), ("PUT", "/api/queue"),
     ("POST", "/api/autoplay/next"), ("GET", "/api/mixes/settings"), ("PUT", "/api/mixes/settings"), ("GET", "/api/mixes/{mix_id}/cover"),
@@ -384,6 +384,12 @@ class QueueIn(BaseModel):
 class AudioMuseSettingsIn(BaseModel):
     url: str = Field("", max_length=500)
     token: str | None = Field(default=None, max_length=500)  # None: keep the saved token
+
+
+class QuietIn(BaseModel):
+    """An album (its ID, as Home and music apps know it) kept out of ListenBrainz, or sent again."""
+    album: str = Field(min_length=3, max_length=400, pattern=r"^a-[A-Za-z0-9_-]+$")
+    send: bool
 
 
 class AutoplayIn(BaseModel):

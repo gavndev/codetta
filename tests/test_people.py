@@ -200,3 +200,36 @@ def test_mixes_are_built_from_each_persons_own_listening(env):
     assert "essentials" in theirs and "essentials" not in mine  # the owner hasn't played anything
     assert sam.put("/api/mixes/settings", json={"apps": False}).json()["apps"] is False
     assert owner.get("/api/mixes/settings").json()["apps"] is True  # settings are each person's own too
+
+
+def test_an_album_kept_out_of_listenbrainz_still_counts_here(env):
+    """"Don't send to ListenBrainz" on an album: its plays count in Codetta, and nothing is scrobbled
+    for it, from Codetta's player or from a music app. Each person's own choice."""
+    owner, sam, lb = env["owner"], env["sam"], env["lb"]
+    sam.put("/api/listenbrainz", json={"token": "t" * 32 + "SAM1"})
+    album = None
+    for _ in range(100):
+        album = sam.get("/api/yours/album-of", params={"path": "Coda Tester/Fixture Album"}).json().get("id")
+        if album:
+            break
+        time.sleep(0.05)
+    assert album
+    assert sam.get("/api/yours/scrobble").json() == {"quiet": [], "connected": True}
+    out = sam.put("/api/yours/scrobble", json={"album": album, "send": False}).json()
+    assert out["quiet"] == [album]
+    assert owner.get("/api/yours/scrobble").json()["quiet"] == []  # the owner's albums are untouched
+    assert sam.put("/api/yours/scrobble", json={"album": "../../etc", "send": False}).status_code == 422
+    lb.calls.clear()
+    assert sam.post("/api/played", json={"path": SONG}).status_code == 200
+    time.sleep(0.5)
+    assert not [u for u, _, _ in lb.calls if "submit-listens" in u]  # nothing sent
+    plays = {t["path"]: n for t, n in [(t, sam.get("/api/yours", params={"view": "most"}).json()["plays"].get(t["path"])) for t in
+                                     sam.get("/api/yours", params={"view": "most"}).json()["tracks"]]}
+    assert plays.get(SONG) == 1  # but it counts here
+    sam.put("/api/yours/scrobble", json={"album": album, "send": True})
+    sam.post("/api/played", json={"path": SONG})
+    for _ in range(100):
+        if any("submit-listens" in u for u, _, _ in lb.calls):
+            break
+        time.sleep(0.05)
+    assert any("submit-listens" in u for u, _, _ in lb.calls)  # sent again once it's back on
