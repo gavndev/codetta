@@ -958,7 +958,7 @@ function artEl(tracks) {
       onLoaded?.(img);
     });
     img.src = src;
-    square.classList.remove("cover-odd");
+    square.classList.remove("cover-shaped", "cover-wide", "cover-tall");
     square.style.removeProperty("--ar");
     square.replaceChildren(img);
   };

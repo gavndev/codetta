@@ -4169,10 +4169,16 @@ html.app-mode .search-wrap.active { animation: search-out 180ms var(--ease-out);
    grid, the player, the editor) show a cover that isn't square whole, over a blurred copy of itself. */
 .album-head { grid-template-columns: auto minmax(0, 1fr); }
 .album-cover { width: min(360px, calc(200px * var(--ar, 1))); height: auto; aspect-ratio: var(--ar, 1); object-fit: contain; }
-.cover-odd { position: relative; isolation: isolate; }
-.cover-odd > .cover-blur { position: absolute; inset: -12%; width: 124%; height: 124%; max-width: none; object-fit: cover;
-  filter: blur(18px) saturate(1.15); opacity: 0.6; z-index: -1; pointer-events: none; }
-.cover-odd > img.cover-whole { position: relative; width: 100%; height: 100%; object-fit: contain; }
+/* A cover that isn't square, in a square spot: the cover at its own shape, as wide (or tall) as the spot,
+   with the spot itself invisible. The corners and the shadow move onto the cover. On a shelf of cards it
+   sits at the bottom of its spot, on the line with the squares beside it; in a small thumbnail, centred. */
+.cover-shaped { background: none !important; box-shadow: none !important; overflow: visible !important; display: flex !important;
+  align-items: center; justify-content: center; }
+.cover-shaped > img { border-radius: inherit; object-fit: cover !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 8px 20px -10px rgba(0, 0, 0, 0.35); }
+.cover-wide > img { width: 100% !important; height: auto !important; aspect-ratio: var(--ar); }
+.cover-tall > img { width: calc(100% * var(--ar)) !important; height: auto !important; aspect-ratio: var(--ar); } /* as tall as the spot: sized by width, which every browser can work out */
+.folders:not(.as-list) .cover-shaped, .yours-shelf .cover-shaped { align-items: flex-end; }
 .track-row .col-art img, .mb-thumb, .pop-art img { object-fit: contain; }
 @media (max-width: 760px) {
   .album-head { grid-template-columns: auto minmax(0, 1fr); }

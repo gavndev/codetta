@@ -136,18 +136,18 @@ export function ask({ title, message = "", details = null, confirmLabel = "OK", 
 }
 
 /** Covers come in every shape: CD and vinyl squares, a Japanese CD with its obi (taller), a cassette
- *  J-card, a long soundtrack sleeve. In a square spot, a cover that isn't square is shown whole, over a
- *  soft, blurred copy of itself, instead of being cut to fit. Returns the image (for chaining). */
+ *  J-card, a long soundtrack sleeve. In a square spot, a cover that isn't square keeps its own shape:
+ *  it's as wide (or as tall) as the spot, the rest of the spot is left empty, and the rounded corners
+ *  and shadow are the cover's own, so it lines up with the squares around it without anything added
+ *  or cut. Returns the image (for chaining). */
 export function fitCover(img) { // for the square spots: grids, rows, small tiles
   const check = () => {
     const r = img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 1;
     const box = img.parentElement;
     if (!box) return;
-    if (Math.abs(r - 1) < 0.04) { box.classList.remove("cover-odd"); return; }
-    if (box.querySelector(":scope > .cover-blur")) return;
-    img.classList.add("cover-whole");
-    box.classList.add("cover-odd");
-    box.prepend(h("img", { class: "cover-blur", src: img.currentSrc || img.src, alt: "", "aria-hidden": "true", decoding: "async" }));
+    if (Math.abs(r - 1) < 0.04) { box.classList.remove("cover-shaped", "cover-wide", "cover-tall"); return; }
+    box.style.setProperty("--ar", r.toFixed(4));
+    box.classList.add("cover-shaped", r > 1 ? "cover-wide" : "cover-tall");
   };
   if (img.complete && img.naturalWidth) setTimeout(check, 0); else img.addEventListener("load", check, { once: true });
   return img;

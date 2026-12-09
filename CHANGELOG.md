@@ -2,6 +2,10 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **Covers keep their shape everywhere:** a cover that isn't square (a long sleeve, a tall one with an obi) used to sit in its square spot over a blurred copy of itself. On shelves, in grids and in lists it's now shown at its own shape, as wide or as tall as the spot allows, with nothing added: the rest of the square is simply left empty, so titles still line up.
+
 ## 0.19.2 (2026-12-09)
 
 Smart shuffle, a choice of how Autoplay picks, albums you can keep out of ListenBrainz, and Auto-match that wakes up for new music.
