@@ -295,6 +295,13 @@ function makeAudio() {
   on("timeupdate", () => { if (!a.paused && Date.now() - saved.at > 20000) saveQueue(true); });
   on("loadedmetadata", npProgress);
   on("playing", resumeSeek);
+  // Coming back from a pause on an iPhone (see resumePlaying).
+  on("pause", () => { pause.at = Date.now(); pause.slept = false; });
+  on("playing", () => {
+    const nudge = pause.nudge;
+    pause.at = 0; pause.slept = false; pause.nudge = false;
+    if (nudge && !player.resumeAt) { try { a.currentTime = a.currentTime; } catch { /* plays on as it is */ } } // eslint-disable-line no-self-assign
+  });
   // Only ever one of the two is heard: a spare that starts sounding outside a hand-over is stopped.
   a.addEventListener("playing", () => { if (a !== player.audio && gap.handing !== a) a.pause(); });
   on("ended", playNext);
@@ -550,11 +557,25 @@ async function songFailed() {
   syncPlayer();
 }
 
+// On an iPhone (and Safari), a player that has sat paused can come back with its clock running and
+// no sound: the phone let go of the sound while nothing was playing, and "play" alone doesn't always
+// get it back. Two things do, and both were already how a restored song starts:
+// - after a short pause, set the place again as the sound starts (a seek to where it already is);
+// - after a long one (two minutes), or when the app was put away while paused, load the song again
+//   at its place: a fresh start for the phone's player, which costs a moment and can't come back silent.
+// Other browsers just play.
+const WEBKIT = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Edg\//.test(navigator.userAgent);
+const pause = { at: 0, slept: false, nudge: false }; // when it was paused; whether the app was put away meanwhile
+const LONG_PAUSE = 2 * 60 * 1000, SHORT_PAUSE = 3000;
+
 /** Play, from a pause or from a song that had stopped loading. */
 function resumePlaying() {
   const a = player.audio;
   if (!a || !player.track) return;
   if (a.error || !a.getAttribute("src")) { trouble.tries = 0; reloadAt(player.track, trouble.path === player.path ? trouble.at : 0); return; }
+  const idle = pause.at ? Date.now() - pause.at : 0;
+  if (WEBKIT && !player.restored && a.currentTime > 1 && (pause.slept || idle > LONG_PAUSE)) { reloadAt(player.track, a.currentTime); return; }
+  pause.nudge = WEBKIT && idle > SHORT_PAUSE;
   a.play().catch(() => {});
 }
 
@@ -668,16 +689,19 @@ function resumeSeek() {
   if (!at || !a) return;
   player.resumeAt = 0;
   const now = a.currentTime;
-  const webkit = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Edg\//.test(navigator.userAgent);
   if (Math.abs(now - at) > 5) { try { a.currentTime = at; } catch { /* plays from where it is */ } }
-  else if (webkit) { try { a.currentTime = now; } catch { /* plays from where it is */ } }
+  else if (WEBKIT) { try { a.currentTime = now; } catch { /* plays from where it is */ } }
 }
 
 document.addEventListener("visibilitychange", () => {
   if ($("#app")?.hidden !== false) return; // not signed in yet
   // Going to the background: only a device that's playing saves (a paused one saved when it paused, and
   // saving again later would put its old place over what another device has played since).
-  if (document.hidden) { if (player.track && !player.restored && player.audio && !player.audio.paused) saveQueue(true); return; }
+  if (document.hidden) {
+    if (player.audio?.paused && pause.at) pause.slept = true; // put away while paused: the phone may let the sound go
+    if (player.track && !player.restored && player.audio && !player.audio.paused) saveQueue(true);
+    return;
+  }
   // Coming back with nothing playing here: see whether there's something newer to pick up.
   if (player.audio?.paused !== false) resumeQueue();
 });
@@ -698,6 +722,9 @@ function stopPlayer() {
 /** Reflect what's playing on the rows (button, progress line, spinning disc). */
 export function syncPlayer() {
   const playing = player.audio && !player.audio.paused && !player.audio.ended;
+  if ("mediaSession" in navigator) { // the lock screen's play/pause button shows the right one
+    try { navigator.mediaSession.playbackState = !player.track ? "none" : playing ? "playing" : "paused"; } catch { /* older browsers */ }
+  }
   let disc = null;
   for (const [path, { row, track }] of state.rows) {
     const current = path === player.path;
