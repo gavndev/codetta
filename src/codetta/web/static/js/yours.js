@@ -209,10 +209,19 @@ const albumOf = new Map(); // a Library folder -> its album's ID in Your music (
  *  appears once the server has said which album the folder is (asked once per folder a visit). */
 export function yoursLink(folder) {
   const a = h("a", { class: "spot-chip yours-link", hidden: true, title: "Open this album's page in Home, to listen" }, icon("play"), "Show in Home");
-  const show = (id) => { if (id) { a.href = hashFor(yoursKey("album", id)); a.hidden = false; } };
+  // Not in Home (Home lists songs with a title and an artist): say what's missing instead of nothing.
+  const why = h("span", { class: "yours-why", hidden: true, title: "Home lists songs that have a title and an artist. Add what's missing in the editor, and the album appears in Home." });
+  const show = (d) => {
+    if (d?.id) { a.href = hashFor(yoursKey("album", d.id)); a.hidden = false; return; }
+    const missing = d?.missing || [];
+    if (!missing.length) return;
+    why.textContent = missing.includes("artist") && missing.includes("title") ? tr("Not in Home: some songs have no title or artist")
+      : missing.includes("artist") ? tr("Not in Home: no artist tag") : tr("Not in Home: some songs have no title");
+    why.hidden = false;
+  };
   if (albumOf.has(folder)) show(albumOf.get(folder));
-  else api("GET", `/api/yours/album-of?path=${encodeURIComponent(folder)}`).then((d) => { albumOf.set(folder, d.id); show(d.id); }).catch(() => {});
-  return a;
+  else api("GET", `/api/yours/album-of?path=${encodeURIComponent(folder)}`).then((d) => { if (d.id) albumOf.set(folder, d); show(d); }).catch(() => {});
+  return [a, why];
 }
 
 /** A mix's cover, drawn by the server (core/mixcovers.py): its colour, the name and a few of its albums.

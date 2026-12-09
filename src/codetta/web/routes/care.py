@@ -219,6 +219,12 @@ def register(app, shared) -> None:
         if not care_worker.get("albums") or time.monotonic() - care_worker.get("at", 0) > 10:
             care_worker["albums"], care_worker["at"] = care_album_folders(), time.monotonic()
         t = care_worker["thread"]
+        # A pass that finished stops; albums added since (copied in, or tagged into being one) would wait
+        # for the next restart. Whoever looks at the progress wakes it for them.
+        if (care.mode != "off" and not care.paused and not (t and t.is_alive())
+                and any(f not in care.albums for f in care_worker["albums"])):
+            care_start()
+            t = care_worker["thread"]
         return care.summary(care_worker["albums"]) | {"running": bool(t and t.is_alive()), "current": care_worker.get("current")}
 
     @app.get("/api/library-care")

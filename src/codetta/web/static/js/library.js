@@ -149,6 +149,7 @@ async function openCare() {
   const fixed = n.tagged + n.organized;
   const need = n.review + n.error;
   const stat = (num, label, cls = "") => h("div", { class: `care-stat ${cls}` }, h("strong", {}, String(num)), h("span", {}, label));
+  const live = { text: h("span", {}, st.text), bar: careBar(care) }; // kept up to date while the window is open
   const when = [care.started ? `Started ${clock(care.started)}` : null,
     care.finished && care.done >= care.total ? `Finished ${clock(care.finished)}` : care.current && st.busy ? `Now: ${care.current.split("/").pop()}` : null].filter(Boolean).join("\u00a0· ");
   const list = care.review.length ? h("ul", { class: "care-review" }, care.review.map((r) => h("li", {},
@@ -193,10 +194,25 @@ async function openCare() {
     catch (err) { toast(err.message, "error"); }
     updateCareSlot();
   } }, "Run again");
+  // While it works, the window follows along: the count, the bar and the album it's on, every couple of seconds.
+  const follow = async () => {
+    if (!live.box.isConnected || !$("#confirm-dialog").open) return;
+    const c = await loadCare();
+    if (!c || !live.box.isConnected) return;
+    const now = careStatus(c);
+    live.text.textContent = now.text;
+    const bar = careBar(c);
+    live.bar.replaceWith(bar); live.bar = bar;
+    const at = c.finished && c.done >= c.total ? `Finished ${clock(c.finished)}` : c.current && now.busy ? `Now: ${c.current.split("/").pop()}` : "";
+    live.when.textContent = [c.started ? `Started ${clock(c.started)}` : null, at || null].filter(Boolean).join("\u00a0· ");
+    live.when.hidden = !live.when.textContent;
+    if (now.busy) setTimeout(follow, 2500);
+  };
+  if (st.busy) setTimeout(follow, 2500);
   await ask({ title: "Auto-match", confirmLabel: "Done", cancelLabel: null,
     details: h("div", { class: "care-sheet" },
       h("p", { class: "care-mode" }, careMode(care.mode).title),
-      h("div", { class: "care-progress" }, h("span", {}, st.text), careBar(care), when ? h("span", { class: "care-when" }, when) : null),
+      live.box = h("div", { class: "care-progress" }, live.text, live.bar, live.when = h("span", { class: "care-when", hidden: !when }, when || "")),
       h("div", { class: "care-stats" }, stat(fixed, "fixed"), stat(n.skipped, "already fine"), stat(need, "need you", need ? "warn" : "")),
       h("div", { class: "care-actions" }, pause, rerun, change),
       need ? h("div", { class: "care-need" },

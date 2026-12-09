@@ -346,6 +346,16 @@ def test_a_library_folder_knows_its_album_page(client):
     assert client.get("/api/yours/album-of", params={"path": "Artist"}).json()["id"] == aid  # one level up: disc folders
     assert client.get("/api/yours/album-of", params={"path": "Nowhere"}).json() == {"id": None}
     assert client.get("/api/yours/album-of", params={"path": ""}).json() == {"id": None}
+    # A folder whose songs have no artist isn't in Home: the answer says why, so the page can.
+    edit = client.patch("/api/tracks", json={"paths": [f"{A}/0{n}.flac" for n in (1, 2, 3)], "changes": {"artist": None, "albumartist": None}})
+    assert edit.status_code == 200
+    gone = None
+    for _ in range(200):
+        gone = client.get("/api/yours/album-of", params={"path": A}).json()
+        if gone.get("missing"):
+            break
+        time.sleep(0.05)
+    assert gone == {"id": None, "missing": ["artist"]}
 
 
 def test_one_genre_spelled_several_ways_is_one_genre():

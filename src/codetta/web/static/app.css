@@ -4912,3 +4912,15 @@ html, body { overflow-x: clip; }
   .tabbar { width: min(580px, calc(100vw - 32px)); }
   .tabbar button { flex: 1 1 0; min-width: 0; }
 }
+
+/* Phones: the wider windows (Auto-match, Recently deleted, a preview, a problem report) are bottom
+   sheets like every other window, the full width of the screen. Their own widths, set further up for
+   computers, were left over and pushed the sheet against the left edge with a gap on the right. */
+@media (max-width: 760px) {
+  .sheet.small.confirm:has(.trash-list), .sheet.small.confirm:has(.care-sheet),
+  .sheet.small.confirm:has(.care-preview), .sheet.small.confirm:has(.report-sheet) { width: 100vw; max-width: 100vw; }
+}
+
+/* On a Library album page that isn't in Home: what's missing, quietly, where "Show in Home" would be. */
+.yours-why { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-radius: 16px; border: 1px dashed var(--border);
+  color: var(--muted); font-size: 13px; cursor: help; }

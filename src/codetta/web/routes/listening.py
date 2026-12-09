@@ -672,7 +672,20 @@ def register(app, shared) -> None:
         counts = Counter(s.album_id for s in lib["songs"] if s.path.rsplit("/", 1)[0] == here and s.album_id in known)
         if not counts:  # an album in disc folders: its songs are one level down
             counts = Counter(s.album_id for s in lib["songs"] if s.path.startswith(here + "/") and s.album_id in known) if here else Counter()
-        return {"id": counts.most_common(1)[0][0] if counts else None}
+        if counts:
+            return {"id": counts.most_common(1)[0][0]}
+        # Not in Home: say which tags keep it out, so the Library page can tell you what to add.
+        missing: list[str] = []
+        if here:
+            try:
+                cat = shared.music_catalog.get()
+            except Exception:  # noqa: BLE001 - no catalogue yet
+                cat = None
+            mine = [s for s in (cat.songs.values() if cat else ()) if s.path.rsplit("/", 1)[0] == here]
+            for key in ("title", "artist"):
+                if any(not "".join((s.track.get("tags") or {}).get(key) or []).strip() for s in mine):
+                    missing.append(key)
+        return {"id": None, **({"missing": missing} if missing else {})}
 
     @app.get("/api/yours/starred")
     def starred_paths(paths: list[str] = Query(default=[], max_length=2000)) -> dict:
