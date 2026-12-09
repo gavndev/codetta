@@ -84,8 +84,8 @@ function drawGeneral() {
     row("On a phone", "Listening puts your music first: a home with your mixes and what you played last, and Home, Library and Search along the bottom. Automatic uses it when Codetta is opened from your Home Screen.",
       segmented("Layout on a phone", [["auto", "Automatic"], ["app", "Listening"], ["library", "Library"]], layoutChoice(), setLayout),
       { keys: "layout phone app home screen listening mode installed pwa", local: true }),
-    row("Menus in Your music", "Right-click or long-press a song or album in Your music. Player keeps it to playing and queueing, with More… for the rest; Everything shows the Library's full menu.",
-      segmented("Menus in Your music", [["player", "Player"], ["full", "Everything"]], yoursMenu(), setYoursMenu),
+    row("Menus in Home", "Right-click or long-press a song or album in Home. Player keeps it to playing and queueing, with More… for the rest; Everything shows the Library's full menu.",
+      segmented("Menus in Home", [["player", "Player"], ["full", "Everything"]], yoursMenu(), setYoursMenu),
       { keys: "menu context right click long press your music player simple full", local: true }),
     row("Advanced", "Shows how each tag is stored in the file, and the server log (under About).",
       toggle(state.advanced, (on) => { setAdvanced(on); syncAccountTiles(); toast(on ? "Advanced mode on" : "Advanced mode off"); }),
@@ -121,7 +121,7 @@ function drawListening() {
   setKids($("#set-listening"),
     row("Autoplay", "When your queue ends, similar songs keep playing. Codetta finds them with AudioMuse-AI or ListenBrainz (below) or Deezer (in Connections), whichever is on.",
       toggle(autoplayOn(), setAutoplay), { keys: "autoplay similar radio keep playing queue", local: true }),
-    row("Audio quality badges", "On an album's page in Your music: Hi-Res, Lossless, or the format and bitrate (like MP3 320), for the album and each song.",
+    row("Audio quality badges", "On an album's page in Home: Hi-Res, Lossless, or the format and bitrate (like MP3 320), for the album and each song.",
       toggle(badgesOn(), setBadgesOn), { keys: "audio quality badges hi-res hires lossless bitrate flac mp3 format", local: true }),
     h("div", { id: "set-mixes", "data-keys": "mixes mix playlists automatic morning afternoon evening night rediscover on repeat essentials new gems genre artist covers" }));
   return Promise.all([fill("#set-mixes", mixSettings),
@@ -156,7 +156,7 @@ async function mixSettings() {
     cfg.families.filter((id) => MIX_FAMILIES[id]).map(fam));
   return h("div", { class: "set-rows" },
     h("h3", { class: "set-group" }, "Mixes"),
-    row("Mixes", "Playlists that build themselves from how you listen, each with its own cover, in Your music. Everything stays on your server.",
+    row("Mixes", "Playlists that build themselves from how you listen, each with its own cover, in Home. Everything stays on your server.",
       toggle(cfg.on, (on) => { which.hidden = !on; save({ on }); })),
     row("Show mixes in music apps", "They appear as playlists you can play but not change. Their names never change, so a mix you pin stays pinned.",
       toggle(cfg.apps, (apps) => save({ apps }))),

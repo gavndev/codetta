@@ -4,6 +4,9 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 ## Unreleased
 
+- **Hearts where you listen:** in Home, every song shows its heart beside the title, favourite or not, and an album's page has a heart beside its name. The Library still keeps them out of the way until you point at a row.
+- **"Your music" is now Home:** the listening side had two names, Home on its tab and in the sidebar and "Your music" everywhere else. It's Home throughout now: the page's title, **Show in Home** on a Library album, and **Menus in Home** in Settings. Nothing moved; only the name changed.
+- **Songs are songs:** the player said "track" in some places and "song" in others. It's "song" wherever you're listening; "track" is kept for an album's numbering and "file" for the thing on disk. (More of the app follows in the next release.)
 - **An empty file says it's empty:** a file that's 0 bytes (a copy or download that made the file and never filled it) was reported as "Not a recognised audio file", which sent you looking at the format. It now says the file is empty and didn't finish copying.
 - **Lighter on memory:** on a big library Codetta held far more than it needed. Each song kept its own copy of every tag name and of values thousands of songs share (the artist, the genre, the year), and everything a music app might ask about every song was worked out up front, whether or not an app ever asked. Shared values are now kept once, and what music apps need is worked out when they ask. On a 20,000-song test library, Codetta now peaks at about a third less memory (roughly 340 MB, down from 500).
 - **Quicker to the first page:** when Codetta opens, it now asks for the first page at the same time as its settings instead of after them, so there's one wait less before something is on screen.

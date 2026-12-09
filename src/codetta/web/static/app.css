@@ -3825,6 +3825,11 @@ button.yours-card { font: inherit; color: inherit; text-align: start; cursor: po
 .col-title .main-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .heart-btn.in-row { width: 28px; height: 28px; margin: -6px 0; }
 .heart-btn.in-row svg { width: 14px; height: 14px; }
+/* In Home every song shows its heart beside the title, favourite or not: it's where you listen, so
+   it's where you'd reach for it. (The Library keeps them out of the way until you point at a row.) */
+.tracks.in-home .track-row .col-title .heart-btn.in-row[aria-pressed="false"] { opacity: 0.55; }
+.tracks.in-home .track-row:hover .col-title .heart-btn.in-row[aria-pressed="false"], .tracks.in-home .track-row .col-title .heart-btn.in-row[aria-pressed="false"]:focus-visible { opacity: 1; }
+.yours-album-text h1 .heart-btn.in-title { vertical-align: middle; margin-left: 6px; }
 @media (max-width: 760px) { .heart-btn.in-row { width: 40px; height: 40px; margin: -12px -6px; } } /* a finger-sized target, same row height */
 /* Computers: a song's empty heart shows when you point at its row (a favourite's always shows). */
 @media (hover: hover) {
@@ -4427,7 +4432,6 @@ a.album-tag:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
   .tracks.album-view .track-row .col-num { display: block; text-align: left; padding-left: 2px; font-size: 15px; }
   .tracks.album-view .track-row .col-title .main-text { font-size: 16.5px; }
   .tracks.album-view .track-row .col-dur { padding-right: 2px; font-size: 13.5px; }
-  .tracks.album-view .track-row .heart-btn.in-row[aria-pressed="false"]:not(.say) { display: none; } /* a favourite keeps its heart; adding one is in the song's menu */
   .tracks.album-view .track-row.is-current .col-num { color: var(--spot); }
 }
 @media (max-width: 760px) {

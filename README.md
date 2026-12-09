@@ -188,19 +188,19 @@ your music apps. They're worked out on your server, from your own listening, and
 ones you get.
 
 <p align="center">
-  <img src="docs/media/mixes.webp" alt="The Mixes shelf in Your music, with covers for Morning, Afternoon, Evening and Night Mix, On Repeat and Rediscover, then opening the Hip Hop Mix and pressing Play" width="900">
+  <img src="docs/media/mixes.webp" alt="The Mixes shelf in Home, with covers for Morning, Afternoon, Evening and Night Mix, On Repeat and Rediscover, then opening the Hip Hop Mix and pressing Play" width="900">
 </p>
 
-### Your music, like a music app
+### Home, like a music app
 
-**Your music** opens with what you played last, then your favourites, most played, playlists,
+**Home** opens with what you played last, then your favourites, most played, playlists,
 genres, and every album with a page of its own: big cover, Play and Shuffle, a few lines about
 the album, and a badge for each song (**Hi-Res**, **Lossless**, or the format and bitrate).
 Long-press or right-click a song for **Play now**, which starts a radio from it. Import playlists
 from other players or Spotify.
 
 <p align="center">
-  <img src="docs/media/album-page.webp" alt="Opening Blond from Recently played in Your music: the album page with its Hi-Res and Lossless badges, then playing the album, with Up next in the panel on the right" width="900">
+  <img src="docs/media/album-page.webp" alt="Opening Blond from Recently played in Home: the album page with its Hi-Res and Lossless badges, then playing the album, with Up next in the panel on the right" width="900">
 </p>
 
 ### A player of its own

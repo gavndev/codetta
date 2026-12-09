@@ -679,6 +679,7 @@ export function renderTracks() {
   els.tracks.classList.toggle("one-format", oneFormat);
   els.tracks.classList.toggle("album-page", ["album", "mix"].includes(f.yours?.view)); // album and mix pages: no file names
   els.tracks.classList.toggle("album-view", albumView); // on a phone: number, title and time, and a tap plays
+  els.tracks.classList.toggle("in-home", !!f.yours); // every song's heart shows beside its title
   const col = (show, width) => (show ? [width] : []);
   const cols = (withAlbum) => ["44px", "40px", ...col(!oneAlbum, "48px"), "minmax(0, 2.2fr)", ...col(!sameArtist, "minmax(0, 1.4fr)"),
     ...col(!oneAlbum && withAlbum, "minmax(0, 1.4fr)"), ...col(!oneFormat, "76px"), "60px", "56px"].join(" ");

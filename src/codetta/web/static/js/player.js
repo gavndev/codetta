@@ -719,9 +719,9 @@ function npBuild() {
   e.time = h("span", { class: "np-time" });
   e.play = h("button", { class: "np-play", type: "button", onclick: () => player.track && togglePlay(player.track) });
   e.close = h("button", { class: "np-close", type: "button", "aria-label": "Stop", title: "Stop", onclick: stopPlayer }, icon("close"));
-  e.next = h("button", { class: "np-next", type: "button", "aria-label": "Next track", title: "Next", onclick: playNext }, icon("next"));
+  e.next = h("button", { class: "np-next", type: "button", "aria-label": "Next song", title: "Next", onclick: playNext }, icon("next"));
   e.art.addEventListener("click", openPlayerSheet);
-  e.seek = h("input", { class: "np-seek", type: "range", min: "0", max: "1000", value: "0", step: "1", "aria-label": "Position in the track" });
+  e.seek = h("input", { class: "np-seek", type: "range", min: "0", max: "1000", value: "0", step: "1", "aria-label": "Position in the song" });
   e.seek.addEventListener("input", () => {
     player.seeking = true;
     const a = player.audio;
@@ -735,7 +735,7 @@ function npBuild() {
   e.heart = h("span", { class: "np-heart" }); // a quick favourite, without opening the player
   // For the bar docked along the bottom of a desktop (CSS shows these there): the rest of the controls,
   // what's streaming, the panel's switch and the volume. The line of progress runs along the bar's top edge.
-  e.prev = h("button", { class: "np-more np-prev", type: "button", "aria-label": "Previous track", title: "Previous", onclick: playPrev }, icon("prev"));
+  e.prev = h("button", { class: "np-more np-prev", type: "button", "aria-label": "Previous song", title: "Previous", onclick: playPrev }, icon("prev"));
   e.shuffle = h("button", { class: "np-more np-toggle", type: "button", "aria-label": "Shuffle", title: "Shuffle", onclick: () => setShuffle(!player.shuffle) }, icon("shuffle"));
   e.auto = h("button", { class: "np-more np-toggle", type: "button", "aria-label": "Autoplay", title: "Autoplay: keep playing similar songs when the queue ends",
     onclick: () => setAutoplay(!player.autoplay) }, icon("autoplay"));
@@ -896,7 +896,7 @@ function renderLyrics() {
       : d.instrumental ? "LRCLIB lists this song as instrumental."
       : d.looked && lyr.found.has(lyr.path) ? "No lyrics in this file, and none found on LRCLIB."
       : isListener() ? "No lyrics for this song yet."
-      : "No lyrics for this track yet. Add them in the editor (Find lyrics can look them up).";
+      : "No lyrics for this song yet. Add them in the editor (Find lyrics can look them up).";
     setKids(box, h("p", { class: "ps-empty" }, none));
     return;
   }
@@ -978,7 +978,7 @@ function psBuild() {
     const folder = trackFolder(player.track);
     closeDialog($("#player-dialog")); if (folder != null) navigate(folder);
   } });
-  e.seek = h("input", { class: "np-seek ps-seek", type: "range", min: "0", max: "1000", value: "0", step: "1", "aria-label": "Position in the track" });
+  e.seek = h("input", { class: "np-seek ps-seek", type: "range", min: "0", max: "1000", value: "0", step: "1", "aria-label": "Position in the song" });
   e.seek.addEventListener("input", () => { player.seeking = true; });
   e.seek.addEventListener("change", () => {
     const a = player.audio;
@@ -990,9 +990,9 @@ function psBuild() {
   e.shuffle = h("button", { class: "ps-btn ps-shuffle", type: "button", "aria-label": "Shuffle", onclick: () => setShuffle(!player.shuffle) }, icon("shuffle"));
   e.autoplay = h("button", { class: "ps-btn ps-autoplay", type: "button", "aria-label": "Autoplay", title: "Autoplay: keep playing similar songs when the queue ends",
     onclick: () => setAutoplay(!player.autoplay) }, icon("autoplay"));
-  e.prev = h("button", { class: "ps-btn", type: "button", "aria-label": "Previous track", onclick: playPrev }, icon("prev"));
+  e.prev = h("button", { class: "ps-btn", type: "button", "aria-label": "Previous song", onclick: playPrev }, icon("prev"));
   e.play = h("button", { class: "ps-btn ps-play", type: "button", onclick: () => player.track && togglePlay(player.track) });
-  e.next = h("button", { class: "ps-btn", type: "button", "aria-label": "Next track", onclick: playNext }, icon("next"));
+  e.next = h("button", { class: "ps-btn", type: "button", "aria-label": "Next song", onclick: playNext }, icon("next"));
   const rest = "now"; // where a second tap on Lyrics (or Up next) goes back to
   e.lyricsBtn = h("button", { class: "ps-btn ps-tabbtn", type: "button", "aria-label": "Lyrics", onclick: () => psTab(ps.tab === "lyrics" ? rest : "lyrics") }, icon("lyrics"));
   e.queueBtn = h("button", { class: "ps-btn ps-tabbtn", type: "button", "aria-label": "Up next", onclick: () => psTab(ps.tab === "queue" ? rest : "queue") }, icon("queue"));
@@ -1171,7 +1171,7 @@ function drawQueue(e) {
       player.source ? h("span", {}, `from ${player.source}`) : null));
   const empty = player.autoplay
     ? (player.extending ? "Finding similar songs…" : "Autoplay picks similar songs from your library when this one ends.")
-    : "Nothing after this one. Play a track in another album to queue it up, or turn on Autoplay.";
+    : "Nothing after this one. Play a song in another album to queue it up, or turn on Autoplay.";
   const row = (qi, k) => {
     const x = player.queue[qi];
     const name = first(x, "title") || x.name;

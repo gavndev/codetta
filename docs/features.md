@@ -106,7 +106,7 @@ More languages are welcome: see [Translating Codetta](translating.md).
 On a wide screen (1100 pixels and up) Codetta is laid out like a music app, with the Library at its
 centre:
 
-- **A sidebar** on the left names every place: Home (Your music), Library, Albums, Songs, Genres,
+- **A sidebar** on the left names every place: Home, Library, Albums, Songs, Genres,
   Favourites, Stats and the Inbox, with your mixes and playlists under them.
 - **The player** is a bar along the bottom: the song and its heart, the controls, the format and
   bitrate, and the volume. The line of progress runs along its top edge. Click the cover for the
@@ -303,16 +303,16 @@ Library health checks matched albums in the background (see below).
 Running your own MusicBrainz mirror? Point `CODETTA_MUSICBRAINZ_URL` at it and
 lookups stay on your network with no rate limit.
 
-## Your music: favourites, plays, genres and playlists
+## Home: favourites, plays, genres and playlists
 
-**Your music** (the heart in the top bar, or the pill at the bottom of a phone)
+**Home** (the heart in the top bar, or the pill at the bottom of a phone)
 has your **Favourites**, **Most played**, **Recently played** and your
 **playlists**. They're the same ones your music apps see through Codetta, so a
 song you star in Symfonium is a favourite here too, and the other way round.
 Right-click or long-press a song or album here for a player's menu: **Play now** (on a song it
 starts a radio: the song plays and Autoplay fills the queue with songs like it), **Play next**,
 **Add to queue**, **Add to…** and Download, with the Library's file tools under **More…**. Settings
-→ General → **Menus in Your music** switches back to the full menu.
+→ General → **Menus in Home** switches back to the full menu.
 
 **Recently played** is a shelf at the top: the albums you last listened to,
 newest first, or the last songs if you switch it to **Songs**; **See all** has
@@ -374,7 +374,7 @@ text** changes it, and **Remove your text** deletes it. **Switch back to
 Wikipedia** shows Wikipedia's text again without losing yours, and **Switch to
 your own text** brings yours back.
 
-On a phone, Library, Your music and the inbox sit in a pill at the bottom of
+On a phone, Library, Home and the inbox sit in a pill at the bottom of
 the screen, like an iPhone app, which leaves the top bar for search, the tag
 filter, notifications and your account.
 
@@ -385,9 +385,9 @@ you cancel, open a result, or tap Search again with nothing typed.
 
 ## Album pages and audio quality badges
 
-An album in Your music opens a page of its own, like a music app: big cover, artist, year, number
+An album in Home opens a page of its own, like a music app: big cover, artist, year, number
 of songs and length, **Play** and **Shuffle**, and its songs in track order. **Show in Library**
-opens its folder for editing, and the folder's page in the Library has **Show in Your music** to come back.
+opens its folder for editing, and the folder's page in the Library has **Show in Home** to come back.
 The cover keeps its own shape (a long sleeve stays long), and a tap shows it full size, as it is in the file.
 
 Each song and the album get a badge for their audio quality: **Hi-Res** (lossless above CD quality:
@@ -406,17 +406,17 @@ shows the most.
 **Song credits.** Long-press or right-click a song and choose **Song credits** for who performed,
 wrote, produced, engineered, mixed, arranged and remixed it, as far as its tags say.
 
-**Recently added** on Your music lists music by when it arrived in your library, so editing tags,
+**Recently added** on Home lists music by when it arrived in your library, so editing tags,
 moving or renaming doesn't bring an album back to the top. **Recently updated** next to it shows
 what changed last.
 
 <p align="center">
-  <img src="media/album-page.webp" alt="Opening Blond from Recently played in Your music: the album page with its Hi-Res and Lossless badges, then playing the album, with Up next in the panel on the right" width="900">
+  <img src="media/album-page.webp" alt="Opening Blond from Recently played in Home: the album page with its Hi-Res and Lossless badges, then playing the album, with Up next in the panel on the right" width="900">
 </p>
 
 ## Mixes
 
-Codetta makes playlists from how you listen, on the Mixes shelf in Your music and in your music
+Codetta makes playlists from how you listen, on the Mixes shelf in Home and in your music
 apps:
 
 | Mix | What's in it | Changes |
@@ -444,12 +444,12 @@ apps:
   your music apps, or turns Mixes off altogether.
 
 <p align="center">
-  <img src="media/mixes.webp" alt="The Mixes shelf in Your music, with covers for Morning, Afternoon, Evening and Night Mix, On Repeat and Rediscover, then opening the Hip Hop Mix and pressing Play" width="900">
+  <img src="media/mixes.webp" alt="The Mixes shelf in Home, with covers for Morning, Afternoon, Evening and Night Mix, On Repeat and Rediscover, then opening the Hip Hop Mix and pressing Play" width="900">
 </p>
 
 ## Stats
 
-**Your music → Stats** is your listening in numbers, for the last **week**, **month**, **year** or
+**Home → Stats** is your listening in numbers, for the last **week**, **month**, **year** or
 **all time**:
 
 - **Four numbers at the top:** plays (and how that compares with the time before), time listened,

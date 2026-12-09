@@ -11,7 +11,7 @@ import { SEARCH, YOURS, fold, folderCache, hashFor, loadFolder, navigate, visibl
 import { openToolsMenu, popMenu, renderFolderHead, renderFolders, renderTracks } from "./tools.js";
 import { playAll, togglePlay } from "./player.js";
 import { currentLanguage, t as tr } from "./i18n.js";
-import { markSongs } from "./hearts.js";
+import { heartButton, markSongs } from "./hearts.js";
 import { albumBio, artistAvatar } from "./artists.js";
 import { openPlaylistImport } from "./playlistfiles.js";
 import { statsHead, statsQuery } from "./stats.js";
@@ -24,7 +24,7 @@ const parse = (key) => {
   const rest = at < 0 ? "" : key.slice(at + 1);
   return { view, id: Number(rest) || 0, genre: rest, album: rest };
 };
-const crumbs = () => [{ name: "Library", path: "" }, { name: "Your music", path: YOURS, ui: true }]; // a function: YOURS isn't there yet while modules load
+const crumbs = () => [{ name: "Library", path: "" }, { name: "Home", path: YOURS, ui: true }]; // a function: YOURS isn't there yet while modules load
 
 /** The folder-shaped answer browse.js shows for a Your music "path". */
 export async function fetchYours(path) {
@@ -33,7 +33,7 @@ export async function fetchYours(path) {
     sendTimezone();
     const d = await api("GET", "/api/yours");
     yours.summary = d;
-    return { path, name: "Your music", breadcrumbs: crumbs(), folders: [], tracks: [], skipped: 0, yours: { view: "", ...d } };
+    return { path, name: "Home", breadcrumbs: crumbs(), folders: [], tracks: [], skipped: 0, yours: { view: "", ...d } };
   }
   if (view === "stats") {
     const d = await api("GET", statsQuery());
@@ -179,7 +179,8 @@ function albumHead(f) {
   return h("div", { class: "yours-album-head" },
     albumPageCover(a),
     h("div", { class: "yours-album-text" },
-      h("h1", { dir: "auto", translate: "no" }, a.name),
+      h("h1", { dir: "auto", translate: "no" }, a.name,
+        a.folder != null ? heartButton("album", a.folder, a.name, { cls: "in-title" }) : null), // the same favourite as on its Library page
       h("p", { class: "yours-album-artist", dir: "auto", translate: "no" }, a.artist),
       h("p", { class: "yours-album-meta" }, [(facts.date && longDate(facts.date)) || a.year, plural(a.songs, "song"), mins ? `${mins} min` : ""].filter(Boolean).join("\u00a0· "),
         qualityBadge(a.quality, { album: true })),
@@ -207,7 +208,7 @@ const albumOf = new Map(); // a Library folder -> its album's ID in Your music (
 /** "Show in Your music" for a Library album page: a link to the same album's listening page. It
  *  appears once the server has said which album the folder is (asked once per folder a visit). */
 export function yoursLink(folder) {
-  const a = h("a", { class: "spot-chip yours-link", hidden: true, title: "Open this album's page in Your music, to listen" }, icon("play"), "Show in Your music");
+  const a = h("a", { class: "spot-chip yours-link", hidden: true, title: "Open this album's page in Home, to listen" }, icon("play"), "Show in Home");
   const show = (id) => { if (id) { a.href = hashFor(yoursKey("album", id)); a.hidden = false; } };
   if (albumOf.has(folder)) show(albumOf.get(folder));
   else api("GET", `/api/yours/album-of?path=${encodeURIComponent(folder)}`).then((d) => { albumOf.set(folder, d.id); show(d.id); }).catch(() => {});
@@ -269,7 +270,7 @@ export function yoursHead(f) {
   }
   if (!y.view) {
     return h("div", { class: "yours-head" },
-      h("h1", {}, "Your music"),
+      h("h1", {}, "Home"),
       h("p", {}, "Favourites, plays, your albums, songs and genres, and playlists, shared with your music apps."));
   }
   if (y.view === "genres") {

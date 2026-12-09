@@ -273,7 +273,7 @@ async function renderSetupStep(step) {
     setKids(form, setupLogo(), stepCount(),
       h("h1", {}, "Mixes: playlists that build themselves"),
       h("p", { class: "auth-sub" }, "From how you listen, Codetta makes mixes like On Repeat, Rediscover, a Morning and an Evening mix, and mixes of your favourite genres and artists. "
-        + "They're in Your music, and they refresh by themselves. Everything is worked out on your server."),
+        + "They're in Home, and they refresh by themselves. Everything is worked out on your server."),
       h("p", { class: "auth-sub" }, "Should they show up in your music apps too, as playlists?"),
       h("button", { class: "btn primary auth-submit", type: "submit" }, "Yes, in my music apps too"),
       h("button", { class: "link-btn setup-skip", type: "button", onclick: async () => {
