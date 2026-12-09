@@ -2,7 +2,9 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.19.3 (2026-12-09)
+
+Covers that aren't square keep their own shape everywhere.
 
 - **Covers keep their shape everywhere:** a cover that isn't square (a long sleeve, a tall one with an obi) used to sit in its square spot over a blurred copy of itself. On shelves, in grids and in lists it's now shown at its own shape, as wide or as tall as the spot allows, with nothing added: the rest of the square is simply left empty, so titles still line up.
 
