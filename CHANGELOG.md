@@ -2,7 +2,9 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.19.1 (2026-12-09)
+
+A lighter Codetta, the listening side under one name, and hearts where you'd reach for them.
 
 - **Hearts where you listen:** in Home, every song shows its heart beside the title, favourite or not, and an album's page has a heart beside its name. The Library still keeps them out of the way until you point at a row.
 - **"Your music" is now Home:** the listening side had two names, Home on its tab and in the sidebar and "Your music" everywhere else. It's Home throughout now: the page's title, **Show in Home** on a Library album, and **Menus in Home** in Settings. Nothing moved; only the name changed.
@@ -11,7 +13,8 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 - **Lighter on memory:** on a big library Codetta held far more than it needed. Each song kept its own copy of every tag name and of values thousands of songs share (the artist, the genre, the year), and everything a music app might ask about every song was worked out up front, whether or not an app ever asked. Shared values are now kept once, and what music apps need is worked out when they ask. On a 20,000-song test library, Codetta now peaks at about a third less memory (roughly 340 MB, down from 500).
 - **Quicker to the first page:** when Codetta opens, it now asks for the first page at the same time as its settings instead of after them, so there's one wait less before something is on screen.
 - **Files are read once for the index, not three times:** reading a file's tags and its cover were separate passes over the file. They're one now: the first scan of a 20,000-song library went from 7.5 seconds to 5.6, and saves are a little quicker too.
-- **Favourite a song from its menu:** long-press or right-click a song in Your music, in Up next or under the search box, and **Add to favourites** is there (or **Remove from favourites** for one that already is). On a phone's album page, where a song only shows a heart once it's a favourite, this is how you add one.
+- **Favourite a song from its menu:** long-press or right-click a song in Home, in Up next or under the search box, and **Add to favourites** is there (or **Remove from favourites** for one that already is). On a phone's album page, where a song only shows a heart once it's a favourite, this is how you add one.
+- **Fix: the Match window's summary sat against the Organize switch.** The "Organize after writing" card has even space around it now.
 
 ## 0.19.0 (2026-12-08)
 
