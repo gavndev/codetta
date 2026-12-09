@@ -2744,6 +2744,20 @@ html.desk .rpanel .ps-qhead:not(.selecting) .ps-qtitle { visibility: hidden; } /
 .ps-auto-title { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 13px; letter-spacing: .02em; color: var(--accent); }
 .ps-auto-title svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .ps-auto-sub { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+/* How Autoplay is picking, as a small button in its heading (it opens the choices). */
+.ps-auto-mode { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 8px 0 10px; border: 1px solid var(--rule); border-radius: 14px;
+  background: none; color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.ps-auto-mode svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; transform: rotate(90deg); }
+.ps-auto-mode:hover { background: var(--hover); }
+@media (pointer: coarse) { .ps-auto-mode { min-height: 36px; padding: 0 10px 0 12px; } }
+/* A song smart shuffle added: a small spark after its name. */
+.ps-added-mark { display: inline-flex; align-items: center; margin-left: 6px; color: var(--accent); vertical-align: middle; }
+.ps-added-mark svg { width: 12px; height: 12px; fill: currentColor; stroke: none; }
+/* Smart shuffle: the shuffle button with a spark at its corner. */
+.ps-shuffle.smart, .np-toggle.smart { position: relative; }
+.ps-shuffle.smart::after, .np-toggle.smart::after { content: ""; position: absolute; top: 18%; right: 18%; width: 7px; height: 7px; border-radius: 50%;
+  background: currentColor; box-shadow: 0 0 0 2px var(--surface, transparent); }
+
 .ps-empty { color: var(--muted); font-size: 14px; display: flex; align-items: center; gap: 8px; padding: 12px 2px; }
 .ps-plain { white-space: pre-wrap; font-size: 16px; line-height: 1.6; padding: 6px 2px 20px; }
 .ps-lines { list-style: none; margin: 0; padding: 28% 2px 40%; }

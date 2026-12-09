@@ -368,3 +368,48 @@ def test_route_plays_on_from_the_library_and_ignores_paths_outside_it(album_dir,
     paths = [t["path"] for t in r["tracks"]]
     assert r["source"] == "library" and r["source_name"] == "your library"
     assert paths == ["Coda Tester/Fixture Album/03.m4a"]
+
+
+# --- Modes: one way of picking at a time ------------------------------------------------------------
+
+
+def test_same_artist_mode_plays_only_that_artist_while_there_is_more():
+    """Nothing but the playing artist (one album may follow itself), nothing online, and when their
+    songs run out the mix carries on so the music doesn't stop."""
+    ap = make(on={"listenbrainz", "deezer"})  # on, and never asked: make() fails on any request
+    r = ap.next_tracks([SEED], n=5, mode="artist")
+    assert r["mode"] == "artist" and r["source"] == "library" and len(r["paths"]) == 5
+    assert {artist_of(p) for p in r["paths"]} == {"Juno Park"}
+    more = make().next_tracks([SEED], n=10, mode="artist")  # only seven others by Juno Park
+    assert [artist_of(p) for p in more["paths"][:7]] == ["Juno Park"] * 7 and len(more["paths"]) == 10
+    assert all(artist_of(p) != "Juno Park" for p in more["paths"][7:])
+    assert more["mode"] == "artist"  # most of them are
+    # Everything of theirs already played or queued: it's the mix that picks, and the answer says so.
+    gone = make().next_tracks([SEED], avoid={p for p in lib() if artist_of(p) == "Juno Park"}, n=6, mode="artist")
+    assert gone["mode"] == "mix" and len(gone["paths"]) == 6 and "Juno Park" not in {artist_of(p) for p in gone["paths"]}
+    short = make().next_tracks([SEED], n=10, mode="artist", fill=False)
+    assert len(short["paths"]) == 7  # an app that wants only what fits gets only that
+
+
+def test_same_genre_mode_stays_in_the_genre():
+    r = make().next_tracks([SEED], n=10, mode="genre")
+    assert r["mode"] == "genre" and len(r["paths"]) == 10
+    assert "Ines Calder" not in {artist_of(p) for p in r["paths"]}  # Ambient, not Indie Pop
+    assert len({artist_of(p) for p in r["paths"]}) == 3  # across the genre, not one artist
+
+
+def test_audiomuse_mode_plays_what_audiomuse_says_in_its_order():
+    am = FakeAudioMuse([{"title": "Ines Calder One 1", "artist": "Ines Calder", "album": "One"},
+                        {"title": "Theo Lindqvist Two 3", "artist": "Theo Lindqvist", "album": ""},
+                        {"title": "Not In The Library", "artist": "Nobody", "album": ""}])
+    am.ready = True
+    r = make(on={"audiomuse"}, audiomuse=am).next_tracks([SEED], n=2, mode="audiomuse")
+    assert r["paths"] == ["Ines Calder/One/01.flac", "Theo Lindqvist/Two/03.flac"]  # another genre is fine: it sounds alike
+    assert r["mode"] == "audiomuse" and r["source"] == "audiomuse"
+    topped = make(on={"audiomuse"}, audiomuse=am).next_tracks([SEED], n=6, mode="audiomuse")
+    assert topped["paths"][:2] == r["paths"] and len(topped["paths"]) == 6  # two is all it had: the mix goes on
+    # Not connected (or switched off since it was chosen): it's the mix, and says so.
+    am.ready = False
+    off = make(audiomuse=am).next_tracks([SEED], n=4, mode="audiomuse")
+    assert off["mode"] == "mix" and len(off["paths"]) == 4
+    assert make().next_tracks([SEED], n=4, mode="nonsense")["mode"] == "mix"

@@ -390,6 +390,7 @@ class AutoplayIn(BaseModel):
     seeds: list[str] = Field(default_factory=list, max_length=20)  # recently played, oldest first
     avoid: list[str] = Field(default_factory=list, max_length=2000)  # already played or queued
     n: int = Field(10, ge=1, le=30)
+    mode: Literal["mix", "audiomuse", "artist", "genre"] = "mix"  # how to pick (core/autoplay.py MODES)
 
 
 class MediaServerSettingsIn(BaseModel):

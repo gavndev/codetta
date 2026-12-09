@@ -42,6 +42,13 @@ PER_ARTIST = 2  # songs by one artist in a batch of ten (more in a bigger batch)
 SEEDS = 2  # recent songs to go on: the last one leads, the one before it only nudges
 MBID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 SOURCE_NAMES = {"audiomuse": "AudioMuse-AI", "listenbrainz": "ListenBrainz", "deezer": "Deezer", "library": "your library"}
+# How songs are picked. "mix" is Codetta's own blend of everything below; the others go by one thing only.
+# - "audiomuse": only what your AudioMuse-AI server says sounds alike, in its order
+# - "artist": more by the artist playing and the people credited with them; nothing online
+# - "genre": songs sharing the playing song's genres, the nearest in years first; nothing online
+# A mode that runs out (an artist with three songs, AudioMuse not answering) is topped up by the mix,
+# so the music goes on.
+MODES = ("mix", "audiomuse", "artist", "genre")
 
 # What a song scores for each way it fits the one that just played.
 ARTIST = 1.0  # by the playing artist
@@ -119,7 +126,7 @@ class Autoplay:
     # --- The answer ---------------------------------------------------------------------------
 
     def next_tracks(self, seeds: list[str], avoid: Iterable[str] = (), n: int = 10, history: History | None = None,
-                    fill: bool = True) -> dict:
+                    fill: bool = True, mode: str = "mix") -> dict:
         """Up to ``n`` library paths to play after ``seeds`` (most recent last), none of them in ``avoid``.
         ``history``: the listener's plays, for "you play these together". ``fill``: when too few songs
         fit, top up with anything so the music goes on (off for an app that wants a big pool of
@@ -127,6 +134,9 @@ class Autoplay:
 
         ``{"paths": [...], "source": "audiomuse" | ..., "because": "<artist>"}``: the source is the
         online one that had a hand in the most songs, or the library when none did."""
+        mode = mode if mode in MODES else "mix"
+        if mode == "audiomuse" and not getattr(self.audiomuse, "ready", False):
+            mode = "mix"  # switched off or never set up since it was chosen
         seeds = [s for s in seeds if s][-SEEDS * 3:]
         avoid = set(avoid) | set(seeds)
         tags = self.tags_of(seeds) if seeds else {}
@@ -154,13 +164,15 @@ class Autoplay:
 
         for i, t in enumerate(seed_tags):
             weight = 1.0 if i == 0 else OLDER_SEED
+            if mode not in ("mix", "artist") or (mode == "artist" and i):  # "artist": the playing song's people only
+                continue
             people = self._people(t)
             for j, (name, mbid) in enumerate(people):
-                for p in self._by_artist(name, mbid, limit=80, wide=True):
+                for p in self._by_artist(name, mbid, limit=200 if mode == "artist" else 80, wide=True):
                     better(p, weight * (ARTIST if j == 0 else CREDITED))
             said: dict[str, dict[str, float]] = {}
             for source, ask in (("listenbrainz", self._listenbrainz), ("deezer", self._deezer)):
-                if not self.enabled(source):
+                if mode != "mix" or not self.enabled(source):
                     continue
                 try:
                     said[source] = ask(people)
@@ -171,15 +183,20 @@ class Autoplay:
                     both = [other[p] for other in said.values() if p in other]
                     better(p, weight * (max(both) + (AGREED if len(both) > 1 else 0.0)), source)
         if seed_tags:
-            for p in self._same_genres(seed_tags[0]):
-                extra(p, 0.0)  # in the running: its genres and year are scored below
-            if self.enabled("audiomuse"):
+            if mode in ("mix", "genre"):
+                for p in self._same_genres(seed_tags[0], each=200 if mode == "genre" else 80):
+                    extra(p, 0.0)  # in the running: its genres and year are scored below
+            if mode in ("mix", "audiomuse") and self.enabled("audiomuse"):
                 try:
-                    for p in self._audiomuse(seed_tags[:1]):
-                        extra(p, SOUND, "audiomuse")
+                    found = list(dict.fromkeys(self._audiomuse(seed_tags[:1])))
+                    for k, p in enumerate(found):
+                        if mode == "audiomuse":  # its order is the order: the closest in sound first
+                            better(p, 1.0 - 0.5 * k / max(1, len(found)), "audiomuse")
+                        else:
+                            extra(p, SOUND, "audiomuse")
                 except Exception as exc:  # noqa: BLE001
                     log.info("Autoplay: %s didn't answer (%s)", SOURCE_NAMES["audiomuse"], exc)
-            if history is not None:
+            if mode == "mix" and history is not None:
                 try:
                     for p, score in self._together(recent[0], history()).items():
                         extra(p, score)
@@ -196,13 +213,32 @@ class Autoplay:
                     continue
                 theirs = _genres(t)
                 shared = len(genres & theirs) / math.sqrt(len(genres) * len(theirs)) if genres and theirs else 0.0
-                scores[p] = (fit[p] + bonus.get(p, 0.0) + GENRE * shared + _era(year, _year(t)) + self.rnd.random() * LUCK
-                             + (FILLER if BETWEEN_SONGS.search(_first(t, "title")) or OTHER_CUT.search(_first(t, "title")) else 0.0))
+                filler = FILLER if BETWEEN_SONGS.search(_first(t, "title")) or OTHER_CUT.search(_first(t, "title")) else 0.0
+                luck = self.rnd.random() * LUCK
+                if mode == "genre":
+                    if not shared:
+                        continue  # the same genre, or it isn't in the running
+                    scores[p] = shared + _era(year, _year(t)) + luck + filler
+                elif mode == "artist":
+                    scores[p] = fit[p] + luck * 2 + filler  # all by the same people: mostly chance decides the order
+                elif mode == "audiomuse":
+                    scores[p] = fit[p] + filler
+                else:
+                    scores[p] = fit[p] + bonus.get(p, 0.0) + GENRE * shared + _era(year, _year(t)) + luck + filler
         ranked = sorted(scores, key=lambda p: (-scores[p], p))
-        cap = max(PER_ARTIST, math.ceil(n / 5))
-        picked = self._pick(ranked, known, n, cap)
+        one_artist = mode == "artist"  # nothing but that artist is the point: no cap, and one album may follow itself
+        cap = n if one_artist else max(PER_ARTIST, math.ceil(n / 5))
+        picked = self._pick(ranked, known, n, cap, same_album=one_artist)
         if len(picked) < n:  # more of the same people beats something unrelated
-            picked += self._pick([p for p in ranked if p not in picked], known, n - len(picked), cap * 3, after=picked)
+            picked += self._pick([p for p in ranked if p not in picked], known, n - len(picked), cap * 3, after=picked, same_album=one_artist)
+        if mode != "mix" and len(picked) < n and fill:  # this mode has run out: the mix carries on from here
+            own = len(picked)
+            more = self.next_tracks(seeds, avoid | set(picked), n - own, history, fill, "mix")
+            picked += [p for p in more["paths"] if p not in picked]
+            mostly_own = own >= len(picked) - own  # who picked most of them
+            # Say what really picked most of them: "More by X" over ten songs by other people would be untrue.
+            return {"paths": picked, "because": because, "mode": mode if mostly_own else "mix",
+                    "source": ("audiomuse" if mode == "audiomuse" else "library") if mostly_own else more["source"]}
         if len(picked) < n and (fill or not picked):  # nothing fits (or nothing was playing): anything, so the music goes on
             rest = [p for p in self.index.random_paths(max(40, n * 4)) if p not in avoid and p not in picked]
             self.rnd.shuffle(rest)
@@ -213,12 +249,14 @@ class Autoplay:
             for source in hand.get(p, ()):
                 hands[source] = hands.get(source, 0) + 1
         source = max(sorted(hands), key=lambda s: hands[s]) if hands else "library"
-        return {"paths": picked, "source": source, "because": because}
+        return {"paths": picked, "source": source, "because": because, "mode": mode}
 
-    def _pick(self, ranked: list[str], tags: dict[str, dict], n: int, cap: int, after: Iterable[str] = ()) -> list[str]:
+    def _pick(self, ranked: list[str], tags: dict[str, dict], n: int, cap: int, after: Iterable[str] = (),
+              same_album: bool = False) -> list[str]:
         """The best ``n`` of ``ranked`` (best first), with variety: at most ``cap`` songs per artist,
-        never the same album twice in a row, and not the same artist twice in a row while another
-        fits. ``after``: what's already picked, so the counts carry on."""
+        never the same album twice in a row (unless ``same_album``: one artist's songs may all be on
+        one), and not the same artist twice in a row while another fits. ``after``: what's already
+        picked, so the counts carry on."""
         def who(p: str) -> str:
             t = tags.get(p, {})
             return (_first(t, "albumartist") or _first(t, "artist")).casefold()
@@ -241,7 +279,8 @@ class Autoplay:
         left = [p for p in ranked if p in tags]
         out: list[str] = []
         while left and len(out) < n:
-            fits = [p for p in left if counts.get(who(p), 0) < cap and song(p) not in heard and (last is None or album(p) != album(last))]
+            fits = [p for p in left if counts.get(who(p), 0) < cap and song(p) not in heard
+                    and (same_album or last is None or album(p) != album(last))]
             if not fits:
                 break
             choice = next((p for p in fits if last is None or who(p) != who(last)), fits[0])

@@ -12,6 +12,8 @@ import { lineAt, parseLrc, wordAt } from "./lyrics.js";
 import { coverColour, coverTone } from "./theme.js";
 import { openCoverView } from "./coverview.js";
 import { openAddTo } from "./yours.js";
+import { openToolsMenu } from "./tools.js";
+import { t as tr } from "./i18n.js";
 
 /** Is Autoplay on (in this browser)? */
 export const autoplayOn = () => player.autoplay;
@@ -38,6 +40,10 @@ const player = {
   audio: null, spare: null, resumeAt: 0, path: null, folder: null, folderName: "", track: null, seeking: false, restored: false,
   queue: [], order: [], pos: -1, // what plays (folder order), the play order (shuffled or not), where we are in it
   shuffle: (() => { try { return localStorage.getItem("codetta-shuffle") === "1"; } catch { return false; } })(),
+  // Smart shuffle: your list in random order with songs that fit woven in (picked the way Autoplay picks).
+  // A preference: it applies whenever shuffle is on.
+  smart: (() => { try { return localStorage.getItem("codetta-smart-shuffle") === "1"; } catch { return false; } })(),
+  smartGen: 0, // bumped whenever the queue is rebuilt or smart shuffle goes off: late answers are dropped
   // Autoplay: when the queue runs out, similar songs from the library keep playing (on unless switched off).
   autoplay: (() => { try { return localStorage.getItem("codetta-autoplay") !== "0"; } catch { return true; } })(),
   played: [], // paths played this visit, oldest first: Autoplay's seeds, and what it won't repeat
@@ -84,7 +90,7 @@ const canGoOn = () => player.pos + 1 < player.order.length || (player.autoplay &
 function extendQueue() {
   if (player.extending) return player.extending;
   const queued = new Set(player.queue.map((x) => x.path));
-  const body = { seeds: player.played.slice(-3), avoid: [...new Set([...player.played, ...queued])].slice(-2000), n: 10 };
+  const body = { seeds: player.played.slice(-3), avoid: [...new Set([...player.played, ...queued])].slice(-2000), n: 10, mode: autoplayMode() };
   const gen = player.autoplayGen;
   player.extending = api("POST", "/api/autoplay/next", body).then((d) => {
     if (gen !== player.autoplayGen || !player.autoplay) return false; // switched off while it was on its way
@@ -94,7 +100,7 @@ function extendQueue() {
       player.queue.push(x);
       player.order.push(player.queue.length - 1);
     }
-    if (fresh.length) { player.because = d.because || ""; player.source = d.source_name || ""; }
+    if (fresh.length) { player.because = d.because || ""; player.source = d.source_name || ""; player.picked = d.mode || "mix"; }
     return fresh.length > 0;
   }).catch(() => false).finally(() => {
     player.extending = null;
@@ -102,6 +108,80 @@ function extendQueue() {
     npRender(!!(player.audio && !player.audio.paused));
   });
   return player.extending;
+}
+
+// ---- How Autoplay (and smart shuffle) picks songs ---------------------------------------------------
+// "mix" is Codetta's own blend; the others go by one thing only (server: core/autoplay.py MODES).
+// AudioMuse is only offered while it's connected. Remembered in this browser.
+export const AUTOPLAY_MODES = { mix: "Codetta Mix", audiomuse: "AudioMuse", artist: "Same artist", genre: "Same genre" };
+export const AUTOPLAY_MODE_NOTES = {
+  mix: "Artist, everyone featured, similar artists, era and genre together.",
+  audiomuse: "Only what your AudioMuse-AI server says sounds alike.",
+  artist: "More by the artist playing, and songs they feature on.",
+  genre: "Songs in the same genre, the nearest in years first.",
+};
+export const autoplayModes = () => (state.status?.autoplay_modes || ["mix", "artist", "genre"]).filter((m) => AUTOPLAY_MODES[m]);
+export function autoplayMode() {
+  let m = "mix";
+  try { m = localStorage.getItem("codetta-autoplay-mode") || "mix"; } catch { /* private mode */ }
+  return autoplayModes().includes(m) ? m : "mix";
+}
+export function setAutoplayMode(m) {
+  if (!AUTOPLAY_MODES[m] || m === autoplayMode()) return;
+  try { localStorage.setItem("codetta-autoplay-mode", m); } catch { /* private mode: until the page closes */ }
+  // What Autoplay had lined up was picked the old way: let it go, and pick again.
+  player.autoplayGen += 1;
+  player.extending = null;
+  player.order = player.order.filter((qi, k) => k <= player.pos || !player.queue[qi].auto);
+  if (player.autoplay && player.track && player.pos + 1 >= player.order.length) extendQueue();
+  queueChanged();
+}
+
+/** Smart shuffle: ask for songs that fit what's queued and put one in after every three of yours.
+ *  They're marked in Up next and can be removed like any other. */
+async function weaveIn() {
+  const gen = ++player.smartGen;
+  if (!player.track) return;
+  const mine = waiting().filter((qi) => !player.queue[qi].auto && !player.queue[qi].added);
+  const want = Math.min(30, Math.floor(mine.length / 3));
+  if (!want) return;
+  const queued = new Set(player.queue.map((x) => x.path));
+  const pool = [player.track, ...mine.map((qi) => player.queue[qi])];
+  const got = [];
+  for (let round = 0; round < 3 && got.length < want; round++) {
+    // Each batch goes on two songs from the list, so what's added follows the whole list and not one song.
+    const seeds = [pool[Math.floor(Math.random() * pool.length)].path, pool[Math.floor(Math.random() * pool.length)].path];
+    let d;
+    try {
+      d = await api("POST", "/api/autoplay/next", { seeds, n: Math.min(10, want - got.length), mode: autoplayMode(),
+        avoid: [...new Set([...player.played, ...queued, ...got.map((x) => x.path)])].slice(-2000) });
+    } catch { break; } // no answer: plain shuffle it is
+    const fresh = (d.tracks || []).filter((x) => !x.error && canPlay(x.format) && !queued.has(x.path) && !got.some((y) => y.path === x.path));
+    if (!fresh.length) break;
+    got.push(...fresh);
+  }
+  if (gen !== player.smartGen || !player.shuffle || !player.smart || !got.length) return; // changed your mind meanwhile
+  const out = [];
+  let count = 0;
+  for (const qi of waiting()) {
+    out.push(qi);
+    if (player.queue[qi].auto || player.queue[qi].added) continue;
+    count += 1;
+    if (count % 3 === 0 && got.length) {
+      const x = got.shift();
+      x.added = true;
+      player.queue.push(x);
+      out.push(player.queue.length - 1);
+    }
+  }
+  player.order = [...player.order.slice(0, player.pos + 1), ...out];
+  queueChanged();
+}
+
+/** Take out what smart shuffle added and hasn't played yet. */
+function unweave() {
+  player.smartGen += 1;
+  player.order = player.order.filter((qi, k) => k <= player.pos || !player.queue[qi].added);
 }
 
 export function setAutoplay(on) {
@@ -126,9 +206,22 @@ function playPrev() {
   else if (a) a.currentTime = 0;
 }
 
-function setShuffle(on) {
+/** The shuffle button goes round: off, shuffle, smart shuffle, off. */
+function nextShuffle() {
+  if (!player.shuffle) setShuffle(true, false);
+  else if (!player.smart) setShuffle(true, true);
+  else setShuffle(false, false);
+}
+
+function setShuffle(on, smart = player.smart) {
+  const was = player.shuffle && player.smart;
   player.shuffle = on;
-  try { localStorage.setItem("codetta-shuffle", on ? "1" : "0"); } catch { /* private mode */ }
+  if (on) player.smart = smart; // off keeps the preference for the next Shuffle button
+  try {
+    localStorage.setItem("codetta-shuffle", on ? "1" : "0");
+    if (on) localStorage.setItem("codetta-smart-shuffle", smart ? "1" : "0");
+  } catch { /* private mode */ }
+  if (was) unweave();
   if (player.pos >= 0) {
     // Only what's still queued: songs removed from Up next (or Autoplay's, once it's off) stay gone.
     const current = player.order[player.pos];
@@ -136,6 +229,10 @@ function setShuffle(on) {
     player.order = on ? [current, ...shuffled(rest)] : [...player.order].sort((x, y) => x - y);
     player.pos = player.order.indexOf(current);
   }
+  if (on && player.smart) {
+    toast("Smart shuffle: your list in random order, with songs that fit mixed in.");
+    weaveIn();
+  } else if (on && was) toast("Shuffle: your list only.");
   renderPlayerSheet();
   npRender(!!(player.audio && !player.audio.paused));
 }
@@ -317,6 +414,8 @@ export async function playAll(list, shuffle = false) {
   try { localStorage.setItem("codetta-shuffle", shuffle ? "1" : "0"); } catch { /* private mode */ }
   const t = shuffle ? playable[Math.floor(Math.random() * playable.length)] : playable[0];
   buildQueue(t, playable);
+  player.smartGen += 1;
+  if (shuffle && player.smart) weaveIn();
   await startTrack(t);
 }
 
@@ -736,7 +835,7 @@ function npBuild() {
   // For the bar docked along the bottom of a desktop (CSS shows these there): the rest of the controls,
   // what's streaming, the panel's switch and the volume. The line of progress runs along the bar's top edge.
   e.prev = h("button", { class: "np-more np-prev", type: "button", "aria-label": "Previous song", title: "Previous", onclick: playPrev }, icon("prev"));
-  e.shuffle = h("button", { class: "np-more np-toggle", type: "button", "aria-label": "Shuffle", title: "Shuffle", onclick: () => setShuffle(!player.shuffle) }, icon("shuffle"));
+  e.shuffle = h("button", { class: "np-more np-toggle", type: "button", "aria-label": "Shuffle", title: "Shuffle", onclick: nextShuffle }, icon("shuffle"));
   e.auto = h("button", { class: "np-more np-toggle", type: "button", "aria-label": "Autoplay", title: "Autoplay: keep playing similar songs when the queue ends",
     onclick: () => setAutoplay(!player.autoplay) }, icon("autoplay"));
   e.fmt = h("span", { class: "np-more np-fmt" });
@@ -784,6 +883,7 @@ function npRender(playing) {
   e.play.setAttribute("aria-label", playing ? "Pause" : "Play");
   e.next.disabled = !canGoOn();
   e.shuffle.classList.toggle("on", player.shuffle); e.shuffle.setAttribute("aria-pressed", String(player.shuffle));
+  shuffleLook(e.shuffle);
   e.auto.classList.toggle("on", player.autoplay); e.auto.setAttribute("aria-pressed", String(player.autoplay));
   e.panel.classList.toggle("on", document.documentElement.classList.contains("panel-open"));
   const facts = [(t.format || "").toUpperCase(), t.bitrate ? `${Math.round(t.bitrate / 1000)} kbps` : ""].filter(Boolean);
@@ -987,7 +1087,7 @@ function psBuild() {
   });
   e.now = h("span", { class: "ps-time" });
   e.left = h("span", { class: "ps-time" });
-  e.shuffle = h("button", { class: "ps-btn ps-shuffle", type: "button", "aria-label": "Shuffle", onclick: () => setShuffle(!player.shuffle) }, icon("shuffle"));
+  e.shuffle = h("button", { class: "ps-btn ps-shuffle", type: "button", "aria-label": "Shuffle", onclick: nextShuffle }, icon("shuffle"));
   e.autoplay = h("button", { class: "ps-btn ps-autoplay", type: "button", "aria-label": "Autoplay", title: "Autoplay: keep playing similar songs when the queue ends",
     onclick: () => setAutoplay(!player.autoplay) }, icon("autoplay"));
   e.prev = h("button", { class: "ps-btn", type: "button", "aria-label": "Previous song", onclick: playPrev }, icon("prev"));
@@ -1090,6 +1190,7 @@ function renderPlayerSheet() {
   e.play.setAttribute("aria-label", playing ? "Pause" : "Play");
   e.shuffle.classList.toggle("on", player.shuffle);
   e.shuffle.setAttribute("aria-pressed", String(player.shuffle));
+  shuffleLook(e.shuffle);
   e.autoplay.classList.toggle("on", player.autoplay);
   e.autoplay.setAttribute("aria-pressed", String(player.autoplay));
   e.next.disabled = !canGoOn();
@@ -1163,12 +1264,17 @@ function drawQueue(e) {
     if (!upcoming.length) qs.picked = null;
   }
   const firstAuto = upcoming.findIndex((qi) => player.queue[qi].auto);
+  const picked = player.picked || "mix";
   const autoHead = () => h("li", { class: "ps-auto-head" },
     h("span", { class: "ps-auto-title" }, icon("autoplay"), "Autoplay"),
+    modeButton(),
     h("span", { class: "ps-auto-sub" },
-      player.because ? h("span", {}, `Similar to ${player.because}`) : null,
-      player.because && player.source ? " · " : null,
-      player.source ? h("span", {}, `from ${player.source}`) : null));
+      !player.because ? null
+        : picked === "artist" ? h("span", {}, tr("More by {x}", { x: player.because }))
+          : picked === "genre" ? h("span", {}, tr("The same genre as {x}", { x: player.because }))
+            : h("span", {}, `Similar to ${player.because}`),
+      player.because && player.source && picked !== "artist" && picked !== "genre" ? " · " : null,
+      player.source && picked !== "artist" && picked !== "genre" ? h("span", {}, `from ${player.source}`) : null));
   const empty = player.autoplay
     ? (player.extending ? "Finding similar songs…" : "Autoplay picks similar songs from your library when this one ends.")
     : "Nothing after this one. Play a song in another album to queue it up, or turn on Autoplay.";
@@ -1192,14 +1298,33 @@ function drawQueue(e) {
       queueMove(k, to);
       e.queue.querySelector(`.ps-item[data-qi="${qi}"] .ps-grip`)?.focus(); // the list was redrawn: stay on this song
     });
-    return h("li", { class: "ps-item", dataset: { qi: String(qi) } },
-      h("button", { class: "ps-item-main", type: "button", onclick: () => queueJump(qi) }, text),
+    return h("li", { class: x.added ? "ps-item ps-added" : "ps-item", dataset: { qi: String(qi) } },
+      h("button", { class: "ps-item-main", type: "button", onclick: () => queueJump(qi) }, text,
+        x.added ? h("span", { class: "ps-added-mark", title: "Added by smart shuffle" }, icon("spark"), h("span", { class: "visually-hidden" }, "Added by smart shuffle")) : null),
       h("button", { class: "icon-btn ps-remove", type: "button", "aria-label": `Remove ${name} from the queue`, onclick: () => queueDrop([qi]) }, icon("close")),
       grip);
   };
   setKids(e.queue, upcoming.length
     ? [queueHead(upcoming), h("ol", { class: "ps-list" }, upcoming.flatMap((qi, k) => (k === firstAuto ? [autoHead(), row(qi, k)] : [row(qi, k)])))]
     : h("p", { class: "ps-empty" }, empty));
+}
+
+/** The shuffle button's look and name: plain, or smart (a small spark on it). */
+function shuffleLook(btn) {
+  const smart = player.shuffle && player.smart;
+  btn.classList.toggle("smart", smart);
+  const name = smart ? "Smart shuffle" : "Shuffle";
+  btn.setAttribute("aria-label", name);
+  btn.title = smart ? "Smart shuffle: your list in random order, with songs that fit mixed in" : name;
+}
+
+/** In Up next's Autoplay heading: how it's picking, and a menu to pick another way. */
+function modeButton() {
+  const btn = h("button", { class: "ps-auto-mode", type: "button", "aria-haspopup": "menu", title: "How Autoplay picks songs" },
+    h("span", {}, AUTOPLAY_MODES[autoplayMode()]), icon("chevron"));
+  btn.addEventListener("click", () => openToolsMenu(btn, autoplayModes().map((m) => ({
+    icon: m === autoplayMode() ? "check" : "autoplay", label: AUTOPLAY_MODES[m], title: AUTOPLAY_MODE_NOTES[m], run: () => setAutoplayMode(m) }))));
+  return btn;
 }
 
 /** Drag a waiting song by its grip (mouse or finger): it follows the pointer, the others make room,

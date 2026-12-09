@@ -2,6 +2,11 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **Smart shuffle:** the shuffle button now goes round three ways: off, shuffle, and **smart shuffle**, which plays your list in random order and weaves in songs that fit, one after every three of yours. The added songs are marked with a small spark in Up next and can be removed like any other; turning smart shuffle off takes out the ones that haven't played.
+- **Choose how Autoplay picks:** **Codetta Mix** (the default: the artist, everyone featured, similar artists, era and genre together), **Same artist**, **Same genre**, or **AudioMuse** (only what your AudioMuse-AI server says sounds alike; offered while AudioMuse is connected). Same artist and Same genre never go online. Pick one in Settings → Listening, or from the Autoplay heading in Up next. Smart shuffle picks the same way. When a mode runs out (an artist with three songs), the mix carries on so the music doesn't stop.
+
 ## 0.19.1 (2026-12-09)
 
 A lighter Codetta, the listening side under one name, and hearts where you'd reach for them.
