@@ -80,7 +80,7 @@ straight away), or on its own: everything stays on your server.
 > AcoustID (you sign in at acoustid.org and approve Codetta, nothing to copy). Until you do, Identify by
 > sound stops working and the inbox matches by tags alone. Everything else in Codetta is unaffected.
 
-> **Codetta is AI-Assisted.** I understand the controversy surrounding AI usage in software. I prioritize transparency, hence the disclaimer for those who do not favor AI. This project is assisted by Claude Opus 5.5.
+> **Codetta is AI-Assisted.** I understand the controversy surrounding AI usage in software. I prioritize transparency, hence the disclaimer for those who do not favor AI. This project is assisted by Claude Code.
 
 ## Quick start
 
