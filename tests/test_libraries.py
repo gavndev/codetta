@@ -84,3 +84,23 @@ def test_a_read_only_library_plays_and_says_so(two):
     finally:
         os.chmod(elsewhere, 0o755)
         os.chmod(album, 0o755)
+
+
+def test_libraries_mounted_only_inside_an_unwritable_music_folder_are_not_read_only(tmp_path):
+    """/music/audio and /music/library mounted, /music itself the image's own folder (issue #17): the
+    libraries can be saved in, so it's no "read-only library". What can't be done is said instead."""
+    if os.geteuid() == 0:
+        pytest.skip("root can write anywhere")
+    music, lib, config = tmp_path / "music", tmp_path / "audio", tmp_path / "config"
+    (lib / "Album").mkdir(parents=True)
+    shutil.copy2(FIXTURES_DIR / "sample.flac", lib / "Album" / "01.flac")
+    music.mkdir()
+    os.symlink(lib, music / "audio", target_is_directory=True)
+    os.chmod(music, 0o555)
+    try:
+        with TestClient(create_app(Settings(music_dir=music, config_dir=config, auth=False))) as c:
+            s = c.get("/api/status").json()
+            assert s["music_dir_writable"] is True and s["music_root_writable"] is False
+            assert s["music_folders"] == [{"name": "audio", "kind": "link", "writable": True}]
+    finally:
+        os.chmod(music, 0o755)

@@ -2282,6 +2282,7 @@
   "Each is its own library inside the music folder: search, Home and Organize see them all, and Organize can move albums between them.": "Cada una es una biblioteca propia dentro de la carpeta de música: la búsqueda, Inicio y Organizar las ven todas, y Organizar puede mover álbumes entre ellas.",
   "More than one library? Put each one inside the music folder (with Docker, one line per library in the compose file) and Codetta sees them all as one.": "¿Más de una biblioteca? Pon cada una dentro de la carpeta de música (con Docker, una línea por biblioteca en el archivo compose) y Codetta las verá todas como una.",
   "How": "Cómo",
+  "Codetta can save in your libraries, but can't make new folders at the top of the music folder, so Organize can't file music into new artist folders there. Make the music folder writable for Codetta's user, or set your Organize pattern to start with one of your libraries.": "Codetta puede guardar en tus bibliotecas, pero no crear carpetas nuevas en la raíz de la carpeta de música, así que Organizar no puede archivar música en carpetas de artista nuevas allí. Haz que la carpeta de música se pueda escribir para el usuario de Codetta, o empieza tu patrón de Organizar con una de tus bibliotecas.",
   "Not sent to ListenBrainz": "No se envía a ListenBrainz",
   "Send to ListenBrainz again": "Enviar de nuevo a ListenBrainz",
   "Don't send to ListenBrainz": "No enviar a ListenBrainz",

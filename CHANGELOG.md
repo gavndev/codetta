@@ -2,6 +2,10 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **Fix: "Read-only library" with libraries mounted inside the music folder.** With only folders inside it mounted (`/music/audio`, `/music/library`...), the music folder itself was the image's own empty folder, owned by root. Codetta said the whole library was read-only although every library could be saved in, and couldn't make new top-level folders for Organize. The container now gives that empty folder to Codetta's user (never a folder you mounted), and the warning only shows when Codetta can't save anywhere. Thanks to zahidhanif for the report and Thedevelop3r for tracing it.
+
 ## 0.19.4 (2026-12-09)
 
 More than one music folder, made official.

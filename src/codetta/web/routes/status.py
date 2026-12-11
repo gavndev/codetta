@@ -60,15 +60,25 @@ def register(app, shared) -> None:
         notices.clear()
         return notices.recent()
 
+    def writable_out() -> dict:
+        """Can Codetta save changes? With libraries mounted inside the music folder (/music/audio...),
+        the music folder itself may be an empty folder nobody mounted: what counts is the libraries.
+        ``music_dir_writable`` is false only when Codetta can write nowhere; ``music_root_writable``
+        says whether it can make new folders at the top (where Organize files new artists)."""
+        if not library.exists():
+            return {"music_dir_writable": False, "music_root_writable": False, "music_folders": []}
+        # Libraries of their own inside the music folder (another drive, a share, a link): see docs/install.md.
+        own = library.own_folders()
+        root = os.access(library.root, os.W_OK)
+        return {"music_dir_writable": root or any(f["writable"] for f in own), "music_root_writable": root, "music_folders": own}
+
     @app.get("/api/status")
     def status() -> dict:
         return {
             "version": VERSION,
             "music_dir": str(library.root),
             "music_dir_found": library.exists(),
-            "music_dir_writable": library.exists() and os.access(library.root, os.W_OK),
-            # Libraries of their own inside the music folder (another drive, a share, a link): see docs/install.md.
-            "music_folders": library.own_folders() if library.exists() else [],
+            **writable_out(),
             "lyrics_lookup": connections.enabled("lyrics"),
             "musicbrainz": connections.enabled("musicbrainz"),
             # Album matching works with any of MusicBrainz, Deezer or iTunes switched on.

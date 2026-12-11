@@ -114,6 +114,8 @@ async function foldersSettings() {
   const own = s.music_folders || [];
   return h("div", { class: "set-pad set-folders" },
     h("p", {}, "Codetta reads your music from ", h("code", { translate: "no" }, s.music_dir), s.music_dir_writable ? "." : ", and can't save changes there."),
+    s.music_dir_writable && s.music_root_writable === false
+      ? h("p", { class: "hint" }, "Codetta can save in your libraries, but can't make new folders at the top of the music folder, so Organize can't file music into new artist folders there. Make the music folder writable for Codetta's user, or set your Organize pattern to start with one of your libraries.") : null,
     own.length ? h("ul", { class: "set-folder-list" }, own.map((f) => h("li", {},
       h("strong", { dir: "auto", translate: "no" }, f.name),
       h("span", { class: "hint" }, f.kind === "link" ? tr("a link to a folder elsewhere") : tr("its own drive or share"),
