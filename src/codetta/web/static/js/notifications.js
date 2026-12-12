@@ -152,6 +152,7 @@ export function closeNotifications() {
 
 export function showStatus(status) {
   state.status = status;
+  showPreview(status.preview);
   if (!status.music_dir_found) {
     els.banner.replaceChildren(
       h("strong", {}, "Music folder not found"),
@@ -164,4 +165,17 @@ export function showStatus(status) {
       "Codetta can read your music but can't save changes. Check the folder's permissions (or remove ", h("code", {}, ":ro"), " from the Docker volume).");
     els.banner.hidden = false;
   }
+}
+
+/** A build of unreleased code (``preview``, e.g. "preview 1a2b3c4"): a "Preview" tag beside the logo and
+ *  after the version, so it's never mistaken for a release. An official build shows neither. */
+function showPreview(preview) {
+  document.documentElement.toggleAttribute("data-preview", !!preview);
+  let tag = $(".preview-tag");
+  if (!preview) { tag?.remove(); return; }
+  if (!tag) {
+    tag = h("span", { class: "preview-tag" }, "Preview");
+    $(".brand").after(tag);
+  }
+  tag.title = `${preview[0].toUpperCase()}${preview.slice(1)}: a build of unreleased changes, not an official release`;
 }

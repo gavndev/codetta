@@ -105,6 +105,12 @@ COPY docker/codetta-admin.sh /usr/local/bin/codetta-admin
 RUN chmod 755 /usr/local/bin/codetta-entrypoint /usr/local/bin/codetta-admin \
     && mkdir -p /music /config
 
+# Set only for a build made from unreleased code (--build-arg CODETTA_PREVIEW="preview 1a2b3c4"):
+# the app then says it's a preview, so it can't be mistaken for a release. Official builds leave it empty.
+# Last, so changing it never rebuilds anything above.
+ARG CODETTA_PREVIEW=""
+ENV CODETTA_PREVIEW=$CODETTA_PREVIEW
+
 EXPOSE 8111
 # busybox wget: far lighter than starting Python every 30 seconds.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

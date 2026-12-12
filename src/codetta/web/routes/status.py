@@ -76,6 +76,8 @@ def register(app, shared) -> None:
     def status() -> dict:
         return {
             "version": VERSION,
+            # A build of unreleased code says so (see the Dockerfile); an official one gives null.
+            "preview": os.environ.get("CODETTA_PREVIEW", "").strip() or None,
             "music_dir": str(library.root),
             "music_dir_found": library.exists(),
             **writable_out(),
