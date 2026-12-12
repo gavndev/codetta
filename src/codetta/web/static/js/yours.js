@@ -16,6 +16,7 @@ import { albumBio, artistAvatar } from "./artists.js";
 import { openPlaylistImport } from "./playlistfiles.js";
 import { statsHead, statsQuery } from "./stats.js";
 import { appMode, onLayoutChange } from "./appmode.js";
+import { festiveHello } from "./festive.js";
 
 export const yoursKey = (view = "", id = "") => YOURS + (["playlist", "genre", "album", "mix"].includes(view) ? `${view}:${id}` : view);
 const parse = (key) => {
@@ -362,8 +363,8 @@ export function yoursHead(f) {
     // The listening layout's home: a greeting, with Stats a tap away.
     const hour = new Date().getHours();
     const name = state.auth?.username || "";
-    const hello = hour < 12 ? (name ? `Good morning, ${name}` : "Good morning") : hour < 18 ? (name ? `Good afternoon, ${name}` : "Good afternoon")
-      : (name ? `Good evening, ${name}` : "Good evening");
+    const hello = festiveHello(name) || (hour < 12 ? (name ? `Good morning, ${name}` : "Good morning") : hour < 18 ? (name ? `Good afternoon, ${name}` : "Good afternoon")
+      : (name ? `Good evening, ${name}` : "Good evening"));
     return h("div", { class: "yours-head yours-hello" },
       h("h1", { dir: "auto" }, hello),
       h("a", { class: "yours-hello-stats", href: hashFor(yoursKey("stats")), "aria-label": "Stats", title: "Stats: your listening in numbers" }, icon("chart")));

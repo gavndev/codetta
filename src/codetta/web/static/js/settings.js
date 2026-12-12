@@ -22,6 +22,7 @@ import { inboxSettings } from "./inbox.js";
 import { playlistFileSettings } from "./playlistfiles.js";
 import { myMusicApps, peopleSettings } from "./people.js";
 import { bellChanged, pushSettings } from "./push.js";
+import { festiveOn, setFestive, setSnow, snowOn } from "./festive.js";
 
 const ALL_SECTIONS = [
   { id: "general", title: "General", icon: "gear", sub: "Theme, folder view, language, your account" },
@@ -204,6 +205,25 @@ async function notificationSettings() {
   ];
 }
 
+/** The bottom of About: a little wreath that says "Click me!" and switches on the holiday look (lights
+ *  around the search, a wreath by the logo, candy-cane bars, a greeting), with snow a tap further. Kept
+ *  out of the way on purpose; What's new says where it is. */
+function drawFestiveEgg() {
+  const box = $("#festive-egg");
+  if (!box) return;
+  const wreath = () => h("img", { class: "festive-egg-wreath", src: new URL("../icons/wreath.svg", import.meta.url).href, alt: "", width: "28", height: "28" });
+  const redraw = () => drawFestiveEgg();
+  if (!festiveOn()) {
+    setKids(box, h("button", { class: "festive-egg-btn", type: "button", title: "Something for the holidays",
+      onclick: () => { setFestive(true); redraw(); toast("Applied. Happy holidays!", "success"); } }, wreath(), "Click me!"));
+    return;
+  }
+  setKids(box, h("span", { class: "festive-egg-on" }, wreath(), "Happy holidays!"),
+    h("span", { class: "festive-egg-links" },
+      h("button", { class: "link-btn", type: "button", onclick: () => { setSnow(!snowOn()); redraw(); } }, snowOn() ? "Stop the snow" : "Let it snow"),
+      h("button", { class: "link-btn", type: "button", onclick: () => { setFestive(false); redraw(); toast("Packed away until next year"); } }, "Put it away")));
+}
+
 const DRAW = {
   general: drawGeneral,
   notifications: () => Promise.all([fill("#set-notifications", notificationSettings), fill("#set-push", pushSettings)]),
@@ -212,6 +232,7 @@ const DRAW = {
   listening: drawListening,
   people: () => fill("#set-people", peopleSettings),
   apps: () => (isListener() ? myMusicApps() : null),
+  about: drawFestiveEgg,
 };
 
 async function draw(id) {

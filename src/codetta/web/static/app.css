@@ -4983,3 +4983,90 @@ html[data-preview] [data-version]::after { content: " · preview"; }
 .lfm-steps a { color: var(--accent); font-weight: 600; }
 .lfm-key-change { margin-top: 10px; font-size: 13px; }
 #lastfm-box .hint a { color: var(--accent); }
+
+/* ---- Holidays (Settings → Holidays, js/festive.js): off unless someone turns it on --------------- */
+.festive-only { display: none; }
+/* The way in: a small wreath at the bottom of Settings → About. */
+.festive-egg { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: 18px; color: var(--faint); font-size: 13px; }
+.festive-egg-btn, .festive-egg-on { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; }
+.festive-egg-btn { border: 0; border-radius: 999px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.festive-egg-btn:hover, .festive-egg-btn:focus-visible { color: var(--text); }
+.festive-egg-wreath { width: 28px; height: 28px; }
+.festive-egg-on { color: var(--muted); font-weight: 600; }
+.festive-egg-links { display: flex; gap: 16px; }
+.festive-egg-links .link-btn { min-height: 44px; font-size: 13px; }
+html[data-festive] .festive-only { display: inline; }
+html[data-festive] .credit-heart { color: #d7263d; }
+html[data-festive] .credit { flex-wrap: wrap; row-gap: 6px; }
+html[data-festive] .festive-greeting { order: -1; flex-basis: 100%; text-align: right; color: var(--muted); font-weight: 600; font-size: 13px; }
+html[data-festive] .credit > .festive-greeting::before { content: none; }
+@media (max-width: 760px) { html[data-festive] .festive-greeting { text-align: center; } }
+
+/* A string of lights along the search bar's top and bottom edges, on a green garland of a border. */
+html[data-festive] .search { position: relative; border-color: #2f7a47; }
+html[data-festive] .search::before, html[data-festive] .search::after {
+  content: ""; position: absolute; top: -7px; bottom: -7px; left: 12px; right: 12px; pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 10px), transparent); mask-image: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 10px), transparent);
+}
+html[data-festive] .search::before {
+  background:
+    radial-gradient(ellipse 3.4px 4.4px at 50% 50%, #ff3b4e 0 92%, transparent) 0px 0 / 64px 14px repeat-x,
+    radial-gradient(circle at 50% 50%, color-mix(in srgb, #ff3b4e 40%, transparent) 0 3px, transparent 7px) 0px 0 / 64px 14px repeat-x,
+    radial-gradient(ellipse 3.4px 4.4px at 50% 50%, #ffc93c 0 92%, transparent) 32px 0 / 64px 14px repeat-x,
+    radial-gradient(circle at 50% 50%, color-mix(in srgb, #ffc93c 40%, transparent) 0 3px, transparent 7px) 32px 0 / 64px 14px repeat-x,
+    radial-gradient(ellipse 3.4px 4.4px at 50% 50%, #ffc93c 0 92%, transparent) 16px 100% / 64px 14px repeat-x,
+    radial-gradient(circle at 50% 50%, color-mix(in srgb, #ffc93c 40%, transparent) 0 3px, transparent 7px) 16px 100% / 64px 14px repeat-x,
+    radial-gradient(ellipse 3.4px 4.4px at 50% 50%, #ff3b4e 0 92%, transparent) 48px 100% / 64px 14px repeat-x,
+    radial-gradient(circle at 50% 50%, color-mix(in srgb, #ff3b4e 40%, transparent) 0 3px, transparent 7px) 48px 100% / 64px 14px repeat-x;
+  animation: festive-twinkle 2.6s ease-in-out infinite alternate;
+}
+html[data-festive] .search::after {
+  background:
+    radial-gradient(ellipse 3.4px 4.4px at 50% 50%, #3ddc7a 0 92%, transparent) 16px 0 / 64px 14px repeat-x,
+    radial-gradient(circle at 50% 50%, color-mix(in srgb, #3ddc7a 40%, transparent) 0 3px, transparent 7px) 16px 0 / 64px 14px repeat-x,
+    radial-gradient(ellipse 3.4px 4.4px at 50% 50%, #4aa8ff 0 92%, transparent) 48px 0 / 64px 14px repeat-x,
+    radial-gradient(circle at 50% 50%, color-mix(in srgb, #4aa8ff 40%, transparent) 0 3px, transparent 7px) 48px 0 / 64px 14px repeat-x,
+    radial-gradient(ellipse 3.4px 4.4px at 50% 50%, #4aa8ff 0 92%, transparent) 0px 100% / 64px 14px repeat-x,
+    radial-gradient(circle at 50% 50%, color-mix(in srgb, #4aa8ff 40%, transparent) 0 3px, transparent 7px) 0px 100% / 64px 14px repeat-x,
+    radial-gradient(ellipse 3.4px 4.4px at 50% 50%, #3ddc7a 0 92%, transparent) 32px 100% / 64px 14px repeat-x,
+    radial-gradient(circle at 50% 50%, color-mix(in srgb, #3ddc7a 40%, transparent) 0 3px, transparent 7px) 32px 100% / 64px 14px repeat-x;
+  animation: festive-twinkle 2.6s ease-in-out -1.3s infinite alternate;
+}
+@keyframes festive-twinkle { from { opacity: 1; } to { opacity: 0.4; } }
+
+/* A wreath beside the wordmark; on a phone, around the round "c". */
+html[data-festive] .brand::after, html[data-festive] .side-brand::after {
+  content: ""; flex: none; width: 30px; height: 30px; margin-left: 6px; background: url(icons/wreath.svg) center / contain no-repeat;
+}
+html[data-festive] .side-brand { align-items: center; }
+@media (max-width: 760px) {
+  html[data-festive] .brand { position: relative; }
+  html[data-festive] .brand::after { position: absolute; inset: -3px; width: auto; height: auto; margin: 0; }
+  html[data-festive] .brand .brand-icon { position: relative; z-index: 1; width: 23px; height: 23px; border-radius: 50%; font-size: 16px; padding-bottom: 2px; }
+}
+
+/* Candy-cane progress bars. */
+html[data-festive] .np-seek::-webkit-slider-runnable-track {
+  height: 4px; margin-top: 8px;
+  background: repeating-linear-gradient(-45deg, #d7263d 0 4px, #fff 4px 8px) left / var(--pos, 0%) 100% no-repeat, var(--border);
+}
+html[data-festive] .np-seek::-moz-range-progress { height: 4px; background: repeating-linear-gradient(-45deg, #d7263d 0 4px, #fff 4px 8px); }
+html[data-festive] .ps-app .ps-seek::-webkit-slider-runnable-track { height: 6px; margin-top: 0;
+  background: repeating-linear-gradient(-45deg, #e5384c 0 5px, #fff 5px 10px) left / var(--pos, 0%) 100% no-repeat, rgba(255, 255, 255, 0.22); }
+html[data-festive] .ps-app .ps-seek::-moz-range-progress { height: 6px; background: repeating-linear-gradient(-45deg, #e5384c 0 5px, #fff 5px 10px); }
+
+/* Falling snow (its own switch): drawn above the page, below menus, the tab bar and the player. */
+.festive-snow { position: fixed; inset: 0; z-index: 55; overflow: hidden; pointer-events: none; }
+.festive-snow i {
+  position: absolute; top: -12px; border-radius: 50%;
+  background: #fff; box-shadow: 0 0 0 0.5px rgba(40, 60, 90, 0.16), 0 1px 3px rgba(40, 60, 90, 0.18);
+  animation: festive-fall var(--fall) linear var(--wait) infinite; will-change: transform;
+}
+[data-theme="dark"] .festive-snow i { box-shadow: 0 0 4px rgba(255, 255, 255, 0.5); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .festive-snow i { box-shadow: 0 0 4px rgba(255, 255, 255, 0.5); } }
+@keyframes festive-fall { to { transform: translate3d(var(--drift), calc(100vh + 24px), 0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-festive] .search::before, html[data-festive] .search::after { animation: none; }
+  .festive-snow { display: none; }
+}

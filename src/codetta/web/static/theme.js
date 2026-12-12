@@ -9,4 +9,5 @@ try {
   }
   const t = localStorage.getItem("codetta-theme");
   if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  if (localStorage.getItem("codetta-festive") === "1") document.documentElement.dataset.festive = ""; // Settings → Holidays
 } catch {}

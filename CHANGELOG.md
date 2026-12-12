@@ -4,6 +4,8 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 ## Unreleased
 
+- **Something for the holidays.** At the very bottom of Settings → About there's a little wreath. Click it for twinkling lights around the search bar, a wreath by the logo, candy-cane progress bars and a "Happy holidays!" in the footer, plus a "Let it snow" if you want falling snow. Everything works the same, it just looks merrier, and "Put it away" turns it all back off. Off unless you click it, and only in that browser.
+
 - **Last.fm scrobbling.** What you play can now go to Last.fm too, next to ListenBrainz or instead of it. Add a Last.fm API key once in Settings → Listening, then connect your account by allowing Codetta on last.fm. Each person on your Codetta connects their own.
 - **Scrobbling, album by album.** An album's ⋯ menu has **Scrobbling…**: switch whether its plays count in Codetta, go to ListenBrainz, and go to Last.fm, or turn on **Don't track this album** so it plays and turns up in search but leaves no trace: no play count, no scrobbles, not shown as playing in music apps. **Past plays** shows how many plays of the album you have, with a button to wipe them from your play counts, Stats, Mixes and Most played. It replaces the "Don't send to ListenBrainz" line on album pages.
 

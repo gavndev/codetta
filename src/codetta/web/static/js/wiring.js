@@ -28,10 +28,12 @@ import { openAddTo, setupYours } from "./yours.js";
 import { compareSelected, copySelected, matchSelected, pasteSelected, setupSelectionTools, syncSelectionTools } from "./selection.js";
 import { placeAccount, setPasswordOpen, syncAccountTiles } from "./account.js";
 import { openReport, openTrash, setupContextMenu, setupDropImport } from "./files.js";
+import { applyFestive } from "./festive.js";
 
 // ---- Wiring -------------------------------------------------------------------------------------------------------
 
 export function bindEvents() {
+  applyFestive(); // the holiday look, if this browser has it on (Settings → Holidays)
   window.addEventListener("popstate", onHistoryChange);
   window.addEventListener("hashchange", onHistoryChange); // hand-typed URLs
   document.addEventListener("click", (e) => {
