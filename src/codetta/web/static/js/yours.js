@@ -947,8 +947,8 @@ function syncSearchTab() {
 }
 
 export function setupYours() {
-  $("#tab-library").addEventListener("click", () => navigate(""));
-  $("#tab-yours").addEventListener("click", () => navigate(YOURS));
+  $("#tab-library").addEventListener("click", () => navigate("", { fresh: true }));
+  $("#tab-yours").addEventListener("click", () => navigate(YOURS, { fresh: true }));
   $("#yours-btn").addEventListener("click", () => navigate(YOURS));
   $("#tab-inbox").addEventListener("click", () => $("#inbox-btn").click());
   // The listening layout keeps the search bar put away: Search brings it out (and the keyboard up),

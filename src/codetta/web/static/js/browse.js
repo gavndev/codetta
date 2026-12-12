@@ -83,11 +83,15 @@ export function hashFor(path) {
 // treat every folder tap as a page load (loading bar, reload icon).
 let navTarget = null; // the folder we're currently heading to
 
-export async function navigate(path) {
+/** Go to ``path``. Its history entry remembers the page you came from, so its back link goes back
+ *  there (Favourites → an album → "‹ Favourites"), not up a level. ``fresh``: a tab in the bar at the
+ *  bottom, a new start with nothing to go back to. */
+export async function navigate(path, { fresh = false } = {}) {
   if (path === (navTarget ?? state.path) && state.folder) return;
+  const back = !fresh && state.folder ? pageHere() : null;
   if (!(await confirmDiscard())) return;
   navTarget = path;
-  history.pushState({ path }, "", hashFor(path));
+  history.pushState({ path, back }, "", hashFor(path));
   loadFolder(path);
 }
 
@@ -353,9 +357,30 @@ function renderBrowser() {
   renderSelectionBar();
 }
 
+/** The page on screen, as a back link names it. */
+function pageHere() {
+  const last = state.folder?.breadcrumbs?.at(-1);
+  const name = last?.name || state.folder?.name || "Back";
+  return { path: state.path, name: name.startsWith("Search: ") ? "Search" : name, ui: !!last?.ui || name.startsWith("Search: ") };
+}
+
 function renderCrumbs() {
   const crumbs = state.folder?.breadcrumbs || [{ name: "Library", path: "" }];
   const parts = [];
+  // The way back: to the page you came from, or (opened from a link or bookmark) up a level. A phone
+  // shows only this; a computer shows it before the trail when it leads somewhere the trail doesn't.
+  const came = history.state?.back;
+  const up = crumbs.length > 1 ? crumbs.at(-2) : null;
+  const to = came && came.path !== state.path ? came : up;
+  if (to) {
+    const name = to.name.startsWith("Search: ") ? "Search" : to.name;
+    parts.push(h("a", {
+      class: came === to && !crumbs.some((c) => c.path === came.path) ? "crumb-back crumb-came" : "crumb-back",
+      href: hashFor(to.path), title: `Back to ${name}`,
+      translate: to.ui || to.path === "" ? null : "no",
+      onclick: came === to ? (e) => { e.preventDefault(); history.back(); } : null, // the page as you left it
+    }, name));
+  }
   crumbs.forEach((c, i) => {
     if (i) parts.push(h("span", { class: "sep", "aria-hidden": "true" }, "›"));
     parts.push(h("a", {

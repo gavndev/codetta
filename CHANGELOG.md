@@ -4,6 +4,8 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 ## Unreleased
 
+- **Back goes back.** The back link at the top (‹ on a phone) now returns to the page you came from, as you left it: an album opened from Favourites says "‹ Favourites" and goes there, not up to Albums. Opened from a link or bookmark, it still goes up a level, and the Library and Your music tabs start fresh. On a computer the full trail stays, with "‹ Favourites" before it when you came from somewhere the trail doesn't show.
+
 - **A roomier player.** The cover now takes all the space the rest of the player leaves, so it's as big as the screen allows, and a wide cover uses the full width instead of shrinking to a square's. Shuffle and Autoplay moved onto the row with play, quieter (a soft circle when on, no more bright white button), and Lyrics and Up next sit alone underneath.
 
 ## 0.19.5 (2026-12-11)
