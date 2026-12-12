@@ -3918,17 +3918,31 @@ dialog.player-sheet.ps-app {
 .ps-fmt-ico { display: inline-grid; }
 .ps-fmt-ico svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
-.ps-app .ps-controls { gap: 34px; }
+.ps-app .ps-controls { justify-content: space-between; gap: 0; }
+/* Shuffle and Autoplay sit beside the transport, quieter: dimmed when off, a soft circle when on. */
+.ps-app .ps-controls .ps-btn.ps-shuffle, .ps-app .ps-controls .ps-btn.ps-autoplay { width: 48px; height: 48px; color: rgba(255, 255, 255, 0.6); }
+.ps-app .ps-controls .ps-btn.ps-shuffle svg, .ps-app .ps-controls .ps-btn.ps-autoplay svg { width: 24px; height: 24px; }
+.ps-app .ps-controls .ps-shuffle.on, .ps-app .ps-controls .ps-autoplay.on { color: #fff; background: rgba(255, 255, 255, 0.16); }
 .ps-app .ps-controls .ps-btn { width: 64px; height: 64px; color: #fff; background: none; box-shadow: none; }
 .ps-app .ps-controls .ps-btn svg { width: 34px; height: 34px; }
 .ps-app .ps-controls .ps-play { width: 80px; height: 80px; }
 .ps-app .ps-controls .ps-play svg { width: 50px; height: 50px; }
 .ps-app .ps-controls .ps-btn:hover:not(:disabled), .ps-app .ps-controls .ps-btn:active:not(:disabled) { background: rgba(255, 255, 255, 0.1); }
 
-.ps-app .ps-foot { display: flex; justify-content: space-between; }
+.ps-app .ps-foot { display: flex; justify-content: space-around; }
 .ps-app .ps-foot .ps-btn { width: 46px; height: 46px; color: #fff; background: rgba(255, 255, 255, 0.12); box-shadow: none; }
 .ps-app .ps-foot .ps-btn:hover { background: rgba(255, 255, 255, 0.2); }
-.ps-app .ps-foot .ps-btn.on { background: #fff; color: #1c1c1f; }
+.ps-app .ps-foot .ps-btn.on { background: rgba(255, 255, 255, 0.32); }
+.ps-coverbox { display: contents; }
+@media (min-height: 521px) {
+  /* The player on its own: the cover's box takes all the height the rest leaves, and the cover fills
+     it as far as its shape allows (a wide cover the full width, a square one the full height). */
+  .ps-app.now-mode .ps-top { flex: 1 1 0; min-height: 0; }
+  .ps-app.now-mode .ps-coverbox { flex: 1 1 0; min-height: 132px; width: 100%; container-type: size; display: grid; place-items: center; }
+  .ps-app.now-mode .ps-cover { width: min(100cqw, 100cqh); }
+  .ps-app.now-mode .ps-cover.cover-shape { width: min(100cqw, calc(100cqh * var(--ar, 1))); }
+  .ps-app.now-mode .sheet-body { gap: 16px; }
+}
 
 .player-sheet.ps-app .ps-panel { flex: 1 1 0; min-height: 0; max-height: none; }
 .ps-app .ps-lyrics { -webkit-mask-image: linear-gradient(180deg, transparent, #000 9%, #000 80%, transparent); mask-image: linear-gradient(180deg, transparent, #000 9%, #000 80%, transparent); }

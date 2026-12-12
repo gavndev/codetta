@@ -1130,12 +1130,14 @@ function psBuild() {
   e.queue = h("div", { class: "ps-panel ps-queue" });
   e.lyrics = h("div", { class: "ps-panel ps-lyrics" });
   for (const ev of ["wheel", "touchmove"]) e.lyrics.addEventListener(ev, () => { lyr.userScroll = Date.now(); }, { passive: true });
-  const top = h("div", { class: "ps-top" }, e.cover,
+  // The cover's own box takes the height the rest leaves (see app.css), so the spare room goes to the cover.
+  const top = h("div", { class: "ps-top" }, h("div", { class: "ps-coverbox" }, e.cover),
     h("div", { class: "ps-meta" }, h("div", { class: "ps-title-row" }, e.title, e.heart = h("span", { class: "ps-heart" })), e.artist, e.from));
   setKids($("#player-body"), top, e.lyricLine, e.queue, e.lyrics,
     h("div", { class: "ps-seekrow" }, e.now, e.seek, e.left, e.fmt),
-    h("div", { class: "ps-controls" }, e.prev, e.play, e.next),
-    h("div", { class: "ps-foot" }, e.shuffle, e.autoplay, e.lyricsBtn, e.queueBtn));
+    // Everything about what plays next on one row; the two panels below.
+    h("div", { class: "ps-controls" }, e.shuffle, e.prev, e.play, e.next, e.autoplay),
+    h("div", { class: "ps-foot" }, e.lyricsBtn, e.queueBtn));
   // Closing the player hands the two lists back to the desktop panel.
   $("#player-dialog").addEventListener("close", () => { dockPanel(); renderPlayerSheet(); });
   psSwipes($("#player-dialog"));
@@ -1207,7 +1209,7 @@ function renderPlayerSheet() {
     setKids(e.heart, heartButton("song", t.path, first(t, "title") || t.name));
   }
   const credit = (t.tags.artist || []).join(", ");
-  setKids(e.artist, credit ? artistButton(credit, t.tags.artist || [], { pictures: true, faces: t.tags.artists, before: () => closeDialog($("#player-dialog")) }) : "");
+  setKids(e.artist, credit ? artistButton(credit, t.tags.artist || [], { before: () => closeDialog($("#player-dialog")) }) : "");
   // The album of the song that's playing, not of the one the queue started from: Autoplay and
   // playlists move from album to album.
   const from = player.track ? first(player.track, "album") || (trackFolder(player.track) || "").split("/").pop() : "";
