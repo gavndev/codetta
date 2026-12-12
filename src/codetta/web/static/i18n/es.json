@@ -2985,6 +2985,8 @@
   "Scrobbling…": "Scrobbling…",
   "Whether this album's plays count here, and go to ListenBrainz and Last.fm": "Si las escuchas de este álbum cuentan aquí y se envían a ListenBrainz y Last.fm",
   "Couldn't load your scrobbling settings. Try again.": "No se pudieron cargar tus ajustes de scrobbling. Inténtalo de nuevo.",
+  "Don't track this album": "No registrar este álbum",
+  "It still plays and shows up in search, but leaves no trace: nothing counted, sent or shown as playing": "Se sigue reproduciendo y aparece en la búsqueda, pero no deja rastro: nada se cuenta, se envía ni se muestra como en reproducción",
   "Count in Codetta": "Contar en Codetta",
   "Play counts, Stats, Mixes and Most played": "Reproducciones, Estadísticas, Mixes y Lo más escuchado",
   "Send to ListenBrainz": "Enviar a ListenBrainz",

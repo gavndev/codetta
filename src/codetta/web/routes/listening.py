@@ -312,6 +312,8 @@ def register(app, shared) -> None:
             also.append(("a", make_id("a", album_key)))
         album = album_of(body.path)
         meta = song_meta(tags, track.get("duration"))
+        if album in album_rules("untracked_albums"):
+            return {"ok": True}  # an album this person doesn't track: no play, no scrobble, nothing kept
         if album not in album_rules("uncounted_albums"):
             listening.played(body.path, fp=fingerprint(tags, track.get("duration") or 0), also=also, client="Codetta")
         if album not in quiet_albums():
@@ -321,9 +323,10 @@ def register(app, shared) -> None:
         return {"ok": True}
 
     # --- Where each album's plays go (each person's own) -------------------------------------------
-    # Three lists of album IDs: kept out of ListenBrainz, kept out of Last.fm, and not counted here at
-    # all (no play count, Stats, Mixes or Most played). By album ID, the same one Home and music apps
-    # use, so tag edits and moves don't undo it.
+    # Lists of album IDs: kept out of ListenBrainz, kept out of Last.fm, not counted here (no play
+    # count, Stats, Mixes or Most played), and not tracked at all (all three, plus no "now playing" in
+    # music apps: the album still plays and turns up in search, but leaves no trace). By album ID, the
+    # same one Home and music apps use, so tag edits and moves don't undo it.
 
     def album_rules(pref: str) -> set[str]:
         return set(listening.pref(pref, []) or [])
@@ -344,7 +347,7 @@ def register(app, shared) -> None:
     def quiet_out() -> dict:
         lb = bool(scrobbler.token) and lb_enabled()
         return {"quiet": sorted(quiet_albums()), "lastfm_quiet": sorted(album_rules("lastfm_quiet_albums")),
-                "uncounted": sorted(album_rules("uncounted_albums")),
+                "uncounted": sorted(album_rules("uncounted_albums")), "untracked": sorted(album_rules("untracked_albums")),
                 "connected": lb, "services": {"listenbrainz": lb, "lastfm": lastfm.connected and lastfm_app.ready and lfm_enabled()}}
 
     @app.get("/api/yours/scrobble")
@@ -355,8 +358,9 @@ def register(app, shared) -> None:
     @app.put("/api/yours/scrobble")
     def put_quiet(body: QuietIn) -> dict:
         """Send an album's plays to ListenBrainz (``send``) or Last.fm (``lastfm``), or count them here
-        (``count``); false stops it. What isn't given stays as it is."""
-        for value, pref in ((body.send, "quiet_albums"), (body.lastfm, "lastfm_quiet_albums"), (body.count, "uncounted_albums")):
+        (``count``), or track it at all (``track``); false stops it. What isn't given stays as it is."""
+        for value, pref in ((body.send, "quiet_albums"), (body.lastfm, "lastfm_quiet_albums"), (body.count, "uncounted_albums"),
+                            (body.track, "untracked_albums")):
             if value is None:
                 continue
             ids = album_rules(pref)

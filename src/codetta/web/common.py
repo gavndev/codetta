@@ -395,11 +395,13 @@ class AudioMuseSettingsIn(BaseModel):
 
 class QuietIn(BaseModel):
     """Where an album's plays go (its ID, as Home and music apps know it). Each left out stays as it is:
-    ``send`` to ListenBrainz, ``lastfm`` to Last.fm, ``count`` in Codetta's own plays and Stats."""
+    ``send`` to ListenBrainz, ``lastfm`` to Last.fm, ``count`` in Codetta's own plays and Stats, and
+    ``track``: false leaves no trace of it at all (none of those, and no "now playing")."""
     album: str = Field(min_length=3, max_length=400, pattern=r"^a-[A-Za-z0-9_-]+$")
     send: bool | None = None
     lastfm: bool | None = None
     count: bool | None = None
+    track: bool | None = None
 
 
 class LastfmAppIn(BaseModel):

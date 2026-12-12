@@ -4974,6 +4974,8 @@ html[data-preview] [data-version]::after { content: " · preview"; }
 /* An album's Scrobbling… sheet: a switch for each place its plays go. */
 .scrobble-switches { display: grid; gap: 6px; margin-top: 4px; text-align: left; }
 .scrobble-switches .switch-sub { display: block; }
+.scrobble-switches > .switch-row:first-child { padding-bottom: 8px; border-bottom: 1px solid var(--rule); }
+.scrobble-switches .switch-row.is-off { opacity: .45; cursor: default; }
 .lfm-steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; }
 .lfm-steps a { color: var(--accent); font-weight: 600; }
 .lfm-key-change { margin-top: 10px; font-size: 13px; }

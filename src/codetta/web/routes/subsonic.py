@@ -491,6 +491,8 @@ def register(app, shared) -> None:
                 continue
             tags = song.track.get("tags") or {}
             meta = shared.song_meta(tags, song.track.get("duration"))
+            if song.album_id in shared.album_rules("untracked_albums"):
+                continue  # an album this person doesn't track: not counted, not scrobbled, not shown as playing
             if submission:
                 try:
                     when = int(times[i]) / 1000 if i < len(times) else time.time()

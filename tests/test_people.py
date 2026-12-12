@@ -214,7 +214,7 @@ def test_an_album_kept_out_of_listenbrainz_still_counts_here(env):
             break
         time.sleep(0.05)
     assert album
-    assert sam.get("/api/yours/scrobble").json() == {"quiet": [], "lastfm_quiet": [], "uncounted": [], "connected": True,
+    assert sam.get("/api/yours/scrobble").json() == {"quiet": [], "lastfm_quiet": [], "uncounted": [], "untracked": [], "connected": True,
                                                      "services": {"listenbrainz": True, "lastfm": False}}
     out = sam.put("/api/yours/scrobble", json={"album": album, "send": False}).json()
     assert out["quiet"] == [album]
@@ -234,3 +234,35 @@ def test_an_album_kept_out_of_listenbrainz_still_counts_here(env):
             break
         time.sleep(0.05)
     assert any("submit-listens" in u for u, _, _ in lb.calls)  # sent again once it's back on
+
+
+def test_an_album_you_dont_track_plays_but_leaves_no_trace(env):
+    """"Don't track this album": it plays and turns up in search, from Codetta and from music apps,
+    but nothing is counted, scrobbled, or shown as playing. Each person's own choice."""
+    owner, sam, lb = env["owner"], env["sam"], env["lb"]
+    owner.put("/api/subsonic", json={"enabled": True})
+    pw = sam.get("/api/me/music-apps").json()["password"]
+    sam.put("/api/listenbrainz", json={"token": "t" * 32 + "SAM1"})
+    album = None
+    for _ in range(100):
+        album = sam.get("/api/yours/album-of", params={"path": "Coda Tester/Fixture Album"}).json().get("id")
+        if album:
+            break
+        time.sleep(0.05)
+    assert album
+    out = sam.put("/api/yours/scrobble", json={"album": album, "track": False}).json()
+    assert out["untracked"] == [album] and out["quiet"] == [] and out["uncounted"] == []  # the other switches keep their places
+    assert owner.get("/api/yours/scrobble").json()["untracked"] == []
+    lb.calls.clear()
+    assert sam.post("/api/played", json={"path": SONG}).status_code == 200
+    song_id = rest(owner, "search3", "sam", pw, query="opening")["searchResult3"]["song"][0]["id"]  # still found
+    assert rest(owner, "stream", "sam", pw, id=song_id).status_code == 200  # and still plays
+    assert rest(owner, "scrobble", "sam", pw, id=song_id, submission="false")["status"] == "ok"
+    assert not rest(owner, "getNowPlaying", "sam", pw)["nowPlaying"].get("entry")
+    assert rest(owner, "scrobble", "sam", pw, id=song_id)["status"] == "ok"
+    time.sleep(0.5)
+    assert not lb.calls  # nothing sent, not even "playing now"
+    assert not sam.get("/api/yours", params={"view": "most"}).json()["tracks"]  # nothing counted
+    sam.put("/api/yours/scrobble", json={"album": album, "track": True})
+    sam.post("/api/played", json={"path": SONG})
+    assert sam.get("/api/yours", params={"view": "most"}).json()["tracks"]  # tracked again once it's back on

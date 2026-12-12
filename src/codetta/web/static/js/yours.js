@@ -230,15 +230,24 @@ async function openScrobbling(id, name) {
   const row = (key, title, sub, on) => h("label", { class: "switch-row" },
     h("span", { class: "switch-text" }, h("span", { class: "switch-title" }, title), h("span", { class: "switch-sub" }, sub)),
     h("input", { type: "checkbox", role: "switch", name: key, checked: on }));
+  const quiet = row("untrack", "Don't track this album", "It still plays and shows up in search, but leaves no trace: nothing counted, sent or shown as playing",
+    (d.untracked || []).includes(id));
   const box = h("div", { class: "sk-fields scrobble-switches" },
+    quiet,
     row("count", "Count in Codetta", "Play counts, Stats, Mixes and Most played", !d.uncounted.includes(id)),
     svc.listenbrainz ? row("send", "Send to ListenBrainz", "Added to your ListenBrainz listening history", !d.quiet.includes(id)) : null,
     svc.lastfm ? row("lastfm", "Send to Last.fm", "Scrobbled to your Last.fm profile", !(d.lastfm_quiet || []).includes(id)) : null,
     svc.listenbrainz && svc.lastfm ? null : h("p", { class: "hint" }, "Connect ListenBrainz or Last.fm in Settings → Listening to scrobble your plays there."));
+  const master = quiet.querySelector("input");
+  const follow = () => { for (const r of box.querySelectorAll(".switch-row")) if (r !== quiet) { r.classList.toggle("is-off", master.checked); r.querySelector("input").disabled = master.checked; } };
+  master.addEventListener("change", follow);
+  follow();
   if (!await ask({ title: tr("Scrobbling for “{x}”", { x: name }), message: "Where this album's plays go. Only for you: other people on this Codetta choose for themselves.",
     details: box, confirmLabel: "Save" })) return;
   const body = { album: id };
   for (const input of box.querySelectorAll("input")) body[input.name] = input.checked;
+  body.track = !body.untrack;
+  delete body.untrack;
   try {
     scrob.d = await api("PUT", "/api/yours/scrobble", body);
     toast(tr("Saved for “{x}”", { x: name }), "success");
