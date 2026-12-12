@@ -3456,6 +3456,7 @@ dialog.settings::backdrop { background: var(--bg); }
   .set-row { flex-wrap: wrap; }
   .set-row > .segmented { width: 100%; }
   .set-seg button { flex: 1; height: 36px; }
+  .set-seg:has(> :nth-child(4)) { display: grid; grid-template-columns: 1fr 1fr; }  /* four choices don't fit one row on a phone: two by two */
   .set-section .lang-row { flex-wrap: wrap; }
   .set-section .lang-row select { flex: 1 1 100%; max-width: none; }
 }

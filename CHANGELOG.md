@@ -13,6 +13,8 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 - **A roomier player.** The cover now takes all the space the rest of the player leaves, so it's as big as the screen allows, and a wide cover uses the full width instead of shrinking to a square's. Shuffle and Autoplay moved onto the row with play, quieter (a soft circle when on, no more bright white button), and Lyrics and Up next sit alone underneath.
 
+- **Fix: "How Autoplay picks" cut off on a phone.** With AudioMuse on there are four choices, and the last one ran off the edge. On a phone they now sit two by two.
+
 ## 0.19.5 (2026-12-11)
 
 A fix for libraries mounted inside the music folder.
