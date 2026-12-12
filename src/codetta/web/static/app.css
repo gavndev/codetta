@@ -4976,6 +4976,8 @@ html[data-preview] [data-version]::after { content: " · preview"; }
 .scrobble-switches .switch-sub { display: block; }
 .scrobble-switches > .switch-row:first-child { padding-bottom: 8px; border-bottom: 1px solid var(--rule); }
 .scrobble-switches .switch-row.is-off { opacity: .45; cursor: default; }
+.scrobble-switches .past-plays { cursor: default; margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--rule); }
+.scrobble-switches .past-plays .btn { flex: none; min-height: 44px; }
 .lfm-steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; }
 .lfm-steps a { color: var(--accent); font-weight: 600; }
 .lfm-key-change { margin-top: 10px; font-size: 13px; }

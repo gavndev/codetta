@@ -266,3 +266,27 @@ def test_an_album_you_dont_track_plays_but_leaves_no_trace(env):
     sam.put("/api/yours/scrobble", json={"album": album, "track": True})
     sam.post("/api/played", json={"path": SONG})
     assert sam.get("/api/yours", params={"view": "most"}).json()["tracks"]  # tracked again once it's back on
+
+
+def test_wiping_an_albums_past_plays(env):
+    """"Past plays → Wipe" on an album: its plays leave the history and the counts (the song's, the
+    album's, its share of the artist's); a star stays, and only this person's are touched."""
+    owner, sam = env["owner"], env["sam"]
+    album = None
+    for _ in range(100):
+        album = sam.get("/api/yours/album-of", params={"path": "Coda Tester/Fixture Album"}).json().get("id")
+        if album:
+            break
+        time.sleep(0.05)
+    for c in (sam, sam, owner):
+        c.post("/api/played", json={"path": SONG})
+    sam.post("/api/yours/star", json={"paths": [SONG]})
+    q = {"album": album}
+    assert sam.get("/api/yours/scrobble/history", params=q).json()["plays"] == 2
+    assert sam.delete("/api/yours/scrobble/history", params=q).json()["forgotten"] == 2
+    assert sam.get("/api/yours/scrobble/history", params=q).json()["plays"] == 0
+    assert not sam.get("/api/yours", params={"view": "most"}).json()["tracks"]
+    assert sam.get("/api/yours/starred", params={"paths": [SONG]}).json()["starred"] == [SONG]  # the star stays
+    assert owner.get("/api/yours/scrobble/history", params=q).json()["plays"] == 1  # the owner's are theirs
+    assert sam.delete("/api/yours/scrobble/history", params={"album": "a-nope"}).status_code == 404
+    assert sam.delete("/api/yours/scrobble/history", params={"album": "../x"}).status_code == 422

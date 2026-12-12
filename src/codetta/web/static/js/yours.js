@@ -223,6 +223,40 @@ export function scrobbleItem(id, name) {
     title: "Whether this album's plays count here, and go to ListenBrainz and Last.fm" };
 }
 
+/** "Past plays": how many of yours are of this album, and a button to wipe them (tapped twice, the
+ *  second time saying exactly what goes). Only here in Codetta: ListenBrainz and Last.fm keep theirs. */
+function pastPlays(id) {
+  const q = `/api/yours/scrobble/history?album=${encodeURIComponent(id)}`;
+  const line = h("span", { class: "switch-sub" }, "…");
+  const wipe = h("button", { class: "btn danger", type: "button", hidden: true }, "Wipe…");
+  const row = h("div", { class: "switch-row past-plays" },
+    h("span", { class: "switch-text" }, h("span", { class: "switch-title" }, "Past plays"), line), wipe);
+  let n = 0;
+  let armed = false;
+  const show = (plays) => {
+    n = plays;
+    line.textContent = n ? tr(n === 1 ? "{n} play in your history" : "{n} plays in your history", { n }) : tr("None in your history");
+    wipe.hidden = !n;
+  };
+  api("GET", q).then((d) => show(d.plays)).catch(() => { line.textContent = tr("Couldn't count them"); });
+  wipe.addEventListener("click", async () => {
+    if (!armed) {
+      armed = true;
+      wipe.textContent = tr("Wipe {n}", { n });
+      wipe.className = "btn danger-fill";
+      line.textContent = tr("Play counts, Stats, Mixes and Most played forget them. ListenBrainz and Last.fm keep what they already have.");
+      return;
+    }
+    wipe.disabled = true;
+    try {
+      await api("DELETE", q);
+      show(0);
+      toast("Past plays wiped", "success");
+    } catch (err) { toast(err.message, "error"); wipe.disabled = false; }
+  });
+  return row;
+}
+
 async function openScrobbling(id, name) {
   const d = await loadQuiet();
   if (!d) { toast("Couldn't load your scrobbling settings. Try again.", "error"); return; }
@@ -238,8 +272,9 @@ async function openScrobbling(id, name) {
     svc.listenbrainz ? row("send", "Send to ListenBrainz", "Added to your ListenBrainz listening history", !d.quiet.includes(id)) : null,
     svc.lastfm ? row("lastfm", "Send to Last.fm", "Scrobbled to your Last.fm profile", !(d.lastfm_quiet || []).includes(id)) : null,
     svc.listenbrainz && svc.lastfm ? null : h("p", { class: "hint" }, "Connect ListenBrainz or Last.fm in Settings → Listening to scrobble your plays there."));
+  box.append(pastPlays(id));
   const master = quiet.querySelector("input");
-  const follow = () => { for (const r of box.querySelectorAll(".switch-row")) if (r !== quiet) { r.classList.toggle("is-off", master.checked); r.querySelector("input").disabled = master.checked; } };
+  const follow = () => { for (const r of box.querySelectorAll(".switch-row:not(.past-plays)")) if (r !== quiet) { r.classList.toggle("is-off", master.checked); r.querySelector("input").disabled = master.checked; } };
   master.addEventListener("change", follow);
   follow();
   if (!await ask({ title: tr("Scrobbling for “{x}”", { x: name }), message: "Where this album's plays go. Only for you: other people on this Codetta choose for themselves.",

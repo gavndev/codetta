@@ -371,6 +371,27 @@ def register(app, shared) -> None:
             listening.set_pref(pref, sorted(ids)[:2000])
         return quiet_out()
 
+    def album_songs(album: str) -> tuple[list[str], list[str]]:
+        """An album's song paths and its artists' IDs (404 when there's no such album)."""
+        cat = shared.music_catalog.get()
+        found = cat.albums.get(album)
+        if not found:
+            raise HTTPException(404, "No such album")
+        return [cat.songs[s].path for s in found.songs if s in cat.songs], list(found.artist_ids)
+
+    @app.get("/api/yours/scrobble/history")
+    def album_history(album: str = Query(min_length=3, max_length=400, pattern=r"^a-[A-Za-z0-9_-]+$")) -> dict:
+        """How many of this person's plays are of this album."""
+        return {"plays": listening.plays_of(album_songs(album)[0])}
+
+    @app.delete("/api/yours/scrobble/history")
+    def forget_album(album: str = Query(min_length=3, max_length=400, pattern=r"^a-[A-Za-z0-9_-]+$")) -> dict:
+        """Wipe this person's past listening to this album, here in Codetta (its plays, play counts,
+        and its part in Stats, Mixes and Most played). What was already sent to ListenBrainz or
+        Last.fm stays there: that's removed on their sites. Stars and ratings stay."""
+        paths, artists = album_songs(album)
+        return {"forgotten": listening.forget_plays(paths, album, artists), "plays": 0}
+
     # --- Pick up where you left off: the queue Codetta's player (or a music app) last saved ----------
 
     @app.get("/api/queue")

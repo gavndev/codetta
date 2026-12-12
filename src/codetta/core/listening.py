@@ -182,6 +182,35 @@ class Listening:
                 self.version += 1
         return n
 
+    def plays_of(self, paths: Iterable[str]) -> int:
+        """How many plays of these songs are in the history."""
+        paths = list(paths)
+        with self._lock:
+            return sum(self.db.execute(f"SELECT COUNT(*) FROM plays WHERE path IN ({','.join('?' * len(chunk))})", chunk).fetchone()[0]
+                       for chunk in (paths[i:i + 500] for i in range(0, len(paths), 500)))
+
+    def forget_plays(self, paths: Iterable[str], album: str, artists: Iterable[str] = ()) -> int:
+        """Wipe what's known of listening to these songs (an album's): their plays in the history, their
+        play counts and when they were last played, the album's, and their share of each artist's count.
+        Stars and ratings stay. How many plays went."""
+        paths = list(paths)
+        with self._transaction():
+            gone = 0
+            counted = 0
+            for i in range(0, len(paths), 500):
+                chunk = paths[i:i + 500]
+                marks = ",".join("?" * len(chunk))
+                counted += self.db.execute(f"SELECT COALESCE(SUM(plays), 0) FROM marks WHERE kind = 's' AND key IN ({marks})",
+                                           chunk).fetchone()[0]
+                gone += self.db.execute(f"DELETE FROM plays WHERE path IN ({marks})", chunk).rowcount
+                self.db.execute(f"UPDATE marks SET plays = 0, last_played = NULL WHERE kind = 's' AND key IN ({marks})", chunk)
+            self.db.execute("UPDATE marks SET plays = 0, last_played = NULL WHERE kind = 'a' AND key = ?", (album,))
+            for artist in artists:
+                self.db.execute("UPDATE marks SET plays = MAX(plays - ?, 0) WHERE kind = 'r' AND key = ?", (counted, artist))
+            self.db.execute("DELETE FROM marks WHERE plays = 0 AND starred IS NULL AND rating IS NULL")
+            self.version += 1
+        return gone
+
     def history_from(self, client: str) -> int:
         with self._lock:
             return self.db.execute("SELECT COUNT(*) FROM plays WHERE client = ?", (client,)).fetchone()[0]

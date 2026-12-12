@@ -167,7 +167,10 @@ both. Each is a connection under Settings → Listening.
   **Scrobbling…**: whether its plays count in Codetta (play counts, Stats, Mixes, Most played),
   go to ListenBrainz, and go to Last.fm. **Don't track this album** turns all of that off at once,
   and music apps don't show it as playing either: it still plays and turns up in search, but leaves
-  no trace (handy for loose tracks and unfinished albums). Each person chooses for themselves.
+  no trace (handy for loose tracks and unfinished albums). **Past plays** wipes what you've
+  already played of it from Codetta (play counts, Stats, Mixes, Most played); stars and ratings
+  stay, and what ListenBrainz or Last.fm already have is removed on their sites. Each person
+  chooses for themselves.
 
 A play that can't be sent (no internet, the service is down) is kept and sent later. Songs under
 30 seconds aren't sent to Last.fm (its rule).
