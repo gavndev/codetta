@@ -278,12 +278,19 @@ const mixCard = (m) => h("a", { class: "folder yours-card yours-mix", href: hash
     h("span", { class: "folder-name", dir: "auto" }, tr(m.name)),
     h("span", { class: "folder-meta", dir: "auto", translate: m.subject ? "no" : null }, m.subject || plural(m.count, "song"))));
 
+const mixRow = (m) => h("a", { class: "yours-row", href: hashFor(yoursKey("mix", m.id)) },
+  h("span", { class: "yours-thumb" }, mixCover(m.id, m.cover, 120)),
+  h("span", { class: "yours-row-text" },
+    h("span", { class: "yours-row-name", dir: "auto" }, tr(m.name)),
+    h("span", { class: "yours-row-meta", dir: "auto", translate: m.subject ? "no" : null }, m.subject || plural(m.count, "song"))));
+
 function mixShelf(mixes) {
   if (!mixes?.length) return null;
   return h("section", { class: "yours-sec yours-mixes" },
-    h("div", { class: "yours-sec-head" }, h("h2", {}, "Mixes"), h("span", { class: "yours-sec-count" }, plural(mixes.length, "mix", "mixes"))),
+    h("div", { class: "yours-sec-head" }, h("h2", {}, "Mixes"), h("span", { class: "yours-sec-count" }, plural(mixes.length, "mix", "mixes")),
+      h("span", { class: "spacer" }), viewToggle("mixes")),
     h("p", { class: "yours-sec-sub" }, "Playlists that build themselves from how you listen. They're in your music apps too."),
-    h("div", { class: "yours-shelf" }, mixes.map(mixCard)));
+    shelfOf("mixes", mixes, mixCard, mixRow));
 }
 
 /** A mix's own page: its covers, name (or this week's subject), what it is, Play and Shuffle. */
@@ -486,9 +493,12 @@ function genreBio(name) {
 const NO_ALBUMS = "Albums show up here once their songs have an album title and an album artist. Find in MusicBrainz fills those in.";
 const NO_SONGS = "Songs show up here once they have a title and an artist.";
 const NO_GENRES = "Genres show up here once your songs have a genre tag. Find in MusicBrainz can fill it in.";
-const VIEW_KEYS = { albums: "codetta-yours-albums", songs: "codetta-yours-songs" };
+// Every shelf of covers can be a list instead; each remembers its own choice.
+const VIEW_KEYS = { albums: "codetta-yours-albums", songs: "codetta-yours-songs", played: "codetta-yours-played-view",
+  mixes: "codetta-yours-mixes-view", genres: "codetta-yours-genres-view", favartists: "codetta-yours-fav-artists-view",
+  favalbums: "codetta-yours-fav-albums-view", genrealbums: "codetta-yours-genre-albums-view" };
 
-/** "grid" or "list" for Albums or Songs (this browser remembers it). Albums start as a grid, songs as a list. */
+/** "grid" or "list" for one shelf (this browser remembers it). Songs start as a list, every other shelf as covers. */
 export function yoursView(section) {
   try {
     const v = localStorage.getItem(VIEW_KEYS[section]);
@@ -504,13 +514,15 @@ function setYoursView(section, v) {
 
 const LABELS = { albums: { grid: "Show albums as a grid", list: "Show albums as a list" },
   songs: { grid: "Show songs as a grid", list: "Show songs as a list" } };
+const ANY_LABELS = { grid: "Show as a grid", list: "Show as a list" };
 
 /** Two icons side by side, the chosen one lit in Codetta's colour. */
 function viewToggle(section) {
-  return h("div", { class: "view-toggle", role: "group", "aria-label": section === "albums" ? "Show albums as" : "Show songs as" },
+  const label = section === "albums" ? "Show albums as" : section === "songs" ? "Show songs as" : "Show as";
+  return h("div", { class: "view-toggle", role: "group", "aria-label": label },
     ["grid", "list"].map((v) => h("button", {
       type: "button", class: "icon-btn", title: v === "grid" ? "Grid" : "List",
-      "aria-label": LABELS[section][v],
+      "aria-label": (LABELS[section] || ANY_LABELS)[v],
       "aria-pressed": String(yoursView(section) === v), onclick: () => setYoursView(section, v),
     }, icon(v === "grid" ? "grid" : "rows"))));
 }
@@ -547,6 +559,23 @@ const songRow = (t, list) => h("button", { class: "yours-row yours-song", type: 
   h("span", { class: "yours-row-text" }, h("span", { class: "yours-row-name", dir: "auto", translate: "no" }, songTitle(t)),
     h("span", { class: "yours-row-meta", dir: "auto", translate: "no" }, songMeta(t))),
   h("span", { class: "yours-row-end" }, t.duration ? fmtDuration(t.duration) : ""));
+
+/** One shelf drawn the chosen way: covers swiped sideways, or a list (``rows`` at most, when given). */
+function shelfOf(section, items, card, row, { cls = "", rows = 0 } = {}) {
+  return yoursView(section) === "list"
+    ? h("div", { class: "yours-rows" }, (rows ? items.slice(0, rows) : items).map(row))
+    : h("div", { class: ["yours-shelf", cls].filter(Boolean).join(" ") }, items.map(card));
+}
+
+const genreRow = (g) => {
+  const cover = (g.covers || [])[0];
+  return h("a", { class: "yours-row", href: hashFor(yoursKey("genre", g.name)), "data-path": yoursKey("genre", g.name) },
+    h("span", { class: "yours-thumb genre-thumb", "data-tone": String(g.tone ?? 0) },
+      cover ? h("img", { src: `/api/art?path=${encodeURIComponent(cover.path)}${cover.hash ? `&v=${cover.hash}` : ""}&size=${TILE}`,
+        alt: "", loading: "lazy", decoding: "async", onerror: (e) => e.currentTarget.replaceWith(icon("tag")) }) : icon("tag")),
+    h("span", { class: "yours-row-text" }, h("span", { class: "yours-row-name", dir: "auto", translate: "no" }, g.name),
+      h("span", { class: "yours-row-meta" }, g.albums ? `${plural(g.songs, "song")} · ${plural(g.albums, "album")}` : plural(g.songs, "song"))));
+};
 
 /** A genre: a coloured tile with its name, and one of its albums' covers tipped into the corner, so
  * genres don't look like albums. The server picks the colour (neighbours in the list always differ). */
@@ -685,9 +714,10 @@ function genreSection(count, items) {
       h("h2", {}, "Genres"),
       count ? h("span", { class: "yours-sec-count" }, plural(count, "genre")) : null,
       h("span", { class: "spacer" }),
-      count ? h("a", { class: "yours-all", href: hashFor(yoursKey("genres")) }, "See all") : null),
+      count ? h("a", { class: "yours-all", href: hashFor(yoursKey("genres")) }, "See all") : null,
+      count ? viewToggle("genres") : null),
     count ? h("div", { class: "yours-sec-subrow" }, h("p", { class: "yours-sec-sub" }, genreOrderLine()), genreSortControls()) : null,
-    count ? h("div", { class: "yours-shelf" }, sortGenres(items).slice(0, 12).map(genreCard)) : h("p", { class: "hint yours-empty" }, NO_GENRES));
+    count ? shelfOf("genres", sortGenres(items).slice(0, 12), genreCard, genreRow, { rows: 6 }) : h("p", { class: "hint yours-empty" }, NO_GENRES));
 }
 
 /** One genre's page: its albums on a shelf (the songs are ordinary rows below). */
@@ -695,8 +725,9 @@ export function renderYoursGenre(f) {
   const q = fold(state.filter);
   const albums = q ? f.yours.albums.filter((a) => fold(`${a.name} ${a.artist} ${a.year || ""}`).includes(q)) : f.yours.albums;
   setKids(els.folders, albums.length ? h("section", { class: "yours-sec" },
-    h("div", { class: "yours-sec-head" }, h("h2", {}, "Albums"), h("span", { class: "yours-sec-count" }, plural(albums.length, "album"))),
-    h("div", { class: "yours-shelf yours-genre-albums" }, albums.map(albumCard))) : null);
+    h("div", { class: "yours-sec-head" }, h("h2", {}, "Albums"), h("span", { class: "yours-sec-count" }, plural(albums.length, "album")),
+      h("span", { class: "spacer" }), viewToggle("genrealbums")),
+    shelfOf("genrealbums", albums, albumCard, albumRow, { cls: "yours-genre-albums" })) : null);
 }
 
 /** A favourite artist (starred in a music app): their picture and name. */
@@ -706,6 +737,9 @@ const artistCard = (a) => {
     h("span", { class: "folder-cover yours-artist-pic" }, artistAvatar({ name: a.name, folder: a.folder }, 160)),
     h("span", { class: "folder-text" }, h("span", { class: "folder-name", dir: "auto", translate: "no" }, a.name)));
 };
+const artistRow = (a) => h("a", { class: "yours-row", href: a.folder ? hashFor(a.folder) : hashFor(SEARCH_KEY(a.name)), "data-path": a.folder || "" },
+  h("span", { class: "yours-thumb yours-artist-thumb" }, artistAvatar({ name: a.name, folder: a.folder }, 88)),
+  h("span", { class: "yours-row-text" }, h("span", { class: "yours-row-name", dir: "auto", translate: "no" }, a.name)));
 const SEARCH_KEY = (name) => SEARCH + `artist: ${name.replace(/[,;]/g, " ").replace(/\s+/g, " ").trim()}`; // as an artist link does
 
 
@@ -714,12 +748,13 @@ export function renderYoursFavourites(f) {
   const q = fold(state.filter);
   const artists = q ? f.yours.artists.filter((a) => fold(a.name).includes(q)) : f.yours.artists;
   const albums = q ? f.yours.albums.filter((a) => fold(`${a.name} ${a.artist} ${a.year || ""}`).includes(q)) : f.yours.albums;
-  const shelf = (title, n, word, items, card, cls) => h("section", { class: "yours-sec" },
-    h("div", { class: "yours-sec-head" }, h("h2", {}, title), h("span", { class: "yours-sec-count" }, plural(n, word))),
-    h("div", { class: ["yours-shelf", cls].join(" ") }, items.map(card)));
+  const shelf = (key, title, n, word, items, card, row, cls) => h("section", { class: "yours-sec" },
+    h("div", { class: "yours-sec-head" }, h("h2", {}, title), h("span", { class: "yours-sec-count" }, plural(n, word)),
+      h("span", { class: "spacer" }), viewToggle(key)),
+    shelfOf(key, items, card, row, { cls }));
   setKids(els.folders,
-    artists.length ? shelf("Artists", artists.length, "artist", artists, artistCard, "yours-fav-artists") : null,
-    albums.length ? shelf("Albums", albums.length, "album", albums, albumCard, "yours-genre-albums") : null);
+    artists.length ? shelf("favartists", "Artists", artists.length, "artist", artists, artistCard, artistRow, "yours-fav-artists") : null,
+    albums.length ? shelf("favalbums", "Albums", albums.length, "album", albums, albumCard, albumRow, "yours-genre-albums") : null);
 }
 
 const ORDER_KEYS = { albums: "codetta-yours-albums-order", songs: "codetta-yours-songs-order" };
@@ -775,12 +810,13 @@ function playedSection(y) {
     h("div", { class: "yours-sec-head" },
       h("h2", {}, "Recently played"),
       h("span", { class: "spacer" }),
-      h("a", { class: "yours-all", href: hashFor(yoursKey("recent")) }, "See all")),
+      h("a", { class: "yours-all", href: hashFor(yoursKey("recent")) }, "See all"),
+      kind === "albums" ? viewToggle("played") : null), // played songs are a list already
     albums.length && songs.length ? h("div", { class: "order-toggle", role: "group", "aria-label": "Show albums or songs" },
       [["albums", "Albums"], ["songs", "Songs"]].map(([v, label]) => h("button", {
         type: "button", "aria-pressed": String(kind === v), onclick: () => { if (kind !== v) pick(v); } }, label))) : null,
     // Albums are a shelf of covers. Songs are a short strip: three to a column, swiped sideways.
-    kind === "albums" ? h("div", { class: "yours-shelf" }, albums.map(albumCard))
+    kind === "albums" ? shelfOf("played", albums, albumCard, albumRow, { rows: 6 })
       : h("div", { class: "yours-strip" }, songs.map((t) => songRow(t, songs))));
 }
 

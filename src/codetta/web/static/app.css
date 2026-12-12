@@ -4965,3 +4965,10 @@ html, body { overflow-x: clip; }
 .preview-tag { display: inline-flex; align-items: center; align-self: center; flex: none; height: 22px; padding: 0 8px; margin-left: 8px;
   border-radius: 999px; background: #7c5cff; color: #fff; font-size: 11.5px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; }
 html[data-preview] [data-version]::after { content: " · preview"; }
+
+/* Shelves shown as a list (see shelfOf): an artist's picture stays round, a genre's tile keeps its colour. */
+.yours-artist-thumb { border-radius: 50%; overflow: hidden; }
+.yours-artist-thumb .artist-av { width: 100%; height: 100%; }
+.genre-thumb { overflow: hidden; }
+.yours-thumb .mix-cover, .yours-thumb .mix-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.yours-sec-head .view-toggle { margin-left: 2px; }
