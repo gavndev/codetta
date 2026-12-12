@@ -497,14 +497,19 @@ def register(app, shared) -> None:
                 except ValueError:
                     when = time.time()
                 album = cat.albums[song.album_id]
-                listening.played(song.path, when, song.fp, also=[("a", song.album_id), *[("r", a) for a in album.artist_ids]],
-                                 client=client or "Music app")
+                if song.album_id not in shared.album_rules("uncounted_albums"):  # an album this person doesn't count
+                    listening.played(song.path, when, song.fp, also=[("a", song.album_id), *[("r", a) for a in album.artist_ids]],
+                                     client=client or "Music app")
                 if song.album_id not in shared.quiet_albums():  # an album this person keeps out of ListenBrainz
                     scrobbler.listened(meta, when, player=client)
+                if song.album_id not in shared.album_rules("lastfm_quiet_albums"):
+                    shared.lastfm.listened(meta, when, player=client)
             else:
                 listening.now_playing[client or "app"] = (song.path, time.time())
                 if song.album_id not in shared.quiet_albums():
                     scrobbler.now_playing(meta, player=client)
+                if song.album_id not in shared.album_rules("lastfm_quiet_albums"):
+                    shared.lastfm.now_playing(meta, player=client)
 
     def star(cat, multi: dict, on: bool) -> None:
         songs, albums, artists = [], [], []

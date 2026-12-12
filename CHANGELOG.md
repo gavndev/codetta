@@ -4,6 +4,9 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 ## Unreleased
 
+- **Last.fm scrobbling.** What you play can now go to Last.fm too, next to ListenBrainz or instead of it. Add a Last.fm API key once in Settings → Listening, then connect your account by allowing Codetta on last.fm. Each person on your Codetta connects their own.
+- **Scrobbling, album by album.** An album's ⋯ menu has **Scrobbling…**: switch whether its plays count in Codetta, go to ListenBrainz, and go to Last.fm. It replaces the "Don't send to ListenBrainz" line on album pages.
+
 - **Every shelf can be a list.** Recently played, Mixes, Genres, your favourite artists and albums, and a genre's albums now have the same grid/list switch as Albums and Songs: covers to swipe through, or a list to scan. Each shelf remembers its choice.
 
 - **Back goes back.** The back link at the top (‹ on a phone) now returns to the page you came from, as you left it: an album opened from Favourites says "‹ Favourites" and goes there, not up to Albums. Opened from a link or bookmark, it still goes up a level, and the Library and Your music tabs start fresh. On a computer the full trail stays, with "‹ Favourites" before it when you came from somewhere the trail doesn't show.

@@ -19,7 +19,7 @@ import { appStarted, copyText, showAuth } from "./account.js";
 import { copySelected, pasteSelected } from "./selection.js";
 import { openEditor } from "./editor.js";
 import { playAll, playNow, queueDrop, queueJump, queueSelecting, queueSong, queueToNext, queueTracks } from "./player.js";
-import { albumQuiet, loadQuiet, openAddTo, openCredits, setAlbumQuiet } from "./yours.js";
+import { loadQuiet, openAddTo, openCredits, scrobbleItem } from "./yours.js";
 import { leaveSearchBox, suggestCell } from "./suggest.js";
 import { heartSong, songHearted } from "./hearts.js";
 
@@ -209,9 +209,7 @@ function playerAlbumMenu(path, at, albumId = null, name = "") {
     "-",
     { icon: "folder", label: "Show in Library", run: () => navigate(path) },
     { icon: "download", label: "Download as .zip", run: () => downloadZip(path) },
-    albumQuiet(albumId) === null ? null : albumQuiet(albumId)
-      ? { icon: "upload", label: "Send to ListenBrainz again", run: () => setAlbumQuiet(albumId, name || path.split("/").pop(), false) }
-      : { icon: "close", label: "Don't send to ListenBrainz", run: () => setAlbumQuiet(albumId, name || path.split("/").pop(), true) },
+    scrobbleItem(albumId, name || path.split("/").pop()),
     isListener() ? null : "-",
     isListener() ? null : { icon: "more", label: "More…", run: () => openContextMenu(at.x, at.y, folderMenu(path)) },
   ];

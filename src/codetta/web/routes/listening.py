@@ -10,6 +10,7 @@ from collections import Counter
 from fastapi import HTTPException, Query, Response
 
 from codetta.core.library import LibraryPathError
+from codetta.core.lastfm import HEX32, LastfmApp, LastfmError, LastfmScrobbler
 from codetta.core.listenbrainz import ListenBrainzError, Scrobbler
 from codetta.core.listening import Listening, moves_in
 from codetta.core.people import ForPerson, PerPerson, current_person
@@ -17,7 +18,7 @@ from codetta.core import mixcovers
 from codetta.core.albumfacts import album_facts
 from codetta.core import mixes as mixes_mod
 from codetta.core.quality import album_quality, quality
-from codetta.web.common import MAX_PATH_CHARS, VERSION, FavouriteIn, MixesIn, GenreRenameIn, QuietIn, HeartsIn, ListenBrainzIn, PlayedIn, PlaylistChangeIn, QueueIn, MAX_PATHS_PER_REQUEST, PlaylistIn, StarIn
+from codetta.web.common import MAX_PATH_CHARS, VERSION, FavouriteIn, MixesIn, GenreRenameIn, QuietIn, HeartsIn, LastfmAppIn, ListenBrainzIn, PlayedIn, PlaylistChangeIn, QueueIn, MAX_PATHS_PER_REQUEST, PlaylistIn, StarIn
 
 LIST_SIZE = 100  # most played / recently played
 SONGS_MAX = 10_000  # Your music → Songs lists this many at most (search finds the rest)
@@ -114,6 +115,7 @@ def song_meta(tags: dict, duration: float | None) -> dict:
         return str((v[0] if isinstance(v, list) and v else v) or "").strip()
 
     return {"artist": first("artist") or first("albumartist"), "title": first("title"), "album": first("album"),
+            "albumartist": first("albumartist"),
             "recording_mbid": first("musicbrainz_trackid"), "release_mbid": first("musicbrainz_albumid"),
             "artist_mbids": [x for x in (tags.get("musicbrainz_artistid") or []) if x][:10],
             "tracknumber": first("tracknumber").split("/")[0], "duration": duration or 0}
@@ -138,6 +140,15 @@ def register(app, shared) -> None:
                               lambda: [p.id for p in people.list()])
     listening = ForPerson(listening_hub)
     scrobbler = ForPerson(scrobbler_hub)
+    # Last.fm: the owner's API key for everyone, and each person's own account. A listener's isn't
+    # behind the owner's switch either (only offline mode, or no key, stops it).
+    lfm_post = {"post": shared.lastfm_post} if shared.lastfm_post else {}
+    lastfm_app = LastfmApp(settings.config_dir, settings.lastfm_key, settings.lastfm_secret)
+    owner_lastfm = LastfmScrobbler(settings.config_dir, lambda: connections.enabled("lastfm"), lastfm_app, **lfm_post)
+    lastfm_hub = PerPerson(owner_lastfm,
+                           lambda pid: LastfmScrobbler(people.data_dir(pid), lambda: not settings.offline, lastfm_app, **lfm_post),
+                           lambda: [p.id for p in people.list()])
+    lastfm = ForPerson(lastfm_hub)
 
     def is_owner() -> bool:
         return current_person.get() is None
@@ -145,9 +156,13 @@ def register(app, shared) -> None:
     def lb_enabled() -> bool:
         return connections.enabled("listenbrainz") if is_owner() else not settings.offline
 
+    def lfm_enabled() -> bool:
+        return connections.enabled("lastfm") if is_owner() else not settings.offline
+
     def forget_person(pid: str) -> None:
         listening_hub.forget(pid)
         scrobbler_hub.forget(pid)
+        lastfm_hub.forget(pid)
 
     def scrobble_problem(error: str | None) -> None:
         if error is None:
@@ -159,6 +174,16 @@ def register(app, shared) -> None:
 
     owner_scrobbler.on_problem = scrobble_problem  # a listener sees theirs in their own Settings
 
+    def lastfm_problem(error: str | None) -> None:
+        if error is None:
+            shared.notices.fixed("lastfm")
+        else:
+            shared.notices.problem("lastfm", "Last.fm stopped taking your plays",
+                                   "Your plays are kept and sent once you connect Last.fm again in Settings → Listening.",
+                                   {"open": "settings", "section": "listening"})
+
+    owner_lastfm.on_problem = lastfm_problem
+
     def follow_moves(entry: dict) -> None:
         pairs = moves_in(entry.get("undo"))
         if pairs:
@@ -166,7 +191,7 @@ def register(app, shared) -> None:
                 store.move(pairs)
 
     shared.activity.listeners.append(follow_moves)
-    shared.share(listening=listening, scrobbler=scrobbler, song_meta=song_meta, forget_person=forget_person,
+    shared.share(listening=listening, scrobbler=scrobbler, lastfm=lastfm, song_meta=song_meta, forget_person=forget_person,
                  listening_hub=listening_hub, lb_enabled=lb_enabled)
 
     def lb_out() -> dict:
@@ -207,6 +232,62 @@ def register(app, shared) -> None:
             scrobbler.last_error = str(exc)
         return lb_out()
 
+    # --- Last.fm: the owner adds the API key once; each person connects their own account -----------
+
+    def lastfm_out() -> dict:
+        return {"enabled": lfm_enabled(), "has_app": lastfm_app.ready, "app_locked": lastfm_app.locked,
+                "connected": lastfm.connected, "waiting": lastfm.waiting, "user_name": lastfm.user_name,
+                "error": lastfm.last_error, "pending": lastfm.pending(), "sent": lastfm.sent}
+
+    def lastfm_on() -> None:
+        if not lfm_enabled():
+            shared.require_connection("lastfm")
+        if not lastfm_app.ready:
+            raise HTTPException(409, "Last.fm needs its API key first (the server's owner adds it in Settings → Listening).")
+
+    @app.get("/api/lastfm")
+    def get_lastfm() -> dict:
+        """Last.fm scrobbling: is the key there, is this person's account connected (never the secrets)."""
+        return lastfm_out()
+
+    @app.put("/api/lastfm/app")
+    def put_lastfm_app(body: LastfmAppIn) -> dict:
+        """The owner's Last.fm API key and shared secret, for everyone on this server."""
+        key, secret = body.key.strip(), body.secret.strip()
+        if (key or secret) and not (HEX32.match(key) and HEX32.match(secret)):
+            raise HTTPException(422, "A Last.fm API key and shared secret are each 32 letters and numbers (last.fm/api/accounts).")
+        try:
+            lastfm_app.set(key, secret)
+        except OSError as exc:
+            raise HTTPException(500, f"Could not save to the config folder: {exc}") from exc
+        return lastfm_out()
+
+    @app.post("/api/lastfm/connect")
+    def connect_lastfm() -> dict:
+        """Start connecting this person's Last.fm: the page to approve Codetta on."""
+        lastfm_on()
+        try:
+            url = lastfm.start()
+        except LastfmError as exc:
+            raise HTTPException(502, str(exc)) from None
+        return {**lastfm_out(), "url": url}
+
+    @app.post("/api/lastfm/finish")
+    def finish_lastfm() -> dict:
+        """After approving on last.fm: the account is connected (or why not yet)."""
+        lastfm_on()
+        try:
+            lastfm.finish()
+        except LastfmError as exc:
+            raise HTTPException(409, str(exc)) from None
+        return lastfm_out()
+
+    @app.delete("/api/lastfm")
+    def disconnect_lastfm() -> dict:
+        """Stop scrobbling to Last.fm for this person (their plays still count here)."""
+        lastfm.disconnect()
+        return lastfm_out()
+
     @app.post("/api/played")
     def played(body: PlayedIn) -> dict:
         """Codetta's own player finished (most of) a song: count it, and scrobble it when set up."""
@@ -229,48 +310,61 @@ def register(app, shared) -> None:
         also = [("r", artist_id((tags.get("albumartist") or tags.get("artist") or ["Unknown artist"])[0]))]
         if album_key:
             also.append(("a", make_id("a", album_key)))
-        listening.played(body.path, fp=fingerprint(tags, track.get("duration") or 0), also=also, client="Codetta")
-        if not kept_quiet(body.path):
-            scrobbler.listened(song_meta(tags, track.get("duration")), player="Codetta")
+        album = album_of(body.path)
+        meta = song_meta(tags, track.get("duration"))
+        if album not in album_rules("uncounted_albums"):
+            listening.played(body.path, fp=fingerprint(tags, track.get("duration") or 0), also=also, client="Codetta")
+        if album not in quiet_albums():
+            scrobbler.listened(meta, player="Codetta")
+        if album not in album_rules("lastfm_quiet_albums"):
+            lastfm.listened(meta, player="Codetta")
         return {"ok": True}
 
-    # --- Albums kept out of ListenBrainz (each person's own) ----------------------------------------
-    # Plays still count here (Stats, Mixes, Most played); only the scrobble is skipped. By album ID,
-    # the same one Home and music apps use, so tag edits and moves don't undo it.
+    # --- Where each album's plays go (each person's own) -------------------------------------------
+    # Three lists of album IDs: kept out of ListenBrainz, kept out of Last.fm, and not counted here at
+    # all (no play count, Stats, Mixes or Most played). By album ID, the same one Home and music apps
+    # use, so tag edits and moves don't undo it.
+
+    def album_rules(pref: str) -> set[str]:
+        return set(listening.pref(pref, []) or [])
 
     def quiet_albums() -> set[str]:
-        return set(listening.pref("quiet_albums", []) or [])
+        return album_rules("quiet_albums")
 
-    def kept_quiet(path: str) -> bool:
-        quiet = quiet_albums()
-        if not quiet:
-            return False
+    def album_of(path: str) -> str | None:
         try:
             from codetta.core.subsonic import make_id
             song = shared.music_catalog.get().songs.get(make_id("s", path))
-        except Exception:  # noqa: BLE001 - no catalogue yet: scrobble as usual
-            return False
-        return bool(song and song.album_id in quiet)
+        except Exception:  # noqa: BLE001 - no catalogue yet: everything goes everywhere as usual
+            return None
+        return song.album_id if song else None
 
-    shared.share(kept_quiet=kept_quiet, quiet_albums=quiet_albums)
+    shared.share(quiet_albums=quiet_albums, album_rules=album_rules)
 
     def quiet_out() -> dict:
-        return {"quiet": sorted(quiet_albums()), "connected": bool(scrobbler.token) and lb_enabled()}
+        lb = bool(scrobbler.token) and lb_enabled()
+        return {"quiet": sorted(quiet_albums()), "lastfm_quiet": sorted(album_rules("lastfm_quiet_albums")),
+                "uncounted": sorted(album_rules("uncounted_albums")),
+                "connected": lb, "services": {"listenbrainz": lb, "lastfm": lastfm.connected and lastfm_app.ready and lfm_enabled()}}
 
     @app.get("/api/yours/scrobble")
     def get_quiet() -> dict:
-        """The albums this person keeps out of ListenBrainz, and whether ListenBrainz is set up for them."""
+        """Where this person's plays go, album by album, and which services are set up for them."""
         return quiet_out()
 
     @app.put("/api/yours/scrobble")
     def put_quiet(body: QuietIn) -> dict:
-        """Send an album's plays to ListenBrainz, or stop sending them (``send`` false)."""
-        quiet = quiet_albums()
-        if body.send:
-            quiet.discard(body.album)
-        else:
-            quiet.add(body.album)
-        listening.set_pref("quiet_albums", sorted(quiet)[:2000])
+        """Send an album's plays to ListenBrainz (``send``) or Last.fm (``lastfm``), or count them here
+        (``count``); false stops it. What isn't given stays as it is."""
+        for value, pref in ((body.send, "quiet_albums"), (body.lastfm, "lastfm_quiet_albums"), (body.count, "uncounted_albums")):
+            if value is None:
+                continue
+            ids = album_rules(pref)
+            if value:
+                ids.discard(body.album)
+            else:
+                ids.add(body.album)
+            listening.set_pref(pref, sorted(ids)[:2000])
         return quiet_out()
 
     # --- Pick up where you left off: the queue Codetta's player (or a music app) last saved ----------

@@ -9,6 +9,7 @@ import { loadLidarr, renderLidarrSettings, renderLidarrStep } from "./lidarr.js"
 import { loadAudioMuse, renderAudioMuseSettings, renderAutoplayStep } from "./autoplay.js";
 import { renderSubsonicSettings } from "./subsonic.js";
 import { loadListenBrainz, renderListenBrainzSettings } from "./listenbrainz.js";
+import { loadLastfm, renderLastfmSettings } from "./lastfm.js";
 import { loadDiscogs, renderDiscogsSettings } from "./discogs.js";
 import { backFromAcoustID, loadAcoustID, showAcoustIDNotice, renderAcoustIDSettings, renderAcoustIDStep } from "./acoustid.js";
 import { loadServer, renderListenStep, renderServerSettings } from "./mediaserver.js";
@@ -115,7 +116,11 @@ export function renderConnections() {
     $("#conn-list").replaceChildren();
     return;
   }
-  if (isListener()) { loadListenBrainz().then(renderListenBrainzSettings); return; } // their own; the rest is the owner's
+  if (isListener()) { // their own; the rest is the owner's
+    loadListenBrainz().then(renderListenBrainzSettings);
+    loadLastfm().then(renderLastfmSettings);
+    return;
+  }
   intro.textContent = conn.offline_locked
     ? "This server is set to stay offline (CODETTA_OFFLINE), so these can't be turned on."
     : "Codetta never tracks you, and stays offline unless you turn these on. Only what's listed is sent, and only to these sites.";
@@ -124,6 +129,7 @@ export function renderConnections() {
   loadAudioMuse().then(renderAudioMuseSettings);
   renderSubsonicSettings();
   loadListenBrainz().then(renderListenBrainzSettings);
+  loadLastfm().then(renderLastfmSettings);
   loadDiscogs().then(renderDiscogsSettings);
   loadAcoustID().then(renderAcoustIDSettings);
   loadServer().then(renderServerSettings);
@@ -148,6 +154,7 @@ async function onSwitch(item, input) {
     if (item.id === "lidarr") { await loadLidarr(); renderLidarrSettings(); }
     if (item.id === "audiomuse") { await loadAudioMuse(); renderAudioMuseSettings(); }
     if (item.id === "listenbrainz") { await loadListenBrainz(); renderListenBrainzSettings(); }
+    if (item.id === "lastfm") { await loadLastfm(); renderLastfmSettings(); }
     if (item.id === "discogs") { await loadDiscogs(); renderDiscogsSettings(); }
     if (item.id === "acoustid") { await loadAcoustID(); renderAcoustIDSettings(); }
     if (item.id === "mediaserver") { await loadServer(); renderServerSettings(); }

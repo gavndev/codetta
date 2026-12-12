@@ -20,7 +20,7 @@ import { openFromNames } from "./fromnames.js";
 import { openTracklist } from "./tracklist.js";
 import { openCoverExport } from "./coverexport.js";
 import { albumBio, artistButton, artistHead } from "./artists.js";
-import { qualityBadge, yoursLink, renderYoursBody, renderYoursFavourites, renderYoursGenre, renderYoursLibrary, reorderGrip, yoursHead, yoursView } from "./yours.js";
+import { qualityBadge, scrobbleItem, yoursLink, renderYoursBody, renderYoursFavourites, renderYoursGenre, renderYoursLibrary, reorderGrip, yoursHead, yoursView } from "./yours.js";
 import { renderYoursStats } from "./stats.js";
 import { heartButton } from "./hearts.js";
 import { copySelected, pasteSelected } from "./selection.js";
@@ -388,11 +388,14 @@ export function renderFolderHead() {
   if (!f) return;
   updateHealthSlot(); // only on the Library page itself
   if (f.yours) {
+    // An album's page also has "Scrobbling…" (everyone's, listeners too: it's about their own plays).
+    const album = f.yours.view === "album" ? f.yours.album : null;
+    const tools = [album?.id ? scrobbleItem(album.id, album.name) : null, ...folderTools(f)].filter(Boolean);
     els.folderHead.replaceChildren(yoursHead(f), ...!f.tracks.length ? [] : [h("div", { class: "folder-actions" },
-      ...folderTools(f).filter((t) => t.primary).map((t) => iconButton(t.icon, t.label, t.run, { title: t.title, cls: "tool-desktop tool-labelled" })),
-      folderTools(f).length ? iconButton("more", "More", (e) => openToolsMenu(e.currentTarget, folderTools(f).filter((t) => !t.primary)),
-        { title: "More tools for these songs", cls: "tool-desktop tool-labelled" }) : null,
-      folderTools(f).length ? iconButton("more", "More", (e) => openToolsMenu(e.currentTarget, folderTools(f)), { cls: "tool-more" }) : null,
+      ...tools.filter((t) => t.primary).map((t) => iconButton(t.icon, t.label, t.run, { title: t.title, cls: "tool-desktop tool-labelled" })),
+      tools.some((t) => !t.primary) ? iconButton("more", "More", (e) => openToolsMenu(e.currentTarget, tools.filter((t) => !t.primary)),
+        { title: "More for these songs", cls: "tool-desktop tool-labelled" }) : null,
+      tools.length ? iconButton("more", "More", (e) => openToolsMenu(e.currentTarget, tools), { cls: "tool-more" }) : null,
       selectButtons(f),
       f.yours.view === "album" && f.yours.album?.folder != null
         ? h("a", { class: "btn phone-only show-in-lib", href: hashFor(f.yours.album.folder), title: "Open the album's folder, to edit its tags" }, icon("folder"), "Show in Library") : null)]);

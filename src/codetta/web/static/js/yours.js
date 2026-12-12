@@ -191,7 +191,6 @@ function albumHead(f) {
         h("button", { class: "btn primary", type: "button", disabled: !f.tracks.length, onclick: () => playAll(f.tracks) }, icon("play"), "Play"),
         h("button", { class: "btn", type: "button", disabled: f.tracks.length < 2, onclick: () => playAll(f.tracks, true) }, icon("shuffle"), "Shuffle"),
         a.folder != null ? h("a", { class: "btn show-in-lib", href: hashFor(a.folder), title: "Open the album's folder, to edit its tags" }, icon("folder"), "Show in Library") : null),
-      a.id ? quietLine(a) : null,
       a.folder != null ? albumBio(a.folder) : null));
 }
 
@@ -206,43 +205,44 @@ function sendTimezone() {
 
 const albumOf = new Map(); // a Library folder -> its album's ID in Your music (null: not a tagged album)
 
-// ---- Albums kept out of ListenBrainz (each person's own; their plays still count here) ------------------
-const quiet = { ids: null, connected: false, asking: null };
-/** What the server says: which albums are kept out, and whether ListenBrainz is set up at all. */
+// ---- Where an album's plays go (each person's own): counted here, sent to ListenBrainz, to Last.fm ----
+const scrob = { d: null, asking: null };
+/** What the server says: the albums kept out of each, and which services are set up for this person. */
 export function loadQuiet() {
-  if (!quiet.asking) {
-    quiet.asking = api("GET", "/api/yours/scrobble").then((d) => { quiet.ids = new Set(d.quiet); quiet.connected = d.connected; return quiet; })
-      .catch(() => quiet).finally(() => { setTimeout(() => { quiet.asking = null; }, 30000); });
+  if (!scrob.asking) {
+    scrob.asking = api("GET", "/api/yours/scrobble").then((d) => { scrob.d = d; return d; })
+      .catch(() => scrob.d).finally(() => { setTimeout(() => { scrob.asking = null; }, 30000); });
   }
-  return quiet.asking;
-}
-/** For a menu built right now: null while it isn't known yet (or ListenBrainz isn't set up). */
-export const albumQuiet = (id) => (quiet.ids && quiet.connected && id ? quiet.ids.has(id) : null);
-export async function setAlbumQuiet(id, name, keepOut) {
-  try {
-    const d = await api("PUT", "/api/yours/scrobble", { album: id, send: !keepOut });
-    quiet.ids = new Set(d.quiet); quiet.connected = d.connected;
-    toast(keepOut ? tr("“{x}” won't be sent to ListenBrainz. Its plays still count here.", { x: name })
-      : tr("“{x}” is sent to ListenBrainz again.", { x: name }), "success");
-    document.dispatchEvent(new CustomEvent("codetta-quiet"));
-  } catch (err) { toast(err.message, "error"); }
+  return scrob.asking;
 }
 
-/** On an album's page in Home: whether its plays go to ListenBrainz, and the switch for it. Shown only
- *  once ListenBrainz is set up for you. */
-function quietLine(a) {
-  const box = h("p", { class: "album-quiet", hidden: true });
-  const draw = () => {
-    const off = albumQuiet(a.id);
-    if (off === null) { box.hidden = true; return; }
-    box.hidden = false;
-    setKids(box, off ? h("span", {}, "Not sent to ListenBrainz") : null,
-      h("button", { class: "link-btn", type: "button", onclick: () => setAlbumQuiet(a.id, a.name, !off) },
-        off ? "Send to ListenBrainz again" : "Don't send to ListenBrainz"));
-  };
-  loadQuiet().then(draw);
-  document.addEventListener("codetta-quiet", () => { if (box.isConnected) draw(); });
-  return box;
+/** The "Scrobbling…" item for an album's menus (its ⋯ on its page, and its long-press menu). */
+export function scrobbleItem(id, name) {
+  if (!id) return null;
+  return { icon: "pulse", label: "Scrobbling…", group: "Listening", run: () => openScrobbling(id, name),
+    title: "Whether this album's plays count here, and go to ListenBrainz and Last.fm" };
+}
+
+async function openScrobbling(id, name) {
+  const d = await loadQuiet();
+  if (!d) { toast("Couldn't load your scrobbling settings. Try again.", "error"); return; }
+  const svc = d.services || { listenbrainz: !!d.connected, lastfm: false };
+  const row = (key, title, sub, on) => h("label", { class: "switch-row" },
+    h("span", { class: "switch-text" }, h("span", { class: "switch-title" }, title), h("span", { class: "switch-sub" }, sub)),
+    h("input", { type: "checkbox", role: "switch", name: key, checked: on }));
+  const box = h("div", { class: "sk-fields scrobble-switches" },
+    row("count", "Count in Codetta", "Play counts, Stats, Mixes and Most played", !d.uncounted.includes(id)),
+    svc.listenbrainz ? row("send", "Send to ListenBrainz", "Added to your ListenBrainz listening history", !d.quiet.includes(id)) : null,
+    svc.lastfm ? row("lastfm", "Send to Last.fm", "Scrobbled to your Last.fm profile", !(d.lastfm_quiet || []).includes(id)) : null,
+    svc.listenbrainz && svc.lastfm ? null : h("p", { class: "hint" }, "Connect ListenBrainz or Last.fm in Settings → Listening to scrobble your plays there."));
+  if (!await ask({ title: tr("Scrobbling for “{x}”", { x: name }), message: "Where this album's plays go. Only for you: other people on this Codetta choose for themselves.",
+    details: box, confirmLabel: "Save" })) return;
+  const body = { album: id };
+  for (const input of box.querySelectorAll("input")) body[input.name] = input.checked;
+  try {
+    scrob.d = await api("PUT", "/api/yours/scrobble", body);
+    toast(tr("Saved for “{x}”", { x: name }), "success");
+  } catch (err) { toast(err.message, "error"); }
 }
 
 /** "Show in Your music" for a Library album page: a link to the same album's listening page. It

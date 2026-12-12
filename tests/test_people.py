@@ -214,7 +214,8 @@ def test_an_album_kept_out_of_listenbrainz_still_counts_here(env):
             break
         time.sleep(0.05)
     assert album
-    assert sam.get("/api/yours/scrobble").json() == {"quiet": [], "connected": True}
+    assert sam.get("/api/yours/scrobble").json() == {"quiet": [], "lastfm_quiet": [], "uncounted": [], "connected": True,
+                                                     "services": {"listenbrainz": True, "lastfm": False}}
     out = sam.put("/api/yours/scrobble", json={"album": album, "send": False}).json()
     assert out["quiet"] == [album]
     assert owner.get("/api/yours/scrobble").json()["quiet"] == []  # the owner's albums are untouched

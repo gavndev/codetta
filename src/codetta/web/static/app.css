@@ -4949,8 +4949,6 @@ html, body { overflow-x: clip; }
   color: var(--muted); font-size: 13px; cursor: help; }
 
 /* An album page's ListenBrainz line: quiet, under the description. */
-.album-quiet { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 10px 0 0; font-size: 13.5px; color: var(--muted); }
-@media (max-width: 760px) { .album-quiet { justify-content: center; } }
 
 /* Settings → Library → Music folders. */
 .set-folders { display: grid; gap: 10px; min-width: 0; }
@@ -4972,3 +4970,11 @@ html[data-preview] [data-version]::after { content: " · preview"; }
 .genre-thumb { overflow: hidden; }
 .yours-thumb .mix-cover, .yours-thumb .mix-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .yours-sec-head .view-toggle { margin-left: 2px; }
+
+/* An album's Scrobbling… sheet: a switch for each place its plays go. */
+.scrobble-switches { display: grid; gap: 6px; margin-top: 4px; text-align: left; }
+.scrobble-switches .switch-sub { display: block; }
+.lfm-steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; }
+.lfm-steps a { color: var(--accent); font-weight: 600; }
+.lfm-key-change { margin-top: 10px; font-size: 13px; }
+#lastfm-box .hint a { color: var(--accent); }

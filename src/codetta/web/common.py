@@ -69,6 +69,9 @@ class Settings:
     audiomuse_token: str | None = None
     listenbrainz: bool | None = None  # the ListenBrainz connection (CODETTA_LISTENBRAINZ)
     listenbrainz_token: str | None = None  # CODETTA_LISTENBRAINZ_TOKEN: scrobble with this token (locks the field)
+    lastfm: bool | None = None  # the Last.fm connection (CODETTA_LASTFM)
+    lastfm_key: str | None = None  # CODETTA_LASTFM_API_KEY / _SECRET: set (and lock) the API account
+    lastfm_secret: str | None = None
     lidarr_url: str | None = None  # CODETTA_LIDARR_URL / _API_KEY: set (and lock) the connection details
     lidarr_api_key: str | None = None
     media_server: bool | None = None  # rescans on the user's Navidrome / Jellyfin / Emby / Plex
@@ -114,6 +117,9 @@ class Settings:
             audiomuse_token=(env("AUDIOMUSE_TOKEN") or "").strip() or None,
             listenbrainz=parse_switch(env("LISTENBRAINZ")),
             listenbrainz_token=(env("LISTENBRAINZ_TOKEN") or "").strip() or None,
+            lastfm=parse_switch(env("LASTFM")),
+            lastfm_key=(env("LASTFM_API_KEY") or "").strip() or None,
+            lastfm_secret=(env("LASTFM_SECRET") or "").strip() or None,
             lidarr_url=(env("LIDARR_URL") or "").strip() or None,
             lidarr_api_key=(env("LIDARR_API_KEY") or "").strip() or None,
             media_server=parse_switch(env("MEDIA_SERVER")),
@@ -170,6 +176,7 @@ LISTENER_ROUTES = frozenset({
     ("POST", "/api/playlists"), ("PUT", "/api/playlists/{pid}"), ("DELETE", "/api/playlists/{pid}"),
     ("POST", "/api/playlists/spotify"),
     ("GET", "/api/listenbrainz"), ("PUT", "/api/listenbrainz"), ("POST", "/api/listenbrainz/test"),
+    ("GET", "/api/lastfm"), ("POST", "/api/lastfm/connect"), ("POST", "/api/lastfm/finish"), ("DELETE", "/api/lastfm"),
     ("GET", "/api/stats"), ("GET", "/api/stats/import"), ("POST", "/api/stats/import"), ("DELETE", "/api/stats/import"),
     # Their own account
     ("GET", "/api/account/avatar"), ("PUT", "/api/account/avatar"), ("DELETE", "/api/account/avatar"),
@@ -387,9 +394,18 @@ class AudioMuseSettingsIn(BaseModel):
 
 
 class QuietIn(BaseModel):
-    """An album (its ID, as Home and music apps know it) kept out of ListenBrainz, or sent again."""
+    """Where an album's plays go (its ID, as Home and music apps know it). Each left out stays as it is:
+    ``send`` to ListenBrainz, ``lastfm`` to Last.fm, ``count`` in Codetta's own plays and Stats."""
     album: str = Field(min_length=3, max_length=400, pattern=r"^a-[A-Za-z0-9_-]+$")
-    send: bool
+    send: bool | None = None
+    lastfm: bool | None = None
+    count: bool | None = None
+
+
+class LastfmAppIn(BaseModel):
+    """The Last.fm API account (last.fm/api/account/create): both empty removes it."""
+    key: str = Field("", max_length=64)
+    secret: str = Field("", max_length=64)
 
 
 class AutoplayIn(BaseModel):

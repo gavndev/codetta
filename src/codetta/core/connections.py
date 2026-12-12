@@ -119,6 +119,14 @@ CONNECTIONS: tuple[Connection, ...] = (
         ("api.listenbrainz.org", "labs.api.listenbrainz.org"), "LISTENBRAINZ",
     ),
     Connection(
+        "lastfm", "Last.fm",
+        "Keep your listening history on Last.fm too (scrobbling), next to ListenBrainz or instead of it. "
+        "Needs a Last.fm API key, then each person connects their own Last.fm account.",
+        "What you play (in Codetta and your music apps): the title, artist, album and when, sent to your "
+        "Last.fm account. Nothing is sent until you connect your account.",
+        ("ws.audioscrobbler.com",), "LASTFM",
+    ),
+    Connection(
         "wikipedia", "Wikipedia bios",
         "A short bio at the top of an artist's folder and of a genre in Home, from Wikipedia, in your "
         "language when there is one. Artist bios also need MusicBrainz, which points to the right Wikipedia page.",

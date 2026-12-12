@@ -150,8 +150,25 @@ Connections and About, and the search box finds any setting by name (try "naming
 marked **This browser** (theme, language, Advanced, Autoplay, folder view) are
 kept in that browser only, so each device can differ; everything else applies to
 the whole server. Each online service's switch sits right above its own settings:
-ListenBrainz and AudioMuse-AI under Listening, your Navidrome, Jellyfin, Emby,
+ListenBrainz, Last.fm and AudioMuse-AI under Listening, your Navidrome, Jellyfin, Emby,
 Plex or Lyrion under Music apps & server, everything else under Connections.
+
+### Scrobbling: ListenBrainz and Last.fm
+
+What you play, in Codetta's player and in your music apps, can go to ListenBrainz, Last.fm or
+both. Each is a connection under Settings → Listening.
+
+- **ListenBrainz:** paste your user token from listenbrainz.org → Settings.
+- **Last.fm:** the owner adds a Last.fm API key and shared secret once (from
+  last.fm/api/accounts; making a new one needs Last.fm Pro, but any key you already have works).
+  Then each person taps **Connect Last.fm**, allows Codetta on last.fm, and comes back. Or set
+  `CODETTA_LASTFM_API_KEY` and `CODETTA_LASTFM_SECRET`.
+- **Album by album:** an album's ⋯ menu (on its page in Home, or a long press on its cover) has
+  **Scrobbling…**: whether its plays count in Codetta (play counts, Stats, Mixes, Most played),
+  go to ListenBrainz, and go to Last.fm. Each person chooses for themselves.
+
+A play that can't be sent (no internet, the service is down) is kept and sent later. Songs under
+30 seconds aren't sent to Last.fm (its rule).
 
 ### Notifications
 
@@ -480,9 +497,9 @@ They sign in to Codetta like you do, and can also use music apps with their own 
 
 - **What they can do:** browse and search the whole library, play it (tapping a song plays it),
   heart songs, albums and artists, make playlists, import playlists from Spotify, and send what
-  they play to their own ListenBrainz. Music apps can save songs for offline listening.
-- **What's theirs:** favourites, play counts, playlists, the play queue, bookmarks and ListenBrainz
-  are kept separately for each person. You never see what they play, and they never see yours.
+  they play to their own ListenBrainz and Last.fm. Music apps can save songs for offline listening.
+- **What's theirs:** favourites, play counts, playlists, the play queue, bookmarks, ListenBrainz and
+  Last.fm are kept separately for each person. You never see what they play, and they never see yours.
 - **What they can't do:** change tags, covers or files, move, rename or delete anything, see the
   Inbox, Recently deleted, Activity or Library health, or change any setting but their own. Codetta
   checks this on the server for every request, not just by hiding buttons.

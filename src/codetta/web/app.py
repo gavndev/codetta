@@ -173,7 +173,7 @@ __all__ = ["ACTIVITY_VALUE_CHARS", "VERSION", "Settings", "_is_public_address", 
 def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_latest_release,
                fetch_json=None, fetch_mb=None, fetch_art=None, post_acoustid=None, acoustid_api=None, run_fpcalc=None,
                slskd_request=None, fetch_catalog=None, lidarr_request=None, fetch_discogs=None,
-               server_request=None, run_ffmpeg=None, audiomuse_request=None, listenbrainz_post=None, fetch_wiki=None,
+               server_request=None, run_ffmpeg=None, audiomuse_request=None, listenbrainz_post=None, lastfm_post=None, fetch_wiki=None,
                push_request=None) -> FastAPI:
     """``fetch_*`` replace the network in tests: LRCLIB and MusicBrainz take
     (url) -> parsed JSON or None, the Cover Art Archive (url) -> bytes or None,
@@ -191,7 +191,7 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
         forced={"updates": settings.update_check, "lyrics": settings.lyrics_lookup, "musicbrainz": settings.musicbrainz,
                 "acoustid": settings.acoustid, "slskd": settings.slskd, "lidarr": settings.lidarr,
                 "discogs": settings.discogs, "audiomuse": settings.audiomuse, "listenbrainz": settings.listenbrainz,
-                "mediaserver": settings.media_server, "push": settings.push},
+                "lastfm": settings.lastfm, "mediaserver": settings.media_server, "push": settings.push},
     )
     updates = UpdateChecker(VERSION, settings.update_repo, lambda: connections.enabled("updates"), fetch_release)
     library = Library(settings.music_dir, settings.inbox_dir, settings.config_dir / "replaced", settings.config_dir / "deleted")
@@ -729,7 +729,7 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
     # --- The API, one area per module in codetta/web/routes ----------------------------------
     shared = Shared(
         accounts=accounts, people=people, sessions=sessions, whois=whois, avatars=avatars, acoustid=acoustid, acoustid_account=acoustid_account, activity=activity, audiomuse_request=audiomuse_request,
-        listenbrainz_post=listenbrainz_post, art_cache=art_cache, art_info=art_info, art_store=art_store,
+        listenbrainz_post=listenbrainz_post, lastfm_post=lastfm_post, art_cache=art_cache, art_info=art_info, art_store=art_store,
         catalog_fetch=catalog_fetch, connections=connections, discogs_fetch=fetch_discogs or discogs_fetch,
         discogs_token=discogs_token, download_art=download_art, editions=editions,
         engine=engine, fetch_catalog=fetch_catalog, fingerprinter=fingerprinter, folder_out=folder_out, meter=meter,
