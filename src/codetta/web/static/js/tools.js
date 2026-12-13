@@ -70,9 +70,10 @@ function folderTools(f) {
       title: "Fill in tags from file and folder names with a pattern (you see every change first)" } : null,
     f.tracks.length && !(f.search || f.yours) ? { icon: "paste", label: "Paste a tracklist", group: "Fix tags", run: () => openTracklist({ folder: state.path }, label),
       title: "Titles and numbers from a tracklist you paste (Discogs, Bandcamp, Wikipedia…), paired with the files" } : null,
-    (f.tracks.length || f.folders.length) && !(f.search || f.yours) && !f.mb
-      ? { icon: "folder", label: "Save covers as files", group: "Folder", run: () => openCoverExport({ folder: state.path }, label),
-        title: "Save each album's embedded cover as cover.jpg in its folder, for players that look for one" } : null,
+    // On an album's own page too: that's where people look for what to do with its cover.
+    (f.tracks.length || f.folders.length) && !f.search && (!f.yours || f.yours.view === "album") && !f.mb
+      ? { icon: "folder", label: "Save covers as files", group: f.yours ? "Fix tags" : "Folder", run: () => openCoverExport(target, label),
+        title: "Save the cover as cover.jpg in the album's folder, and take it out of the songs to make them smaller if you like" } : null,
     f.tracks.length ? { icon: "wand", label: "Actions", group: "Fix tags", run: () => openActions(target, label),
       title: "Clean up titles, Title Case and trim spaces (you see every change first)" } : null,
     f.tracks.length && !f.mb ? { icon: "trash", label: "Wipe all tags", group: "Danger", danger: true, run: () => wipeTags(target),

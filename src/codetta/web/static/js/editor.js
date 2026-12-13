@@ -979,6 +979,11 @@ function artEl(tracks) {
     square.classList.add("removing");
     meta.textContent = "Not saved yet";
     actions.append(btn("Revert", revertArt));
+  } else if (shared?.file) {
+    // Not inside the song: the folder's cover.jpg, shown wherever the song is. Embedding it is below.
+    showImage(artUrlFor(tracks[0]));
+    meta.textContent = `${shared.file.split("/").pop()} in the folder, not inside the ${single ? "song" : "songs"}`;
+    actions.append(btn("Replace", pick));
   } else if (shared) {
     showImage(artUrlFor(tracks[0]));
     meta.textContent = `${shared.width ?? "?"} × ${shared.height ?? "?"}${single ? "" : ` · same on all ${tracks.length}`}`;
@@ -990,7 +995,7 @@ function artEl(tracks) {
     placeholder(single ? "Add album art" : `Add art to ${tracks.length} tracks`);
   }
   // No cover (or different ones): offer the pictures saved in the folder (cover.jpg, folder.png...).
-  const fromFolder = !pending && !shared ? folderArtEl(tracks) : null;
+  const fromFolder = !pending && (!shared || shared.file) ? folderArtEl(tracks) : null;
 
   // Drag and drop an image onto the square (desktop).
   square.addEventListener("dragover", (e) => { e.preventDefault(); square.classList.add("drag"); });

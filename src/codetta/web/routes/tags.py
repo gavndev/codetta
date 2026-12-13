@@ -167,6 +167,19 @@ def register(app, shared) -> None:
 
     covers = CoverCache(settings.config_dir / "cover-cache")  # shared on disk with the music apps' covers
 
+    def folder_cover(rel: str) -> tuple[bytes | None, str]:
+        """The picture a song without a cover inside uses (cover.jpg…), and a stamp that changes with it."""
+        found = lib_index.folder_covers.for_track(rel)
+        if not found:
+            return None, ""
+        try:
+            data = library.resolve(found["file"]).read_bytes()
+        except (OSError, LibraryPathError):
+            return None, ""
+        return data, found["hash"]
+
+    shared.share(folder_cover=folder_cover)
+
     @app.get("/api/art", responses={200: {"content": {"image/jpeg": {}, "image/png": {}}}})
     def get_art(path: str = Query(..., max_length=MAX_PATH_CHARS, description="File, relative to the music folder"),
                 size: int | None = Query(None, ge=16, le=2000, description="Scaled to fit this many pixels (thumbnails)")):
@@ -184,8 +197,18 @@ def register(app, shared) -> None:
             if small is not None:  # made before: the audio file isn't even opened
                 return Response(small, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=31536000, immutable"})
         art = engine.read_artwork(song)
-        if art is None:
-            raise HTTPException(404, "This track has no album art")
+        if art is None:  # nothing inside the song: its folder's cover.jpg (core/foldercovers.py)
+            data, stamp = folder_cover(path)
+            if data is None:
+                raise HTTPException(404, "This track has no album art")
+            mime = sniff_image_type(data)
+            if not mime:
+                raise HTTPException(404, "This track has no album art")
+            if size:
+                small, resized = covers.get(data, f"folderart\x1f{stamp}", size)
+                if resized:
+                    return Response(small, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=31536000, immutable"})
+            return Response(data, media_type=mime, headers={"Cache-Control": "private, max-age=31536000, immutable"})
         if key and sniff_image_type(art.data):
             small, resized = covers.get(art.data, key, size)
             if resized:

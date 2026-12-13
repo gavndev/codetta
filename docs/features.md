@@ -622,10 +622,18 @@ Activity that **Undo** reverses. On phones they're in the **…** menu.
   duplicate values** and **Keep only the essentials** (covers, lyrics and
   ReplayGain always stay). Some ask for a choice first, like which tags or
   which separator.
-- **Save covers as files**: writes each album's embedded cover as `cover.jpg`
-  (or `folder.jpg` / `front.jpg`; PNG covers stay PNG) in the album folder, for
-  apps that look for an image file. Existing image files are kept unless you
-  tick Replace, and Activity can undo it (a replaced file comes back as it was).
+- **Save covers as files** (an album's ⋯ menu, or a folder's): writes each
+  album's embedded cover as `cover.jpg` (or `folder.jpg` / `front.jpg`; PNG
+  covers stay PNG) in the album folder, for apps that look for an image file.
+  Existing image files are kept unless you tick Replace. Tick **Take the covers
+  out of the songs** to make every song smaller too (handy for phones that keep
+  music offline): the preview shows how much, and a cover only comes out where
+  the saved file is that same picture and nothing else in the folder would show
+  instead. One Undo in Activity puts the files and the covers back.
+- **Covers kept as files**: a song with no cover inside shows the `cover.*`,
+  `folder.*`, `front.*`, `album.*` or `albumart.*` picture in its folder (or
+  the album folder above a "CD1" folder), in Codetta and in music apps. A
+  booklet scan never counts.
 - **Paste a tracklist**: paste a tracklist from Discogs, Bandcamp, Wikipedia
   or anywhere, one track per line, and Codetta fills in the titles (plus track
   numbers, discs and artists when the list has them). Lines are paired with

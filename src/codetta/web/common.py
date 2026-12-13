@@ -194,6 +194,7 @@ class ArtInfo(BaseModel):
     hash: str  # SHA-256 of the image: identical covers share one URL, so they load once
     width: int | None = None
     height: int | None = None
+    file: str | None = None  # not inside the song: this picture in its folder (cover.jpg…), core/foldercovers.py
 
 
 class TrackOut(BaseModel):
@@ -476,6 +477,7 @@ class CoverExportIn(BaseModel):
     folder: str | None = Field(default=None, max_length=MAX_PATH_CHARS)  # ...or this folder (and its subfolders)
     name: Literal["cover", "folder", "front"] = "cover"  # cover.jpg, folder.jpg or front.jpg
     replace: bool = False  # replace an image file of that name that's already there
+    strip: bool = False  # then take the cover out of each song that shows the saved file (smaller files)
     dry_run: bool = True
 
 

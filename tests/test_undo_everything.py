@@ -85,6 +85,8 @@ STEPS = [
     ("paste a tracklist", None, ("POST", "/api/tags/tracklist", {
         "folder": F, "text": "\n".join(f"{i}. Pasted {i}" for i in range(1, 7)), "dry_run": False})),
     ("save covers as files", _put_art, ("POST", "/api/covers/export", {"folder": F, "dry_run": False})),
+    ("save covers as files, taken out of the songs", _put_art,
+     ("POST", "/api/covers/export", {"folder": F, "strip": True, "dry_run": False})),
     ("replaygain", None, ("POST", "/api/replaygain", {"folder": F, "dry_run": False})),
     ("rename a file", None, ("POST", "/api/files/rename", lambda c: {"path": _files(c)[0], "name": "renamed.flac"})),
     ("rename the folder", None, ("POST", "/api/folders/rename", {"path": F, "name": "Renamed Album"})),

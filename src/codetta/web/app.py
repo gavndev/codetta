@@ -757,6 +757,14 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
             mtime = None
         out = _to_track_out(rel, meta, mtime)
         out.art = art_info(rel, target, mtime)
+        return with_folder_art(out)
+
+    def with_folder_art(out: TrackOut) -> TrackOut:
+        """No cover inside the song: its folder's cover.jpg (or folder.jpg…), if there is one."""
+        if out.art is None and not out.error:
+            found = lib_index.folder_covers.for_track(out.path)
+            if found:
+                return out.model_copy(update={"art": ArtInfo(**found)})
         return out
 
     def folder_out(rel: str) -> FolderOut:
@@ -783,13 +791,15 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
                 hit = track_memory.get(rel)
                 if hit is not None and hit[0] == stamp:
                     track_memory.move_to_end(rel)
-                    return hit[1]
+                    return with_folder_art(hit[1])  # the folder's picture may have come or gone since
             out = to_out(rel, engine.load_metadata(target))
+            if out.art is not None and out.art.file:
+                out = out.model_copy(update={"art": None})  # remembered as the song is; the folder is looked at each time
             with track_memory_lock:
                 track_memory[rel] = (stamp, out)
                 while len(track_memory) > TRACK_MEMORY:
                     track_memory.popitem(last=False)
-            return out
+            return with_folder_art(out)
         except (MetadataError, OSError) as exc:
             with track_memory_lock:
                 track_memory.pop(rel, None)

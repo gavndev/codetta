@@ -11,6 +11,7 @@ from fastapi import HTTPException
 
 from codetta.core.library import is_special
 from codetta.core.engine import MetadataError
+from codetta.core.foldercovers import COVER_NAMES
 from codetta.core.fromnames import PatternError, compile_pattern, suggest
 from codetta.core.tracklist import pair, parse
 from codetta.core.library import LibraryPathError, audio_files
@@ -252,15 +253,19 @@ def register(app, shared) -> None:
                 raise HTTPException(400, str(exc)) from exc
             albums.setdefault(album_of(rel), []).append(rel)
         plan, preview = [], []
+        strip: dict[str, tuple[bytes, list[str], int]] = {}  # album -> (cover, songs that can lose theirs, bytes saved)
         for folder, rels in albums.items():
-            art = None
-            for rel in rels[:50]:  # the first track with a cover
+            art, arts = None, {}
+            for rel in rels if body.strip else rels[:50]:  # taking covers out looks at every song
                 try:
-                    art = engine.read_artwork(library.resolve(rel))
+                    found = engine.read_artwork(library.resolve(rel))
                 except (MetadataError, OSError):
-                    art = None
-                if art:
-                    break
+                    found = None
+                if found:
+                    arts[rel] = found
+                    art = art or found
+                    if not body.strip:
+                        break
             row = {"folder": folder, "tracks": len(rels)}
             if not art:
                 preview.append({**row, "status": "no_cover"})
@@ -269,16 +274,31 @@ def register(app, shared) -> None:
             target_rel = f"{folder}/{name}" if folder else name
             target = library.resolve(target_rel)
             try:
-                same = sorted(e.name for e in target.parent.iterdir()
-                              if e.is_file() and e.stem.lower() == body.name and e.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp"))
+                listing = [e.name for e in target.parent.iterdir() if e.is_file()]
             except OSError:
-                same = []
+                listing = []
+            same = sorted(n for n in listing if Path(n).stem.lower() == body.name and Path(n).suffix.lower() in (".jpg", ".jpeg", ".png", ".webp"))
             info = {**row, "file": name, "width": art.width, "height": art.height, "size": len(art.data)}
+            if body.strip:
+                # Only songs whose cover is this very picture, in the album's own folder (a disc folder
+                # may have its own), and only if no other picture there would be shown before it.
+                rank = lambda n: (COVER_NAMES.index(Path(n).stem.casefold()), n.casefold())  # noqa: E731
+                rivals = [n for n in listing if Path(n).suffix.lower() in (".jpg", ".jpeg", ".png", ".webp")
+                          and Path(n).stem.casefold() in COVER_NAMES and Path(n).stem.casefold() != body.name
+                          and not n.startswith(".") and rank(n) < rank(name)]
+                losing = [r for r, a in arts.items() if a.data == art.data and r.rsplit("/", 1)[0] == folder] if not rivals else []
+                info["strip"] = len(losing)
+                info["strip_bytes"] = sum(len(arts[r].data) for r in losing)
+                if rivals:
+                    info["strip_blocked"] = rivals[0]
+                if losing:
+                    strip[folder] = (art.data, losing, info["strip_bytes"])
             if target.is_file() and target.read_bytes() == art.data:
                 preview.append({**info, "status": "same"})
                 continue
             if same and not body.replace:
-                preview.append({**info, "status": "exists", "existing": same[0]})
+                preview.append({**info, "status": "exists", "existing": same[0], "strip": 0, "strip_bytes": 0})
+                strip.pop(folder, None)  # its own, different picture stays: the songs keep theirs
                 continue
             # Replacing cover.jpg with a PNG cover writes cover.png: the old cover.jpg goes (undoably),
             # or players that find it first would keep showing the old picture.
@@ -287,8 +307,9 @@ def register(app, shared) -> None:
             preview.append({**info, "status": status})
             plan.append((target_rel, target, art.data, rels, [f"{folder}/{n}" if folder else n for n in others]))
         counts = {s: sum(1 for p in preview if p["status"] == s) for s in ("write", "replace", "exists", "same", "no_cover")}
-        out = {"albums": len(albums), "counts": counts, "writing": len(plan), "preview": preview[:300]}
-        if body.dry_run or not plan:
+        out = {"albums": len(albums), "counts": counts, "writing": len(plan), "preview": preview[:300],
+               "stripping": sum(len(v[1]) for v in strip.values()), "strip_bytes": sum(v[2] for v in strip.values())}
+        if body.dry_run or not (plan or strip):
             return out
         undo_files, errors, touched, written = {}, [], [], []
         for target_rel, target, data, rels, others in plan:
@@ -317,13 +338,36 @@ def register(app, shared) -> None:
                     undo_files[other_rel] = {"before": kept, "after": None}  # undo puts it back
             except OSError as exc:
                 errors.append({"path": target_rel, "error": exc.strerror or str(exc)})
-        if undo_files:
-            n = len(written)
-            activity.add("art", ("Exported covers: 1 album" if n == 1 else f"Exported covers: {n} albums"), ok=not errors,
-                         files=written, errors=errors[:20], undo={"type": "files", "files": undo_files},
+                strip.pop(target_rel.rsplit("/", 1)[0] if "/" in target_rel else "", None)  # no file: the songs keep theirs
+        art_undo, stripped = {}, []
+        if strip:
+            # Last check, now the files are there: each song must show exactly its own cover from the folder.
+            lib_index.folder_covers.forget()
+            sure = [r for data, rels, _ in strip.values() if shared.folder_cover(rels[0])[0] == data for r in rels]
+            wb = engine.batch()
+            for rel in sure:
+                try:
+                    target = library.resolve(rel)
+                    old = engine.read_artwork(target)
+                    if old is None:
+                        continue
+                    engine.update_artwork(target, None, batch=wb)  # a safe write, like Remove art
+                    art_undo[rel] = {"before": art_store.save(old.data), "after": art_store.save(None)}
+                    stripped.append(rel)
+                except (MetadataError, LibraryPathError, OSError) as exc:
+                    errors.append({"path": rel, "error": library.message(exc)})
+            wb.flush()
+        if undo_files or art_undo:
+            n, m = len(written), len(stripped)
+            message = ("Exported covers: 1 album" if n == 1 else f"Exported covers: {n} albums") if n else "Covers kept as files"
+            if m:
+                message += f", taken out of {m} song{'s' if m != 1 else ''}"
+            parts = [p for p in ({"type": "files", "files": undo_files}, {"type": "art", "files": art_undo}) if p["files"]]
+            activity.add("art", message, ok=not errors, files=written + stripped, errors=errors[:20],
+                         undo=parts[0] if len(parts) == 1 else {"type": "multi", "parts": parts},
                          changes=[{"key": "cover", "old": "", "new": rel} for rel in written[:50]])
-            lib_index.mark_dirty(touched)  # Lidarr and the music server hear about it
-        return {**out, "written": len(written), "failed": len(errors), "errors": errors[:20]}
+            lib_index.mark_dirty(touched + stripped)  # Lidarr and the music server hear about it
+        return {**out, "written": len(written), "stripped": len(stripped), "failed": len(errors), "errors": errors[:20]}
 
     @app.post("/api/tracks/replace")
     def replace_in_tags(body: ReplaceIn) -> dict:

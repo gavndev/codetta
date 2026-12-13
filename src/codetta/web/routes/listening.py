@@ -628,6 +628,10 @@ def register(app, shared) -> None:
                     continue
                 if found is not None:
                     images.append(found.data)
+                else:  # a cover.jpg in the folder instead
+                    data, _ = shared.folder_cover(p)
+                    if data is not None:
+                        images.append(data)
             return mixcovers.render(m.id, m.family, m.subject, text, images)
 
         return cover_store.get(key, size, draw)

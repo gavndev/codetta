@@ -405,6 +405,10 @@ def register(app, shared) -> None:
                 continue
             if art is not None and sniff_image_type(art.data):
                 return image(art.data, f"{path}\x1f{stamp}", size)
+            if art is None:  # nothing inside the song: its folder's cover.jpg
+                data, key = shared.folder_cover(path)
+                if data is not None and sniff_image_type(data):
+                    return image(data, f"folderart\x1f{key}", size)
         raise SubsonicError(NOT_FOUND, "No cover art")
 
     def similar(cat, raw: str, count: int, marks) -> list:

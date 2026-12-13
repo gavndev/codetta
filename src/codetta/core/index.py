@@ -45,6 +45,7 @@ from pathlib import Path, PurePosixPath
 from codetta.core.added import AddedDates
 from codetta.core.library import is_skipped
 from codetta.core.engine import SUPPORTED_EXTENSIONS
+from codetta.core.foldercovers import FolderCovers
 from codetta.core.library import _is_valid_text, _sort_text
 from codetta.core.tagmap import FIELDS
 
@@ -336,6 +337,7 @@ class LibraryIndex:
         lets big scans use ``workers`` processes; 0/1 workers reads everything here. ``added`` keeps
         when each file was first seen ("Recently added"), apart from the index so a rebuild keeps it."""
         self.root = Path(os.path.abspath(root))
+        self.folder_covers = FolderCovers(self.root)
         self.added = added
         self.describe = describe
         self.parallel = parallel
@@ -647,14 +649,16 @@ class LibraryIndex:
         about a tenth of a second: no file is opened."""
         with self._lock:
             rows = self.db.execute("SELECT path, track FROM files ORDER BY path").fetchall()
-        return [(p, _unpack(t)) for p, t in rows]
+        fill = self.folder_covers.fill
+        return [(p, fill(p, _unpack(t))) for p, t in rows]
 
     def catalog_rows(self) -> list[tuple[str, int, int, dict]]:
         """Every indexed track as (path, size, mtime in ns, details): what music apps browse."""
         with self._lock:
             rows = self.db.execute("SELECT path, size, mtime, track FROM files ORDER BY path").fetchall()
         shared: dict[str, str] = {}  # one copy of each tag name and each repeated value, for the whole catalogue
-        return [(p, s or 0, m or 0, _share_strings(_unpack(t), shared)) for p, s, m, t in rows]
+        fill = self.folder_covers.fill
+        return [(p, s or 0, m or 0, fill(p, _share_strings(_unpack(t), shared))) for p, s, m, t in rows]
 
     def fingerprint(self) -> tuple:
         """Changes whenever a file is added, removed or re-read (cheap: no track details)."""
@@ -673,7 +677,7 @@ class LibraryIndex:
             with self._lock:
                 rows = self.db.execute(q, chunk).fetchall()
             for path, mtime, size, blob in rows:
-                out[path] = (mtime, size, _unpack(blob))
+                out[path] = (mtime, size, self.folder_covers.fill(path, _unpack(blob)))
         return out
 
     def iter_tracks(self, chunk: int = 2000):
@@ -687,7 +691,7 @@ class LibraryIndex:
             if not rows:
                 return
             for path, blob in rows:
-                yield path, _unpack(blob)
+                yield path, self.folder_covers.fill(path, _unpack(blob))
             last = rows[-1][0]
 
     def cover_tracks(self, folders: Iterable[str], look: int = 30) -> dict[str, tuple[str, str]]:
@@ -705,6 +709,13 @@ class LibraryIndex:
                     if art.get("hash"):
                         out[folder] = (path, art["hash"])
                         break
+        for folder in set(folders) - set(out):  # no cover inside the songs: a cover.jpg in the folder
+            with self._lock:
+                row = self.db.execute("SELECT path FROM files WHERE path >= ? AND path < ? ORDER BY path LIMIT 1",
+                                      ((folder + "/", folder + "0") if folder else ("", "\U0010ffff"))).fetchone()
+            found = self.folder_covers.for_track(row[0]) if row else None
+            if found:
+                out[folder] = (row[0], found["hash"])
         return out
 
     def paths_with_any(self, keys: Iterable[str]) -> set[str]:
@@ -792,4 +803,5 @@ class LibraryIndex:
                 chunk = shown[i:i + 500]
                 q = "SELECT path, track FROM files WHERE path IN (" + ",".join("?" * len(chunk)) + ")"
                 tracks.update({p: _unpack(t) for p, t in self.db.execute(q, chunk)})
+        tracks = {p: self.folder_covers.fill(p, t) for p, t in tracks.items()}
         return [tracks[p] for p in shown if p in tracks], len(paths)

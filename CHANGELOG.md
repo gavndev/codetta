@@ -4,6 +4,8 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 ## Unreleased
 
+- **Covers as files, and smaller songs.** Codetta now shows the cover.jpg, folder.jpg or front.jpg in an album's folder for songs with no cover inside them, everywhere: Library, Home, search, the player, Mixes and music apps. **Save covers as files** (in an album's ⋯ menu, now on the album's own page too) can also **take the covers out of the songs**, so each song is smaller to keep offline on a phone. It shows how much smaller first, only takes a cover out where the saved file is that same picture, and one Undo in Activity puts everything back. Thanks to S-cripts for asking.
+
 - **Single sign-on.** Sign in with the account you already have on Authentik, Authelia, Keycloak, Pocket ID or any other OpenID Connect provider: set `CODETTA_OIDC_ISSUER`, `_CLIENT_ID` and `_CLIENT_SECRET`, and the sign-in screen shows **Sign in with …** under the password form. Someone signing in for the first time becomes a listener, a group can decide who gets in, and another who signs in as the owner. Passwords keep working, and music apps keep their app passwords. See [Single sign-on](docs/configuration.md#single-sign-on-openid-connect). Thanks to AliRazaM for asking.
 
 - **Something for the holidays.** At the very bottom of Settings → About there's a little wreath. Click it for twinkling lights around the search bar, a wreath by the logo, candy-cane progress bars and a "Happy holidays!" in the footer, plus a "Let it snow" if you want falling snow. Everything works the same, it just looks merrier, and "Put it away" turns it all back off. Off unless you click it, and only in that browser.
