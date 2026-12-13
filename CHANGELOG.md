@@ -2,7 +2,9 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.19.6 (2026-12-13)
+
+Sign in with your own provider, covers kept as files, Last.fm scrobbling, per-album control over what gets tracked, and a little something for the holidays.
 
 - **Covers as files, and smaller songs.** Codetta now shows the cover.jpg, folder.jpg or front.jpg in an album's folder for songs with no cover inside them, everywhere: Library, Home, search, the player, Mixes and music apps. **Save covers as files** (in an album's ⋯ menu, now on the album's own page too) can also **take the covers out of the songs**, so each song is smaller to keep offline on a phone. It shows how much smaller first, only takes a cover out where the saved file is that same picture, and one Undo in Activity puts everything back. Thanks to S-cripts for asking.
 
