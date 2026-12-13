@@ -1253,6 +1253,11 @@ dialog.sheet::backdrop, dialog.confirm::backdrop { background: var(--backdrop-wi
 .auth-submit { height: 40px; margin-top: 6px; }
 .auth-foot { color: var(--muted); font-size: 12px; margin-top: 14px; }
 .auth-foot:empty { display: none; }
+.auth-sso { display: flex; flex-direction: column; }
+.auth-sso[hidden] { display: none; }
+.auth-sso .auth-submit { display: inline-flex; align-items: center; justify-content: center; color: var(--text); text-decoration: none; margin-top: 0; }
+.auth-or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; margin: 14px 0 12px; }
+.auth-or::before, .auth-or::after { content: ""; flex: 1; border-top: 1px solid var(--border); }
 .auth-card .error-box { margin: 0 0 12px; }
 .auth.shake .auth-card { animation: shake 0.35s ease; }
 @keyframes shake { 20%, 60% { translate: -6px 0; } 40%, 80% { translate: 6px 0; } }

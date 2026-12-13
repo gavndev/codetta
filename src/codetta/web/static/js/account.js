@@ -39,7 +39,14 @@ export function showAuth(mode, message = "") {
   $("#auth-foot").textContent = setup
     ? "Use at least 8 characters. You can change it later in Settings → General."
     : "Forgot your password? It can be reset on the server (see “Resetting your password” in Codetta's install guide).";
-  $("#auth-error").hidden = true;
+  const sso = !setup && state.auth?.sso;
+  $("#auth-sso").hidden = !sso;
+  if (sso) $("#auth-sso-btn").textContent = `Sign in with ${sso}`;
+  // Coming back from a single sign-on that didn't work: say why (the server put it in the address).
+  const ssoError = new URLSearchParams(location.search).get("sso_error");
+  $("#auth-error").textContent = ssoError || "";
+  $("#auth-error").hidden = !ssoError;
+  if (ssoError) history.replaceState(null, "", location.pathname + location.hash);
   const wasHidden = $("#auth").hidden;
   $("#auth").hidden = false;
   if (wasHidden) setTimeout(() => ($("#auth-user").value ? $("#auth-pass") : $("#auth-user")).focus(), 50);

@@ -3025,5 +3025,15 @@
   "Stop the snow": "Parar la nieve",
   "Let it snow": "Que nieve",
   "Put it away": "Guardarlo",
-  "Packed away until next year": "Guardado hasta el año que viene"
+  "Packed away until next year": "Guardado hasta el año que viene",
+  "or": "o",
+  "Sign in with {name}": "Iniciar sesión con {name}",
+  "Sign in with SSO": "Iniciar sesión con SSO",
+  "That sign-in started in another browser or took too long. Try again.": "Ese inicio de sesión empezó en otro navegador o tardó demasiado. Inténtalo de nuevo.",
+  "That sign-in took too long or was already used. Try again.": "Ese inicio de sesión tardó demasiado o ya se usó. Inténtalo de nuevo.",
+  "Your account isn't allowed into this Codetta. Ask its owner to add you to the “{group}” group.": "Tu cuenta no tiene acceso a este Codetta. Pide a su propietario que te añada al grupo “{group}”.",
+  "Codetta isn't set up yet. Its owner creates their account first.": "Codetta aún no está configurado. Su propietario crea primero su cuenta.",
+  "There's no one called “{name}” in this Codetta. Ask its owner to add you.": "No hay nadie llamado “{name}” en este Codetta. Pide a su propietario que te añada.",
+  "The sign-in provider said no: {x}": "El proveedor de inicio de sesión lo rechazó: {x}",
+  "Codetta couldn't reach the sign-in provider ({what}): {x}": "Codetta no pudo contactar con el proveedor de inicio de sesión ({what}): {x}"
 }

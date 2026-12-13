@@ -18,6 +18,32 @@ All optional. Set them under `environment:` in your
 | `CODETTA_INDEX_WORKERS` | one fewer than your CPU cores, up to 4 | Helper processes that read your library the first time (or after a big import). 4 read about 3.5× faster than 1. Set `1` on a very small machine to keep memory lowest; they only run while there's a lot to read, then stop. |
 | `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Behind a reverse proxy, set this to the proxy's IP so login lockouts see each visitor's real address. |
 
+### Single sign-on (OpenID Connect)
+
+Let people sign in with the account they already have on your sign-in provider: Authentik, Authelia, Keycloak, Pocket ID, Zitadel, Kanidm or anything else that speaks OpenID Connect. The sign-in screen then shows **Sign in with …** under the password form. Passwords keep working, so you can always get in even if the provider is down. Music apps still use each person's app password (Settings → Music apps), because they can't do single sign-on.
+
+In your provider, add an OAuth2/OpenID application for Codetta (confidential client, authorization code flow) with this redirect address:
+
+```
+https://<your Codetta address>/api/auth/sso/callback
+```
+
+Then set:
+
+| Variable | Default | What it does |
+|---|---|---|
+| `CODETTA_OIDC_ISSUER` | – | The provider's issuer address, e.g. `https://auth.example.com/application/o/codetta/` (Authentik) or `https://auth.example.com` (Authelia, Pocket ID). Codetta reads the rest from `<issuer>/.well-known/openid-configuration`. Single sign-on is on when this and the client ID are set. |
+| `CODETTA_OIDC_CLIENT_ID` + `CODETTA_OIDC_CLIENT_SECRET` | – | The client ID and secret your provider gave the Codetta application. |
+| `CODETTA_OIDC_NAME` | `SSO` | The button says "Sign in with" this, e.g. `Authentik`. |
+| `CODETTA_OIDC_GROUP` | – | Only people in this group get in, e.g. `codetta`. Without it, everyone your provider lets through does. |
+| `CODETTA_OIDC_ADMIN_GROUP` | – | People in this group sign in as Codetta's owner. Without it, a provider account with the same username as your Codetta account signs in as the owner, so set it if people can choose their own usernames on your provider. |
+| `CODETTA_OIDC_NEW_PEOPLE` | `on` | Someone signing in for the first time becomes a listener (they can play music, not change it). Set to `off` to only let in people you've added in Settings → People, matched by username. |
+| `CODETTA_OIDC_USERNAME_CLAIM` | `preferred_username` | The claim that holds the username (falls back to `email`). |
+| `CODETTA_OIDC_SCOPES` | `openid profile email groups` | The scopes asked for. Groups have to reach Codetta for the two group settings: Authelia and Pocket ID send them with the `groups` scope, Authentik with `profile`; Keycloak needs a "Group Membership" mapper on the client (with or without the full path, both work). |
+| `CODETTA_OIDC_REDIRECT_URI` | worked out from the address | Set it if Codetta guesses the redirect address wrong behind your proxy (it uses `X-Forwarded-Proto` and `X-Forwarded-Host`). |
+
+Use `https` for the provider: Codetta trusts what its token endpoint says because the connection is encrypted.
+
 | Folder in the container | What's in it |
 |---|---|
 | `/music` | Your library. Codetta needs read-write access to edit it. |

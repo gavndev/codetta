@@ -500,6 +500,11 @@ Add the people you live with in **Settings → People**: a name and a first pass
 They sign in to Codetta like you do, and can also use music apps with their own app password
 (their Settings → Music apps shows it, while music apps are switched on).
 
+With [single sign-on](configuration.md#single-sign-on-openid-connect) set up, nobody has to pass
+passwords around: people sign in with their account on your Authentik, Authelia, Keycloak or
+Pocket ID, and someone signing in for the first time is added as a listener (or only the people you
+added, or only a group you choose). A group can also sign in as you, the owner.
+
 - **What they can do:** browse and search the whole library, play it (tapping a song plays it),
   heart songs, albums and artists, make playlists, import playlists from Spotify, and send what
   they play to their own ListenBrainz and Last.fm. Music apps can save songs for offline listening.

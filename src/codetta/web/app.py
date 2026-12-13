@@ -45,6 +45,7 @@ import os
 import re
 import secrets
 import threading
+import urllib.parse
 from collections import OrderedDict
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -81,6 +82,7 @@ from codetta.core.auth import (
     needs_rehash,
 )
 from codetta.core.avatar import AvatarError, AvatarStore
+from codetta.core.oidc import Oidc, OidcError, in_group
 from codetta.core.people import People, current_person
 from codetta.core.connections import ConnectionStore
 from codetta.core.describe import describe_file, describe_many
@@ -214,6 +216,10 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
         person = people.get(username)
         return ("listener", person) if person is not None else None
     limiter = LoginRateLimiter()
+    oidc = Oidc(settings.oidc) if settings.oidc is not None and settings.auth else None
+    if oidc is not None and settings.oidc.issuer.startswith("http://"):
+        log.warning("Single sign-on uses %s without https: anyone on the network in between could sign in as anyone",
+                    settings.oidc.issuer)
     user_agent = f"Codetta/{VERSION} (https://github.com/gavndev/codetta)"
     notices = Notifications(settings.config_dir / "notifications.json")
     if config_state.status == "newer":
@@ -377,6 +383,7 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
     )
     app.state.index = lib_index
     app.state.notices = notices  # tests add notifications directly
+    app.state.oidc = oidc  # tests answer for the sign-in provider
 
     # Map Codetta's errors to HTTP status codes, with a readable message.
     def _error(status: int):
@@ -457,6 +464,7 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
             "username": user,
             "managed_by_env": accounts.managed_by_env,
             "desktop": settings.desktop_token is not None,
+            "sso": settings.oidc.name if oidc is not None else None,  # "Sign in with {name}"
             # Changes when the profile picture does; None if there isn't one.
             "avatar": avatars.version(user) if user else None,
         }
@@ -551,6 +559,94 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
         sessions.revoke(request.cookies.get(SESSION_COOKIE))
         response.delete_cookie(SESSION_COOKIE, path="/")
         return {"ok": True}
+
+    # --- Single sign-on (OpenID Connect, see core/oidc.py) -------------------------------------
+
+    SSO_COOKIE = "codetta_sso"
+
+    def sso_redirect_uri(request: Request) -> str:
+        if settings.oidc.redirect_uri:
+            return settings.oidc.redirect_uri
+        proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip() or request.url.scheme
+        host = request.headers.get("x-forwarded-host", "").split(",")[0].strip() or request.headers.get("host") or request.url.netloc
+        return f"{proto}://{host}/api/auth/sso/callback"
+
+    def sso_failed(message: str) -> RedirectResponse:
+        response = RedirectResponse("/?" + urllib.parse.urlencode({"sso_error": message[:300]}), status_code=303)
+        response.delete_cookie(SSO_COOKIE, path="/api/auth/sso")
+        return response
+
+    def sso_username(claims: dict) -> str:
+        """Who this is in Codetta: the owner, a listener, or a new listener. Raises OidcError."""
+        cfg = settings.oidc
+        raw = claims.get(cfg.username_claim)
+        if not isinstance(raw, str) or not raw.strip():
+            raw = claims.get("preferred_username") or claims.get("email")
+        if not isinstance(raw, str) or not raw.strip():
+            raise OidcError(f"Your sign-in provider didn't send a username ({cfg.username_claim}).")
+        name = re.sub(r"\s+", "-", raw.strip())[:64]
+        if cfg.group and not in_group(claims, cfg.group) and not in_group(claims, cfg.admin_group):
+            raise OidcError(f"Your account isn't allowed into this Codetta. Ask its owner to add you to the "
+                            f"“{cfg.group}” group.")
+        owner = accounts.get()
+        if owner is None:
+            raise OidcError("Codetta isn't set up yet. Its owner creates their account first.")
+        if cfg.admin_group:
+            if in_group(claims, cfg.admin_group):
+                return owner.username
+            if name.casefold() == owner.username.casefold():
+                raise OidcError(f"“{name}” is the owner's name in Codetta, and only the “{cfg.admin_group}” group "
+                                "signs in as the owner.")
+        elif name.casefold() == owner.username.casefold():
+            return owner.username
+        person = people.get(name)
+        if person is not None:
+            return person.username
+        if not cfg.new_people:
+            raise OidcError(f"There's no one called “{name}” in this Codetta. Ask its owner to add you.")
+        try:
+            person = people.add(name, secrets.token_urlsafe(24), owner=owner.username)
+        except AuthError as exc:
+            raise OidcError(str(exc)) from exc
+        log.info("Listener %r added on their first single sign-on", person.username)
+        return person.username
+
+    @app.get("/api/auth/sso/start", include_in_schema=False)
+    def sso_start(request: Request):
+        if oidc is None:
+            raise HTTPException(404, "Not Found")
+        try:
+            url, state = oidc.begin(sso_redirect_uri(request))
+        except OidcError as exc:
+            log.warning("Single sign-on couldn't start: %s", exc)
+            return sso_failed(str(exc))
+        response = RedirectResponse(url, status_code=303)
+        response.set_cookie(SSO_COOKIE, state, max_age=600, httponly=True, samesite="lax", path="/api/auth/sso",
+                            secure=request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https")
+        return response
+
+    @app.get("/api/auth/sso/callback", include_in_schema=False)
+    def sso_callback(request: Request, code: str = "", state: str = "", error: str = "", error_description: str = ""):
+        if oidc is None:
+            raise HTTPException(404, "Not Found")
+        if error:
+            return sso_failed(f"The sign-in provider said no: {error_description or error}")
+        cookie = request.cookies.get(SSO_COOKIE) or ""
+        if not state or not hmac.compare_digest(cookie.encode(), state.encode()):
+            # The answer has to come back to the browser that asked: no one can sign you in as them.
+            return sso_failed("That sign-in started in another browser or took too long. Try again.")
+        try:
+            username = sso_username(oidc.finish(state, code))
+        except OidcError as exc:
+            log.warning("Single sign-on refused from %s: %s", client_key(request), exc)
+            return sso_failed(str(exc))
+        except (BusyError, OSError) as exc:
+            return sso_failed(f"Codetta couldn't save the sign-in: {exc}")
+        log.info("Signed in with single sign-on as %r", username)
+        response = RedirectResponse("/", status_code=303)
+        response.delete_cookie(SSO_COOKIE, path="/api/auth/sso")
+        start_session(request, response, username)
+        return response
 
     @app.post("/api/auth/password")
     def auth_change_password(body: PasswordChange, request: Request) -> dict:

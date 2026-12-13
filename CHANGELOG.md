@@ -4,6 +4,8 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 ## Unreleased
 
+- **Single sign-on.** Sign in with the account you already have on Authentik, Authelia, Keycloak, Pocket ID or any other OpenID Connect provider: set `CODETTA_OIDC_ISSUER`, `_CLIENT_ID` and `_CLIENT_SECRET`, and the sign-in screen shows **Sign in with …** under the password form. Someone signing in for the first time becomes a listener, a group can decide who gets in, and another who signs in as the owner. Passwords keep working, and music apps keep their app passwords. See [Single sign-on](docs/configuration.md#single-sign-on-openid-connect). Thanks to AliRazaM for asking.
+
 - **Something for the holidays.** At the very bottom of Settings → About there's a little wreath. Click it for twinkling lights around the search bar, a wreath by the logo, candy-cane progress bars and a "Happy holidays!" in the footer, plus a "Let it snow" if you want falling snow. Everything works the same, it just looks merrier, and "Put it away" turns it all back off. Off unless you click it, and only in that browser.
 
 - **Last.fm scrobbling.** What you play can now go to Last.fm too, next to ListenBrainz or instead of it. Add a Last.fm API key once in Settings → Listening, then connect your account by allowing Codetta on last.fm. Each person on your Codetta connects their own.

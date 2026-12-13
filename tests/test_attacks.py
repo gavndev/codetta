@@ -22,6 +22,8 @@ PUBLIC = {("GET", "/rest/{method}"), ("POST", "/rest/{method}"), ("OPTIONS", "/r
           ("POST", "/api/auth/setup"), ("POST", "/api/auth/login"), ("POST", "/api/auth/logout"),
           ("POST", "/api/auth/password"),  # checks the session itself (tested below)
           ("GET", "/api/auth/desktop"),  # the desktop app's window signing in: 404 without its launch secret (test_desktop.py)
+          ("GET", "/api/auth/sso/start"), ("GET", "/api/auth/sso/callback"),  # single sign-on: 404 unless set up, and the
+          # callback only signs in with a code from the provider for a sign-in this browser started (test_sso.py)
           ("GET", "/static/v-{stamp}/{rest:path}")}  # the page's own scripts and styles, as /static/ (test_security.py)
 
 

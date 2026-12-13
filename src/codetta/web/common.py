@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 from codetta.core.activity import ActivityLog
 from codetta.core.connections import parse_switch
 from codetta.core.engine import TrackMetadata
+from codetta.core.oidc import OidcConfig
 from codetta.core.presets import Preset, PresetError, PresetNotFoundError, PresetStore
 from codetta.core.updates import DEFAULT_REPO
 
@@ -85,6 +86,7 @@ class Settings:
     update_repo: str = DEFAULT_REPO
     allowed_hosts: tuple[str, ...] = ()  # empty = answer to any host name
     allow_public_setup: bool = False  # first-run setup only from private addresses
+    oidc: OidcConfig | None = None  # CODETTA_OIDC_*: single sign-on (Authentik, Authelia, Keycloak, Pocket ID…)
     desktop_token: str | None = None  # the desktop app: its window signs in with this (fresh each launch)
 
     @classmethod
@@ -131,6 +133,7 @@ class Settings:
             update_repo=env("UPDATE_REPO", DEFAULT_REPO),
             allowed_hosts=tuple(h.strip() for h in (env("ALLOWED_HOSTS") or "").split(",") if h.strip()),
             allow_public_setup=(env("ALLOW_PUBLIC_SETUP") or "").strip().lower() in ("on", "true", "1", "yes"),
+            oidc=OidcConfig.from_env(env),
             desktop_token=(env("DESKTOP_TOKEN") or "").strip() or None,
         )
 

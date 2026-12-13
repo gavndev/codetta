@@ -46,6 +46,10 @@
         <input id="auth-confirm" name="confirm" type="password" autocomplete="new-password">
       </label>
       <button class="btn primary auth-submit" id="auth-submit" type="submit">Sign in</button>
+      <div class="auth-sso" id="auth-sso" hidden>
+        <p class="auth-or"><span>or</span></p>
+        <a class="btn auth-submit" id="auth-sso-btn" href="/api/auth/sso/start">Sign in with SSO</a>
+      </div>
       <p class="auth-foot" id="auth-foot"></p>
     </form>
     <footer class="credit auth-credit">
