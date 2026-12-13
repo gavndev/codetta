@@ -50,7 +50,7 @@ class OidcConfig:
     client_id: str
     client_secret: str
     name: str = "SSO"  # the button says "Sign in with {name}"
-    scopes: str = "openid profile email groups"
+    scopes: str = ""  # empty: openid profile email, plus groups when the provider lists it (Keycloak refuses it)
     username_claim: str = "preferred_username"
     group: str = ""  # if set, only people in this group get in
     admin_group: str = ""  # if set, people in this group sign in as the owner (and only they do)
@@ -68,7 +68,7 @@ class OidcConfig:
             client_id=client_id,
             client_secret=get("OIDC_CLIENT_SECRET"),
             name=get("OIDC_NAME") or "SSO",
-            scopes=get("OIDC_SCOPES") or cls.scopes,
+            scopes=get("OIDC_SCOPES"),
             username_claim=get("OIDC_USERNAME_CLAIM") or cls.username_claim,
             group=get("OIDC_GROUP"),
             admin_group=get("OIDC_ADMIN_GROUP"),
@@ -157,6 +157,14 @@ class Oidc:
             self._discovery, self._discovered_at = data, self.now()
         return data
 
+    @staticmethod
+    def default_scopes(disco: dict) -> str:
+        """openid profile email, and groups where the provider offers it: Authelia and Pocket ID send
+        groups only for that scope, while Keycloak turns down a sign-in that asks for a scope it lacks."""
+        offered = disco.get("scopes_supported")
+        groups = isinstance(offered, list) and "groups" in offered
+        return "openid profile email groups" if groups else "openid profile email"
+
     def begin(self, redirect_uri: str) -> tuple[str, str]:
         """The provider's sign-in address to send the browser to, and the state to keep in a cookie."""
         disco = self.discovery()
@@ -171,7 +179,7 @@ class Oidc:
             "response_type": "code",
             "client_id": self.config.client_id,
             "redirect_uri": redirect_uri,
-            "scope": self.config.scopes,
+            "scope": self.config.scopes or self.default_scopes(disco),
             "state": state,
             "nonce": nonce,
             "code_challenge": _b64url(hashlib.sha256(verifier.encode()).digest()),

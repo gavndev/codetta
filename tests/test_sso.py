@@ -33,6 +33,7 @@ class FakeProvider:
         self.issuer = ISSUER
         self.aud = "codetta"
         self.exp_in = 300
+        self.scopes = None
 
     def __call__(self, method, url, headers, body):
         self.calls.append((method, url, headers, body))
@@ -40,6 +41,7 @@ class FakeProvider:
             return 200, json.dumps({
                 "issuer": self.issuer, "authorization_endpoint": f"{ISSUER}/authorize",
                 "token_endpoint": f"{ISSUER}/token", "userinfo_endpoint": f"{ISSUER}/userinfo",
+                **({"scopes_supported": self.scopes} if self.scopes else {}),
             }).encode()
         if url.endswith("/token"):
             if self.token_status != 200:
@@ -107,7 +109,7 @@ def test_start_sends_you_to_the_provider_with_pkce(env):
     assert q["client_id"] == ["codetta"] and q["response_type"] == ["code"]
     assert q["code_challenge_method"] == ["S256"] and q["code_challenge"][0]
     assert q["redirect_uri"] == ["http://testserver/api/auth/sso/callback"]
-    assert "openid" in q["scope"][0].split()
+    assert q["scope"] == ["openid profile email"]  # no "groups": this provider doesn't list it (Keycloak refuses it)
     cookie = res.headers["set-cookie"]
     assert "codetta_sso=" in cookie and "HttpOnly" in cookie and "Path=/api/auth/sso" in cookie
 
@@ -248,3 +250,12 @@ def test_settings_from_env():
     assert cfg.issuer == "https://auth.example/application/o/codetta"
     assert (cfg.name, cfg.group, cfg.new_people, cfg.admin_group) == ("Authentik", "music", False, "")
     assert OidcConfig.from_env({}.get) is None
+
+
+def test_groups_is_asked_for_where_the_provider_offers_it(env):
+    app, provider, _ = env
+    provider.scopes = ["openid", "profile", "email", "groups"]  # Authelia, Pocket ID
+    app.state.oidc._discovery = None
+    res = TestClient(app).get("/api/auth/sso/start", follow_redirects=False)
+    q = urllib.parse.parse_qs(urllib.parse.urlsplit(res.headers["location"]).query)
+    assert q["scope"] == ["openid profile email groups"]
