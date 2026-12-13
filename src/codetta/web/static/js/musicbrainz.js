@@ -547,7 +547,7 @@ async function fileWritten() {
     const held = res.failed + res.held.length;
     if (held === 1) toast(`Organized ${plural(res.moved, "file")}; 1 stayed where it was. Open Organize to see why.`, "error");
     else if (held) toast(`Organized ${plural(res.moved, "file")}; ${held} stayed where they were. Open Organize to see why.`, "error");
-    else if (res.moved) toast(`Organized ${plural(res.moved, "file")}. Undo is in the activity log.`, "success");
+    else if (res.moved) toast(`Organized ${plural(res.moved, "file")}. Undo is in Activity.`, "success");
     return res.results.find((r) => r.ok) || null;
   } catch (err) {
     toast(`The tags were written, but the files weren't organized: ${err.message}`, "error");
@@ -575,8 +575,8 @@ async function mbApply() {
     closeDialog($("#mb-dialog"));
     const failed = res.results.filter((r) => !r.ok);
     if (failed.length) toast(`Tagged ${plural(res.updated, "track")}; ${failed.length} failed: ${failed[0].error}`, "error");
-    else toast(mb.refresh ? `Updated ${plural(res.updated, "track")} from MusicBrainz. Undo is in the activity log.`
-      : `Tagged ${plural(res.updated, "track")} from MusicBrainz. Undo is in the activity log.`, "success");
+    else toast(mb.refresh ? `Updated ${plural(res.updated, "track")} from MusicBrainz. Undo is in Activity.`
+      : `Tagged ${plural(res.updated, "track")} from MusicBrainz. Undo is in Activity.`, "success");
     if (res.cover_error) toast(`Cover art wasn't added: ${res.cover_error}`, "error");
     const filed = !failed.length && canFile() && fileAfter() ? await fileWritten() : null;
     if (mb.onWritten) { const done = mb.onWritten; mb.onWritten = null; done(mb.release); }

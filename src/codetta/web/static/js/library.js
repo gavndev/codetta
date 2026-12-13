@@ -293,7 +293,7 @@ function healthItem(issue, ignored = false) {
     }
     actions.push(btn("Open", () => open(issue.folder), !issue.fix && !refresh));
     if (issue.actions.includes("musicbrainz") && connectionOn("musicbrainz")) {
-      actions.push(btn("Find in MusicBrainz", () => {
+      actions.push(btn("Match on MusicBrainz", () => {
         closeDialog($("#health-dialog"));
         openMusicBrainzFor({ body: { folder: issue.folder }, label: `“${issue.album}”` }, { onWritten: () => { health.at = 0; updateHealthSlot(true); } });
       }));
@@ -454,8 +454,8 @@ function renderHealth() {
       d.count ? `${plural(d.count, "thing")} to look at across ${plural(d.albums, "album")}.`
         : `Nothing to fix across ${plural(d.albums, "album")}. Your library looks healthy.`,
       d.unmatched ? " " : "",
-      d.unmatched ? h("span", {}, d.unmatched === 1 ? "1 album isn't matched on MusicBrainz yet (Find in MusicBrainz on an album does it)."
-        : `${plural(d.unmatched, "album")} aren't matched on MusicBrainz yet (Find in MusicBrainz on an album does it).`) : ""),
+      d.unmatched ? h("span", {}, d.unmatched === 1 ? "1 album isn't matched on MusicBrainz yet (Match on MusicBrainz on an album does it)."
+        : `${plural(d.unmatched, "album")} aren't matched on MusicBrainz yet (Match on MusicBrainz on an album does it).`) : ""),
     d.count ? h("div", { class: "health-chips", role: "group", "aria-label": "Show" },
       chip("all", "All", d.count),
       d.categories.filter((c) => c.count).map((c) => chip(c.id, c.label, c.count))) : null,
@@ -631,8 +631,8 @@ function renderOrganizePreview() {
     : `${plural(byLidarr.length, "file")} stay where they are: Lidarr names the files in its folders (Settings → Connections → Lidarr).`);
   const unknown = moving.filter((m) => /(^|\/)Unknown (Artist|Album)\//.test(m.dst)).length;
   const warn = unknown ? h("p", { class: "org-warn" }, unknown === 1
-    ? "1 file has no artist or album tag, so it would go to “Unknown Artist” / “Unknown Album”. Tag it first (Find in MusicBrainz can help), or move it anyway."
-    : `${plural(unknown, "file")} have no artist or album tag, so they would go to “Unknown Artist” / “Unknown Album”. Tag them first (Find in MusicBrainz can help), or move them anyway.`) : null;
+    ? "1 file has no artist or album tag, so it would go to “Unknown Artist” / “Unknown Album”. Tag it first (Match on MusicBrainz can help), or move it anyway."
+    : `${plural(unknown, "file")} have no artist or album tag, so they would go to “Unknown Artist” / “Unknown Album”. Tag them first (Match on MusicBrainz can help), or move them anyway.`) : null;
   const row = (m) => h("div", { class: `org-move ${m.status}` },
     h("div", { class: "org-from", dir: "auto" }, m.src),
     h("div", { class: "org-to", dir: "auto" }, ["error", "keep", "lidarr"].includes(m.status) ? "" : ["→ ", m.dst]),
@@ -660,7 +660,7 @@ async function orgApply() {
     closeDialog($("#organize-dialog"));
     const failed = res.results.filter((r) => !r.ok);
     if (failed.length) toast(`Moved ${plural(res.moved, "file")}; ${failed.length} couldn't move: ${failed[0].error}`, "error");
-    else toast(`Organized ${plural(res.moved, "file")}. Undo is in the activity log.`, "success");
+    else toast(`Organized ${plural(res.moved, "file")}. Undo is in Activity.`, "success");
     state.selected.clear();
     renderSelectionBar();
     folderCache.clear(); folderCovers.clear();

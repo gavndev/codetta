@@ -79,7 +79,7 @@ def register(app, shared) -> None:
     def undo_locked(entry_id: int) -> dict:
         entry = activity.get(entry_id)
         if entry is None:
-            raise HTTPException(404, "That change is no longer in the activity log")
+            raise HTTPException(404, "That change is no longer in Activity")
         if not entry.get("undo"):
             raise HTTPException(422, "This change can't be undone")
         if activity.is_undone(entry_id):

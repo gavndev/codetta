@@ -816,7 +816,7 @@ export async function saveToFolder() {
       risky.length ? h("div", { class: "confirm-warning" },
         risky.length === 1 ? `${risky[0]} is usually different on every track, so all ${paths.length} would get the same value.`
           : `${risky.join(", ")} are usually different on every track, so all ${paths.length} would get the same value.`) : null,
-      h("p", { class: "hint", style: "margin:10px 0 0" }, "You can undo this from the activity log."),
+      h("p", { class: "hint", style: "margin:10px 0 0" }, "You can undo this from Activity."),
     ],
     confirmLabel: `Save to ${paths.length} tracks`,
   });

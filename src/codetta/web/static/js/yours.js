@@ -535,9 +535,9 @@ function genreBio(name) {
 
 // ---- Albums and songs: grid (a streaming app's shelf) or list (easier to scan and search) -------------
 
-const NO_ALBUMS = "Albums show up here once their songs have an album title and an album artist. Find in MusicBrainz fills those in.";
+const NO_ALBUMS = "Albums show up here once their songs have an album title and an album artist. Match on MusicBrainz fills those in.";
 const NO_SONGS = "Songs show up here once they have a title and an artist.";
-const NO_GENRES = "Genres show up here once your songs have a genre tag. Find in MusicBrainz can fill it in.";
+const NO_GENRES = "Genres show up here once your songs have a genre tag. Match on MusicBrainz can fill it in.";
 // Every shelf of covers can be a list instead; each remembers its own choice.
 const VIEW_KEYS = { albums: "codetta-yours-albums", songs: "codetta-yours-songs", played: "codetta-yours-played-view",
   mixes: "codetta-yours-mixes-view", genres: "codetta-yours-genres-view", favartists: "codetta-yours-fav-artists-view",

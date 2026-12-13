@@ -401,13 +401,13 @@ export function renderSearchHead(f) {
   if (s.words.length) parts.push(h("span", { class: "query-chip" }, `“${s.words.join(" ")}”`));
   const notes = [];
   if (s.total > f.tracks.length) notes.push(`Showing the first ${f.tracks.length.toLocaleString()}. Add more to the search to narrow it down.`);
-  if (s.indexing) notes.push(`Still reading your library (${s.indexed.toLocaleString()} files so far), so some tracks may be missing.`);
+  if (s.indexing) notes.push(`Still reading your library (${s.indexed.toLocaleString()} files so far), so some songs may be missing.`);
   // Plain words (no "artist:" and the like): the artist, albums and lists they name, above the songs.
   const best = s.words.length && !s.clauses.length ? bestMatches(s.words.join(" ")) : null;
   els.folderHead.replaceChildren(
     h("div", {},
       h("h1", {}, "Search"),
-      h("p", {}, s.total ? `${plural(s.total, "track")} across your library` : "No tracks match"),
+      h("p", {}, s.total ? `${plural(s.total, "song")} across your library` : "No songs match"),
       parts.length ? h("div", { class: "query-chips" }, parts) : null,
       ...notes.map((n) => h("p", { class: "search-note" }, n))),
     h("div", { class: "folder-actions" },
@@ -428,21 +428,21 @@ function openInHarmony() {
   window.open(`/api/harmony/open?${q}`, "_blank", "noopener");
 }
 
-/** "Find in MusicBrainz" ("Find" on phones), with a chevron for Deezer, iTunes, Discogs and Harmony (a split button). */
+/** "Match on MusicBrainz" ("Match" on phones), with a chevron for Deezer, iTunes, Discogs and Harmony (a split button). */
 export function mbFindButton(where) {
   const mbOn = connectionOn("musicbrainz");
   const others = [["deezer", "Find in Deezer"], ["itunes", "Find in iTunes"], ["discogs", "Find in Discogs"]].filter(([s]) => connectionOn(s));
   const main = h("button", {
     class: "mb-find-inner", type: "button", onclick: () => openMusicBrainz(),
-    "aria-label": mbOn ? "Find in MusicBrainz" : "Find album details",
+    "aria-label": mbOn ? "Match on MusicBrainz" : "Find album details",
     title: mbOn ? "Find this album on MusicBrainz and review its tags before writing them" : "Find this album's details and review them before writing",
   }, icon("musicbrainz"),
-  h("span", { class: "mb-find-long" }, mbOn ? "Find in MusicBrainz" : "Find album details"), h("span", { class: "mb-find-short" }, "Find"));
+  h("span", { class: "mb-find-long" }, mbOn ? "Match on MusicBrainz" : "Find album details"), h("span", { class: "mb-find-short" }, mbOn ? "Match" : "Find"));
   const more = h("button", {
     class: "mb-find-more", type: "button", "aria-label": "Find somewhere else", "aria-haspopup": "menu",
     title: "Find in another catalogue instead, or add the album to MusicBrainz with Harmony",
     onclick: (e) => openToolsMenu(e.currentTarget, [
-      mbOn ? { icon: "musicbrainz", label: "Find in MusicBrainz", run: () => openMusicBrainz() } : null,
+      mbOn ? { icon: "musicbrainz", label: "Match on MusicBrainz", run: () => openMusicBrainz() } : null,
       mbOn && folderMatched() ? { icon: "refresh", label: "Check for updates", run: () => openMusicBrainz({ refresh: true }),
         title: "See what changed on MusicBrainz since this album was tagged, and update it" } : null,
       ...others.map(([s, label]) => ({ icon: s, label, run: () => openMusicBrainz({ source: s }) })),
@@ -493,14 +493,14 @@ function folderTagValues() {
 }
 
 export function openTagFilter() {
-  if (!state.folder?.tracks.length) { toast("There are no tracks in this folder to filter"); return; }
+  if (!state.folder?.tracks.length) { toast("There are no songs in this folder to filter"); return; }
   const values = folderTagValues();
   const order = state.fields.map((f) => f.key);
   const keys = [...values.keys()].sort((a, b) => {
     const ia = order.indexOf(a), ib = order.indexOf(b);
     return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib) || a.localeCompare(b);
   });
-  if (!keys.length) { toast("None of these tracks have tags yet"); return; }
+  if (!keys.length) { toast("None of these songs have tags yet"); return; }
   const keySel = $("#filter-key");
   setKids(keySel, keys.map((k) => h("option", { value: k }, fieldLabel(k))));
   const fillValues = () => {

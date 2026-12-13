@@ -481,7 +481,7 @@ def register(app, shared) -> None:
         mbid = parse_release_id(given) if given else most_common(f.albumid for f in infos)
         if not mbid or not MBID_RE.match(mbid):
             raise HTTPException(422, "These tracks haven't been matched on MusicBrainz yet, so there's nothing "
-                                     "to update. Use Find in MusicBrainz instead.")
+                                     "to update. Use Match on MusicBrainz instead.")
         require_connection("musicbrainz")
         return mb.release(mbid, fresh=fresh)
 

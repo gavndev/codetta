@@ -176,6 +176,7 @@ const setup = { steps: [], index: 0, total: 0 };
 
 export async function runSetup() {
   await loadConnections();
+  renderFolderHead(); // an album opened before this knew its connections: "Match on MusicBrainz", not "Find album details"
   let steps = [];
   try { steps = (await api("GET", "/api/onboarding")).steps; } catch { /* carry on */ }
   setup.steps = steps;

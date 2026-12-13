@@ -39,7 +39,7 @@ function albumCover(t, title = "") {
       size = `${img.naturalWidth} × ${img.naturalHeight}`;
     }, { once: true });
   }
-  return h("button", { class: "album-cover-btn", type: "button", "aria-label": "Show the album art full size", title: "Show full size",
+  return h("button", { class: "album-cover-btn", type: "button", "aria-label": "Show the cover full size", title: "Show full size",
     onclick: () => openCoverView(src, { title, caption: size }) }, img);
 }
 
@@ -58,7 +58,7 @@ function folderTools(f) {
     (f.tracks.length || f.folders.length) && !(f.search || f.yours) && !f.mb ? { icon: "layers", label: "Organize", run: openOrganize, primary: true,
       title: "Rename and move files into folders from their tags (you see everything first)" } : null,
     f.tracks.length ? { icon: "replace", label: "Find & replace", run: () => openReplace(target, label), primary: true, group: "Fix tags",
-      title: "Find & replace in the tags of these tracks (you see every change first)" } : null,
+      title: "Find & replace in the tags of these songs (you see every change first)" } : null,
     replayGainReady() && (f.tracks.length || (f.folders.length && !(f.search || f.yours) && !f.mb)) && !f.mb
       ? { icon: "volume", label: "ReplayGain", group: "Fix tags", run: () => openReplayGain((f.search || f.yours) ? target : { folder: state.path }, label),
         title: "Even out the volume: measure loudness and write ReplayGain tags (you see every value first)" } : null,
@@ -77,7 +77,7 @@ function folderTools(f) {
     f.tracks.length ? { icon: "wand", label: "Actions", group: "Fix tags", run: () => openActions(target, label),
       title: "Clean up titles, Title Case and trim spaces (you see every change first)" } : null,
     f.tracks.length && !f.mb ? { icon: "trash", label: "Wipe all tags", group: "Danger", danger: true, run: () => wipeTags(target),
-      title: "Remove every tag from these tracks (asks twice; Activity can undo it)" } : null,
+      title: "Remove every tag from these songs (asks twice; Activity can undo it)" } : null,
     state.path && !(f.search || f.yours) && !f.mb ? { icon: "rename", label: "Rename folder", group: "Folder", run: renameFolder, title: "Rename this folder" } : null,
     !(f.search || f.yours) && !f.mb ? { icon: "plus", label: "New folder", group: "Folder", run: newFolderHere, title: "Make a new folder in here" } : null,
     state.path && !(f.search || f.yours) && !f.mb && !isSpecialPath(state.path) && (f.tracks.length || f.folders.length)
@@ -124,11 +124,11 @@ export async function downloadZip(path) {
 async function wipeTags(target) {
   let info;
   try { info = await api("POST", "/api/tags/wipe", { ...target, dry_run: true }); } catch (err) { toast(err.message, "error"); return; }
-  if (!info.changing) { toast(info.tracks ? "These tracks have no tags to wipe." : "There are no tracks here.", "success"); return; }
-  const n = plural(info.changing, "track");
+  if (!info.changing) { toast(info.tracks ? "These songs have no tags to wipe." : "There are no songs here.", "success"); return; }
+  const n = plural(info.changing, "song");
   if (!await ask({ title: "Wipe all tags?", cls: "confirm-center", danger: true, confirmLabel: "Continue",
     message: `Every tag on ${n} is removed: titles, artists, album, track numbers, genres, lyrics and MusicBrainz IDs. The audio and the cover stay.`,
-    details: info.tracks > info.changing ? h("p", { class: "hint" }, `Tracks here that already have no tags: ${info.tracks - info.changing}.`) : null })) return;
+    details: info.tracks > info.changing ? h("p", { class: "hint" }, `Songs here that already have no tags: ${info.tracks - info.changing}.`) : null })) return;
   if (!await ask({ title: "Are you sure?", cls: "confirm-center wipe-final-step", danger: true, confirmLabel: `Wipe ${n}`,
     details: h("div", { class: "wipe-final" },
       h("span", { class: "wipe-ico", "aria-hidden": "true" }, icon("trash")),
@@ -136,7 +136,7 @@ async function wipeTags(target) {
       h("p", { class: "hint" }, "You can undo this from Activity.")) })) return;
   try {
     const r = await api("POST", "/api/tags/wipe", { ...target, dry_run: false });
-    toast(r.failed ? `Wiped ${plural(r.changed, "track")}, ${r.failed} couldn't be changed` : `Wiped the tags from ${plural(r.changed, "track")}`, r.failed ? "error" : "success");
+    toast(r.failed ? `Wiped ${plural(r.changed, "song")}, ${r.failed} couldn't be changed` : `Wiped the tags from ${plural(r.changed, "song")}`, r.failed ? "error" : "success");
     folderCache.clear(); folderCovers.clear();
     refreshActivity();
     loadFolder(state.path, { keepScroll: true });
@@ -203,7 +203,7 @@ function renderActions() {
     h("div", { class: "rep-preview", id: "act-preview" }, null));
   setKids($("#actions-foot"), h("span", { class: "spacer" }),
     h("button", { class: "btn", type: "button", "data-close": true }, "Cancel"),
-    h("button", { class: "btn primary", type: "button", id: "act-apply", disabled: true, onclick: applyAction }, "Apply"));
+    h("button", { class: "btn primary", type: "button", id: "act-apply", disabled: true, onclick: applyAction }, "Write"));
 }
 
 /** Dropdowns for the chosen action's choices (case, which tags, separator...). */
@@ -235,7 +235,7 @@ async function previewAction() {
     const d = await api("POST", `/api/actions/${encodeURIComponent(id)}/run`, { ...act.target, options: act.options, dry_run: true });
     if (token !== act.token) return;
     go.disabled = !d.changing;
-    go.textContent = d.changing ? `Apply to ${plural(d.changing, "track")}` : "Apply";
+    go.textContent = d.changing ? `Write to ${plural(d.changing, "song")}` : "Write";
     setKids(box,
       h("p", { class: "rep-count" }, changeLine(d)),
       d.preview.length ? h("ul", { class: "rep-list" }, d.preview.map((p) => h("li", {},
@@ -255,11 +255,11 @@ async function applyAction() {
   try {
     const d = await api("POST", `/api/actions/${encodeURIComponent(act.chosen)}/run`, { ...act.target, options: act.options, dry_run: false });
     closeDialog($("#actions-dialog"));
-    toast(d.failed ? `Changed ${d.changed}, ${d.failed} couldn't be changed` : `Changed ${plural(d.changed, "track")}`, d.failed ? "error" : "success");
+    toast(d.failed ? `Changed ${d.changed}, ${d.failed} couldn't be changed` : `Changed ${plural(d.changed, "song")}`, d.failed ? "error" : "success");
     folderCache.clear(); folderCovers.clear();
     refreshActivity();
     loadFolder(state.path, { keepScroll: true });
-  } catch (err) { toast(err.message, "error"); go.disabled = false; go.textContent = "Apply"; }
+  } catch (err) { toast(err.message, "error"); go.disabled = false; go.textContent = "Write"; }
 }
 
 const rep = { target: null, label: "", timer: null, token: 0, data: null };
@@ -316,7 +316,7 @@ async function replacePreview() {
     if (token !== rep.token) return;
     rep.data = d;
     go.disabled = !d.changing;
-    go.textContent = d.changing ? `Replace in ${plural(d.changing, "track")}` : "Replace";
+    go.textContent = d.changing ? `Replace in ${plural(d.changing, "song")}` : "Replace";
     setKids(box,
       h("p", { class: "rep-count" }, changeLine(d)),
       d.preview.length ? h("ul", { class: "rep-list" }, d.preview.map((p) => h("li", {},
@@ -337,7 +337,7 @@ async function applyReplace() {
   try {
     const d = await api("POST", "/api/tracks/replace", replaceBody(false));
     closeDialog($("#replace-dialog"));
-    toast(d.failed ? `Changed ${d.changed}, ${d.failed} couldn't be changed` : `Changed ${plural(d.changed, "track")}`, d.failed ? "error" : "success");
+    toast(d.failed ? `Changed ${d.changed}, ${d.failed} couldn't be changed` : `Changed ${plural(d.changed, "song")}`, d.failed ? "error" : "success");
     folderCache.clear(); folderCovers.clear();
     refreshActivity();
     loadFolder(state.path, { keepScroll: true });
@@ -407,7 +407,7 @@ export function renderFolderHead() {
   if (f.mb) { renderMbHead(f); return; }
   const counts = [];
   if (f.folders.length) counts.push(plural(f.folders.length, "folder"));
-  if (f.tracks.length) counts.push(plural(f.tracks.length, "track"));
+  if (f.tracks.length) counts.push(plural(f.tracks.length, "song"));
   const skippedNote = f.skipped ? h("span", {
     class: "skipped-note",
     title: "These names aren't valid UTF-8 text (often from old Windows zips), so Codetta can't show them. Renaming them fixes it.",
@@ -463,8 +463,8 @@ export function renderFolderHead() {
       // Phones (and folders without a cover): first in the action row, on the left.
       canMatch ? mbFindButton(coverTrack ? "in-actions phone-only" : "in-actions") : null,
       canSoulseek ? skFindButton(coverTrack ? "in-actions phone-only" : "in-actions") : null,
-      owner && (f.tracks.length || f.folders.length) ? iconButton("preset", "Apply preset", () => openApply("folder"),
-        { title: "Apply a Tag Preset to this folder (you see every change first)", cls: "tool-labelled" }) : null,
+      owner && (f.tracks.length || f.folders.length) ? iconButton("preset", "Use preset", () => openApply("folder"),
+        { title: "Fill in this folder's tags from a Tag Preset (you see every change first)", cls: "tool-labelled" }) : null,
       // Computers: the most-used tools as labelled buttons, the rest in a "More" menu. Phones: one "…" menu.
       ...folderTools(f).filter((t) => t.primary).map((t) => iconButton(t.icon, t.label, t.run, { title: t.title, cls: "tool-desktop tool-labelled" })),
       folderTools(f).some((t) => !t.primary) ? iconButton("more", "More", (e) => openToolsMenu(e.currentTarget, folderTools(f).filter((t) => !t.primary)),
@@ -608,7 +608,7 @@ export function renderTracks() {
   if (f.yours && !f.tracks.length) { els.tracks.replaceChildren(); return; } // the head says what's empty
   if (f.yours?.view === "songs" && yoursView("songs") === "grid") { els.tracks.replaceChildren(); return; } // drawn as cards
   const tracks = visibleTracks();
-  if (!f.search && !f.mb && !f.yours && tracks.length) sectionHead(els.tracksHead, "Tracks", plural(tracks.length, "track"));
+  if (!f.search && !f.mb && !f.yours && tracks.length) sectionHead(els.tracksHead, "Songs", plural(tracks.length, "song"));
   if ((f.yours?.view === "genre" || (f.yours?.view === "starred" && (f.yours.albums.length || f.yours.artists.length))) && tracks.length) {
     sectionHead(els.tracksHead, "Songs", plural(tracks.length, "song"));
   }
@@ -640,7 +640,7 @@ export function renderTracks() {
   }
   if (!tracks.length) {
     els.tracks.replaceChildren(h("div", { class: "empty" }, h("strong", {}, "No matches"),
-      state.filter ? `Nothing here matches “${state.filter}”` : "No tracks in this folder match the tag filter.",
+      state.filter ? `Nothing here matches “${state.filter}”` : "No songs in this folder match the tag filter.",
       state.tagFilters.length && state.filter ? " with the tag filter." : state.filter ? "." : ""));
     return;
   }
@@ -650,7 +650,7 @@ export function renderTracks() {
   const head = h("div", { class: "track-row head", role: "row" },
     h("label", { class: "check-cell", title: "Select all" },
       h("input", {
-        type: "checkbox", "aria-label": "Select all tracks",
+        type: "checkbox", "aria-label": "Select all songs",
         checked: allSelected, indeterminate: someSelected && !allSelected,
         onchange: (e) => selectAll(e.target.checked),
       })),
@@ -774,7 +774,7 @@ function trackRow(t, { oneAlbum, albumArtist, disc }) {
       : trackNo(first(t, "tracknumber")))),
     h("div", { class: "col-art" }, t.art
       ? h("img", { src: artUrlFor(t, THUMB), alt: "", loading: "lazy", decoding: "async", width: "40", height: "40" })
-      : h("span", { class: "art-none", title: "No album art" }, icon("note"))),
+      : h("span", { class: "art-none", title: "No cover" }, icon("note"))),
     h("div", { class: "col-title" },
       h("span", { class: "main", translate: "no" }, h("span", { class: "main-text" }, title || h("span", { class: "untitled" }, t.name)),
         state.folder?.yours?.view === "album" ? rowBadge(t) : null, // right after the title

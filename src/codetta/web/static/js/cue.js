@@ -45,7 +45,7 @@ async function split(album) {
   if (btn) { btn.disabled = true; btn.textContent = "Splitting…"; }
   try {
     const res = await api("POST", "/api/cue/split", { folder: album.folder, cue: album.cue });
-    toast(`Split into ${plural(res.tracks.length, "track")}. Undo is in the activity log.`, "success");
+    toast(`Split into ${plural(res.tracks.length, "track")}. Undo is in Activity.`, "success");
     checked.delete(album.folder);
     folderCache.clear();
     refreshActivity();

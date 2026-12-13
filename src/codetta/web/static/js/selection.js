@@ -63,7 +63,7 @@ export async function copySelected(paths) {
     input.dataset.key = key;
     return { key, input, same, row: h("label", { class: `copy-row${same ? "" : " differs"}` }, input,
       h("span", { class: "copy-key" }, fieldLabel(key)),
-      h("span", { class: "copy-val", dir: "auto" }, same ? [...values][0] : "Differs between these tracks")) };
+      h("span", { class: "copy-val", dir: "auto" }, same ? [...values][0] : "Differs between these songs")) };
   });
   const go = h("button", { class: "btn primary", type: "button" }, "Copy");
   const sync = () => {
@@ -76,19 +76,19 @@ export async function copySelected(paths) {
   go.addEventListener("click", () => {
     const tags = {};
     for (const r of rows) if (r.input.checked) tags[r.key] = tracks[0].tags[r.key];
-    saveClipboard({ tags, from: tracks.length === 1 ? trackName(tracks[0]) : plural(tracks.length, "track") });
+    saveClipboard({ tags, from: tracks.length === 1 ? trackName(tracks[0]) : plural(tracks.length, "song") });
     closeDialog(dialog());
     syncSelectionTools();
     toast(Array.isArray(paths) ? `Copied ${plural(Object.keys(tags).length, "tag")}. Right-click or long-press other songs or a folder to paste them.`
-      : `Copied ${plural(Object.keys(tags).length, "tag")}. Select other tracks and press Paste.`, "success");
+      : `Copied ${plural(Object.keys(tags).length, "tag")}. Select other songs and press Paste.`, "success");
   });
-  show(tracks.length === 1 ? `Copy tags from “${trackName(tracks[0])}”` : `Copy tags from ${plural(tracks.length, "track")}`,
-    [h("p", { class: "hint" }, "Album tags are ticked. Paste them onto other tracks from this bar or the editor."),
+  show(tracks.length === 1 ? `Copy tags from “${trackName(tracks[0])}”` : `Copy tags from ${plural(tracks.length, "song")}`,
+    [h("p", { class: "hint" }, "Album tags are ticked. Paste them onto other songs from this bar or the editor."),
       h("div", { class: "copy-picks" },
         h("button", { class: "btn small", type: "button", onclick: () => pick((k) => !isTrackKey(k)) }, "Album tags"),
         h("button", { class: "btn small", type: "button", onclick: () => pick(() => true) }, "All"),
         h("button", { class: "btn small", type: "button", onclick: () => pick(() => false) }, "None")),
-      keys.length ? h("div", { class: "copy-list" }, rows.map((r) => r.row)) : h("p", { class: "hint" }, "These tracks have no tags.")],
+      keys.length ? h("div", { class: "copy-list" }, rows.map((r) => r.row)) : h("p", { class: "hint" }, "These songs have no tags.")],
     [h("span", { class: "spacer" }), h("button", { class: "btn", type: "button", "data-close": "" }, "Cancel"), go]);
   sync();
 }
@@ -102,7 +102,7 @@ export async function pasteSelected(given) {
   if (!clip || !paths.length) return;
   const keys = orderKeys(Object.keys(clip.tags));
   const ok = await ask({
-    title: `Paste ${plural(keys.length, "tag")} onto ${plural(paths.length, "track")}?`,
+    title: `Paste ${plural(keys.length, "tag")} onto ${plural(paths.length, "song")}?`,
     message: clip.from ? `Copied from ${clip.from}. Activity can undo it.` : "Activity can undo it.",
     details: h("ul", { class: "change-list" }, keys.map((k) => h("li", {}, h("b", {}, fieldLabel(k)), h("span", { dir: "auto" }, clip.tags[k].join("; "))))),
     confirmLabel: "Paste",
@@ -112,7 +112,7 @@ export async function pasteSelected(given) {
     const res = await api("PATCH", "/api/tracks", { paths, changes: clip.tags });
     const failed = res.filter((r) => !r.ok).length;
     const pasted = res.length - failed;
-    toast(failed ? `Pasted onto ${pasted}, ${failed} couldn't be changed` : `Pasted onto ${plural(res.length, "track")}`, failed ? "error" : "success");
+    toast(failed ? `Pasted onto ${pasted}, ${failed} couldn't be changed` : `Pasted onto ${plural(res.length, "song")}`, failed ? "error" : "success");
     refreshAfterWrite();
   } catch (err) { toast(err.message, "error"); }
 }
@@ -143,8 +143,8 @@ export async function compareSelected() {
     ? h("div", { class: "cmp-summary bad" }, icon("alert"), h("span", {},
       h("b", {}, albumDiffs.length === 1 ? "1 album tag differs:" : `${albumDiffs.length} album tags differ:`), " ",
       h("span", { dir: "auto" }, `${albumDiffs.map(fieldLabel).join(", ")}.`), " ",
-      h("span", {}, "Music players can show these tracks as separate albums because of them.")))
-    : h("div", { class: "cmp-summary good" }, icon("check"), h("span", {}, "Every album tag matches, so players should group these tracks together."));
+      h("span", {}, "Music players can show these songs as separate albums because of them.")))
+    : h("div", { class: "cmp-summary good" }, icon("check"), h("span", {}, "Every album tag matches, so players should group these songs together."));
   show("Compare tags", [summary,
     h("label", { class: "switch-row cmp-only" }, h("span", { class: "switch-text" }, h("span", { class: "switch-title" }, "Only differences")),
       only),
@@ -165,7 +165,7 @@ export function matchSelected() {
   const others = inFolder ? (state.folder?.tracks || []).filter((t) => !t.error && !state.selected.has(t.path)) : [];
   const mode = (value, label, checked) => h("label", { class: "choice" },
     h("input", { type: "radio", name: "match-from", value, checked }), h("span", { class: "choice-text" }, h("span", { class: "choice-title" }, label)));
-  const trackSelect = h("select", { "aria-label": "Track to match", disabled: true },
+  const trackSelect = h("select", { "aria-label": "Song to match", disabled: true },
     others.map((t) => h("option", { value: t.path }, `${first(t, "tracknumber") ? `${first(t, "tracknumber").split("/")[0]}. ` : ""}${trackName(t)}`)));
   const removeExtra = h("input", { type: "checkbox", role: "switch", checked: true });
   const preview = h("div", { class: "rep-preview" });
@@ -183,9 +183,9 @@ export function matchSelected() {
       const d = await api("POST", "/api/tags/match", { ...body(), dry_run: true });
       if (token !== match.token) return;
       go.disabled = !d.changing;
-      go.textContent = d.changing ? `Match ${plural(d.changing, "track")}` : "Match";
+      go.textContent = d.changing ? `Match ${plural(d.changing, "song")}` : "Match";
       setKids(preview,
-        h("p", { class: "rep-count" }, d.changing ? changeLine(d) : "These tracks already match. Nothing to change."),
+        h("p", { class: "rep-count" }, d.changing ? changeLine(d) : "These songs already match. Nothing to change."),
         d.preview.length ? h("ul", { class: "rep-list" }, d.preview.map((p) => h("li", {},
           h("span", { class: "rep-file", dir: "auto" }, p.path.split("/").pop()),
           p.changes.map((ch) => h("span", { class: "rep-change" }, h("b", {}, fieldLabel(ch.key)), " ",
@@ -201,21 +201,21 @@ export function matchSelected() {
     try {
       const d = await api("POST", "/api/tags/match", { ...body(), dry_run: false });
       closeDialog(dialog());
-      toast(d.failed ? `Matched ${d.changed}, ${d.failed} couldn't be changed` : `Matched ${plural(d.changed, "track")} to “${d.source}”`, d.failed ? "error" : "success");
+      toast(d.failed ? `Matched ${d.changed}, ${d.failed} couldn't be changed` : `Matched ${plural(d.changed, "song")} to “${d.source}”`, d.failed ? "error" : "success");
       refreshAfterWrite();
     } catch (err) { toast(err.message, "error"); go.disabled = false; }
   });
   show("Match album tags", [
     h("p", { class: "hint" }, sentences([
-      paths.length === 1 ? "Gives the selected track the same album tags as the rest of the album, so music players group them as one."
-        : `Gives the ${plural(paths.length, "selected track")} the same album tags as the rest of the album, so music players group them as one.`,
+      paths.length === 1 ? "Gives the selected song the same album tags as the rest of the album, so music players group them as one."
+        : `Gives the ${plural(paths.length, "selected song")} the same album tags as the rest of the album, so music players group them as one.`,
       "Tags about the song stay as they are: title, track artist, track and disc number, credits, lyrics, ISRC and song IDs."])),
     h("fieldset", { class: "choices match-from", onchange: soon },
-      mode("folder", inFolder ? "What the other tracks in this folder share" : "What the other tracks in their folder share", true),
-      others.length ? h("div", { class: "match-track" }, mode("track", "One track", false), trackSelect) : null),
+      mode("folder", inFolder ? "What the other songs in this folder share" : "What the other songs in their folder share", true),
+      others.length ? h("div", { class: "match-track" }, mode("track", "One song", false), trackSelect) : null),
     h("label", { class: "switch-row" },
       h("span", { class: "switch-text" }, h("span", { class: "switch-title" }, "Also remove album tags the others don't have"),
-        h("span", { class: "switch-sub" }, "An extra label or release ID on just one track is enough to split an album.")),
+        h("span", { class: "switch-sub" }, "An extra label or release ID on just one song is enough to split an album.")),
       removeExtra),
     preview],
   [h("span", { class: "spacer" }), h("button", { class: "btn", type: "button", "data-close": "" }, "Cancel"), go]);

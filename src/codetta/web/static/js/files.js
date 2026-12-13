@@ -26,7 +26,7 @@ import { heartSong, songHearted } from "./hearts.js";
 // ---- Context menu: right-click on a computer, a long press on a phone ---------------------------------
 //
 // One small menu for a track or a folder, in groups: (from a search: Go to album), then Rename, Move to,
-// Select; the tag tools; Find in MusicBrainz / slskd; Get info, Download; Delete. Moves and deletes go through the same safe mover as Organize
+// Select; the tag tools; Match on MusicBrainz / slskd; Get info, Download; Delete. Moves and deletes go through the same safe mover as Organize
 // (nothing overwritten, one undo); Delete sends things to "Recently deleted" for 30 days.
 
 const ctx = { menu: null, openedAt: 0, press: null, suppressClick: false };
@@ -115,7 +115,7 @@ function trackMenu(t) {
     many ? { icon: "paste", label: "Paste a tracklist…", run: () => openTracklist({ paths }, label) } : null,
     replayGainReady() ? { icon: "volume", label: "ReplayGain…", run: () => openReplayGain({ paths }, label) } : null,
     "-",
-    state.status?.matching ? { icon: "musicbrainz", label: "Find in MusicBrainz", run: () => openMusicBrainzFor({ body: { paths }, label }) } : null,
+    state.status?.matching ? { icon: "musicbrainz", label: "Match on MusicBrainz", run: () => openMusicBrainzFor({ body: { paths }, label }) } : null,
     !many && skReady() ? { icon: "slskd", label: "Find in slskd", run: () => slskdFor([artist, title].filter(Boolean).join(" ")) } : null,
     "-",
     many ? null : { icon: "info", label: "Get info", run: () => showInfo(t.path) },
@@ -249,7 +249,7 @@ function folderMenu(path) {
     { icon: "folder", label: "Save covers as files…", run: () => openCoverExport({ folder: path }, `“${name}”`) },
     replayGainReady() ? { icon: "volume", label: "ReplayGain…", run: () => openReplayGain({ folder: path }, `“${name}”`) } : null,
     "-",
-    state.status?.matching ? { icon: "musicbrainz", label: "Find in MusicBrainz", run: () => openMusicBrainzFor({ body: { folder: path }, label: `“${name}”` }) } : null,
+    state.status?.matching ? { icon: "musicbrainz", label: "Match on MusicBrainz", run: () => openMusicBrainzFor({ body: { folder: path }, label: `“${name}”` }) } : null,
     skReady() ? { icon: "slskd", label: "Find in slskd", run: () => slskdFor(parts.slice(-2).join(" ").replace(/\s*[([]\d{4}[)\]]\s*/g, " ").trim()) } : null,
     "-",
     { icon: "info", label: "Get info", run: () => showInfo(path) },

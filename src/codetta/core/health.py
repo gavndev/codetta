@@ -8,7 +8,7 @@ Each check has an id and a category, and the user can switch any of them off.
 Where the fix is obvious (e.g. "use 'Kehlani' as the album artist on all 17
 tracks") an issue carries it: a set of tag changes for some files, applied
 through the normal save path (safe writes, activity log, undo). Everything else
-points at the right tool (the album itself, Find in MusicBrainz, Find in slskd).
+points at the right tool (the album itself, Match on MusicBrainz, Find in slskd).
 
 Settings (switched-off checks, ignored issues) live in ``health.json``.
 """

@@ -2,6 +2,11 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **One name for each thing, starting with the Library.** An album in the Library now counts songs, not tracks ("Songs · 6 songs"), the same as Home. Track is kept for a song's number on its album, and file for the thing on disk. The button that looks an album up is called **Match on MusicBrainz** everywhere ("Match" on phones), like the window it opens and Auto-match. "Apply preset" is now **Use preset**, Actions write with **Write**, and messages point to **Activity** rather than "the activity log". The Spanish follows.
+- **Fixed:** opening Codetta straight onto an album could show "Find album details" instead of "Match on MusicBrainz" until you moved to another page.
+
 ## 0.19.6 (2026-12-13)
 
 Sign in with your own provider, covers kept as files, Last.fm scrobbling, per-album control over what gets tracked, and a little something for the holidays.
