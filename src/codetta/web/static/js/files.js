@@ -62,7 +62,10 @@ function openContextMenu(x, y, items, from = null) {
   ctx.openedAt = Date.now();
   // No focus on open (a ring around the first item after a click looks like a selection);
   // the first arrow key moves into the menu instead.
-  const away = (e) => { if (!menu.contains(e.target)) { closeContextMenu(); off(); } };
+  // Firefox on Android can send one more press where the finger lifts after a long press: that is
+  // the press that opened the menu, not a tap outside it, so it mustn't close it.
+  const echo = (e) => Date.now() - ctx.openedAt < 800 && Math.hypot(e.clientX - x, e.clientY - y) < 24;
+  const away = (e) => { if (!menu.contains(e.target) && !echo(e)) { closeContextMenu(); off(); } };
   const key = (e) => {
     if (e.key === "Escape") { closeContextMenu(); off(); return; }
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -74,7 +77,12 @@ function openContextMenu(x, y, items, from = null) {
   };
   const off = () => { document.removeEventListener("pointerdown", away, true); document.removeEventListener("keydown", key, true);
     window.removeEventListener("scroll", scrolled, true); };
-  const scrolled = (e) => { if (e.target?.closest?.(".ps-lyrics")) return; closeContextMenu(); off(); }; // lyrics following the song isn't you scrolling
+  // Lyrics following the song isn't you scrolling, and neither is scrolling the menu itself (a long one
+  // on a phone) or the browser's toolbar sliding away just as the long press opens it.
+  const scrolled = (e) => {
+    if (e.target?.closest?.(".ps-lyrics") || (e.target instanceof Node && menu.contains(e.target)) || Date.now() - ctx.openedAt < 800) return;
+    closeContextMenu(); off();
+  };
   setTimeout(() => {
     document.addEventListener("pointerdown", away, true);
     document.addEventListener("keydown", key, true);

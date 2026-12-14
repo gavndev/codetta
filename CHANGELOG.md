@@ -5,6 +5,7 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 ## Unreleased
 
 - **One name for each thing, starting with the Library.** An album in the Library now counts songs, not tracks ("Songs · 6 songs"), the same as Home. Track is kept for a song's number on its album, and file for the thing on disk. The button that looks an album up is called **Match on MusicBrainz** everywhere ("Match" on phones), like the window it opens and Auto-match. "Apply preset" is now **Use preset**, Actions write with **Write**, and messages point to **Activity** rather than "the activity log". The Spanish follows.
+- **Fixed:** in Firefox on Android, a long-press menu (to rename or delete, say) could vanish as soon as you lifted your finger, and a long menu closed when you scrolled it to reach the bottom. Thanks to AliRazaM for the report.
 - **Fixed:** opening Codetta straight onto an album could show "Find album details" instead of "Match on MusicBrainz" until you moved to another page.
 
 ## 0.19.6 (2026-12-13)
