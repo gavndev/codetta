@@ -415,12 +415,22 @@ class Catalog:
                 for k, v in sorted(groups.items())]
 
     def search(self, query: str) -> tuple[list[Artist], list[Album], list[Song]]:
+        """What matches every word, the closest names first: "Drake" puts Drake before "Birdman feat.
+        Drake & Lil Wayne". Apps (and voice skills like AskNavidrome) often take the first result."""
         words = sfold(query.replace('"', " ")).split()
         hit = (lambda text: all(w in text for w in words)) if words else (lambda text: True)
+        wanted = " ".join(words)
+
+        def close(name: str) -> int:  # 0 the same name, 1 starts with it, 2 has it as words, 3 the rest
+            n = " ".join(sfold(name).split())
+            return 0 if n == wanted else 1 if n.startswith(wanted) else 2 if f" {wanted} " in f" {n} " else 3
+
         artists = sorted((r for r in self.artists.values() if (r.albums or not words) and hit(r.text) and (r.albums or r.appears)),
-                         key=lambda r: sfold(r.name))
-        albums = sorted((a for a in self.albums.values() if hit(a.text)), key=lambda a: (sfold(a.artist), sfold(a.name)))
-        songs = sorted((s for s in self.songs.values() if hit(s.text)), key=lambda s: s.path)
+                         key=lambda r: (close(r.name) if words else 0, sfold(r.name)))
+        albums = sorted((a for a in self.albums.values() if hit(a.text)),
+                        key=lambda a: (min(close(a.name), close(a.artist)) if words else 0, sfold(a.artist), sfold(a.name)))
+        songs = sorted((s for s in self.songs.values() if hit(s.text)),
+                       key=lambda s: (close(s.base.get("title") or "") if words else 0, s.path))
         return artists, albums, songs
 
     def by_fp(self) -> dict[str, str]:

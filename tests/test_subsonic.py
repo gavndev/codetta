@@ -492,3 +492,36 @@ def test_the_log_says_what_each_app_uses_once_and_what_codetta_cannot_answer(cli
     assert "Music app Narjo 1.2 asked for getSonicMatches, which Codetta doesn't answer" in lines
     assert "Music app test asked for oddname1, which Codetta doesn't answer" in lines and not any("uses odd" in line for line in lines)
     assert not any(c in line for line in lines for c in "\n<>=") and not any("s-nothing" in line or pw in line for line in lines)
+
+
+def test_search_puts_the_closest_names_first(tmp_path):
+    """Apps and voice skills (AskNavidrome, for Alexa) often take the first result: "Drake" has to
+    be Drake, not "Birdman feat. Drake", which comes first alphabetically."""
+    import shutil
+
+    from codetta.core.engine import MetadataEngine
+    from codetta.web.app import Settings, create_app
+    from tests.conftest import FIXTURES_DIR
+
+    music = tmp_path / "music"
+    for artist, album, title in (("Birdman feat. Drake", "Money to Blow", "Money to Blow"),
+                                 ("Drake", "ICEMAN", "Make Them Cry"), ("Drakeo", "Thank You", "Ice")):
+        folder = music / artist / album
+        folder.mkdir(parents=True)
+        shutil.copy2(FIXTURES_DIR / "sample.flac", folder / "01.flac")
+        MetadataEngine().update_tags(folder / "01.flac", {"album": album, "albumartist": artist, "artist": artist, "title": title})
+    with TestClient(create_app(Settings(music_dir=music, config_dir=tmp_path / "config"))) as c:
+        c.post("/api/auth/setup", json={"username": "owner", "password": "correct horse battery"})
+        pw = turn_on(c)
+        for _ in range(200):
+            _, body = call(c, "search3", pw, query="drake")
+            if len(body["searchResult3"].get("artist", [])) == 3:
+                break
+            time.sleep(0.05)
+        found = body["searchResult3"]
+        assert [a["name"] for a in found["artist"]] == ["Drake", "Drakeo", "Birdman feat. Drake"]
+        assert found["album"][0]["name"] == "ICEMAN"
+        _, body = call(c, "search3", pw, query="iceman")
+        assert body["searchResult3"]["album"][0]["name"] == "ICEMAN"
+        _, body = call(c, "search3", pw, query="ice")
+        assert body["searchResult3"]["song"][0]["title"] == "Ice"
