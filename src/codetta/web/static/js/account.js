@@ -419,7 +419,7 @@ export function renderAbout() {
       h("p", { class: "hint", style: "margin:0 0 6px" }, "To update, run this on your server (use your Codetta folder's path):"),
       h("pre", { class: "update-steps" }, UPDATE_STEPS),
       h("button", { class: "btn small", type: "button", onclick: () => copyText(UPDATE_STEPS) }, icon("copy"), "Copy commands"),
-      h("p", { class: "hint", style: "margin:8px 0 0" }, "Your account, presets and activity log are kept."));
+      h("p", { class: "hint", style: "margin:8px 0 0" }, "Your account, presets and Activity are kept."));
     box.hidden = false;
   } else {
     status.textContent = `You're up to date${checked}.`;

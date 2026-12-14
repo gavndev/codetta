@@ -168,7 +168,7 @@ function albumPageCover(a) {
   if (!a.cover) return h("span", { class: "yours-album-cover" }, icon("note"));
   const src = `/api/art?path=${encodeURIComponent(a.cover.path)}${a.cover.hash ? `&v=${a.cover.hash}` : ""}`;
   const img = ownShape(h("img", { src: `${src}&size=600`, alt: "", decoding: "async" }));
-  return h("button", { class: "yours-album-cover", type: "button", "aria-label": "Show the album art full size", title: "Show full size",
+  return h("button", { class: "yours-album-cover", type: "button", "aria-label": "Show the cover full size", title: "Show full size",
     onclick: () => openCoverView(src, { title: a.name }) }, img);
 }
 

@@ -329,7 +329,7 @@ const OTHER_LABELS = {
 };
 
 export function fieldLabel(key) {
-  if (key === "__art") return "Album art";
+  if (key === "__art") return "Cover";
   return state.fieldMap.get(key)?.label || OTHER_LABELS[key] || key;
 }
 
@@ -776,7 +776,7 @@ function changeList() {
   });
   if (ed.art) {
     rows.unshift(h("li", {},
-      h("span", { class: "pop-key" }, "Album art"),
+      h("span", { class: "pop-key" }, "Cover"),
       h("span", { class: "pop-val" }, ed.art.action === "remove"
         ? h("span", { class: "pop-removed" }, "removed")
         : h("span", { class: "pop-art" }, h("img", { src: ed.art.url, alt: "" }), `new image (${ed.art.width} × ${ed.art.height})`))));

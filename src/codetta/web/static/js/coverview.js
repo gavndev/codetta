@@ -8,7 +8,7 @@ import { closeDialog, h, icon, openDialog } from "./dom.js";
 let dialog = null;
 
 function make() {
-  dialog = h("dialog", { class: "cover-view", "aria-label": "Album art" });
+  dialog = h("dialog", { class: "cover-view", "aria-label": "Cover" });
   dialog.addEventListener("click", (e) => {
     if (e.target === dialog || e.target.closest("[data-close]") || e.target.classList.contains("cover-view-stage")) closeDialog(dialog);
   });
@@ -20,7 +20,7 @@ function make() {
 export function openCoverView(src, { caption = "", title = "" } = {}) {
   if (!src) return;
   if (!dialog) make();
-  const img = h("img", { class: "cover-view-img", src, alt: title ? `Album art: ${title}` : "Album art", decoding: "async" });
+  const img = h("img", { class: "cover-view-img", src, alt: title ? `Cover: ${title}` : "Cover", decoding: "async" });
   const wait = h("span", { class: "spinner cover-view-wait", "aria-hidden": "true" });
   img.addEventListener("load", () => { wait.remove(); img.classList.add("loaded"); }, { once: true });
   img.addEventListener("error", () => { wait.remove(); img.replaceWith(h("p", { class: "cover-view-error" }, "This cover couldn't be loaded.")); }, { once: true });

@@ -443,14 +443,14 @@ function renderMbReview() {
     const keys = Object.keys(f.changes);
     const state_ = !f.track ? "skip" : f.confidence === "check" ? "check" : "ok";
     const diff = keys.length || f.cover ? h("details", { class: "mb-diff", open: mb.openFiles.has(f.path) },
-      h("summary", {}, [keys.length ? plural(keys.length, "tag") : "", f.cover ? "cover art" : ""].filter(Boolean).join(" + ")),
+      h("summary", {}, [keys.length ? plural(keys.length, "tag") : "", f.cover ? "cover" : ""].filter(Boolean).join(" + ")),
       h("div", { class: "mb-diff-list" },
         keys.map((k) => h("div", { class: "mb-diff-row" },
           h("span", { class: "mb-diff-key" }, labels.get(k) || k),
           h("span", { class: "mb-diff-val", dir: "auto" },
             f.changes[k].old.length ? [h("span", { class: "mb-old" }, mbValue(f.changes[k].old)), " → "] : null,
             h("span", { class: "mb-new" }, mbValue(f.changes[k].new))))),
-        f.cover ? h("div", { class: "mb-diff-row" }, h("span", { class: "mb-diff-key" }, "Cover art"),
+        f.cover ? h("div", { class: "mb-diff-row" }, h("span", { class: "mb-diff-key" }, "Cover"),
           h("span", { class: "mb-diff-val" }, mb.coverPick?.release === mb.release && mb.coverPick.image
             ? (f.has_art ? "Replace with the cover you chose" : "Add the cover you chose")
             : f.has_art ? "Replace with the release's front cover" : "Add the release's front cover")) : null)) : null;
@@ -499,7 +499,7 @@ function renderMbReview() {
     h("div", { class: "mb-options" },
       mb.refresh ? null : h("fieldset", { class: "field" }, h("legend", { class: "field-label" }, "Existing values"),
         segmented("mb-mode", mb.mode, [["overwrite", "Replace"], ["fill", "Only fill empty"]], (v) => { mb.mode = v; })),
-      h("fieldset", { class: "field" }, h("legend", { class: "field-label" }, "Cover art"),
+      h("fieldset", { class: "field" }, h("legend", { class: "field-label" }, "Cover"),
         segmented("mb-cover", r.has_cover === false ? "none" : mb.cover,
           [["missing", "Where missing"], ["all", "Replace all"], ["none", "Leave"]], (v) => { mb.cover = v; }, r.has_cover === false),
         r.has_cover === false ? h("p", { class: "hint" }, "This release has no cover art on the Cover Art Archive.") : null,

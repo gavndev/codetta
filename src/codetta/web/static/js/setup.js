@@ -99,7 +99,7 @@ export async function submitWelcome(e) {
     if (connectionOn("updates")) refreshUpdate();
     toast(state.connections.offline
       ? "Codetta will stay offline. You can change this in Settings → Connections."
-      : "Online features are on. Change them any time in Settings → Connections.", "success");
+      : "Connections are on. Change them any time in Settings → Connections.", "success");
     nextSetupStep();
   } catch (err) {
     $("#welcome-error").textContent = err.message;
