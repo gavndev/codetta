@@ -93,7 +93,7 @@ function renderPreview(results) {
   go.textContent = changing.length ? `Write to ${plural(changing.length, "song")}` : "Write";
 
   const summary = [];
-  if (!results.length) summary.push("There are no audio files to apply this to.");
+  if (!results.length) summary.push("There are no songs here to write this to.");
   else if (changing.length) summary.push(tagCount === 1 ? `1 tag will be set across ${plural(changing.length, "song")}.`
     : `${plural(tagCount, "tag")} will be set across ${plural(changing.length, "song")}.`);
   else summary.push("Nothing to change — these files already match.");
