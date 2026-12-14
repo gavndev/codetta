@@ -248,6 +248,7 @@ your library playing. [More →](docs/features.md#sharing-with-your-household)
 - **Music servers:** keep Navidrome, Jellyfin, Emby, Plex or Lyrion if you like them: they read Codetta's tags and rescan straight after every change. [More →](docs/media-servers.md)
 - **Lidarr:** rescans after Codetta's edits, and Codetta warns about settings that would undo them. [More →](docs/lidarr.md)
 - **Autoplay:** songs that fit what just played: the same people, similar artists (ListenBrainz, Deezer), the same era and genres, with a lift from AudioMuse-AI. [More →](docs/autoplay.md)
+- **Alexa:** play your library on an Echo ("Alexa, open home jukebox") with the free AskNavidrome skill. [How →](docs/alexa.md)
 - **Your phone:** big touch targets, a full-screen editor and player, notifications through ntfy, Gotify or a webhook.
 - **Optional:** Soulseek through your own slskd. [More →](docs/features.md#soulseek-through-slskd)
 

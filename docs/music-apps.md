@@ -69,6 +69,11 @@ Codetta's own player is then added to your ListenBrainz listening history, which
 recommendations (and Autoplay's) better. Plays that can't be sent right away are kept and sent
 later.
 
+## Alexa
+
+Echo speakers can play Codetta too, through the free AskNavidrome skill. See
+[Play Codetta on Alexa](alexa.md).
+
 ## How it signs in
 
 Apps sign in on every request with the app password: the classic Subsonic token (a salted MD5
