@@ -29,7 +29,7 @@ export function renderDiscogsSettings() {
   const slot = h("div", { class: "sk-check-slot" }, status(data));
   const form = h("form", { class: "sk-settings" },
     h("h3", { class: "field-label sk-head" }, "Discogs"),
-    h("p", { class: "hint" }, "Looking up a Discogs link works as it is. To search Discogs (Find in Discogs, !dg), make a free personal token: on discogs.com go to Settings → Developers → Generate new token, then paste it here."),
+    h("p", { class: "hint" }, "Looking up a Discogs link works as it is. To search Discogs (Match on Discogs, !dg), make a free personal token: on discogs.com go to Settings → Developers → Generate new token, then paste it here."),
     h("label", { class: "field" }, h("span", { class: "field-label" }, "Token"), input),
     data?.locked ? h("p", { class: "conn-lock" }, "Set on the server by CODETTA_DISCOGS_TOKEN.") : null,
     h("p", { class: "hint" }, "Codetta keeps the token on this server and never shows it again."),

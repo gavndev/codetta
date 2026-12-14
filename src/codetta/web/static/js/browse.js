@@ -431,16 +431,16 @@ function openInHarmony() {
 /** "Match on MusicBrainz" ("Match" on phones), with a chevron for Deezer, iTunes, Discogs and Harmony (a split button). */
 export function mbFindButton(where) {
   const mbOn = connectionOn("musicbrainz");
-  const others = [["deezer", "Find in Deezer"], ["itunes", "Find in iTunes"], ["discogs", "Find in Discogs"]].filter(([s]) => connectionOn(s));
+  const others = [["deezer", "Match on Deezer"], ["itunes", "Match on iTunes"], ["discogs", "Match on Discogs"]].filter(([s]) => connectionOn(s));
   const main = h("button", {
     class: "mb-find-inner", type: "button", onclick: () => openMusicBrainz(),
-    "aria-label": mbOn ? "Match on MusicBrainz" : "Find album details",
+    "aria-label": mbOn ? "Match on MusicBrainz" : "Match album",
     title: mbOn ? "Find this album on MusicBrainz and review its tags before writing them" : "Find this album's details and review them before writing",
   }, icon("musicbrainz"),
-  h("span", { class: "mb-find-long" }, mbOn ? "Match on MusicBrainz" : "Find album details"), h("span", { class: "mb-find-short" }, mbOn ? "Match" : "Find"));
+  h("span", { class: "mb-find-long" }, mbOn ? "Match on MusicBrainz" : "Match album"), h("span", { class: "mb-find-short" }, "Match"));
   const more = h("button", {
-    class: "mb-find-more", type: "button", "aria-label": "Find somewhere else", "aria-haspopup": "menu",
-    title: "Find in another catalogue instead, or add the album to MusicBrainz with Harmony",
+    class: "mb-find-more", type: "button", "aria-label": "Match somewhere else", "aria-haspopup": "menu",
+    title: "Match on another catalogue instead, or add the album to MusicBrainz with Harmony",
     onclick: (e) => openToolsMenu(e.currentTarget, [
       mbOn ? { icon: "musicbrainz", label: "Match on MusicBrainz", run: () => openMusicBrainz() } : null,
       mbOn && folderMatched() ? { icon: "refresh", label: "Check for updates", run: () => openMusicBrainz({ refresh: true }),

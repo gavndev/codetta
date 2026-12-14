@@ -248,7 +248,7 @@ tracks (the audio and the cover stay). It asks twice, and Activity can undo it.
 
 ## Match albums on MusicBrainz
 
-Turn on the MusicBrainz connection, open an album folder and press **Find in
+Turn on the MusicBrainz connection, open an album folder and press **Match on
 MusicBrainz**. Codetta lists the editions that fit (year, country, format,
 label, catalog number, track count and a match score). Already-tagged albums
 offer their own release first, and you can paste any musicbrainz.org release
@@ -277,9 +277,9 @@ yet, Deezer and iTunes (optional connections, no account needed) step in with
 details and big covers.
 
 **Discogs** is the fourth source, and the one for vinyl, electronic music, white
-labels and regional pressings: **Find in Discogs** (the chevron next to Find in
+labels and regional pressings: **Match on Discogs** (the chevron next to Match on
 MusicBrainz), `!dg` in the search bar, or paste a Discogs release or album link
-into the Find dialog. It brings the label, catalogue number, barcode, country,
+into the Match window. It brings the label, catalogue number, barcode, country,
 format, styles and per-track credits (producer, mixer, engineer, composer,
 lyricist, arranger, remixer). Pasting a link works as it is; searching needs a
 free personal token from discogs.com (Settings → Developers → Generate new

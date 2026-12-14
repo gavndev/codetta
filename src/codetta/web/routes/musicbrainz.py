@@ -332,7 +332,7 @@ def register(app, shared) -> None:
                 "how": best[2], "found": best[3]}
 
     def catalog_only_search(source: str, infos: list, album: str, artist: str, files: int) -> dict:
-        """Find in Deezer / Find in iTunes: that source only, the same review afterwards."""
+        """Match on Deezer / Match on iTunes: that source only, the same review afterwards."""
         require_connection(source)
         if not album and len(infos) == 1:  # a loose song: its title is the best guess at the album (a single)
             t, a = clean_title(infos[0].title), clean_artist(infos[0].artist or infos[0].albumartist)

@@ -60,8 +60,8 @@ export function openMusicBrainzFor(target, { release = null, recordings = {}, on
     openGroups: new Set(), openFiles: new Set(), recordings: recordings || {}, sound: null, onWritten,
     refresh, replaceHand: false,
   });
-  $("#mb-title").textContent = refresh ? "Updates from MusicBrainz" : source !== "auto" ? `Find in ${SOURCE_NAMES[source]}`
-    : connectionOn("musicbrainz") ? "Match on MusicBrainz" : "Find album details";
+  $("#mb-title").textContent = refresh ? "Updates from MusicBrainz" : source !== "auto" ? `Match on ${SOURCE_NAMES[source]}`
+    : connectionOn("musicbrainz") ? "Match on MusicBrainz" : "Match album";
   openDialog($("#mb-dialog"));
   // Opened from somewhere to come back to (the Inbox): however this window closes, go back there.
   if (mb.offClose) $("#mb-dialog").removeEventListener("close", mb.offClose);
