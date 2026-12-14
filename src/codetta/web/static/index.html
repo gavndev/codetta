@@ -126,7 +126,7 @@
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12M4 10h12M4 14h12"/><circle cx="7" cy="6" r="1.6"/><circle cx="13" cy="10" r="1.6"/><circle cx="9" cy="14" r="1.6"/></svg>
         </button>
         <button class="icon-btn" id="theme-btn" type="button" aria-label="Theme"></button>
-        <button class="icon-btn owner-only" id="notif-btn" type="button" aria-label="Notifications" title="Notifications" aria-expanded="false" aria-controls="notif-panel">
+        <button class="icon-btn owner-settings" id="notif-btn" type="button" aria-label="Notifications" title="Notifications" aria-expanded="false" aria-controls="notif-panel">
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 13.5V9a4.5 4.5 0 0 1 9 0v4.5l1.5 2h-12z"/><path d="M8.5 17.5a1.6 1.6 0 0 0 3 0"/></svg>
           <span class="badge-count" id="notif-count" hidden></span>
         </button>
@@ -310,7 +310,7 @@
 
       <div class="cc-grid" role="group" aria-label="Quick settings">
         <button class="cc-toggle" type="button" id="cc-theme"><span class="cc-ico" id="cc-theme-icon"></span><span class="cc-label">Theme</span><span class="cc-state" id="cc-theme-state"></span></button>
-        <label class="cc-toggle owner-only"><input type="checkbox" role="switch" id="health-toggle" checked><span class="cc-ico" id="cc-health-icon"></span><span class="cc-label">Library health</span><span class="cc-state cc-onoff"></span></label>
+        <label class="cc-toggle owner-settings"><input type="checkbox" role="switch" id="health-toggle" checked><span class="cc-ico" id="cc-health-icon"></span><span class="cc-label">Library health</span><span class="cc-state cc-onoff"></span></label>
         <label class="cc-toggle owner-only"><input type="checkbox" role="switch" id="advanced-toggle"><span class="cc-ico" id="cc-advanced-icon"></span><span class="cc-label">Advanced</span><span class="cc-state cc-onoff"></span></label>
       </div>
 
@@ -453,19 +453,19 @@
 
           <section class="set-section" data-section="listening" hidden>
             <div class="set-card" id="set-listening"></div>
-            <h3 class="set-group owner-only">Playlists</h3>
-            <div class="set-card owner-only" id="set-playlist-files" data-keys="playlists files m3u m3u8 navidrome jellyfin plex export save"></div>
+            <h3 class="set-group owner-settings">Playlists</h3>
+            <div class="set-card owner-settings" id="set-playlist-files" data-keys="playlists files m3u m3u8 navidrome jellyfin plex export save"></div>
             <h3 class="set-group">Online</h3>
             <div class="set-card conn-group">
               <div class="conn-item" data-conn="listenbrainz"><div id="listenbrainz-box" data-keys="listenbrainz scrobble scrobbling history token"></div></div>
               <div class="conn-item" data-conn="lastfm"><div id="lastfm-box" data-keys="last.fm lastfm scrobble scrobbling history api key"></div></div>
-              <div class="conn-item owner-only" data-conn="audiomuse"><div id="audiomuse-box" data-keys="audiomuse autoplay similar"></div></div>
+              <div class="conn-item owner-settings" data-conn="audiomuse"><div id="audiomuse-box" data-keys="audiomuse autoplay similar"></div></div>
             </div>
           </section>
 
           <section class="set-section" data-section="apps" hidden>
             <div class="listener-only" id="set-my-apps" data-keys="music apps subsonic symfonium app password"></div>
-            <div class="owner-only">
+            <div class="owner-settings">
             <h3 class="set-group">Music apps</h3>
             <p class="hint set-lead">Play your library in Subsonic music apps like Symfonium, Narjo, Arpeggi or Eclipse. Codetta is the server, so nothing else is needed.</p>
             <div class="set-card"><div class="conn-item"><div id="subsonic-box" data-keys="music apps subsonic opensubsonic symfonium narjo eclipse app password mobile data transcode convert"></div></div></div>
@@ -478,7 +478,7 @@
           </section>
 
           <section class="set-section" data-section="people" hidden>
-            <p class="hint set-lead">People you add can play your music here and in music apps, with their own favourites, playlists, play history and ListenBrainz. They can't change, move or delete anything, and you never see what they play.</p>
+            <p class="hint set-lead">People you add can play your music here and in music apps, with their own favourites, playlists, play history and ListenBrainz. They can't change anything unless you let them manage the library, and you never see what they play.</p>
             <div class="set-card" id="set-people" data-keys="people listeners family household users accounts share add person"></div>
           </section>
 
@@ -514,7 +514,7 @@
                 <h3 id="about-title" class="field-label">Codetta</h3>
                 <span class="badge" id="about-version"></span>
                 <span class="about-actions">
-                  <button class="btn small owner-only" type="button" id="check-updates">Check for updates</button>
+                  <button class="btn small owner-settings" type="button" id="check-updates">Check for updates</button>
                   <button class="btn small" type="button" data-news>What's new</button>
                 </span>
               </div>
@@ -522,7 +522,7 @@
               <div class="update-box" id="update-box" hidden></div>
             </section>
             </div>
-            <div class="set-card owner-only">
+            <div class="set-card owner-settings">
               <div class="cc-row" data-keys="report problem bug github help">
               <button class="conn-toggle" id="report-toggle" type="button">
                 <span class="switch-text">
@@ -533,7 +533,7 @@
               </button>
               </div>
             </div>
-            <details class="set-card log-tile owner-only" id="log-tile" hidden>
+            <details class="set-card log-tile owner-settings" id="log-tile" hidden>
               <summary>
                 <span class="switch-text">
                   <span class="switch-title">Server log</span>

@@ -2,6 +2,11 @@
 apps, with their own favourites, plays, playlists, queue and ListenBrainz. They can't change,
 move or delete anything (see ``LISTENER_ROUTES`` in web/common.py).
 
+A listener the owner trusts with the music can be made a **library manager** (``manager``): still
+their own account and listening, and also everything that changes the library (tags, matching,
+Organize, the Inbox, Recently deleted, undo; ``MANAGER_ROUTES``). Codetta's settings, connections
+and the list of people stay the owner's.
+
 Kept in ``people.json`` in the config folder (readable only by Codetta's user), apart from the
 owner's account in ``auth.json``. Each person has a random ``id`` that never changes; their
 listening data lives in ``people/<id>/`` so removing them is one folder delete.
@@ -40,9 +45,11 @@ class Person:
     app_password: str
     created: float
     last_seen: float | None = None
+    manager: bool = False  # may change the library too (a library manager); settings stay the owner's
 
     def public(self) -> dict:
-        return {"id": self.id, "username": self.username, "created": self.created, "last_seen": self.last_seen}
+        return {"id": self.id, "username": self.username, "created": self.created, "last_seen": self.last_seen,
+                "manager": self.manager}
 
 
 class People:
@@ -66,7 +73,8 @@ class People:
             data = json.loads(raw)
             self._people = [Person(**{k: p[k] for k in Person.__dataclass_fields__ if k in p}) for p in data["people"]]
             if not all(isinstance(p.id, str) and isinstance(p.username, str) and isinstance(p.password_hash, str)
-                       and isinstance(p.app_password, str) and p.app_password for p in self._people):
+                       and isinstance(p.app_password, str) and p.app_password and isinstance(p.manager, bool)
+                       for p in self._people):
                 raise ValueError("bad entry")
         except (ValueError, KeyError, TypeError):
             self._people, self.damaged = [], True
@@ -135,6 +143,22 @@ class People:
                 self._save()
             except BaseException:
                 person.password_hash = old
+                raise
+            return person
+
+    def set_manager(self, pid: str, on: bool) -> Person:
+        """Make someone a library manager, or a listener again."""
+        with self.lock:
+            person = self.by_id(pid)
+            if person is None:
+                raise AuthError("That person isn't on the list any more.")
+            if person.manager == on:
+                return person
+            person.manager = on
+            try:
+                self._save()
+            except BaseException:
+                person.manager = not on
                 raise
             return person
 

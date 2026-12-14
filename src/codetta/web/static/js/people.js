@@ -37,12 +37,29 @@ function personRow(p, redraw) {
       redraw();
     } catch (err) { toast(err.message, "error"); }
   };
-  return h("div", { class: "switch-row set-row people-row" },
-    h("span", { class: "switch-text" }, h("span", { class: "switch-title", translate: "no" }, p.username),
-      h("span", { class: "switch-sub" }, when(p.last_seen))),
-    h("span", { class: "people-actions" },
-      h("button", { class: "btn small", type: "button", onclick: reset }, "New password"),
-      h("button", { class: "btn small danger", type: "button", onclick: remove }, "Remove")));
+  // A library manager keeps their own account and listening, and may also change the music.
+  const manager = h("input", { type: "checkbox", role: "switch", checked: !!p.manager, "aria-label": `${p.username} manages the library` });
+  manager.addEventListener("change", async () => {
+    manager.disabled = true;
+    try {
+      const d = await api("PUT", `/api/people/${p.id}`, { manager: manager.checked });
+      p.manager = d.manager;
+      toast(d.manager ? `${p.username} can manage the library now` : `${p.username} can listen, not change the library`, "success");
+    } catch (err) { manager.checked = !!p.manager; toast(err.message, "error"); }
+    manager.disabled = false;
+  });
+  return h("div", { class: "people-person" },
+    h("div", { class: "switch-row set-row people-row" },
+      h("span", { class: "switch-text" }, h("span", { class: "switch-title", translate: "no" }, p.username),
+        h("span", { class: "switch-sub" }, when(p.last_seen))),
+      h("span", { class: "people-actions" },
+        h("button", { class: "btn small", type: "button", onclick: reset }, "New password"),
+        h("button", { class: "btn small danger", type: "button", onclick: remove }, "Remove"))),
+    h("label", { class: "switch-row people-role" },
+      h("span", { class: "switch-text" },
+        h("span", { class: "switch-title" }, "Manages the library"),
+        h("span", { class: "switch-sub" }, "Can fix tags, match, organize and delete music, like you. Settings and people stay yours.")),
+      manager));
 }
 
 function addForm(redraw) {

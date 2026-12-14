@@ -924,6 +924,77 @@ def test_listeners_reach_only_what_they_may(music, tmp_path):
         assert owner.get("/api/browse", params={"path": ""}).status_code == 200
 
 
+def test_library_managers_reach_the_library_and_nothing_of_the_owners(music, tmp_path):
+    """A library manager (a listener the owner trusts with the music) may change the library: every
+    route outside MANAGER_ROUTES still answers 403, so Codetta's settings, the list of people, the owner's
+    music-app password, logs and updates stay the owner's. The list is pinned here, like the listeners'."""
+    from fastapi.routing import APIRoute
+
+    from codetta.web.common import LISTENER_ROUTES, MANAGER_ROUTES
+    from tests.test_attacks import PUBLIC
+
+    assert MANAGER_ROUTES - LISTENER_ROUTES == {
+        ("POST", "/api/actions/{action_id}/run"), ("GET", "/api/activity"), ("POST", "/api/activity/{entry_id}/undo"),
+        ("DELETE", "/api/art"), ("PUT", "/api/art"), ("GET", "/api/art/file"), ("GET", "/api/art/folder"),
+        ("GET", "/api/catalog/search"), ("POST", "/api/covers/export"), ("GET", "/api/cue"),
+        ("POST", "/api/cue/split"), ("GET", "/api/deleted"), ("POST", "/api/deleted/erase"),
+        ("POST", "/api/deleted/restore"), ("GET", "/api/editions"), ("POST", "/api/files/delete"),
+        ("GET", "/api/files/download"), ("GET", "/api/files/info"), ("POST", "/api/files/move"),
+        ("POST", "/api/files/rename"), ("POST", "/api/files/zip"), ("GET", "/api/files/zip/{token}"),
+        ("POST", "/api/folder-covers"), ("POST", "/api/folders/new"), ("POST", "/api/folders/rename"),
+        ("GET", "/api/folders/zip"), ("PUT", "/api/genres/info"), ("POST", "/api/genres/rename"),
+        ("POST", "/api/harmony"), ("GET", "/api/harmony/open"), ("PUT", "/api/import"), ("POST", "/api/import/done"),
+        ("GET", "/api/inbox"), ("POST", "/api/inbox/accept"), ("POST", "/api/inbox/accept-ready"),
+        ("POST", "/api/inbox/dismiss"), ("POST", "/api/inbox/dismiss-all"), ("POST", "/api/inbox/rematch"),
+        ("POST", "/api/inbox/remove"), ("POST", "/api/inbox/skip"), ("GET", "/api/library-care"),
+        ("POST", "/api/library-care/again"), ("POST", "/api/library-care/ignore"),
+        ("GET", "/api/library-care/preview"), ("POST", "/api/library-care/rerun"), ("GET", "/api/library-health"),
+        ("POST", "/api/library-health/fix"), ("POST", "/api/library-health/ignore"),
+        ("POST", "/api/library-health/ignore-all"), ("GET", "/api/library-health/summary"), ("GET", "/api/matching"),
+        ("GET", "/api/mb/artist/{mbid}"), ("GET", "/api/mb/release-group/{mbid}"), ("GET", "/api/mb/search"),
+        ("POST", "/api/musicbrainz/apply"), ("GET", "/api/musicbrainz/cover/{mbid}"),
+        ("GET", "/api/musicbrainz/covers/{mbid}"), ("GET", "/api/musicbrainz/editions"),
+        ("POST", "/api/musicbrainz/identify"), ("POST", "/api/musicbrainz/preview"),
+        ("POST", "/api/musicbrainz/search"), ("POST", "/api/organize/apply"), ("POST", "/api/organize/example"),
+        ("POST", "/api/organize/preview"), ("GET", "/api/organize/settings"), ("GET", "/api/presets"),
+        ("POST", "/api/presets"), ("POST", "/api/presets/apply"), ("DELETE", "/api/presets/{name}"),
+        ("POST", "/api/replaygain"), ("GET", "/api/slskd"), ("DELETE", "/api/slskd/blocklist"),
+        ("DELETE", "/api/slskd/jobs/{job_id}"), ("POST", "/api/slskd/jobs/{job_id}/cancel"),
+        ("GET", "/api/slskd/jobs/{job_id}/candidates/{index}/folder"), ("POST", "/api/slskd/jobs/{job_id}/import"),
+        ("POST", "/api/slskd/jobs/{job_id}/next"), ("POST", "/api/slskd/jobs/{job_id}/pick"),
+        ("POST", "/api/slskd/search"), ("POST", "/api/tags/from-names"), ("POST", "/api/tags/match"),
+        ("POST", "/api/tags/tracklist"), ("POST", "/api/tags/wipe"), ("GET", "/api/track/raw"),
+        ("PATCH", "/api/tracks"), ("POST", "/api/tracks/replace"),
+    }
+    assert LISTENER_ROUTES <= MANAGER_ROUTES
+    with make_client(music, tmp_path) as owner:
+        owner.post("/api/auth/setup", json={"username": "the-owner", "password": "correct horse 1"})
+        pid = owner.post("/api/people", json={"username": "partner", "password": "partners pw 1"}).json()["id"]
+        assert owner.put(f"/api/people/{pid}", json={"manager": True}).json()["manager"] is True
+        partner = TestClient(owner.app)
+        assert partner.post("/api/auth/login", json={"username": "partner", "password": "partners pw 1"}).status_code == 200
+        assert partner.get("/api/auth/status").json()["role"] == "manager"
+        routes = {(m, r.path) for r in owner.app.routes if isinstance(r, APIRoute) for m in r.methods}
+        assert MANAGER_ROUTES <= routes  # no typo in the list
+        checked = 0
+        for method, path in sorted(routes - MANAGER_ROUTES - PUBLIC):
+            filled = re.sub(r"\{[^}]+\}", "1", path)
+            res = partner.request(method, filled, params={"path": "song.flac"}, json={})
+            assert res.status_code == 403, f"{method} {path} answered {res.status_code} to a library manager"
+            checked += 1
+        assert checked > 50
+        for method, path in (("GET", "/api/people"), ("PUT", f"/api/people/{pid}"), ("GET", "/api/subsonic"),
+                             ("PUT", "/api/connections"), ("GET", "/api/logs"), ("PUT", "/api/organize/settings")):
+            assert partner.request(method, path, json={"manager": True}).status_code == 403, path
+        # Only their own password, never the owner's
+        res = partner.post("/api/auth/password", json={"current_password": "correct horse 1", "new_password": "stolen pw 99"})
+        assert res.status_code in (401, 403)
+        # A listener again: the next request knows
+        assert owner.put(f"/api/people/{pid}", json={"manager": False}).json()["manager"] is False
+        assert partner.get("/api/auth/status").json()["role"] == "listener"
+        assert partner.get("/api/activity").status_code == 403
+
+
 def test_the_pages_own_files_are_kept_by_the_browser_under_a_stamp(client):
     """Scripts and styles are asked for under /static/v-<stamp>/…, which the browser keeps for good;
     the stamp follows the files' contents, so an update is a new address."""

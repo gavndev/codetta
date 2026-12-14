@@ -290,3 +290,32 @@ def test_wiping_an_albums_past_plays(env):
     assert owner.get("/api/yours/scrobble/history", params=q).json()["plays"] == 1  # the owner's are theirs
     assert sam.delete("/api/yours/scrobble/history", params={"album": "a-nope"}).status_code == 404
     assert sam.delete("/api/yours/scrobble/history", params={"album": "../x"}).status_code == 422
+
+
+def test_a_library_manager_changes_the_music_with_their_own_account(env):
+    """A listener the owner trusts with the music: fixes tags (and can undo it), sees the Inbox and
+    Recently deleted, and keeps their own favourites. Codetta's settings and people stay the owner's."""
+    owner, sam, pid = env["owner"], env["sam"], env["person"]["id"]
+    assert sam.patch("/api/tracks", json={"paths": [SONG], "changes": {"title": "Mine"}}).status_code == 403
+    assert owner.put(f"/api/people/{pid}", json={"manager": True}).status_code == 200
+    assert [p["manager"] for p in owner.get("/api/people").json()["people"]] == [True]
+    assert sam.get("/api/auth/status").json()["role"] == "manager"
+    res = sam.patch("/api/tracks", json={"paths": [SONG], "changes": {"title": "Fixed by Sam"}})
+    assert res.status_code == 200
+    assert sam.get("/api/track", params={"path": SONG}).json()["tags"]["title"] == ["Fixed by Sam"]
+    entry = sam.get("/api/activity").json()[0]
+    assert sam.post(f"/api/activity/{entry['id']}/undo").status_code == 200
+    assert sam.get("/api/track", params={"path": SONG}).json()["tags"]["title"] != ["Fixed by Sam"]
+    assert sam.get("/api/inbox").status_code == 200
+    assert sam.get("/api/deleted").status_code == 200
+    # Their own listening, not the owner's
+    sam.post("/api/yours/star", json={"path": SONG, "on": True})
+    assert not owner.get("/api/yours/starred").json().get("songs")
+    # Not the owner's settings, people or music-app password
+    assert sam.get("/api/people").status_code == 403
+    assert sam.put(f"/api/people/{pid}", json={"manager": True}).status_code == 403
+    assert sam.get("/api/subsonic").status_code == 403
+    assert sam.put("/api/connections", json={"enabled": {"musicbrainz": True}}).status_code == 403
+    # The setting survives a restart (people.json)
+    from codetta.core.people import People
+    assert People(env["config"] / "people.json", env["config"] / "people").by_id(pid).manager is True

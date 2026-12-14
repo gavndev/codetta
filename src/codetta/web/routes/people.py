@@ -8,7 +8,7 @@ from fastapi import HTTPException
 
 from codetta.core.auth import AuthError, BusyError
 from codetta.core.people import DAMAGED
-from codetta.web.common import PersonIn, PersonPasswordIn
+from codetta.web.common import PersonIn, PersonPasswordIn, PersonRoleIn
 
 log = logging.getLogger("codetta")
 
@@ -61,6 +61,22 @@ def register(app, shared) -> None:
         except OSError as exc:
             raise HTTPException(500, f"Could not save the new password: {exc}") from exc
         sessions.revoke_user(person.username)
+        return person.public()
+
+    @app.put("/api/people/{pid}")
+    def set_person_role(pid: str, body: PersonRoleIn) -> dict:
+        """Make someone a library manager (they may change the library too), or a listener again. Their
+        open pages pick it up on the next request: the role is read from the list every time."""
+        needs_sign_in()
+        try:
+            person = people.set_manager(pid, body.manager)
+        except BusyError as exc:
+            raise HTTPException(503, str(exc), headers={"Retry-After": "5"}) from exc
+        except AuthError as exc:
+            raise HTTPException(404 if people.by_id(pid) is None else 422, str(exc)) from exc
+        except OSError as exc:
+            raise HTTPException(500, f"Could not save the list of listeners: {exc}") from exc
+        log.info("%r is now %s", person.username, "a library manager" if person.manager else "a listener")
         return person.public()
 
     @app.delete("/api/people/{pid}")

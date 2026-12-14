@@ -4373,10 +4373,18 @@ dialog.cover-view.closing::backdrop { animation: fade-out 160ms ease forwards; }
 }
 
 /* ---- Listeners: they play and keep their own lists; what changes things is the owner's ---- */
+/* A library manager sees the library's tools (owner-only) but not Codetta's settings (owner-settings),
+   and has their own music-app password like a listener (listener-only). */
 html[data-role="listener"] .owner-only,
-html:not([data-role="listener"]) .listener-only { display: none !important; }
+html[data-role="listener"] .owner-settings,
+html[data-role="manager"] .owner-settings,
+html:not([data-role="listener"]):not([data-role="manager"]) .listener-only { display: none !important; }
 .people-row .switch-text { min-width: 0; }
 .people-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.people-person + .people-person { border-top: 1px solid var(--rule); }
+.people-person { padding-top: 8px; }
+.people-person .people-row { border-bottom: 0; padding-bottom: 4px; }
+.people-role { padding-top: 4px; }
 .people-add { display: grid; gap: 12px; padding: 14px 16px; }
 .people-add .people-add-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; }
 @media (max-width: 640px) { .people-add .people-add-row { grid-template-columns: 1fr; } }

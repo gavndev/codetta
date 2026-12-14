@@ -4,12 +4,12 @@
 
 import { $, h, icon, setKids } from "./dom.js";
 import { api } from "./api.js";
-import { isListener, toast } from "./state.js";
+import { toast, isPerson } from "./state.js";
 import { connectionOn } from "./setup.js";
 
 export const lastfm = { data: null, url: "", changingKey: false };
 
-const lfmOn = () => isListener() || connectionOn("lastfm"); // a listener's own Last.fm isn't behind the owner's switch
+const lfmOn = () => isPerson() || connectionOn("lastfm"); // a listener's own Last.fm isn't behind the owner's switch
 
 export async function loadLastfm() {
   if (!lfmOn()) { lastfm.data = null; return null; }
@@ -91,7 +91,7 @@ export function renderLastfmSettings() {
   if (!box) return;
   const d = lastfm.data;
   if (!lfmOn() || !d) { box.replaceChildren(); return; }
-  const owner = !isListener();
+  const owner = !isPerson();
   const parts = [h("h3", { class: "field-label sk-head" }, "Last.fm scrobbling")];
   if (!d.has_app) {
     parts.push(owner ? keyForm(d) : h("p", { class: "hint" }, "Last.fm isn't set up on this Codetta yet: its owner adds a Last.fm API key first."));

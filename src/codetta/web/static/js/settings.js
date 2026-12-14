@@ -4,7 +4,7 @@
 
 import { $, closeDialog, h, icon, openDialog, setKids } from "./dom.js";
 import { api } from "./api.js";
-import { isListener, state, toast } from "./state.js";
+import { state, toast, isPerson } from "./state.js";
 import { t as tr } from "./i18n.js";
 import { getTheme, setTheme } from "./theme.js";
 import { layoutChoice, setLayout } from "./appmode.js";
@@ -149,7 +149,7 @@ function drawListening() {
       toggle(badgesOn(), setBadgesOn), { keys: "audio quality badges hi-res hires lossless bitrate flac mp3 format", local: true }),
     h("div", { id: "set-mixes", "data-keys": "mixes mix playlists automatic morning afternoon evening night rediscover on repeat essentials new gems genre artist covers" }));
   return Promise.all([fill("#set-mixes", mixSettings),
-    isListener() ? null : fill("#set-playlist-files", playlistFileSettings)]); // the owner's playlists, as files
+    isPerson() ? null : fill("#set-playlist-files", playlistFileSettings)]); // the owner's playlists, as files
 }
 
 const MIX_FAMILIES = {
@@ -231,7 +231,7 @@ const DRAW = {
   inbox: () => fill("#set-inbox", inboxSettings),
   listening: drawListening,
   people: () => fill("#set-people", peopleSettings),
-  apps: () => (isListener() ? myMusicApps() : null),
+  apps: () => (isPerson() ? myMusicApps() : null),
   about: drawFestiveEgg,
 };
 
@@ -296,7 +296,7 @@ export async function openSettings(section = null, target = null) {
     await new Promise((r) => setTimeout(r, 250));
   }
   if (!d.open) {
-    SECTIONS = isListener() ? ALL_SECTIONS.filter((s) => LISTENER_SECTIONS.has(s.id)).map((s) => (s.id === "apps"
+    SECTIONS = isPerson() ? ALL_SECTIONS.filter((s) => LISTENER_SECTIONS.has(s.id)).map((s) => (s.id === "apps"
       ? { ...s, title: "Music apps", sub: "Listen in Subsonic apps like Symfonium" }
       : s.id === "listening" ? { ...s, sub: "Autoplay, folder view, ListenBrainz" } : s)) : ALL_SECTIONS;
     set.drawn.clear();

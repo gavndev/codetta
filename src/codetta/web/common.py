@@ -160,6 +160,10 @@ class PersonPasswordIn(BaseModel):
     password: str = Field(max_length=2000)
 
 
+class PersonRoleIn(BaseModel):
+    manager: bool  # a library manager: may change the library too
+
+
 # What a listener may use: browsing and playing the library, their own listening, their own
 # account. Everything else (every new route too) is the owner's only. tests/test_security.py
 # walks every route against this list, and pins it, so widening it is always on purpose.
@@ -184,6 +188,49 @@ LISTENER_ROUTES = frozenset({
     # Their own account
     ("GET", "/api/account/avatar"), ("PUT", "/api/account/avatar"), ("DELETE", "/api/account/avatar"),
     ("GET", "/api/me/music-apps"), ("POST", "/api/me/music-apps/password"),
+})
+
+# A library manager (a listener the owner trusts with the music, ``Person.manager``): all of the
+# above, and the work that changes the library. Not Codetta's settings (PUTs of */settings, the
+# connections), the list of people, the owner's own account, logs or updates: those stay the owner's.
+# Like every other list here, a route is left out until it's added on purpose.
+MANAGER_ROUTES = LISTENER_ROUTES | frozenset({
+    # Tags, covers and lyrics
+    ("PATCH", "/api/tracks"), ("POST", "/api/tracks/replace"), ("GET", "/api/track/raw"),
+    ("POST", "/api/tags/from-names"), ("POST", "/api/tags/match"), ("POST", "/api/tags/tracklist"), ("POST", "/api/tags/wipe"),
+    ("POST", "/api/actions/{action_id}/run"), ("POST", "/api/replaygain"),
+    ("GET", "/api/presets"), ("POST", "/api/presets"), ("POST", "/api/presets/apply"), ("DELETE", "/api/presets/{name}"),
+    ("PUT", "/api/art"), ("DELETE", "/api/art"), ("GET", "/api/art/file"), ("GET", "/api/art/folder"),
+    ("POST", "/api/folder-covers"), ("POST", "/api/covers/export"),
+    ("PUT", "/api/genres/info"), ("POST", "/api/genres/rename"),
+    # Matching
+    ("GET", "/api/matching"), ("GET", "/api/editions"), ("GET", "/api/catalog/search"),
+    ("POST", "/api/musicbrainz/search"), ("POST", "/api/musicbrainz/preview"), ("POST", "/api/musicbrainz/apply"),
+    ("POST", "/api/musicbrainz/identify"), ("GET", "/api/musicbrainz/editions"),
+    ("GET", "/api/musicbrainz/cover/{mbid}"), ("GET", "/api/musicbrainz/covers/{mbid}"),
+    ("GET", "/api/mb/search"), ("GET", "/api/mb/artist/{mbid}"), ("GET", "/api/mb/release-group/{mbid}"),
+    ("POST", "/api/harmony"), ("GET", "/api/harmony/open"),
+    # Files and folders
+    ("GET", "/api/files/info"), ("GET", "/api/files/download"), ("POST", "/api/files/rename"), ("POST", "/api/files/move"),
+    ("POST", "/api/files/delete"), ("POST", "/api/files/zip"), ("GET", "/api/files/zip/{token}"),
+    ("POST", "/api/folders/new"), ("POST", "/api/folders/rename"), ("GET", "/api/folders/zip"),
+    ("PUT", "/api/import"), ("POST", "/api/import/done"), ("GET", "/api/cue"), ("POST", "/api/cue/split"),
+    ("GET", "/api/organize/settings"), ("POST", "/api/organize/preview"), ("POST", "/api/organize/example"),
+    ("POST", "/api/organize/apply"),
+    ("GET", "/api/deleted"), ("POST", "/api/deleted/restore"), ("POST", "/api/deleted/erase"),
+    # Library health, Auto-match, the Inbox and Soulseek requests
+    ("GET", "/api/library-health"), ("GET", "/api/library-health/summary"), ("POST", "/api/library-health/fix"),
+    ("POST", "/api/library-health/ignore"), ("POST", "/api/library-health/ignore-all"),
+    ("GET", "/api/library-care"), ("GET", "/api/library-care/preview"), ("POST", "/api/library-care/again"),
+    ("POST", "/api/library-care/ignore"), ("POST", "/api/library-care/rerun"),
+    ("GET", "/api/inbox"), ("POST", "/api/inbox/accept"), ("POST", "/api/inbox/accept-ready"), ("POST", "/api/inbox/dismiss"),
+    ("POST", "/api/inbox/dismiss-all"), ("POST", "/api/inbox/rematch"), ("POST", "/api/inbox/remove"), ("POST", "/api/inbox/skip"),
+    ("GET", "/api/slskd"), ("POST", "/api/slskd/search"), ("DELETE", "/api/slskd/blocklist"),
+    ("DELETE", "/api/slskd/jobs/{job_id}"), ("POST", "/api/slskd/jobs/{job_id}/cancel"),
+    ("GET", "/api/slskd/jobs/{job_id}/candidates/{index}/folder"), ("POST", "/api/slskd/jobs/{job_id}/import"),
+    ("POST", "/api/slskd/jobs/{job_id}/next"), ("POST", "/api/slskd/jobs/{job_id}/pick"),
+    # Undo
+    ("GET", "/api/activity"), ("POST", "/api/activity/{entry_id}/undo"),
 })
 
 TagValueIn = str | list[str] | None

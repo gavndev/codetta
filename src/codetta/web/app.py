@@ -120,6 +120,7 @@ from codetta.web.common import (
     ApplyResultOut,
     ArtInfo,
     LISTENER_ROUTES,
+    MANAGER_ROUTES,
     Credentials,
     FolderOut,
     PasswordChange,
@@ -207,14 +208,17 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
     people = People(settings.config_dir / "people.json", settings.config_dir / "people")
 
     def whois(username: str | None):
-        """("owner", None), ("listener", person), or None for nobody (a removed listener too)."""
+        """("owner", None), ("listener", person), ("manager", person) for a library manager, or None for
+        nobody (a removed listener too)."""
         if username is None:
             return None
         account = accounts.get()
         if account is not None and username.casefold() == account.username.casefold():
             return ("owner", None)
         person = people.get(username)
-        return ("listener", person) if person is not None else None
+        if person is None:
+            return None
+        return ("manager" if person.manager else "listener", person)
     limiter = LoginRateLimiter()
     oidc = Oidc(settings.oidc) if settings.oidc is not None and settings.auth else None
     if oidc is not None and settings.oidc.issuer.startswith("http://"):
@@ -362,18 +366,21 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
         lib_index.stop()
 
     async def role_guard(request: Request) -> None:
-        """Listeners may only use LISTENER_ROUTES (and never the inbox or Recently deleted).
+        """Listeners may only use LISTENER_ROUTES (and never the inbox or Recently deleted), library
+        managers MANAGER_ROUTES.
         Async on purpose: it runs in the request's own context, so ``current_person`` set here
         reaches the endpoint (sync endpoints run in a thread pool that copies it)."""
         person = getattr(request.state, "person", None)
         current_person.set(person.id if person is not None else None)
-        if getattr(request.state, "role", "owner") != "listener":
+        role = getattr(request.state, "role", "owner")
+        if role not in ("listener", "manager"):
             return
         route = request.scope.get("route")
         method = "GET" if request.method == "HEAD" else request.method
-        if route is None or (method, getattr(route, "path", "")) not in LISTENER_ROUTES:
+        allowed = MANAGER_ROUTES if role == "manager" else LISTENER_ROUTES
+        if route is None or (method, getattr(route, "path", "")) not in allowed:
             raise HTTPException(403, "Only the owner of this Codetta can do that.")
-        if any(v.lstrip("/").startswith("@") for v in request.query_params.values()):
+        if role == "listener" and any(v.lstrip("/").startswith("@") for v in request.query_params.values()):
             raise HTTPException(403, "Only the owner of this Codetta can see that.")
         people.touch(person.id)
 
@@ -577,7 +584,8 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
         return response
 
     def sso_username(claims: dict) -> str:
-        """Who this is in Codetta: the owner, a listener, or a new listener. Raises OidcError."""
+        """Who this is in Codetta: the owner (by name), a listener or library manager, or someone new.
+        Raises OidcError."""
         cfg = settings.oidc
         raw = claims.get(cfg.username_claim)
         if not isinstance(raw, str) or not raw.strip():
@@ -591,24 +599,30 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
         owner = accounts.get()
         if owner is None:
             raise OidcError("Codetta isn't set up yet. Its owner creates their account first.")
-        if cfg.admin_group:
-            if in_group(claims, cfg.admin_group):
-                return owner.username
-            if name.casefold() == owner.username.casefold():
+        admin = bool(cfg.admin_group) and in_group(claims, cfg.admin_group)
+        if name.casefold() == owner.username.casefold():
+            if cfg.admin_group and not admin:
                 raise OidcError(f"“{name}” is the owner's name in Codetta, and only the “{cfg.admin_group}” group "
                                 "signs in as the owner.")
-        elif name.casefold() == owner.username.casefold():
             return owner.username
         person = people.get(name)
-        if person is not None:
-            return person.username
-        if not cfg.new_people:
-            raise OidcError(f"There's no one called “{name}” in this Codetta. Ask its owner to add you.")
-        try:
-            person = people.add(name, secrets.token_urlsafe(24), owner=owner.username)
-        except AuthError as exc:
-            raise OidcError(str(exc)) from exc
-        log.info("Listener %r added on their first single sign-on", person.username)
+        if person is None:
+            if not cfg.new_people:
+                raise OidcError(f"There's no one called “{name}” in this Codetta. Ask its owner to add you.")
+            try:
+                person = people.add(name, secrets.token_urlsafe(24), owner=owner.username)
+            except AuthError as exc:
+                raise OidcError(str(exc)) from exc
+            log.info("%r added on their first single sign-on", person.username)
+        # The admin group decides who manages the library (each person keeps their own account and
+        # listening): joining it makes someone a library manager, leaving it a listener again.
+        if cfg.admin_group and person.manager != admin:
+            try:
+                person = people.set_manager(person.id, admin)
+            except (AuthError, OSError) as exc:
+                raise OidcError(f"Codetta couldn't save who manages the library: {exc}") from exc
+            log.info("%r is %s, from the “%s” group", person.username,
+                     "a library manager" if admin else "a listener again", cfg.admin_group)
         return person.username
 
     @app.get("/api/auth/sso/start", include_in_schema=False)

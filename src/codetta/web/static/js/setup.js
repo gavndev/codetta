@@ -3,7 +3,7 @@
 
 import { $, h, openDialog, setKids } from "./dom.js";
 import { api } from "./api.js";
-import { state, toast, isListener } from "./state.js";
+import { state, toast, isPerson } from "./state.js";
 import { renderSlskdSettings, renderSlskdStep } from "./search.js";
 import { loadLidarr, renderLidarrSettings, renderLidarrStep } from "./lidarr.js";
 import { loadAudioMuse, renderAudioMuseSettings, renderAutoplayStep } from "./autoplay.js";
@@ -116,7 +116,7 @@ export function renderConnections() {
     $("#conn-list").replaceChildren();
     return;
   }
-  if (isListener()) { // their own; the rest is the owner's
+  if (isPerson()) { // their own; the rest is the owner's
     loadListenBrainz().then(renderListenBrainzSettings);
     loadLastfm().then(renderLastfmSettings);
     return;

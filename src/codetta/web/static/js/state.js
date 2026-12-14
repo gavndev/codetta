@@ -90,6 +90,10 @@ export function relativeToFolder(path) {
 
 /** A listener plays music and keeps their own favourites and playlists, but changes nothing. */
 export const isListener = () => state.auth?.role === "listener";
+/** A library manager: a listener the owner trusts with the music. Changes the library, not Codetta's settings. */
+export const isManager = () => state.auth?.role === "manager";
+/** Someone with their own account who isn't the owner (a listener or a library manager): their own settings only. */
+export const isPerson = () => isListener() || isManager();
 
 export function toast(message, kind = "") {
   // While the sign-in screen is up it already explains what's wrong.

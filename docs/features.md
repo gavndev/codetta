@@ -503,7 +503,7 @@ They sign in to Codetta like you do, and can also use music apps with their own 
 With [single sign-on](configuration.md#single-sign-on-openid-connect) set up, nobody has to pass
 passwords around: people sign in with their account on your Authentik, Authelia, Keycloak or
 Pocket ID, and someone signing in for the first time is added as a listener (or only the people you
-added, or only a group you choose). A group can also sign in as you, the owner.
+added, or only a group you choose). People in an admin group become library managers.
 
 - **What they can do:** browse and search the whole library, play it (tapping a song plays it),
   heart songs, albums and artists, make playlists, import playlists from Spotify, and send what
@@ -513,6 +513,10 @@ added, or only a group you choose). A group can also sign in as you, the owner.
 - **What they can't do:** change tags, covers or files, move, rename or delete anything, see the
   Inbox, Recently deleted, Activity or Library health, or change any setting but their own. Codetta
   checks this on the server for every request, not just by hiding buttons.
+- **Library managers:** switch on **Manages the library** for someone you trust with the music (a
+  partner, say). They keep their own account and listening, and can also fix tags and covers, match
+  on MusicBrainz, organize, file the Inbox, delete and restore, and undo in Activity. Codetta's
+  settings, connections and the list of people stay yours.
 
 **New password** signs them out everywhere. **Remove** signs them out and deletes their account,
 favourites, playlists, play history, music-app password and ListenBrainz token (Codetta asks first).

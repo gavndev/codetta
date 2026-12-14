@@ -145,11 +145,21 @@ def test_the_owner_signs_in_by_name(env):
     assert c.get("/api/auth/status").json()["role"] == "owner"
 
 
-def test_an_admin_group_is_the_only_way_to_the_owner(tmp_path):
+def test_the_admin_group_makes_library_managers_with_their_own_accounts(tmp_path):
+    """Everyone in the admin group keeps their own account (their own favourites and history) and
+    manages the library; leaving the group makes them a listener again. The owner's name signs in as
+    the owner only from inside the group."""
     app, provider = make(tmp_path, admin_group="codetta-admins")
     with TestClient(app) as owner:
         owner.post("/api/auth/setup", json={"username": "owner", "password": PASSWORD})
         c, res = sso(app, provider, {"preferred_username": "someone", "groups": ["/codetta-admins"]})
+        status = c.get("/api/auth/status").json()
+        assert (status["role"], status["username"]) == ("manager", "someone")
+        assert [(p["username"], p["manager"]) for p in owner.get("/api/people").json()["people"]] == [("someone", True)]
+        c, res = sso(app, provider, {"preferred_username": "someone", "groups": []})  # left the group
+        assert c.get("/api/auth/status").json()["role"] == "listener"
+        assert owner.get("/api/people").json()["people"][0]["manager"] is False
+        c, res = sso(app, provider, {"preferred_username": "owner", "groups": ["codetta-admins"]})
         assert c.get("/api/auth/status").json()["role"] == "owner"
         c2, res = sso(app, provider, {"preferred_username": "owner", "groups": []})
         assert "owner" in error_of(res) and SESSION_COOKIE not in res.cookies

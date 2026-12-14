@@ -3,12 +3,12 @@
 
 import { $, h, icon, setKids } from "./dom.js";
 import { api } from "./api.js";
-import { isListener, toast } from "./state.js";
+import { toast, isPerson } from "./state.js";
 import { connectionOn } from "./setup.js";
 
 export const listenbrainz = { data: null };
 
-const lbOn = () => isListener() || connectionOn("listenbrainz"); // a listener's own ListenBrainz isn't behind the owner's switch
+const lbOn = () => isPerson() || connectionOn("listenbrainz"); // a listener's own ListenBrainz isn't behind the owner's switch
 
 export async function loadListenBrainz() {
   if (!lbOn()) { listenbrainz.data = null; return null; }

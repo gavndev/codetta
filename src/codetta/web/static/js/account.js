@@ -3,7 +3,7 @@
 
 import { $, ask, closeDialog, h, icon, openDialog, replay, setKids } from "./dom.js";
 import { api } from "./api.js";
-import { els, state, toast, isListener } from "./state.js";
+import { els, state, toast, isListener, isManager, isPerson } from "./state.js";
 import { applyTheme, getTheme, THEME_ICON } from "./theme.js";
 import { isSearch, loadFolder, navigate, pathFromHash, prefetchFolder, renderFilterChips } from "./browse.js";
 import { bang, loadSearchIdeas, renderBangSuggestions, setBang, syncRoll } from "./search.js";
@@ -11,7 +11,7 @@ import { isPhone, renderFolderHead, renderFolders, renderTracks } from "./tools.
 import { isDirty } from "./editor.js";
 import { refreshActivity, startActivityPolling } from "./activity.js";
 import {
-  mdInline, openNews, runSetup, submitWelcome, welcomeModeChanged,
+  loadConnections, mdInline, openNews, runSetup, submitWelcome, welcomeModeChanged,
 } from "./setup.js";
 import { loadSlskd, openInbox, sk } from "./inbox.js";
 import { closeNotifications, openNotifications, pollNotifications, showStatus } from "./notifications.js";
@@ -223,7 +223,7 @@ export function syncAccountSettings() {
   $("#pw-error").hidden = true;
   renderAvatar();
   renderAbout();
-  if (!state.update && !isListener()) refreshUpdate();
+  if (!state.update && !isPerson()) refreshUpdate();
 }
 
 export function openAccount() {
@@ -231,7 +231,7 @@ export function openAccount() {
   // With sign-in off (behind a proxy that handles it) there's no account: straight to Settings.
   if (!a.auth_enabled) { openSettings(); return; }
   renderAvatar();
-  if (!isListener()) api("GET", "/api/library-health/summary").then((s) => { $("#health-toggle").checked = s.enabled !== false; }).catch(() => {});
+  if (!isPerson()) api("GET", "/api/library-health/summary").then((s) => { $("#health-toggle").checked = s.enabled !== false; }).catch(() => {});
   // The desktop app signs its own window in: no signing out (there'd be no password to sign back
   // in with), and Quit Codetta instead, for when it opened in a browser tab.
   $("#sign-out").hidden = !!a.desktop;
@@ -358,7 +358,7 @@ function showVersion(version) {
 }
 
 export async function refreshUpdate(force = false) {
-  if (isListener()) return; // updates are the owner's to install
+  if (isPerson()) return; // updates are the owner's to install
   const btn = $("#check-updates");
   if (force) { btn.disabled = true; btn.textContent = "Checking…"; }
   try {
@@ -446,8 +446,7 @@ export async function copyText(text) {
 
 async function startApp() {
   appStarted = true;
-  const listener = isListener();
-  document.documentElement.dataset.role = listener ? "listener" : "owner";
+  document.documentElement.dataset.role = isListener() ? "listener" : isManager() ? "manager" : "owner";
   loadSearchIdeas();
   document.addEventListener("visibilitychange", syncRoll);
   $("#app").hidden = false;
@@ -467,16 +466,17 @@ async function startApp() {
     state.trackKeys = fields.track_keys || [];
     $("#tag-keys").replaceChildren(...fields.fields.map((f) => h("option", { value: f.key }, f.label)));
     showStatus(status);
-    if (!listener) loadSlskd().then(() => renderFolderHead());
+    if (!isListener()) loadSlskd().then(() => renderFolderHead());
   } catch (err) {
     toast(`Can't reach the Codetta server: ${err.message}`, "error");
   }
   // First run (or first start after an update that adds a setup step).
-  if (!listener) runSetup(); // a listener has nothing to set up
+  if (!isPerson()) runSetup(); // a listener or library manager has nothing to set up: that's the owner's
+  else loadConnections().then(() => renderFolderHead()); // which lookups are on (Match on MusicBrainz)
   setupDesk();
   await loadFolder(pathFromHash());
   resumeQueue(); // what was last playing, here or on another device, ready to carry on
-  if (listener) return; // no activity, inbox or update checks: those are the owner's
+  if (isListener()) return; // no activity or inbox for a listener (a library manager has both)
   refreshActivity();
   startActivityPolling();
   // Check for a new release in the background (and twice a day if left open),
