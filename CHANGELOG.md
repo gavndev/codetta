@@ -2,7 +2,9 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.19.7 (2026-12-14)
+
+Library managers for the household, Codetta on Alexa, better search in music apps, and the first of the wording clean-up.
 
 - **Play Codetta on Alexa.** A new guide, [Play Codetta on Alexa](docs/alexa.md), sets up the free AskNavidrome skill so your Echo plays your own library: "Alexa, open home jukebox", then "play the album ICEMAN by Drake". It covers the Amazon console, Tailscale Funnel and the pitfalls we hit, tested on a real Echo Dot. Thanks to PetPeeve214 for asking.
 - **Library managers.** Someone you trust with the music (a partner, say) can now manage the library without sharing your account: switch on **Manages the library** for them in Settings → People. They keep their own favourites, history and Last.fm, and can fix tags and covers, match, organize, file the Inbox, delete and restore, and undo. Codetta's settings, connections and the list of people stay yours. With single sign-on, `CODETTA_OIDC_ADMIN_GROUP` now makes its members library managers on their own accounts instead of signing them all in as you; your own provider account still signs in as the owner when its username matches yours. Thanks to AliRazaM for asking.
