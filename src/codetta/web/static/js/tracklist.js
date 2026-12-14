@@ -61,11 +61,11 @@ async function preview() {
     if (token !== tl.token) return;
     if (tl.artist === null) tl.el.artist.checked = d.artist_first; // what Codetta worked out, until you choose
     go.disabled = !d.changing;
-    go.textContent = d.changing ? `Write ${plural(d.changing, "track")}` : "Write titles";
+    go.textContent = d.changing ? `Write ${plural(d.changing, "song")}` : "Write titles";
     const mismatch = d.lines !== d.tracks;
     setKids(box,
       h("p", { class: "rep-count" }, changeLine(d)),
-      mismatch ? h("p", { class: "field-error" }, `The tracklist has ${plural(d.lines, "line")} and the folder has ${plural(d.tracks, "track")}. Check the pairs below before writing.`) : null,
+      mismatch ? h("p", { class: "field-error" }, `The tracklist has ${plural(d.lines, "line")} and the folder has ${plural(d.tracks, "song")}. Check the pairs below before writing.`) : null,
       d.warnings ? h("p", { class: "field-error" }, `${plural(d.warnings, "pair")} with very different lengths: probably not the same song.`) : null,
       h("ul", { class: "rep-list" }, d.preview.map((p) => h("li", { class: p.warning ? "tl-warn" : null },
         h("span", { class: "rep-file", dir: "auto" }, name(p.path)),
@@ -87,7 +87,7 @@ async function apply() {
   try {
     const d = await api("POST", "/api/tags/tracklist", body(false));
     closeDialog($("#tl-dialog"));
-    toast(d.failed ? `Changed ${d.changed}, ${d.failed} couldn't be changed` : `Wrote ${plural(d.changed, "track")}. Undo is in Activity.`,
+    toast(d.failed ? `Changed ${d.changed}, ${d.failed} couldn't be changed` : `Wrote ${plural(d.changed, "song")}. Undo is in Activity.`,
       d.failed ? "error" : "success");
     folderCache.clear();
     refreshActivity();

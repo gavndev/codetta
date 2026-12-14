@@ -132,9 +132,9 @@ export function bindEvents() {
   $("#sel-clear").addEventListener("click", () => { state.selected.clear(); updateRowStates(); renderSelectionBar(); });
   $("#sel-edit").addEventListener("click", () => openEditor([...state.selected]));
   $("#sel-preset").addEventListener("click", () => openApply("selection"));
-  $("#sel-actions").addEventListener("click", () => openActions({ paths: [...state.selected] }, `${plural(state.selected.size, "selected track")}`));
+  $("#sel-actions").addEventListener("click", () => openActions({ paths: [...state.selected] }, `${plural(state.selected.size, "selected song")}`));
   $("#sel-download").addEventListener("click", () => downloadSelection([...state.selected]));
-  $("#sel-replace").addEventListener("click", () => openReplace({ paths: [...state.selected] }, `${plural(state.selected.size, "selected track")}`));
+  $("#sel-replace").addEventListener("click", () => openReplace({ paths: [...state.selected] }, `${plural(state.selected.size, "selected song")}`));
   // Phones: the bar can't fit five buttons, so Preset, Replace and Actions share a "…" menu.
   setupSelectionTools();
   setupYours();
@@ -144,11 +144,11 @@ export function bindEvents() {
     state.clipboard ? { icon: "paste", label: `Paste ${plural(Object.keys(state.clipboard.tags).length, "tag")}`, run: pasteSelected } : null,
     { icon: "disc", label: "Match album tags", run: matchSelected },
     state.selected.size >= 2 && state.selected.size <= 4 ? { icon: "compare", label: "Compare tags", run: compareSelected } : null,
-    { icon: "preset", label: "Apply preset", run: () => $("#sel-preset").click() },
+    { icon: "preset", label: "Use preset", run: () => $("#sel-preset").click() },
     { icon: "replace", label: "Find & replace", run: () => $("#sel-replace").click() },
     { icon: "wand", label: "Actions", run: () => $("#sel-actions").click() },
-    { icon: "tag", label: "Tags from file names", run: () => openFromNames({ paths: [...state.selected] }, plural(state.selected.size, "selected track")) },
-    { icon: "paste", label: "Paste a tracklist", run: () => openTracklist({ paths: [...state.selected] }, plural(state.selected.size, "selected track")) },
+    { icon: "tag", label: "Tags from file names", run: () => openFromNames({ paths: [...state.selected] }, plural(state.selected.size, "selected song")) },
+    { icon: "paste", label: "Paste a tracklist", run: () => openTracklist({ paths: [...state.selected] }, plural(state.selected.size, "selected song")) },
     { icon: "download", label: state.selected.size > 1 ? `Download ${state.selected.size} as .zip` : "Download", run: () => $("#sel-download").click() },
   ].filter(Boolean)), { cls: "sel-more phone-only" });
   selMore.id = "sel-more";

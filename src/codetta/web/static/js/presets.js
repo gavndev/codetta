@@ -47,7 +47,7 @@ export async function openApply(target) {
   const n = state.selected.size;
   const selRadio = $('input[name="target"][value="selection"]', d);
   selRadio.disabled = n === 0;
-  $("#apply-target-sel").textContent = n ? `${plural(n, "selected track")}` : "Selected tracks";
+  $("#apply-target-sel").textContent = n ? `${plural(n, "selected song")}` : "Selected songs";
   $("#apply-target-all").textContent = isSearch() ? `All ${plural(folderTrackPaths().length, "result")}` : "This folder";
   $(`input[name="target"][value="${target === "selection" && n ? "selection" : "folder"}"]`, d).checked = true;
   $("#apply-recursive").checked = false;
@@ -90,12 +90,12 @@ function renderPreview(results) {
 
   const go = $("#apply-go");
   go.disabled = !changing.length;
-  go.textContent = changing.length ? `Apply to ${plural(changing.length, "file")}` : "Apply";
+  go.textContent = changing.length ? `Write to ${plural(changing.length, "song")}` : "Write";
 
   const summary = [];
   if (!results.length) summary.push("There are no audio files to apply this to.");
-  else if (changing.length) summary.push(tagCount === 1 ? `1 tag will be set across ${plural(changing.length, "file")}.`
-    : `${plural(tagCount, "tag")} will be set across ${plural(changing.length, "file")}.`);
+  else if (changing.length) summary.push(tagCount === 1 ? `1 tag will be set across ${plural(changing.length, "song")}.`
+    : `${plural(tagCount, "tag")} will be set across ${plural(changing.length, "song")}.`);
   else summary.push("Nothing to change — these files already match.");
   if (unchanged && changing.length) summary.push(`${plural(unchanged, "file")} already up to date.`);
   if (errors.length) summary.push(errors.length === 1 ? "1 file can't be read." : `${plural(errors.length, "file")} can't be read.`);
@@ -151,10 +151,10 @@ function renderManageList() {
   $("#manage-title").textContent = "Presets";
   const body = $("#manage-body");
   if (!state.presets.length) {
-    body.replaceChildren(h("div", { class: "empty" }, h("strong", {}, "No presets yet"), "A preset is a saved set of tags you can apply to many tracks at once."));
+    body.replaceChildren(h("div", { class: "empty" }, h("strong", {}, "No presets yet"), "A preset is a saved set of tags you can write to many songs at once."));
   } else {
     setKids(body,
-      h("p", { class: "hint" }, "Saved sets of tags you can apply to tracks or whole folders. Blank values are skipped when applying."),
+      h("p", { class: "hint" }, "Saved sets of tags you can write to songs or whole folders. Blank values are skipped."),
       h("div", { class: "preset-list" }, state.presets.map((lo) =>
         h("div", { class: "preset-card" },
           h("div", { class: "info" },

@@ -77,10 +77,10 @@ async function preview() {
     if (d.suggested && !fn.el.pattern.value) fn.el.pattern.value = d.pattern;
     if (!fn.underSet) fn.el.under.checked = !!d.underscores;
     go.disabled = !d.changing;
-    go.textContent = d.changing ? `Fill in ${plural(d.changing, "track")}` : "Fill in tags";
+    go.textContent = d.changing ? `Fill in ${plural(d.changing, "song")}` : "Fill in tags";
     setKids(box,
       h("p", { class: "rep-count" }, d.changing ? changeLine(d)
-        : d.matched ? `Nothing to change in ${plural(d.matched, "track")}: their tags already say this.` : "No file names fit this pattern."),
+        : d.matched ? `Nothing to change in ${plural(d.matched, "song")}: their tags already say this.` : "No file names fit this pattern."),
       d.suggested && d.matched ? h("p", { class: "hint" }, "Codetta picked the pattern that fits these files best. Change it if it's not right.") : null,
       d.preview.length ? h("ul", { class: "rep-list" }, d.preview.map((p) => h("li", {},
         h("span", { class: "rep-file", dir: "auto" }, name(p.path)),
@@ -104,7 +104,7 @@ async function apply() {
   try {
     const d = await api("POST", "/api/tags/from-names", body(false));
     closeDialog($("#names-dialog"));
-    toast(d.failed ? `Changed ${d.changed}, ${d.failed} couldn't be changed` : `Filled in ${plural(d.changed, "track")}. Undo is in Activity.`,
+    toast(d.failed ? `Changed ${d.changed}, ${d.failed} couldn't be changed` : `Filled in ${plural(d.changed, "song")}. Undo is in Activity.`,
       d.failed ? "error" : "success");
     folderCache.clear();
     refreshActivity();

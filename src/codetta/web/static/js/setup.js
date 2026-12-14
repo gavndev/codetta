@@ -331,7 +331,7 @@ export function confidenceChooser(where) {
   const hint = h("span", { class: "hint" });
   const explain = () => {
     const c = CONFIDENCE.find((x) => x.id === select.value) || CONFIDENCE[0];
-    hint.textContent = `${c.sub} Every track still has to line up with the album, and anything Codetta does can be undone in Activity. ${usedBy}`;
+    hint.textContent = `${c.sub} Every song still has to line up with the album, and anything Codetta does can be undone in Activity. ${usedBy}`;
   };
   select.disabled = true;
   explain();

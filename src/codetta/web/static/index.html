@@ -79,7 +79,7 @@
           <input type="radio" name="welcome-mode" value="online">
           <span class="choice-body">
             <span class="choice-title">Turn on online features</span>
-            <span class="choice-sub">Match albums on MusicBrainz (or Deezer and iTunes) for official tags and cover art, recognise untagged tracks by sound, find lyrics, and hear about updates.</span>
+            <span class="choice-sub">Match albums on MusicBrainz (or Deezer and iTunes) for official tags and cover art, recognise untagged songs by sound, find lyrics, and hear about updates.</span>
           </span>
         </label>
       </fieldset>
@@ -175,7 +175,7 @@
           <div class="toolbar-left" id="toolbar-left"></div>
           <div class="toolbar-right">
             <div class="changes-pop" id="changes-pop" role="tooltip"></div>
-            <button class="btn" id="editor-save-folder" type="button" disabled title="Save the changed fields to every track in this folder">Save to folder</button>
+            <button class="btn" id="editor-save-folder" type="button" disabled title="Save the changed fields to every song in this folder">Save to folder</button>
             <button class="btn primary" id="editor-save" type="button" disabled title="Save to this song (Ctrl/⌘ + S)">Save</button>
           </div>
         </div>
@@ -225,7 +225,7 @@
   <!-- Apply a preset -->
   <dialog class="sheet" id="apply-dialog" aria-labelledby="apply-title">
     <div class="sheet-head">
-      <h2 id="apply-title">Apply preset</h2>
+      <h2 id="apply-title">Use preset</h2>
       <button class="icon-btn" type="button" data-close aria-label="Close">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
       </button>
@@ -238,9 +238,9 @@
       <p class="hint" id="apply-desc"></p>
 
       <fieldset class="field">
-        <legend class="field-label">Apply to</legend>
+        <legend class="field-label">Write to</legend>
         <div class="segmented" id="apply-target">
-          <label><input type="radio" name="target" value="selection"><span id="apply-target-sel">Selected tracks</span></label>
+          <label><input type="radio" name="target" value="selection"><span id="apply-target-sel">Selected songs</span></label>
           <label><input type="radio" name="target" value="folder"><span id="apply-target-all">This folder</span></label>
         </div>
         <label class="check" id="apply-recursive-wrap"><input type="checkbox" id="apply-recursive"> Include subfolders (each numbered separately)</label>
@@ -258,7 +258,7 @@
     </div>
     <div class="sheet-foot">
       <button class="btn" type="button" data-close>Cancel</button>
-      <button class="btn primary" type="button" id="apply-go" disabled>Apply</button>
+      <button class="btn primary" type="button" id="apply-go" disabled>Write</button>
     </div>
   </dialog>
 

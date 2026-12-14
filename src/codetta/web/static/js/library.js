@@ -476,7 +476,7 @@ const ORG_TOKENS = [
 
 function orgTarget() {
   const n = state.selected.size;
-  if (n) return { body: { paths: [...state.selected] }, label: plural(n, "selected track"), folder: false };
+  if (n) return { body: { paths: [...state.selected] }, label: plural(n, "selected song"), folder: false };
   return { body: { folder: state.path, recursive: org.recursive }, label: state.path ? "this folder" : "your whole library", folder: true };
 }
 

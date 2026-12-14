@@ -35,14 +35,14 @@ function intro() {
     modePicker(),
     h("p", { class: "hint" }, rg.mode === "album"
       ? "Albums keep their own ups and downs: quiet songs stay quieter than loud ones, as the artist meant. Best for most music."
-      : "Every track at the same level. Handy for playlists of singles."),
+      : "Every song at the same level. Handy for playlists of singles."),
   ];
 }
 
 async function measure() {
   const token = ++rg.token;
   setKids($("#rg-body"), intro(), h("p", { class: "hint mbx-wait" }, h("span", { class: "spinner", "aria-hidden": "true" }),
-    "Measuring loudness… (a second or two per track)"));
+    "Measuring loudness… (a second or two per song)"));
   setKids($("#rg-foot"), h("span", { class: "spacer" }), h("button", { class: "btn", type: "button", "data-close": true }, "Cancel"),
     h("button", { class: "btn primary", type: "button", disabled: true }, "Write ReplayGain"));
   try {
@@ -72,7 +72,7 @@ function render() {
         h("span", { class: "rg-file", dir: "auto" }, name(t.path)),
         h("span", { class: "rg-gain" }, t.gain || "—"),
         h("span", { class: "hint" }, lufs(t.loudness)))))))),
-    d.failed.length ? h("div", { class: "rg-failed" }, h("p", { class: "field-error" }, `${plural(d.failed.length, "track")} couldn't be measured:`),
+    d.failed.length ? h("div", { class: "rg-failed" }, h("p", { class: "field-error" }, `${plural(d.failed.length, "song")} couldn't be measured:`),
       h("ul", { class: "rg-list" }, d.failed.slice(0, 10).map((f) => h("li", {}, h("span", { class: "rg-file", dir: "auto" }, name(f.path)),
         h("span", { class: "hint" }, f.error))))) : null,
     writable ? null : h("p", { class: "field-error" }, "These tracks are silent, so there's no gain to write."),
@@ -80,7 +80,7 @@ function render() {
   setKids($("#rg-foot"), h("span", { class: "spacer" }),
     h("button", { class: "btn", type: "button", "data-close": true }, "Cancel"),
     h("button", { class: "btn primary", type: "button", id: "rg-apply", disabled: !writable, onclick: apply },
-      writable ? `Write ReplayGain to ${plural(writable, "track")}` : "Write ReplayGain"));
+      writable ? `Write ReplayGain to ${plural(writable, "song")}` : "Write ReplayGain"));
 }
 
 async function apply() {
@@ -90,7 +90,7 @@ async function apply() {
     const d = await api("POST", "/api/replaygain", { ...rg.target, mode: rg.mode, dry_run: false });
     closeDialog($("#rg-dialog"));
     toast(d.write_failed ? `Wrote ReplayGain to ${d.changed}, ${d.write_failed} couldn't be changed`
-      : `ReplayGain written to ${plural(d.changed, "track")}. Undo is in Activity.`, d.write_failed ? "error" : "success");
+      : `ReplayGain written to ${plural(d.changed, "song")}. Undo is in Activity.`, d.write_failed ? "error" : "success");
     folderCache.clear();
     refreshActivity();
     loadFolder(state.path, { keepScroll: true });

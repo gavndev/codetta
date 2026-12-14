@@ -536,7 +536,7 @@ function folderSummary(f) {
   if (f.folders == null) return "";
   const parts = [];
   if (f.folders) parts.push(plural(f.folders, "folder"));
-  if (f.tracks) parts.push(plural(f.tracks, "track"));
+  if (f.tracks) parts.push(plural(f.tracks, "song"));
   return parts.join("\u00a0· ") || "Empty";
 }
 

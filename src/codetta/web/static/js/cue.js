@@ -25,12 +25,12 @@ export async function cueBanner() {
   els.folderHead.after(h("div", { class: "cue-banner", id: "cue-banner" },
     h("span", { class: "cue-ico", "aria-hidden": "true" }, icon("disc")),
     h("div", { class: "cue-text" },
-      h("strong", {}, `This album is one file of ${plural(album.tracks.length, "track")}`),
+      h("strong", {}, `This album is one file of ${plural(album.tracks.length, "song")}`),
       h("span", {}, album.can_split
-        ? "A cue sheet lists where each track starts. Most players show it as one long track until it's split."
-        : d.ffmpeg ? "A cue sheet lists where each track starts, but Codetta can't split this kind of file."
-          : "A cue sheet lists where each track starts. Splitting it needs ffmpeg, which isn't installed on this server.")),
-    album.can_split ? h("button", { class: "btn primary small", type: "button", onclick: () => split(album) }, "Split into tracks") : null));
+        ? "A cue sheet lists where each song starts. Most players show it as one long song until it's split."
+        : d.ffmpeg ? "A cue sheet lists where each song starts, but Codetta can't split this kind of file."
+          : "A cue sheet lists where each song starts. Splitting it needs ffmpeg, which isn't installed on this server.")),
+    album.can_split ? h("button", { class: "btn primary small", type: "button", onclick: () => split(album) }, "Split into songs") : null));
 }
 
 async function split(album) {
@@ -39,20 +39,20 @@ async function split(album) {
   if (!await ask({ title: `Split “${album.album || album.audio}”?`, cls: "cue-ask",
     message: album.lossless
       ? `Codetta makes ${plural(album.tracks.length, "FLAC track")}, cut at the exact sample and tagged from the cue sheet. FLAC is lossless, so nothing is lost. The original file and its cue sheet go to Recently deleted, and Undo puts everything back.`
-      : `Codetta cuts ${plural(album.tracks.length, "track")} from the ${album.result} file without converting it, and tags them from the cue sheet. The original file and its cue sheet go to Recently deleted, and Undo puts everything back.`,
-    details: h("ol", { class: "cue-list", start: album.tracks[0]?.number || 1 }, lines), confirmLabel: `Split into ${plural(album.tracks.length, "track")}` })) return;
+      : `Codetta cuts ${plural(album.tracks.length, "song")} from the ${album.result} file without converting it, and tags them from the cue sheet. The original file and its cue sheet go to Recently deleted, and Undo puts everything back.`,
+    details: h("ol", { class: "cue-list", start: album.tracks[0]?.number || 1 }, lines), confirmLabel: `Split into ${plural(album.tracks.length, "song")}` })) return;
   const btn = $("#cue-banner .btn");
   if (btn) { btn.disabled = true; btn.textContent = "Splitting…"; }
   try {
     const res = await api("POST", "/api/cue/split", { folder: album.folder, cue: album.cue });
-    toast(`Split into ${plural(res.tracks.length, "track")}. Undo is in Activity.`, "success");
+    toast(`Split into ${plural(res.tracks.length, "song")}. Undo is in Activity.`, "success");
     checked.delete(album.folder);
     folderCache.clear();
     refreshActivity();
     await loadFolder(state.path, { keepScroll: true });
   } catch (err) {
     toast(err.message, "error");
-    if (btn) { btn.disabled = false; btn.textContent = "Split into tracks"; }
+    if (btn) { btn.disabled = false; btn.textContent = "Split into songs"; }
   }
 }
 

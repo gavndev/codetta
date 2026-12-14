@@ -188,7 +188,7 @@ function renderInbox() {
           g.note && !g.transfer ? h("span", { class: "inbox-note" }, g.note) : null,
           g.owned ? h("button", { class: "inbox-chip owned", type: "button", title: `Open ${g.owned.folder}`,
             onclick: () => { closeDialog($("#inbox-dialog")); navigate(g.owned.folder); } },
-          `Already in your library (${plural(g.owned.tracks, "track")})`) : null),
+          `Already in your library (${plural(g.owned.tracks, "song")})`) : null),
         g.transfer ? progressBar(g.transfer.progress, [
           `${g.transfer.finished} of ${plural(g.transfer.files, "file")}`, etaText(g.transfer.eta)].filter(Boolean).join("\u00a0· ")) : null),
       h("div", { class: "inbox-actions" }, actions));

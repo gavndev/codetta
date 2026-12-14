@@ -239,7 +239,7 @@ async function catalogSearch(source, q) {
     h("div", { class: "mbx-card-text" },
       h("strong", { dir: "auto" }, a.title),
       a.artist ? h("span", { dir: "auto" }, a.artist) : null,
-      h("span", { class: "mbx-meta" }, [a.year, a.type, a.tracks ? plural(a.tracks, "track") : ""].filter(Boolean).join("\u00a0· ")),
+      h("span", { class: "mbx-meta" }, [a.year, a.type, a.tracks ? plural(a.tracks, "song") : ""].filter(Boolean).join("\u00a0· ")),
       a.in_library != null
         ? h("a", { class: "mbx-owned", href: hashFor(a.in_library), title: `In your library: ${a.in_library}`,
           onclick: () => closeDialog($("#confirm-dialog")) }, icon("check"), "In your library")
@@ -697,7 +697,7 @@ function skCandidates(j) {
     return h("li", { class: here ? "current" : "" },
       h("span", { class: "sk-cand-text" },
         h("strong", { dir: "auto" }, c.name),
-        h("span", {}, [c.quality, plural(c.tracks, "track"), skSize(c.size), c.username,
+        h("span", {}, [c.quality, plural(c.tracks, "song"), skSize(c.size), c.username,
           c.free_slot ? "free slot" : `${c.queue} queued`, choosing ? skSpeed(c.speed) : null].filter(Boolean).join("\u00a0· ")),
         choosing && c.files?.length ? skFiles(j, c) : null),
       here ? h("span", { class: "inbox-note" }, "This one")
@@ -804,7 +804,7 @@ function skItem(j) {
     h("div", { class: "inbox-main" },
       h("div", { class: "inbox-title", dir: "auto" }, reviewable && g.title ? g.title : c?.name || j.query,
         reviewable && g.artist ? h("span", { class: "inbox-artist" }, ` · ${g.artist}`) : null),
-      h("div", { class: "mb-cand-meta" }, c ? [c.quality, plural(c.tracks, "track"), skSize(c.size), `from ${c.username}`].join("\u00a0· ") : `“${j.query}”`,
+      h("div", { class: "mb-cand-meta" }, c ? [c.quality, plural(c.tracks, "song"), skSize(c.size), `from ${c.username}`].join("\u00a0· ") : `“${j.query}”`,
         j.upgrade ? ` · replaces ${j.upgrade}` : ""),
       reviewable && g.release ? h("div", { class: "mb-cand-meta" }, `MusicBrainz: ${mbMeta(g.release)}${g.score != null ? ` · ${g.score}% match` : ""}`) : null,
       bar,

@@ -106,7 +106,7 @@ function trackMenu(t) {
   const many = state.selected.has(t.path) && state.selected.size > 1;
   const paths = many ? [...state.selected] : [t.path];
   const title = first(t, "title") || t.name;
-  const label = many ? plural(paths.length, "selected track") : `“${title}”`;
+  const label = many ? plural(paths.length, "selected song") : `“${title}”`;
   const artist = first(t, "artist") || first(t, "albumartist");
   // Search results come from all over the library: offer the way to where the track lives.
   const away = !many && isSearch() && t.path.includes("/");
