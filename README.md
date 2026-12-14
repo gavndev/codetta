@@ -240,7 +240,7 @@ your library playing. [More →](docs/features.md#sharing-with-your-household)
 ### Safe and private by design
 
 - **Verified writes:** every save goes to a temporary copy that's checked before it replaces the original.
-- **Undo anything** from the activity log, across restarts. Deleted files wait 30 days in Recently deleted.
+- **Undo anything** from Activity, across restarts. Deleted files wait 30 days in Recently deleted.
 - **Offline by default:** no tracking or telemetry; every online service is off until you turn it on, and says exactly what it sends. See [PRIVACY.md](PRIVACY.md) and [SECURITY.md](SECURITY.md).
 
 ### Fits your setup

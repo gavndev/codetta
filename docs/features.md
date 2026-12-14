@@ -85,13 +85,13 @@ empty tags or overwrite them.
 
 ## Undo anything
 
-Every change lands in the activity log with its old and new values. Changed
+Every change lands in Activity with its old and new values. Changed
 your mind? Undo it right from the log, even across a whole album, and redo it
 if you change it back. Files that were edited again since are left alone,
 never overwritten.
 
 <p align="center">
-  <img src="media/undo.webp" alt="Changing the genre of ten tracks at once, then undoing it from the activity log" width="900">
+  <img src="media/undo.webp" alt="Changing the genre of ten tracks at once, then undoing it from Activity" width="900">
 </p>
 
 ## In your language
@@ -258,7 +258,7 @@ link instead of searching.
 writing** and the button becomes "Write and organize": once the tags are
 written, the files are renamed and filed with your Organize pattern, and you
 land in their new folder. The choice is remembered in this browser, and the
-move has its own undo in the activity log. Got a whole library to match?
+move has its own undo in Activity. Got a whole library to match?
 **Auto-match** (Settings → Library) does all of it by itself.
 
 **Editions.** An album can have dozens of editions (the original, remasters,
@@ -302,7 +302,7 @@ and flags anything that looks off. You can choose:
 - **Which track each file gets**, or leave a file alone.
 
 Each file shows its old → new values before anything is written, and the
-whole match is one undoable entry in the activity log. Tags are stored the way
+whole match is one undoable entry in Activity. Tags are stored the way
 MusicBrainz Picard writes them.
 
 **Untagged or mystery files?** Turn on the AcoustID connection and press
@@ -315,7 +315,7 @@ Connections links it in a minute, with nothing to copy.
 
 **Keep matched albums up to date.** MusicBrainz keeps improving: someone fixes a
 typo in a title, corrects a date or adds the producer. On a matched album,
-**Check for updates** (the chevron next to Find in MusicBrainz) asks MusicBrainz
+**Check for updates** (the chevron next to Match on MusicBrainz) asks MusicBrainz
 again and shows only what changed there since Codetta tagged the album, file by
 file, before anything is written. Tags you changed by hand since then stay as
 they are unless you switch on **Also replace tags you changed by hand**. The
@@ -379,7 +379,7 @@ button writes one spelling to every song (or a new name, or merges it into
 another genre), as one Activity entry you can undo.
 Tap a genre for its albums and every song in it, ready to play, select or edit.
 **See all** lists every genre. Genres show up once songs have a title, an artist
-and a genre tag; **Find in MusicBrainz** can fill those in.
+and a genre tag; **Match on MusicBrainz** can fill those in.
 
 With the **Wikipedia bios** connection on, a genre's page starts with a short
 history of it from Wikipedia, in your language when there's a page in it. Codetta
@@ -553,7 +553,7 @@ tags), so the page is the album's own and never a guess from its name.
 
 ## Not on MusicBrainz yet? Open it in Harmony
 
-In the **Find in MusicBrainz** drop-down, **Open in Harmony** opens
+In the **Match on MusicBrainz** drop-down, **Open in Harmony** opens
 [Harmony](https://harmony.pulsewidth.org.uk/) in a new tab with the album
 already looked up, ready to add to MusicBrainz. Harmony works from a barcode or
 a store link, so Codetta sends the album's barcode when the files have one, and
@@ -605,7 +605,7 @@ You see every move before anything happens. Codetta never overwrites a file:
 if a name is taken, that file is listed and left alone. Lyrics files
 (`song.lrc`) follow their song, and when a whole album folder moves, its cover,
 booklet, logs and scans come along. Folders left empty are removed. The whole
-organize is one entry in the activity log, so **Undo** puts everything back.
+organize is one entry in Activity, so **Undo** puts everything back.
 
 ## Batch tools
 
@@ -683,7 +683,7 @@ small menu of what you can do with just that item:
 - **Download** (tracks): the file itself, tags and cover included. With several tracks
   selected, **Download as .zip** gets them all in one file.
 - **Download as .zip** (folders): the folder and everything in it as one .zip file.
-- **Find in MusicBrainz** and **Find in slskd** for that track or folder.
+- **Match on MusicBrainz** and **Find in slskd** for that track or folder.
 - **Delete**, after one confirmation. Nothing is erased: deleted files go to *Recently
   deleted* in Codetta's config folder for 30 days, and Activity can bring them back.
 
@@ -706,7 +706,7 @@ that as a single 70-minute track. Open such an album and Codetta says so, with
 - The original file and its cue sheet go to **Recently deleted**, and one Undo
   in Activity puts everything back.
 
-Afterwards the album is ordinary tracks, ready for Find in MusicBrainz. Cue sheets
+Afterwards the album is ordinary tracks, ready for Match on MusicBrainz. Cue sheets
 written in an old Windows encoding, and ones that still name a `.wav` after the
 album was converted to FLAC, both work. Library health lists these albums too.
 
@@ -735,7 +735,7 @@ A card at the top of the Library page says how many things are worth a look
 Where the fix is obvious there's a button for it ("Use “Kehlani”" as the album
 artist, "Number from file names", "Number from disc folders"). You see what
 it will change first, and the whole fix is one entry in Activity, so one Undo
-reverts it. Everything else has **Open**, and **Find in MusicBrainz** or
+reverts it. Everything else has **Open**, and **Match on MusicBrainz** or
 **Find in slskd** where they help. **Ignore** hides an issue you're happy
 with, and **Checks** switches any check off (and back on).
 
@@ -822,7 +822,7 @@ files to someone who shares nothing. Codetta checks and warns you if slskd
 isn't sharing anything.
 
 Replacing an album moves the old copy into Codetta's config folder
-(`replaced/`), as its own entry in the activity log, so it can be undone. It's
+(`replaced/`), as its own entry in Activity, so it can be undone. It's
 kept there for 30 days (like "Recently Deleted"), then removed.
 
 ## Works with Lidarr
@@ -910,7 +910,7 @@ as soon as its lyrics are on screen (the Lyrics button on a phone, the panel on
 a desktop). What LRCLIB has is shown straight away, with a note on top: **Save
 lyrics** writes them into the file (Activity can undo it), **Not now** keeps
 them for this visit only. Nothing is looked up with LRCLIB lyrics switched off
-in Settings → Online features.
+in Settings → Connections.
 
 ## Advanced mode
 
@@ -962,6 +962,6 @@ Your library matters, so Codetta is careful with it:
 | TrueAudio | `.tta` | ID3v2.4 | Codetta's field list |
 | AAC / ALAC, audiobooks | `.m4a` `.m4b` | MP4 atoms | Codetta's field list |
 
-Every format supports album art and every field in the editor. Codetta detects
+Every format supports covers and every field in the editor. Codetta detects
 the real format from each file's contents, so a mislabelled file still opens
 correctly.

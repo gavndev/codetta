@@ -69,7 +69,7 @@ Jellyfin and Plex read:
 - **Release details**: release type, status, country, label, catalog number,
   barcode, media, original date, disc subtitle, compilation, explicit.
 - **MusicBrainz IDs**: Navidrome uses the album ID to keep an album together,
-  so fill it in on every track of an album (Find in MusicBrainz does).
+  so fill it in on every track of an album (Match on MusicBrainz does).
 - **Lyrics**: plain or synced (LRC) lyrics in the lyrics tag.
 - **Covers**: embedded art, or `cover.jpg` in the album folder.
 

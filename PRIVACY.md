@@ -46,7 +46,7 @@ apps to do this); nothing identifies you.
 ## Your data
 
 Everything Codetta keeps lives in your config folder: your account (with a
-scrypt-hashed password), sessions, the activity log, Tag Presets, the search
+scrypt-hashed password), sessions, Activity, Tag Presets, the search
 index, and the settings you choose. Delete the folder and it's gone.
 
 ## Security

@@ -10,9 +10,9 @@ Navidrome-only. Turn on the **Music server** connection and your server
 rescans after every change. See [Using Codetta with your music server](media-servers.md).
 
 **Does it rename or move my files?**
-Only when you ask. Editing changes tags and embedded album art, nothing else.
+Only when you ask. Editing changes tags and embedded covers, nothing else.
 **Organize** and the **inbox** do rename and move files, but you see every
-move first, nothing is ever overwritten, and the activity log can undo it.
+move first, nothing is ever overwritten, and Activity can undo it.
 
 **Do I need slskd for Soulseek?**
 Yes. Codetta doesn't speak the Soulseek protocol itself; it asks your own
@@ -39,8 +39,8 @@ whether to stay offline or turn on online features ("connections"):
 any time in **Settings → Connections**, or lock them with environment variables;
 `CODETTA_OFFLINE=on` blocks them all (see [Configuration](configuration.md)).
 
-**How does Find in MusicBrainz work?**
-Open an album folder and press **Find in MusicBrainz**. Codetta searches with
+**How does Match on MusicBrainz work?**
+Open an album folder and press **Match on MusicBrainz**. Codetta searches with
 the album and artist already in your tags (or paste a release link from
 musicbrainz.org) and lists the editions it finds, best fit first: year,
 country, format, label and track count, with a match score. Pick one, and
@@ -53,7 +53,7 @@ other players pick up the MusicBrainz IDs.
 
 **Can it recognise untagged files by how they sound?**
 Yes, with the **AcoustID** connection turned on (alongside MusicBrainz). In
-**Find in MusicBrainz**, press **Listen**: Codetta makes a fingerprint of
+**Match on MusicBrainz**, press **Listen**: Codetta makes a fingerprint of
 each track on your server (a short code describing the sound, never the audio
 itself) and asks AcoustID which recordings they are. Releases holding most of
 your tracks come first, and each file is paired with its exact recording, so
@@ -94,7 +94,7 @@ your music app, or wait for the scheduled one.
 **What if something goes wrong during a save?**
 The original file is only replaced after the edited copy has been checked, so
 an interrupted save leaves the original as it was. You can also undo any
-change from the activity log.
+change from Activity.
 
 ## Known limitations
 
