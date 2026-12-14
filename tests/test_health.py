@@ -111,7 +111,7 @@ def test_identical_audio_is_flagged_even_under_different_titles():
     t[1] = with_md5(t[1], "a" * 32)
     t[3] = with_md5(t[3], "a" * 32)
     issue = checks(t)[("duplicate_track", "J/400")]
-    assert issue["message"] == "2 tracks with identical audio"
+    assert issue["message"] == "2 files with identical audio"
     assert "identical audio" in issue["detail"][0] and "02 T2.flac" in issue["detail"][0]
 
 

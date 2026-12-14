@@ -166,7 +166,7 @@ def register(app, shared) -> None:
                  Move(rel(folder, match["cue"]), rel(DELETED, stamp, folder, match["cue"]), "move")]
         moves += [Move(rel(DELETED, stamp, folder, p.name), rel(folder, p.name), "move") for p in plan]
         name = match["sheet"].title or folder.rsplit("/", 1)[-1]
-        out = run_moves(moves, "split", f"Split “{name}” into {len(plan)} tracks (the original is in Recently deleted)",
+        out = run_moves(moves, "split", f"Split “{name}” into {len(plan)} songs (the original is in Recently deleted)",
                         [{"key": "tracks", "old": match["audio"], "new": f"{len(plan)} {'FLAC ' if lossless else ''}files"}])
         with contextlib.suppress(OSError):
             staged[plan[0].name].parent.rmdir()  # held the new tracks until they moved; now holds the original

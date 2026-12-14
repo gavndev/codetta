@@ -101,7 +101,7 @@ def test_filling_in_writes_real_files_and_can_be_undone(client):
     assert tags(client, "02 - Bodysnatchers.mp3")["title"] == ["Bodysnatchers"]
     assert tags(client, "02 - Bodysnatchers.mp3")["tracknumber"] == ["2"]
     entry = client.get("/api/activity").json()[0]
-    assert entry["message"] == "Tags from file names: 2 tracks"
+    assert entry["message"] == "Tags from file names: 2 songs"
     client.post(f"/api/activity/{entry['id']}/undo")
     assert "title" not in tags(client, "02 - Bodysnatchers.mp3")
 

@@ -220,8 +220,9 @@ def _set_fix(album: Album, key: str, value: str, label: str, extra: dict | None 
     if not paths or not value:
         return None
     return {"label": label, "per_file": {p: {key: value, **(extra or {})} for p in paths},
-            "summary": f"Set {key.replace('albumartist', 'album artist').replace('date', 'year')} to “{value}” on "
-                       f"{len(paths)} track{'s' if len(paths) != 1 else ''}"}
+            "summary": (f"Set {key.replace('albumartist', 'album artist').replace('date', 'year')} to “{value}” on 1 song"
+                        if len(paths) == 1 else
+                        f"Set {key.replace('albumartist', 'album artist').replace('date', 'year')} to “{value}” on {len(paths)} songs")}
 
 
 def _differs(album: Album, key: str) -> list[str]:
@@ -321,8 +322,10 @@ def check_album(album: Album, has_folder_image: Callable[[str], bool],
                 # Every track without one sits in a "CD2"-style folder: number them from it.
                 fix = {"label": "Number from disc folders",
                        "per_file": {p: {"discnumber": str(album.disc_of(p, {"tags": {}}))} for p in lacking},
-                       "summary": f"Set the disc number from its folder (“CD2” → 2) on {len(lacking)} track{'s' if len(lacking) != 1 else ''}"}
-            out.append(_issue("disc_numbers", album, f"{len(lacking)} track{'s' if len(lacking) != 1 else ''} without a disc number",
+                       "summary": "Set the disc number from its folder (“CD2” → 2) on 1 song" if len(lacking) == 1
+                       else f"Set the disc number from its folder (“CD2” → 2) on {len(lacking)} songs"}
+            out.append(_issue("disc_numbers", album, "1 song without a disc number" if len(lacking) == 1
+                              else f"{len(lacking)} songs without a disc number",
                               lacking, [p.rsplit("/", 1)[-1] for p in lacking], fix))
 
     # --- Covers ---
@@ -355,7 +358,8 @@ def check_album(album: Album, has_folder_image: Callable[[str], bool],
             if all(numbered.values()):
                 fix = {"label": "Number from file names", "per_file": {p: {"tracknumber": str(int(m.group(2)))}
                                                                        for p, m in numbered.items()},
-                       "summary": f"Take the track number from the file name on {len(no_number)} track{'s' if len(no_number) != 1 else ''} (“01 Title.flac” → 1)"}
+                       "summary": "Take the track number from the file name on 1 song (“01 Title.flac” → 1)" if len(no_number) == 1
+                       else f"Take the track number from the file name on {len(no_number)} songs (“01 Title.flac” → 1)"}
         out.append(_issue("missing_tags", album,
                           "; ".join(f"{len(ps)} without {name}" for name, ps in gaps.items()),
                           affected, [p.rsplit("/", 1)[-1] for p in affected], fix))
@@ -364,8 +368,8 @@ def check_album(album: Album, has_folder_image: Callable[[str], bool],
         doubles, copies = _same_song_twice(album, tracks)
         if doubles or copies:
             n = len(doubles) + len(copies)
-            summary = (f"{sum(map(len, copies))} tracks with identical audio"
-                       if copies and not doubles else f"{n} song{'s' if n != 1 else ''} twice")
+            summary = (f"{sum(map(len, copies))} files with identical audio" if copies and not doubles
+                       else "1 song twice" if n == 1 else f"{n} songs twice")
             detail = ([" = ".join(p.rsplit("/", 1)[-1] for p in ps) + " (identical audio: one is probably the wrong file)"
                        for ps in copies]
                       + [" = ".join(p.rsplit("/", 1)[-1] for p in ps) for ps in doubles])

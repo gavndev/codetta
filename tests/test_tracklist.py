@@ -89,7 +89,7 @@ def test_a_pasted_tracklist_is_previewed_then_written_and_undone(client):
     r = client.post("/api/tags/tracklist", json={"folder": "OK Computer", "text": PASTE, "dry_run": False}).json()
     assert r["changed"] == 3 and title(client, "track2.mp3") == ["Paranoid Android"]
     entry = client.get("/api/activity").json()[0]
-    assert entry["message"] == "Tracklist: 3 tracks"
+    assert entry["message"] == "Tracklist: 3 songs"
     client.post(f"/api/activity/{entry['id']}/undo")
     assert title(client, "track2.mp3") == ["Track 2"]
 

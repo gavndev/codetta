@@ -56,7 +56,7 @@ def register(app, shared) -> None:
                 "id": issue_id("mb_updates", u["folder"] + "|" + ",".join(u["keys"])), "check": "mb_updates",
                 "category": "tags", "folder": u["folder"],
                 "album": u["album"] or u["folder"].rsplit("/", 1)[-1], "artist": u["artist"], "tracks": u["tracks"],
-                "message": "Updates for 1 track" if n == 1 else f"Updates for {n} tracks",
+                "message": "Updates for 1 song" if n == 1 else f"Updates for {n} songs",
                 "detail": labels[:MAX_DETAIL], "more": max(0, len(labels) - MAX_DETAIL),
                 "fix": None, "actions": ["open", "refresh"],
             })

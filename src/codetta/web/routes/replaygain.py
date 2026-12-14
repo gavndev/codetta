@@ -86,7 +86,7 @@ def register(app, shared) -> None:
                "albums": albums_out[:200]}
         if body.dry_run or not plan:
             return out
-        done, errors = apply_per_file(plan, f"ReplayGain: {len(plan)} track{'s' if len(plan) != 1 else ''}"
+        done, errors = apply_per_file(plan, ("ReplayGain: 1 song" if len(plan) == 1 else f"ReplayGain: {len(plan)} songs")
                                             + (f" in {len(albums_out)} album{'s' if len(albums_out) != 1 else ''}"
                                                if body.mode == "album" else ""))
         return {**out, "changed": len(done), "write_failed": len(errors), "errors": errors[:20]}

@@ -109,9 +109,9 @@ def register(app, shared) -> None:
         ok = [r for r in results if r.ok]
         failed = [r for r in results if not r.ok]
         if results:
-            target = _name(ok[0].dst) if len(ok) == 1 else f"{len(ok)} tracks"
+            target = _name(ok[0].dst) if len(ok) == 1 else f"{len(ok)} songs"
             message = (f"Organized {target}" if not failed else
-                       f"Organized {len(ok)} of {len(results)} tracks" if ok else "Couldn't organize the tracks")
+                       f"Organized {len(ok)} of {len(results)} songs" if ok else "Couldn't organize the songs")
             activity.add(
                 "organize", message, ok=not failed,
                 files=[r.dst for r in ok] + [r.src for r in failed],

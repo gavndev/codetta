@@ -172,7 +172,7 @@ def test_background_check_shows_updates_in_library_health(make_client):
     checker.store.db.execute("UPDATE checks SET checked = 0")  # a month later
     assert checker.step()
     [issue] = health()
-    assert issue["folder"] == FOLDER and issue["message"] == "Updates for 1 track"
+    assert issue["folder"] == FOLDER and issue["message"] == "Updates for 1 song"
     assert issue["detail"] == ["Title"] and "refresh" in issue["actions"] and issue["album"] == "Fixture Album"
 
     c.post("/api/musicbrainz/apply", json={"folder": FOLDER, "refresh": True, "cover": "none"})

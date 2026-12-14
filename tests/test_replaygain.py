@@ -98,7 +98,7 @@ def test_an_album_is_measured_as_one_and_written_where_players_read_it(client, l
 def test_it_can_be_undone(client, lib):
     client.post("/api/replaygain", json={"folder": "Artist", "dry_run": False})
     entry = client.get("/api/activity").json()[0]
-    assert entry["message"].startswith("ReplayGain: 3 tracks")
+    assert entry["message"].startswith("ReplayGain: 3 songs")
     assert client.post(f"/api/activity/{entry['id']}/undo").status_code == 200
     assert "replaygain_track_gain" not in MetadataEngine().load_metadata(lib / "Artist/Album (2020)/01 Loud.flac").tags
 

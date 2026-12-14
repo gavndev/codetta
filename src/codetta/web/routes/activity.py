@@ -59,7 +59,7 @@ def register(app, shared) -> None:
             return values.pop() if len(values) == 1 else "various"
 
         activity.add(
-            "edit", message if not failed else f"{message.split(':')[0]}: changed {len(done)} of {len(items)} tracks",
+            "edit", message if not failed else f"{message.split(':')[0]}: changed {len(done)} of {len(items)} songs",
             ok=not failed, files=done + [f["path"] for f in failed],
             changes=[{"key": k, "old": shown("before", k), "new": shown("after", k)} for k in keys],
             errors=failed, undo={"type": "tags", "files": undo_files} if undo_files else None,

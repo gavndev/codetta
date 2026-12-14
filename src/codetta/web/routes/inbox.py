@@ -196,7 +196,7 @@ def register(app, shared) -> None:
             res = mb_apply(MBProposalIn(paths=g.paths, release=release, recordings=recordings or g.recordings))
             applied = res.get("release")  # the full summary of what was written
             if res["failed"]:
-                notes.append(f"{res['failed']} track(s) couldn't be tagged")
+                notes.append("1 song couldn't be tagged" if res["failed"] == 1 else f"{res['failed']} songs couldn't be tagged")
         if g.upgrade and not notes:
             notes.extend(set_aside(g.upgrade))
         if inbox.settings.organize or g.upgrade:

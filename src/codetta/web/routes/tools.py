@@ -101,7 +101,7 @@ def register(app, shared) -> None:
         if body.dry_run or not plan:
             return out
         label = plugins.actions[action_id].label
-        done, failed = apply_per_file(plan, f"{label}: {len(plan)} track{'s' if len(plan) != 1 else ''}")
+        done, failed = apply_per_file(plan, f"{label}: 1 song" if len(plan) == 1 else f"{label}: {len(plan)} songs")
         return {**out, "changed": len(done), "failed": len(failed), "errors": failed[:20]}
 
     @app.post("/api/tags/from-names")
@@ -160,7 +160,7 @@ def register(app, shared) -> None:
                "matched": len(targets) - misses, "unmatched": unmatched, "unmatched_count": misses, "changing": len(plan), "unreadable": unreadable, "preview": preview}
         if body.dry_run or not plan:
             return out
-        done, failed = apply_per_file(plan, f"Tags from file names: {len(plan)} track{'s' if len(plan) != 1 else ''}")
+        done, failed = apply_per_file(plan, "Tags from file names: 1 song" if len(plan) == 1 else f"Tags from file names: {len(plan)} songs")
         return {**out, "changed": len(done), "failed": len(failed), "errors": failed[:20]}
 
     def _number(values) -> int | None:
@@ -228,7 +228,7 @@ def register(app, shared) -> None:
                "warnings": sum(1 for p in pairs if p.warning)}
         if body.dry_run or not plan:
             return out
-        done, failed = apply_per_file(plan, f"Tracklist: {len(plan)} track{'s' if len(plan) != 1 else ''}")
+        done, failed = apply_per_file(plan, "Tracklist: 1 song" if len(plan) == 1 else f"Tracklist: {len(plan)} songs")
         return {**out, "changed": len(done), "failed": len(failed), "errors": failed[:20]}
 
     @app.post("/api/covers/export")
@@ -409,7 +409,7 @@ def register(app, shared) -> None:
         if body.dry_run or not plan:
             return out
         what = f"“{body.find}” → “{body.replace}”" if body.replace else f"removed “{body.find}”"
-        done, failed = apply_per_file(plan, f"Find & replace: {what} in {len(plan)} track{'s' if len(plan) != 1 else ''}")
+        done, failed = apply_per_file(plan, f"Find & replace: {what} in 1 song" if len(plan) == 1 else f"Find & replace: {what} in {len(plan)} songs")
         return {**out, "changed": len(done), "failed": len(failed), "errors": failed[:20]}
 
     @app.post("/api/tags/match")
@@ -467,7 +467,7 @@ def register(app, shared) -> None:
         if body.dry_run or not plan:
             return out
         n = len(plan)
-        done, failed = apply_per_file(plan, f"Matched album tags to “{source}”: {n} track{'s' if n != 1 else ''}")
+        done, failed = apply_per_file(plan, f"Matched album tags to “{source}”: 1 song" if n == 1 else f"Matched album tags to “{source}”: {n} songs")
         return {**out, "changed": len(done), "failed": len(failed), "errors": failed[:20]}
 
     @app.post("/api/tags/wipe")
@@ -493,7 +493,7 @@ def register(app, shared) -> None:
                "tags": sum(len(c) for c in plan.values())}
         if body.dry_run or not plan:
             return out
-        done, failed = apply_per_file(plan, f"Wiped all tags from {len(plan)} track{'s' if len(plan) != 1 else ''}")
+        done, failed = apply_per_file(plan, "Wiped all tags from 1 song" if len(plan) == 1 else f"Wiped all tags from {len(plan)} songs")
         return {**out, "changed": len(done), "failed": len(failed), "errors": failed[:20]}
 
     @app.post("/api/folders/new")
