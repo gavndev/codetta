@@ -2020,7 +2020,8 @@ dialog.sheet.wide { width: min(760px, calc(100vw - 32px)); }
   .now-playing.is-playing .np-art img { animation: none; }
 }
 /* Make room: lift it above the selection bar, and lift toasts above it. */
-body:has(.selection-bar:not([hidden])) .now-playing { bottom: calc(max(18px, env(safe-area-inset-bottom)) + 72px); }
+/* Not on the desktop layout: there the bar stays at the bottom, and the selection bar sits above it (#21). */
+html:not(.desk) body:has(.selection-bar:not([hidden])) .now-playing { bottom: calc(max(18px, env(safe-area-inset-bottom)) + 72px); }
 body:has(.now-playing:not([hidden])) .toasts { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 150px); }
 /* Phones with the editor open: messages drop in just under the editor's buttons, not over the
    activity log at the bottom (where they covered the newest entry and its Undo after every save). */
@@ -2854,7 +2855,7 @@ html.desk .rpanel .ps-qhead:not(.selecting) .ps-qtitle { visibility: hidden; } /
 .plugin-meta { color: var(--muted); font-weight: 400; font-size: 12px; }
 /* Phones: the less-used tools live in a "…" menu */
 .btn.icon-expand.tool-more { display: none; }
-.tools-menu { position: fixed; z-index: 90; /* over the phone's bottom pill (80) */ min-width: 200px; padding: 6px; border-radius: 14px; border: 1px solid var(--glass-line);
+.tools-menu { position: fixed; z-index: 95; /* over the phone's bottom pill (80) and the player (90) */ min-width: 200px; padding: 6px; border-radius: 14px; border: 1px solid var(--glass-line);
   background: color-mix(in oklab, var(--surface-raised) 94%, transparent); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
   box-shadow: var(--shadow-lg); transform-origin: top right; overflow-y: auto; overscroll-behavior: contain; }
 .tools-menu.opening { animation: glass-pop 220ms var(--spring); }
@@ -2945,7 +2946,7 @@ body:has(.selection-bar:not([hidden])):has(.now-playing:not([hidden])) .browser 
 dialog:focus { outline: none; }
 
 /* ---- Context menu (right-click / long press) -------------------------------------------------- */
-.ctx-menu { position: fixed; z-index: 60; min-width: 196px; max-width: min(280px, calc(100vw - 16px)); }
+.ctx-menu { position: fixed; z-index: 95; /* over the player (90), #21 */ min-width: 196px; max-width: min(280px, calc(100vw - 16px)); }
 .ctx-sep { height: 1px; margin: 4px 8px; background: var(--rule); }
 /* A track you were just taken to (Go to album, from a search): lit up for a moment. */
 .track-row.row-flash { animation: set-flash 1.8s ease; }
@@ -4122,6 +4123,7 @@ dialog.player-sheet.ps-app {
   html.desk body:has(.now-playing:not([hidden])) .browser { padding-bottom: 32px; }
   html.desk body:has(.now-playing:not([hidden])) .toasts { bottom: 100px; }
   html.desk .selection-bar { bottom: 100px; }
+  html.desk body:has(.selection-bar:not([hidden])) .toasts { bottom: 164px; }
 }
 @media (min-width: 1100px) and (max-width: 1279px) { html.desk .rpanel:not([hidden]) { width: 280px; } html.desk .np-fmt { display: none; } }
 
