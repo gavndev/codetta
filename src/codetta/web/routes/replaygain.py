@@ -47,7 +47,7 @@ def register(app, shared) -> None:
         except LibraryPathError as exc:
             raise HTTPException(400, str(exc)) from exc
         if not targets:
-            raise HTTPException(422, "Choose some tracks or a folder.")
+            raise HTTPException(422, "Choose some songs or a folder.")
         files = {}
         for rel in targets:
             if is_special(rel):

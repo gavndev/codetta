@@ -192,7 +192,7 @@ def register(app, shared) -> None:
             try:
                 key = f"art\x1f{path}\x1f{song.stat().st_mtime_ns}"
             except OSError:
-                raise HTTPException(404, "This track has no album art") from None
+                raise HTTPException(404, "This song has no cover") from None
             small = covers.cached(key, size)
             if small is not None:  # made before: the audio file isn't even opened
                 return Response(small, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=31536000, immutable"})
@@ -200,10 +200,10 @@ def register(app, shared) -> None:
         if art is None:  # nothing inside the song: its folder's cover.jpg (core/foldercovers.py)
             data, stamp = folder_cover(path)
             if data is None:
-                raise HTTPException(404, "This track has no album art")
+                raise HTTPException(404, "This song has no cover")
             mime = sniff_image_type(data)
             if not mime:
-                raise HTTPException(404, "This track has no album art")
+                raise HTTPException(404, "This song has no cover")
             if size:
                 small, resized = covers.get(data, f"folderart\x1f{stamp}", size)
                 if resized:

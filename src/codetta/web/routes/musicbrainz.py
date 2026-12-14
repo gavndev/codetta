@@ -100,7 +100,7 @@ def register(app, shared) -> None:
         else:
             rels = _unique(body.paths)
         if not rels:
-            raise HTTPException(400, "Choose an album folder or some tracks first.")
+            raise HTTPException(400, "Choose an album folder or some songs first.")
         if len(rels) > MAX_PATHS_PER_REQUEST:
             raise HTTPException(422, f"Too many files for one album (max {MAX_PATHS_PER_REQUEST}).")
         return rels
@@ -411,8 +411,8 @@ def register(app, shared) -> None:
                                      "It's included in the Docker image; elsewhere install Chromaprint.")
         rels = mb_targets(body)
         if len(rels) > MAX_IDENTIFY:
-            raise HTTPException(422, f"Identify by sound works on up to {MAX_IDENTIFY} tracks at a time "
-                                     "(one album). Select fewer tracks.")
+            raise HTTPException(422, f"Identify by sound works on up to {MAX_IDENTIFY} songs at a time "
+                                     "(one album). Select fewer songs.")
         infos, _, read_errors = mb_read(rels)
         readable = [f.path for f in infos]
         prints = fingerprinter.many([library.resolve(r) for r in readable])
@@ -480,7 +480,7 @@ def register(app, shared) -> None:
         does when it opens; its later previews and the write reuse that answer)."""
         mbid = parse_release_id(given) if given else most_common(f.albumid for f in infos)
         if not mbid or not MBID_RE.match(mbid):
-            raise HTTPException(422, "These tracks haven't been matched on MusicBrainz yet, so there's nothing "
+            raise HTTPException(422, "These songs haven't been matched on MusicBrainz yet, so there's nothing "
                                      "to update. Use Match on MusicBrainz instead.")
         require_connection("musicbrainz")
         return mb.release(mbid, fresh=fresh)

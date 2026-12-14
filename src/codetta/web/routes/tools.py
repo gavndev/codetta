@@ -80,7 +80,7 @@ def register(app, shared) -> None:
         targets = _unique(body.paths) if body.paths else (
             audio_files(library, body.folder.strip("/"), False, MAX_PATHS_PER_REQUEST) if body.folder is not None else [])
         if not targets:
-            raise HTTPException(422, "Choose some tracks or a folder.")
+            raise HTTPException(422, "Choose some songs or a folder.")
         plan, preview, unreadable = {}, [], 0
         for rel in targets:
             try:
@@ -113,7 +113,7 @@ def register(app, shared) -> None:
         targets = _unique(body.paths) if body.paths else (
             audio_files(library, body.folder.strip("/"), False, MAX_PATHS_PER_REQUEST) if body.folder is not None else [])
         if not targets:
-            raise HTTPException(422, "Choose some tracks or a folder.")
+            raise HTTPException(422, "Choose some songs or a folder.")
         for rel in targets:
             if is_special(rel):
                 raise HTTPException(422, "Choose files or folders inside your music folder.")
@@ -176,10 +176,10 @@ def register(app, shared) -> None:
         targets = _unique(body.paths) if body.paths else (
             audio_files(library, body.folder.strip("/"), True, MAX_PATHS_PER_REQUEST) if body.folder is not None else [])
         if not targets:
-            raise HTTPException(422, "Choose some tracks or a folder.")
+            raise HTTPException(422, "Choose some songs or a folder.")
         parsed = parse(body.text, body.artist_first)
         if not parsed.tracks:
-            raise HTTPException(422, "Codetta couldn't find any tracks in that text. Paste one track per line.")
+            raise HTTPException(422, "Codetta couldn't find any titles in that text. Paste one title per line.")
         files, loaded = [], {}
         for rel in targets:
             if is_special(rel):
@@ -242,7 +242,7 @@ def register(app, shared) -> None:
         targets = _unique(body.paths) if body.paths else (
             audio_files(library, body.folder.strip("/"), True, MAX_PATHS_PER_REQUEST) if body.folder is not None else [])
         if not targets:
-            raise HTTPException(422, "Choose some tracks or a folder.")
+            raise HTTPException(422, "Choose some songs or a folder.")
         albums: dict[str, list[str]] = {}
         for rel in targets:
             if is_special(rel):
@@ -377,7 +377,7 @@ def register(app, shared) -> None:
         targets = _unique(body.paths) if body.paths else (
             audio_files(library, body.folder.strip("/"), False, MAX_PATHS_PER_REQUEST) if body.folder is not None else [])
         if not targets:
-            raise HTTPException(422, "Choose some tracks or a folder.")
+            raise HTTPException(422, "Choose some songs or a folder.")
         try:
             pattern = re.compile(body.find if body.regex else re.escape(body.find), 0 if body.match_case else re.IGNORECASE)
             if body.regex:
@@ -428,14 +428,14 @@ def register(app, shared) -> None:
         try:
             if body.track:
                 if body.track in chosen:
-                    raise HTTPException(422, "Pick a track that isn't one of the ones being changed.")
+                    raise HTTPException(422, "Pick a song that isn't one of the ones being changed.")
                 reference = album_tags(read(body.track))
                 source = body.track.rsplit("/", 1)[-1]
             else:
                 folder = (body.folder if body.folder is not None else targets[0].rpartition("/")[0]).strip("/")
                 others = [rel for rel in audio_files(library, folder, False, MAX_PATHS_PER_REQUEST) if rel not in chosen]
                 if not others:
-                    raise HTTPException(422, "There are no other tracks in that folder to match.")
+                    raise HTTPException(422, "There are no other songs in that folder to match.")
                 tags = []
                 for rel in others:
                     try:
@@ -447,7 +447,7 @@ def register(app, shared) -> None:
         except (MetadataError, LibraryPathError, OSError) as exc:
             raise HTTPException(422, library.message(exc)) from exc
         if not reference:
-            raise HTTPException(422, "The tracks to match have no album tags to copy.")
+            raise HTTPException(422, "The songs to match have no album tags to copy.")
         plan: dict[str, dict] = {}
         preview, unreadable = [], 0
         for rel in targets:
@@ -478,7 +478,7 @@ def register(app, shared) -> None:
         targets = _unique(body.paths) if body.paths else (
             audio_files(library, body.folder.strip("/"), False, MAX_PATHS_PER_REQUEST) if body.folder is not None else [])
         if not targets:
-            raise HTTPException(422, "Choose some tracks or a folder.")
+            raise HTTPException(422, "Choose some songs or a folder.")
         plan: dict[str, dict] = {}
         unreadable = 0
         for rel in targets:
