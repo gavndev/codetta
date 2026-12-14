@@ -2,6 +2,11 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **One name for each thing, everywhere.** The editor, the Match on MusicBrainz window, the tools (cue sheets, tags from file names, tracklists, ReplayGain), the Inbox, Soulseek results, Library health and Activity now count songs, not tracks, and say cover, not album art. Presets are used and written ("Use preset", "Write to 6 songs"), like Actions. The Spanish follows, and reads right in the plural.
+- **People, tidied up.** Settings → People lists everyone in one card with their initial, when they were last active and their "Manages the library" switch, explained once at the top instead of under every person. Adding someone has a card of its own.
+
 ## 0.19.7 (2026-12-14)
 
 Library managers for the household, Codetta on Alexa, better search in music apps, and the first of the wording clean-up.

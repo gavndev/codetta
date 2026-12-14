@@ -4379,15 +4379,28 @@ html[data-role="listener"] .owner-only,
 html[data-role="listener"] .owner-settings,
 html[data-role="manager"] .owner-settings,
 html:not([data-role="listener"]):not([data-role="manager"]) .listener-only { display: none !important; }
-.people-row .switch-text { min-width: 0; }
-.people-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
-.people-person + .people-person { border-top: 1px solid var(--rule); }
-.people-person { padding-top: 8px; }
-.people-person .people-row { border-bottom: 0; padding-bottom: 4px; }
-.people-role { padding-top: 4px; }
+/* Settings → People: one card of people (each with their "Manages the library" switch), then "Add someone". */
+.people-box { display: grid; gap: 10px; }
+.people-box > .set-group { margin-top: 12px; }
+.people-person { padding: 12px 0 4px; }
+.people-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.people-top .switch-text { flex: 1; min-width: 8em; }
+.people-avatar { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--accent-soft); color: var(--spot); font-weight: 650; font-size: 15px; }
+.people-actions { display: flex; gap: 8px; margin-left: auto; }
+.people-role { padding: 2px 0 4px 48px; }
+.people-role .switch-title { font-weight: 500; }
 .people-add { display: grid; gap: 12px; padding: 14px 16px; }
-.people-add .people-add-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; }
-@media (max-width: 640px) { .people-add .people-add-row { grid-template-columns: 1fr; } }
+.people-add > * + * { border-top: 0; }
+.people-add-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.people-add-row .field { margin: 0; }
+.people-add-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.people-add-foot .hint { margin: 0; }
+@media (max-width: 640px) {
+  .people-add-row { grid-template-columns: 1fr; }
+  .people-actions { margin-left: 48px; }
+  .people-add-foot { flex-direction: column; align-items: stretch; }
+}
 .my-apps { display: grid; gap: 12px; padding: 14px 16px; }
 .my-apps dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; }
 .my-apps dt { color: var(--muted); }

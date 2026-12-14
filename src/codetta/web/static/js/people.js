@@ -49,16 +49,15 @@ function personRow(p, redraw) {
     manager.disabled = false;
   });
   return h("div", { class: "people-person" },
-    h("div", { class: "switch-row set-row people-row" },
+    h("div", { class: "people-top" },
+      h("span", { class: "people-avatar", "aria-hidden": "true" }, (Array.from(p.username)[0] || "?").toUpperCase()),
       h("span", { class: "switch-text" }, h("span", { class: "switch-title", translate: "no" }, p.username),
         h("span", { class: "switch-sub" }, when(p.last_seen))),
       h("span", { class: "people-actions" },
         h("button", { class: "btn small", type: "button", onclick: reset }, "New password"),
         h("button", { class: "btn small danger", type: "button", onclick: remove }, "Remove"))),
     h("label", { class: "switch-row people-role" },
-      h("span", { class: "switch-text" },
-        h("span", { class: "switch-title" }, "Manages the library"),
-        h("span", { class: "switch-sub" }, "Can fix tags, match, organize and delete music, like you. Settings and people stay yours.")),
+      h("span", { class: "switch-text" }, h("span", { class: "switch-title" }, "Manages the library")),
       manager));
 }
 
@@ -66,14 +65,14 @@ function addForm(redraw) {
   const name = h("input", { type: "text", maxlength: "64", required: true, autocomplete: "off", autocapitalize: "off", spellcheck: "false", "aria-label": "Name" });
   const pass = passwordInput("First password");
   const err = h("div", { class: "error-box", role: "alert", hidden: true });
-  const form = h("form", { class: "people-add" },
-    h("h3", { class: "field-label sk-head" }, "Add someone"),
+  const form = h("form", { class: "set-card people-add" },
     h("div", { class: "people-add-row" },
       h("label", { class: "field" }, h("span", { class: "field-label" }, "Name (they sign in with it)"), name),
-      h("label", { class: "field" }, h("span", { class: "field-label" }, "First password"), pass),
-      h("button", { class: "btn primary", type: "submit" }, "Add")),
+      h("label", { class: "field" }, h("span", { class: "field-label" }, "First password"), pass)),
     err,
-    h("p", { class: "hint" }, "Tell them the password; they can change it in their own Settings."));
+    h("div", { class: "people-add-foot" },
+      h("p", { class: "hint" }, "Tell them the password; they can change it in their own Settings."),
+      h("button", { class: "btn primary", type: "submit" }, "Add")));
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     err.hidden = true;
@@ -88,18 +87,19 @@ function addForm(redraw) {
 
 /** Settings → People (the owner's). */
 export async function peopleSettings() {
-  const box = h("div");
+  const box = h("div", { class: "people-box" });
   const redraw = async () => {
     let d;
-    try { d = await api("GET", "/api/people"); } catch (err) { setKids(box, h("p", { class: "hint set-pad" }, err.message)); return; }
+    try { d = await api("GET", "/api/people"); } catch (err) { setKids(box, h("p", { class: "set-card hint set-pad" }, err.message)); return; }
     if (!d.available) {
-      setKids(box, h("p", { class: "hint set-pad" }, "Adding people needs sign-in, which is off on this Codetta (or this is the desktop app)."));
+      setKids(box, h("p", { class: "set-card hint set-pad" }, "Adding people needs sign-in, which is off on this Codetta (or this is the desktop app)."));
       return;
     }
     setKids(box,
       d.damaged ? h("div", { class: "error-box set-pad" }, d.damaged) : null,
-      d.people.length ? d.people.map((p) => personRow(p, redraw)) : h("p", { class: "hint set-pad" }, "Nobody else yet."),
-      d.damaged ? null : addForm(redraw));
+      h("div", { class: "set-card people-list" },
+        d.people.length ? d.people.map((p) => personRow(p, redraw)) : h("p", { class: "hint set-pad" }, "Nobody else yet.")),
+      d.damaged ? null : [h("h3", { class: "set-group" }, "Add someone"), addForm(redraw)]);
   };
   await redraw();
   return box;

@@ -1607,7 +1607,7 @@
   "Pause": "Pausar",
   "Paused · {of} checked": "En pausa · {of} revisados",
   "People": "Personas",
-  "People you add can play your music here and in music apps, with their own favourites, playlists, play history and ListenBrainz. They can't change anything unless you let them manage the library, and you never see what they play.": "Las personas que añadas pueden escuchar tu música aquí y en apps de música, con sus propios favoritos, listas, historial y ListenBrainz. No pueden cambiar nada salvo que les dejes gestionar la biblioteca, y nunca ves lo que escuchan.",
+  "People you add can play your music here and in music apps, with their own favourites, playlists, play history and ListenBrainz, and you never see what they play. Someone who manages the library can also fix tags, match, organize and delete music, like you. Settings and people stay yours.": "Las personas que añadas pueden escuchar tu música aquí y en apps de música, con sus propios favoritos, listas, historial y ListenBrainz, y nunca ves lo que escuchan. Quien gestiona la biblioteca también puede arreglar etiquetas, igualar, organizar y borrar música, como tú. Los ajustes y las personas siguen siendo tuyos.",
   "Permanently deleted {gone} file{else} from Recently deleted": "{gone} archivo{else} eliminado(s) para siempre de Eliminado recientemente",
   "Phone notifications": "Notificaciones en el móvil",
   "Pick a download for “{query}”": "Elige una descarga para “{query}”",
