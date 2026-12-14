@@ -2,6 +2,7 @@
 'downloads' by copying fixture files into the inbox; a fake MusicBrainz."""
 
 import json
+import os
 import shutil
 import threading
 import time
@@ -395,3 +396,31 @@ def test_view_a_sources_folder_and_pick_some_files(client):
     assert c.get(f"/api/slskd/jobs/{job['id']}/candidates/99/folder").status_code == 404
     c.post(f"/api/slskd/jobs/{job['id']}/pick", json={"index": two["index"], "files": [first]})
     assert [t["filename"].replace("\\", "/").rsplit("/", 1)[-1] for t in fake.downloads["two"]] == [first]
+
+
+def test_a_download_edited_in_the_inbox_still_finishes_its_request(client, music, tmp_path):  # noqa: F811
+    c, _ = client()
+    connect(c)
+    job = c.post("/api/slskd/search", json={"query": "Coda Tester Fixture Album"}).json()["job"]
+    job = wait_for(c, job["id"], reviewable)
+    key = job["inbox"]["key"]
+    song = next((tmp_path / "downloads" / "Fixture Album seller").glob("*.flac"))
+    st = song.stat()
+    os.utime(song, ns=(st.st_atime_ns, st.st_mtime_ns - 5_000_000_000))  # changed in place, like a tag edit
+    job = wait_for(c, job["id"], reviewable)  # looked up again, and the request still follows it
+    res = c.post("/api/inbox/accept", json={"key": key}).json()  # filed from the Inbox page, not the request
+    assert res["status"] == "filed"
+    job = next(j for j in c.get("/api/slskd").json()["jobs"] if j["id"] == job["id"])
+    assert job["status"] == "imported"  # it used to say "Matching" for good
+
+
+def test_a_download_removed_from_the_inbox_ends_its_request(client):
+    c, _ = client()
+    connect(c)
+    job = c.post("/api/slskd/search", json={"query": "Coda Tester Fixture Album"}).json()["job"]
+    job = wait_for(c, job["id"], reviewable)
+    c.post("/api/inbox/remove", json={"key": job["inbox"]["key"]})
+    job = next(j for j in c.get("/api/slskd").json()["jobs"] if j["id"] == job["id"])
+    assert job["status"] == "cancelled" and "left the inbox" in job["note"]
+    assert c.delete(f"/api/slskd/jobs/{job['id']}").status_code == 200  # and it can be taken off the list
+

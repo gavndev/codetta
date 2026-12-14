@@ -1085,6 +1085,7 @@
   "Issues you chose to ignore. Show one again to put it back on the list.": "Problemas que elegiste ignorar. Muestra uno otra vez para devolverlo a la lista.",
   "It isn't empty any more, so it was left alone": "Ya no está vacía, así que no se tocó",
   "It isn't there any more": "Ya no está ahí",
+  "It left the inbox before it was imported": "Salió de la bandeja de entrada antes de importarse",
   "It leaves your library and goes to Recently deleted, where it's kept for 30 days. Activity can put it back.": "Sale de tu biblioteca y va a Eliminado recientemente, donde se guarda 30 días. Actividad puede devolverlo.",
   "It needs a newer Codetta (plugin API {api}).": "Necesita un Codetta más nuevo (API de plugins {api}).",
   "It only ever plays music you already have. Your library alone works offline; these services can make better picks:": "Solo reproduce música que ya tienes. Con tu biblioteca basta y funciona sin conexión; estos servicios pueden elegir mejor:",

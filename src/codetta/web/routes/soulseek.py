@@ -227,7 +227,28 @@ def register(app, shared) -> None:
     def split_name(remote: str) -> str:
         return remote.replace("\\", "/").rsplit("/", 1)[-1]
 
+    def sk_follow_inbox() -> None:
+        """A request waiting in the inbox follows its album there: filed means imported, gone (deleted,
+        moved away by hand) means it's over. Before 0.20 an album edited in the inbox lost track of the
+        request that brought it, which left the request on "Matching" for good: those are picked up again."""
+        # One lock at a time (never both): the inbox thread takes them the other way round.
+        with soulseek_store.lock:
+            waiting = [j for j in soulseek_store.jobs.values() if j.status == SK_ARRIVED]
+        for job in waiting:
+            with inbox.lock:
+                g = inbox.groups.get(job.inbox_key) if job.inbox_key else None
+                if g is not None and g.source not in ("", job.id):
+                    g = None  # another request's download took that folder over
+                if g is not None and not g.source:
+                    inbox.update(g.key, source=job.id, upgrade=g.upgrade or job.upgrade)
+                filed, moved_to = g is not None and g.status == FILED, g.dest if g is not None else ""
+            if g is None:
+                soulseek_store.update(job, status=SK_CANCELLED, note="It left the inbox before it was imported")
+            elif filed:
+                soulseek_store.update(job, status=SK_IMPORTED, note=f"Filed in {moved_to}" if moved_to else "Filed")
+
     def soulseek_out(check_result: dict | None = None) -> dict:
+        sk_follow_inbox()
         with soulseek_store.lock:
             jobs = sorted(soulseek_store.jobs.values(), key=lambda j: -j.created)
             st = soulseek_store.settings

@@ -179,7 +179,11 @@ class InboxStore:
                 # new download (fetched again, or another edition): it needs matching like any other.
                 refetched = g is not None and g.status == FILED and bool(g.dest)
                 if g is None or refetched or (g.signature != sig and g.status not in (SKIPPED, FILED)):
+                    # Changed in place (a tag edited, a file removed): still the download that brought it,
+                    # so its Soulseek request keeps following it. A refetch is a new download.
+                    keep = g is not None and not refetched
                     self.groups[key] = Group(key=key, paths=paths, signature=sig, updated=now,
+                                             source=g.source if keep else "", upgrade=g.upgrade if keep else "",
                                              status=WAITING if settled else DOWNLOADING,
                                              note="" if settled else "Still arriving: waiting for the download to finish")
                 else:
