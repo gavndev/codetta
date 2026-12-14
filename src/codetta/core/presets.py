@@ -410,8 +410,8 @@ def default_presets() -> list[Preset]:
         Preset(
             name="Album Folder",
             description=(
-                "For a folder of untagged tracks: names the album after the folder "
-                "and numbers the tracks in file-name order."
+                "For a folder of untagged songs: names the album after the folder "
+                "and numbers the songs in file-name order."
             ),
             tags={
                 "title": "{filename_title}",
@@ -429,16 +429,16 @@ def default_presets() -> list[Preset]:
         Preset(
             name="Explicit",
             description=(
-                "Marks tracks as explicit, so Navidrome and other players show the "
-                "explicit badge. Apply to a folder or to selected tracks."
+                "Marks songs as explicit, so Navidrome and other players show the "
+                "explicit badge. Use it on a folder or on selected songs."
             ),
             tags={"itunesadvisory": "1"},
         ),
         Preset(
             name="Clean",
             description=(
-                "Marks tracks as the clean version, so Navidrome and other players "
-                "show them as clean. Apply to a folder or to selected tracks."
+                "Marks songs as the clean version, so Navidrome and other players "
+                "show them as clean. Use it on a folder or on selected songs."
             ),
             tags={"itunesadvisory": "2"},
         ),
