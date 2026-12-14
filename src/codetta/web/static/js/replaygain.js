@@ -22,7 +22,7 @@ export function openReplayGain(target, label) {
 
 function modePicker() {
   return h("div", { class: "segmented rg-mode", role: "radiogroup", "aria-label": "How to measure" },
-    [["album", "As albums"], ["track", "Each track on its own"]].map(([v, label]) => {
+    [["album", "As albums"], ["track", "Each song on its own"]].map(([v, label]) => {
       const input = h("input", { type: "radio", name: "rg-mode", value: v, checked: rg.mode === v });
       input.addEventListener("change", () => { rg.mode = v; measure(); });
       return h("label", {}, input, h("span", {}, label));
@@ -75,8 +75,8 @@ function render() {
     d.failed.length ? h("div", { class: "rg-failed" }, h("p", { class: "field-error" }, `${plural(d.failed.length, "song")} couldn't be measured:`),
       h("ul", { class: "rg-list" }, d.failed.slice(0, 10).map((f) => h("li", {}, h("span", { class: "rg-file", dir: "auto" }, name(f.path)),
         h("span", { class: "hint" }, f.error))))) : null,
-    writable ? null : h("p", { class: "field-error" }, "These tracks are silent, so there's no gain to write."),
-    h("p", { class: "hint" }, "Players turn tracks up or down by the gain shown. The music itself isn't changed, only its tags, and Activity can undo it."));
+    writable ? null : h("p", { class: "field-error" }, "These songs are silent, so there's no gain to write."),
+    h("p", { class: "hint" }, "Players turn songs up or down by the gain shown. The music itself isn't changed, only its tags, and Activity can undo it."));
   setKids($("#rg-foot"), h("span", { class: "spacer" }),
     h("button", { class: "btn", type: "button", "data-close": true }, "Cancel"),
     h("button", { class: "btn primary", type: "button", id: "rg-apply", disabled: !writable, onclick: apply },

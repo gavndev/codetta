@@ -38,7 +38,7 @@ async function split(album) {
     t.title, t.length ? h("span", { class: "hint" }, ` ${fmtDuration(t.length)}`) : null));
   if (!await ask({ title: `Split “${album.album || album.audio}”?`, cls: "cue-ask",
     message: album.lossless
-      ? `Codetta makes ${plural(album.tracks.length, "FLAC track")}, cut at the exact sample and tagged from the cue sheet. FLAC is lossless, so nothing is lost. The original file and its cue sheet go to Recently deleted, and Undo puts everything back.`
+      ? `Codetta makes ${plural(album.tracks.length, "FLAC file")}, cut at the exact sample and tagged from the cue sheet. FLAC is lossless, so nothing is lost. The original file and its cue sheet go to Recently deleted, and Undo puts everything back.`
       : `Codetta cuts ${plural(album.tracks.length, "song")} from the ${album.result} file without converting it, and tags them from the cue sheet. The original file and its cue sheet go to Recently deleted, and Undo puts everything back.`,
     details: h("ol", { class: "cue-list", start: album.tracks[0]?.number || 1 }, lines), confirmLabel: `Split into ${plural(album.tracks.length, "song")}` })) return;
   const btn = $("#cue-banner .btn");

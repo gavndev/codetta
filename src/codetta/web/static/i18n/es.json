@@ -5,6 +5,10 @@
   "note": "Drafted by the Codetta team. Better wording is very welcome: see docs/translating.md."
  },
  "words": {
+  "FLAC file": [
+   "archivo FLAC",
+   "archivos FLAC"
+  ],
   "FLAC track": [
    "pista FLAC",
    "pistas FLAC"
@@ -571,7 +575,7 @@
   "Codetta keeps tokens and webhook addresses on this server and never shows them again.": "Codetta guarda los tokens y las direcciones de webhook en este servidor y nunca vuelve a mostrarlos.",
   "Codetta looked for .m3u and .m3u8 files in your music folder and found none.": "Codetta buscó archivos .m3u y .m3u8 en tu carpeta de música y no encontró ninguno.",
   "Codetta looks up each album and fixes its tags (names, artists, years, covers). File names and folders stay the same.": "Codetta busca cada álbum y arregla sus etiquetas (nombres, artistas, años, portadas). Los nombres de archivos y carpetas no cambian.",
-  "Codetta makes {x}, cut at the exact sample and tagged from the cue sheet. FLAC is lossless, so nothing is lost. The original file and its cue sheet go to Recently deleted, and Undo puts everything back.": "Codetta crea {x}, cortadas en la muestra exacta y etiquetadas con la hoja cue. FLAC no tiene pérdidas, así que no se pierde nada. El archivo original y su hoja cue van a Eliminados recientemente, y Deshacer lo devuelve todo.",
+  "Codetta makes {x}, cut at the exact sample and tagged from the cue sheet. FLAC is lossless, so nothing is lost. The original file and its cue sheet go to Recently deleted, and Undo puts everything back.": "Codetta crea {x}, cortados en la muestra exacta y etiquetados con la hoja cue. FLAC no tiene pérdidas, así que no se pierde nada. El archivo original y su hoja cue van a Eliminados recientemente, y Deshacer lo devuelve todo.",
   "Codetta never tracks you, and stays offline unless you turn these on. Only what's listed is sent, and only to these sites.": "Codetta nunca te rastrea y se queda sin conexión salvo que actives esto. Solo se envía lo que aparece aquí, y solo a estos sitios.",
   "Codetta on GitHub": "Codetta en GitHub",
   "Codetta only tells you when something needs you, or stopped working while you weren't looking.": "Codetta solo te avisa cuando algo te necesita o dejó de funcionar sin que te dieras cuenta.",
@@ -814,7 +818,7 @@
   "Each file becomes a playlist here and in your music apps. Songs that aren't in your library are left out.": "Cada archivo se convierte en una lista aquí y en tus apps de música. Las canciones que no están en tu biblioteca se omiten.",
   "Each playlist becomes an .m3u8 file in your music folder, so Navidrome, Jellyfin, Plex and other players show it too. Codetta keeps the files up to date.": "Cada lista se guarda como un archivo .m3u8 en tu carpeta de música, para que Navidrome, Jellyfin, Plex y otros reproductores también la muestren. Codetta mantiene los archivos al día.",
   "Each playlist is made with the songs found in your library.": "Cada lista se crea con las canciones encontradas en tu biblioteca.",
-  "Each track on its own": "Cada pista por separado",
+  "Each song on its own": "Cada canción por separado",
   "Edge": "Edge",
   "Edit": "Editar",
   "Edit preset": "Editar plantilla",
@@ -1638,7 +1642,7 @@
   "Played with": "Escuchado con",
   "Player": "Reproductor",
   "Players expect dates like 2026-10-23 (or just 2026).": "Los reproductores esperan fechas como 2026-10-23 (o solo 2026).",
-  "Players turn tracks up or down by the gain shown. The music itself isn't changed, only its tags, and Activity can undo it.": "Los reproductores suben o bajan cada pista según la ganancia que se muestra. La música no cambia, solo sus etiquetas, y Actividad puede deshacerlo.",
+  "Players turn songs up or down by the gain shown. The music itself isn't changed, only its tags, and Activity can undo it.": "Los reproductores suben o bajan cada canción según la ganancia que se muestra. La música no cambia, solo sus etiquetas, y Actividad puede deshacerlo.",
   "Playing next": "Sonará a continuación",
   "Playlist": "Lista",
   "Playlist files in your library…": "Archivos de listas en tu biblioteca…",
@@ -2275,7 +2279,7 @@
   "These settings were saved by a newer version of Codetta. They're used as they are, but some may be ignored. Update Codetta again to get everything back.": "Estos ajustes los guardó una versión más nueva de Codetta. Se usan tal cual, pero puede que algunos se ignoren. Vuelve a actualizar Codetta para recuperarlo todo.",
   "These songs already have those values.": "Estas canciones ya tienen esos valores.",
   "These songs already match. Nothing to change.": "Estas canciones ya coinciden. No hay nada que cambiar.",
-  "These tracks are silent, so there's no gain to write.": "Estas pistas no tienen sonido, así que no hay ganancia que escribir.",
+  "These songs are silent, so there's no gain to write.": "Estas canciones no tienen sonido, así que no hay ganancia que escribir.",
   "These songs have no album or artist yet. Type what to search for above.": "Estas canciones aún no tienen álbum ni artista. Escribe arriba qué buscar.",
   "These songs have no album or artist yet. Type what to search for, or identify them by sound.": "Estas canciones aún no tienen álbum ni artista. Escribe qué buscar, o identifícalas por el sonido.",
   "These songs have no tags to wipe.": "Estas canciones no tienen etiquetas que borrar.",
