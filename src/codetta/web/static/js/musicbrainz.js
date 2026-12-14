@@ -38,7 +38,7 @@ const mb = {
 
 function mbTarget() {
   const n = state.selected.size;
-  if (n) return { body: { paths: [...state.selected] }, label: plural(n, "selected track") };
+  if (n) return { body: { paths: [...state.selected] }, label: plural(n, "selected song") };
   if (isSearch()) return { body: { paths: folderTrackPaths().slice(0, 1000) }, label: plural(Math.min(folderTrackPaths().length, 1000), "result") };
   return { body: { folder: state.path }, label: "this folder" };
 }
@@ -176,7 +176,7 @@ const ownCover = (p) => {
 
 export function mbMeta(c) {
   // Any of these can be missing (an older inbox entry may hold only a release's ID, #4).
-  return [mbYear(c.date), c.country, c.formats, c.track_count ? plural(c.track_count, "track") : "", (c.labels || [])[0], c.type]
+  return [mbYear(c.date), c.country, c.formats, c.track_count ? plural(c.track_count, "song") : "", (c.labels || [])[0], c.type]
     .filter(Boolean).join("\u00a0· ");
 }
 
@@ -199,7 +199,7 @@ function renderMbSearch() {
   };
   const res = mb.results;
   let list;
-  if (mb.busy === "sound") list = h("p", { class: "loading" }, "Listening to your tracks, then asking AcoustID… (a few seconds per track)");
+  if (mb.busy === "sound") list = h("p", { class: "loading" }, "Listening to your songs, then asking AcoustID… (a few seconds per song)");
   else if (mb.busy) list = h("p", { class: "loading" }, `Asking ${sourceName()}…`);
   else if (mb.error) list = h("div", { class: "error-box" }, mb.error,
     mb.needsAcoustID ? h("button", { class: "btn mb-connect", type: "button", onclick: () => openSettings("connections", "acoustid-box") }, "Connect AcoustID") : null);
@@ -207,8 +207,8 @@ function renderMbSearch() {
     list = h("p", { class: "mb-empty" }, res.query.album || res.query.artist
       ? (mb.source && mb.source !== "auto" ? `${SOURCE_NAMES[mb.source]} has nothing for this. Try fewer words.` : "No releases found. Try fewer words, or paste the release link from musicbrainz.org.")
       : connectionOn("acoustid")
-        ? "These tracks have no album or artist yet. Type what to search for, or identify them by sound."
-        : "These tracks have no album or artist yet. Type what to search for above.");
+        ? "These songs have no album or artist yet. Type what to search for, or identify them by sound."
+        : "These songs have no album or artist yet. Type what to search for above.");
   } else if (res) {
     list = h("div", { class: "mb-cands", role: "list" }, res.note ? h("p", { class: "hint mb-note" }, res.note) : null, res.candidates.map((c) => h("button", {
       type: "button", class: "mb-cand", role: "listitem", onclick: () => mbPick(c.id),
@@ -218,7 +218,7 @@ function renderMbSearch() {
         h("span", { class: "mb-cand-title", dir: "auto" }, c.title, c.disambiguation ? h("span", { class: "mb-dis" }, ` (${c.disambiguation})`) : null),
         h("span", { class: "mb-cand-artist", dir: "auto" }, c.artist),
         h("span", { class: "mb-cand-meta" }, mbMeta(c)),
-        c.heard != null ? h("span", { class: "mb-heard" }, c.heard === 1 ? `1 of your ${plural(res.total, "track")} is on it` : `${c.heard} of your ${plural(res.total, "track")} are on it`) : null,
+        c.heard != null ? h("span", { class: "mb-heard" }, c.heard === 1 ? `1 of your ${plural(res.total, "song")} is on it` : `${c.heard} of your ${plural(res.total, "song")} are on it`) : null,
         c.current ? h("span", { class: "mb-current" }, h("span", { class: "badge" }, "Your files use this release")) : null,
         c.source && c.source !== "musicbrainz" ? h("span", { class: `src-badge ${c.source}` }, { deezer: "From Deezer", itunes: "From iTunes", discogs: "From Discogs" }[c.source] || c.source) : null),
       h("span", { class: "mb-cand-side" },
@@ -232,8 +232,8 @@ function renderMbSearch() {
     h("div", { class: "mb-sound-text" },
       h("strong", {}, "Identify by sound"),
       h("span", {}, sound
-        ? `Recognised ${sound.identified} of ${plural(sound.total, "track")}.${unknown.length ? ` Not recognised: ${unknown.slice(0, 3).map((f) => relativeToFolder(f.path)).join(", ")}${unknown.length > 3 ? ` +${unknown.length - 3} more` : ""}.` : ""}`
-        : "Works even on untagged files. Codetta fingerprints each track here and sends only that code to AcoustID.")),
+        ? `Recognised ${sound.identified} of ${plural(sound.total, "song")}.${unknown.length ? ` Not recognised: ${unknown.slice(0, 3).map((f) => relativeToFolder(f.path)).join(", ")}${unknown.length > 3 ? ` +${unknown.length - 3} more` : ""}.` : ""}`
+        : "Works even on untagged files. Codetta fingerprints each song here and sends only that code to AcoustID.")),
     h("button", { class: "btn", type: "button", disabled: !!mb.busy, "aria-busy": String(mb.busy === "sound"), onclick: mbIdentify },
       mb.busy === "sound" ? "Listening…" : sound ? "Listen again" : "Listen")) : null;
   setKids(body,
@@ -281,7 +281,7 @@ function editionsList(id) {
         onclick: () => { mb.showEditions = false; mbPick(c.id); } },
       h("span", { class: "mb-edition-main" },
         h("strong", {}, [mbYear(c.date) || "No date", c.country].filter(Boolean).join("\u00a0· ")),
-        h("span", {}, [c.formats, c.track_count ? plural(c.track_count, "track") : "", c.labels[0], c.disambiguation].filter(Boolean).join("\u00a0· "))),
+        h("span", {}, [c.formats, c.track_count ? plural(c.track_count, "song") : "", c.labels[0], c.disambiguation].filter(Boolean).join("\u00a0· "))),
       c.current ? h("span", { class: "mb-edition-tag" }, "This one") : c.recommended ? h("span", { class: "mb-edition-tag rec" }, "Recommended") : null)))));
 }
 
@@ -473,12 +473,12 @@ function renderMbReview() {
   else if (fresh && !fresh.changed.length) summary.push("Nothing has changed on MusicBrainz since Codetta last tagged this album.");
   else if (fresh) summary.push(`Changed on MusicBrainz since Codetta last tagged this album: ${fresh.changed.map((k) => labels.get(k) || k).join(", ")}.`);
   const what = covers ? `${plural(tagTotal, "tag")}, cover on ${covers}` : plural(tagTotal, "tag");
-  if (changing.length) summary.push(changing.length === 1 ? `1 track will change (${what}).` : `${plural(changing.length, "track")} will change (${what}).`);
+  if (changing.length) summary.push(changing.length === 1 ? `1 song will change (${what}).` : `${plural(changing.length, "song")} will change (${what}).`);
   else if (!fresh) summary.push("Nothing to change with these settings.");
   else if (fresh.held) summary.push("Only tags you changed by hand differ, and they're kept.");
   else if (!fresh.seen || fresh.changed.length) summary.push("Nothing to update.");
   if (check) summary.push(`${plural(check, "file")} to check.`);
-  if (spare) summary.push(spare === 1 ? "1 track on this release has no file here." : `${plural(spare, "track")} on this release have no file here.`);
+  if (spare) summary.push(spare === 1 ? "1 song on this release has no file here." : `${plural(spare, "song")} on this release have no file here.`);
 
   setKids(body,
     h("div", { class: "mb-release" },
@@ -516,8 +516,8 @@ function renderMbReview() {
     h("span", { class: "spacer" }),
     back,
     h("button", { class: "btn primary", type: "button", id: "mb-go", disabled: mb.busy || !changing.length, onclick: mbApply },
-      changing.length ? (mb.refresh ? `Update ${plural(changing.length, "track")}`
-        : filing ? `Write and organize ${plural(changing.length, "track")}` : `Write to ${plural(changing.length, "track")}`)
+      changing.length ? (mb.refresh ? `Update ${plural(changing.length, "song")}`
+        : filing ? `Write and organize ${plural(changing.length, "song")}` : `Write to ${plural(changing.length, "song")}`)
         : mb.refresh ? "Update" : "Write"));
 }
 
@@ -574,9 +574,9 @@ async function mbApply() {
     const res = await api("POST", "/api/musicbrainz/apply", mbBody());
     closeDialog($("#mb-dialog"));
     const failed = res.results.filter((r) => !r.ok);
-    if (failed.length) toast(`Tagged ${plural(res.updated, "track")}; ${failed.length} failed: ${failed[0].error}`, "error");
-    else toast(mb.refresh ? `Updated ${plural(res.updated, "track")} from MusicBrainz. Undo is in Activity.`
-      : `Tagged ${plural(res.updated, "track")} from MusicBrainz. Undo is in Activity.`, "success");
+    if (failed.length) toast(`Tagged ${plural(res.updated, "song")}; ${failed.length} failed: ${failed[0].error}`, "error");
+    else toast(mb.refresh ? `Updated ${plural(res.updated, "song")} from MusicBrainz. Undo is in Activity.`
+      : `Tagged ${plural(res.updated, "song")} from MusicBrainz. Undo is in Activity.`, "success");
     if (res.cover_error) toast(`Cover art wasn't added: ${res.cover_error}`, "error");
     const filed = !failed.length && canFile() && fileAfter() ? await fileWritten() : null;
     if (mb.onWritten) { const done = mb.onWritten; mb.onWritten = null; done(mb.release); }
