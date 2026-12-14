@@ -31,6 +31,23 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg
       - run: pytest -q
 
+  # The player, selection bar, menus and editor against each other at phone, tablet and desktop
+  # sizes, in Chromium, WebKit (every iPhone browser) and Firefox (tests/test_layout.py, #21).
+  layout:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: uv.lock
+      - name: Install, at the versions in uv.lock, and the browsers
+        run: |
+          python tools/lockpins.py > "$RUNNER_TEMP/pins.txt" && pip install -c "$RUNNER_TEMP/pins.txt" -e ".[dev]" "playwright==1.66.0"
+          python -m playwright install --with-deps chromium webkit firefox
+      - run: pytest -q tests/test_layout.py
+
   docker:
     runs-on: ubuntu-latest
     steps:

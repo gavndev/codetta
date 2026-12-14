@@ -1,0 +1,240 @@
+"""The player bar against everything else on screen, in real browsers (#21).
+
+Fixed bars, menus and panels pile up at the bottom of the window: the player, the selection bar,
+the phone's tab bar, right-click and ⋯ menus, the editor. A CSS rule meant for one layout can win
+in another (that's how #21 happened), and nothing but a browser can tell. So this opens an album,
+plays a song, and checks at phone, tablet and desktop sizes, in Chromium, WebKit (every iPhone
+browser) and Firefox, that each of them can be seen and clicked: nothing covers anything else,
+and the desktop player sits flush with the bottom of the window.
+
+They take a few minutes, so they run in CI (their own job) or with ``CODETTA_LAYOUT_TESTS=1``, and
+need Playwright and its browsers (``pip install playwright && playwright install chromium webkit
+firefox``). ``LAYOUT_SHOTS=<folder>`` also saves a screenshot of each layout with songs selected.
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import socket
+import threading
+import time
+
+import pytest
+
+if not (os.environ.get("CI") or os.environ.get("CODETTA_LAYOUT_TESTS")):
+    pytest.skip("browser layout tests: CI runs them, or set CODETTA_LAYOUT_TESTS=1", allow_module_level=True)
+sync_api = pytest.importorskip("playwright.sync_api")
+
+from codetta.core.engine import MetadataEngine  # noqa: E402
+from tests.conftest import FIXTURES_DIR  # noqa: E402
+
+ALBUM = "Northern Lights/Quiet Harbour (2019)"
+SONGS = 14  # more than fit on a phone, so the list scrolls under the player
+
+LAYOUTS = {
+    # name: (viewport, touch, the Home Screen app's listening layout)
+    "phone": ({"width": 390, "height": 844}, True, False),
+    "phone-app": ({"width": 390, "height": 844}, True, True),
+    "tablet": ({"width": 820, "height": 1180}, True, False),
+    "desktop-small": ({"width": 1100, "height": 700}, False, False),
+    "desktop": ({"width": 1440, "height": 900}, False, False),
+}
+DESK = {"desktop-small", "desktop"}
+
+
+@pytest.fixture(scope="module")
+def server(tmp_path_factory):
+    import uvicorn
+
+    from codetta.web.app import Settings, create_app
+
+    root = tmp_path_factory.mktemp("layout")
+    album = root / "music" / ALBUM
+    album.mkdir(parents=True)
+    engine = MetadataEngine()
+    for n in range(1, SONGS + 1):
+        dest = album / f"{n:02d} Song {n}.flac"
+        shutil.copy2(FIXTURES_DIR / "sample.flac", dest)
+        engine.update_tags(dest, {"title": f"Song {n}", "tracknumber": str(n), "artist": "Northern Lights",
+                                  "albumartist": "Northern Lights", "album": "Quiet Harbour", "date": "2019"})
+    app = create_app(Settings(music_dir=root / "music", config_dir=root / "config", auth=False))
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    srv = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
+    thread = threading.Thread(target=srv.run, daemon=True)
+    thread.start()
+    end = time.time() + 20
+    while not srv.started:
+        assert time.time() < end, "the test server didn't start"
+        time.sleep(0.05)
+    url = f"http://127.0.0.1:{port}"
+    # First-run setup done, as on any library in use: its screens would cover everything here.
+    import json
+    import urllib.request
+
+    from codetta.core.onboarding import STEPS
+
+    def send(method, path, body):
+        req = urllib.request.Request(url + path, data=json.dumps(body).encode(), method=method,
+                                     headers={"Content-Type": "application/json", "Origin": url})
+        urllib.request.urlopen(req, timeout=10).read()
+    send("PUT", "/api/connections", {"enabled": {"musicbrainz": False}})
+    for step in STEPS:
+        send("POST", f"/api/onboarding/{step}", {})
+    yield url
+    srv.should_exit = True
+    thread.join(10)
+
+
+@pytest.fixture(scope="module", params=["chromium", "webkit", "firefox"])
+def browser(request):
+    with sync_api.sync_playwright() as p:
+        try:
+            b = getattr(p, request.param).launch()
+        except Exception as exc:  # that browser isn't installed here
+            pytest.skip(f"{request.param} isn't available: {str(exc).splitlines()[0]}")
+        yield b
+        b.close()
+
+
+@pytest.fixture(params=list(LAYOUTS))
+def page(request, browser, server):
+    name = request.param
+    viewport, touch, app_mode = LAYOUTS[name]
+    ctx = browser.new_context(viewport=viewport, has_touch=touch)
+    from codetta import __version__  # What's new already seen: it would open over everything
+    ctx.add_init_script(f"try {{ localStorage.setItem('codetta-seen-version', '{__version__}') }} catch {{}}")
+    if app_mode:
+        ctx.add_init_script("try { localStorage.setItem('codetta-layout', 'app') } catch {}")
+    if browser.browser_type.name == "firefox":
+        # Firefox can't play without a sound device (servers and CI have none), and the player
+        # closes on that error. What's on screen is the point here, not the sound.
+        ctx.add_init_script("""
+          addEventListener("error", (e) => { if (e.target instanceof HTMLMediaElement) e.stopImmediatePropagation(); }, true);
+          HTMLMediaElement.prototype.play = function () { this.dispatchEvent(new Event("play")); this.dispatchEvent(new Event("playing")); return Promise.resolve(); };
+        """)
+    ctx.set_default_timeout(8000)
+    pg = ctx.new_page()
+    errors = []
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    pg.goto(f"{server}/#/{ALBUM.replace(' ', '%20')}")
+    pg.locator(".track-row:not(.head)").first.wait_for()
+    # First-run screens (welcome, what's new) aren't what this is about.
+    pg.evaluate("document.querySelectorAll('dialog[open]').forEach((d) => d.close()); const w = document.getElementById('welcome'); if (w) w.hidden = true")
+    # Play the first song, and let the bar finish arriving.
+    pg.locator(".track-row:not(.head) .play-btn").first.click()
+    pg.locator(".now-playing:not([hidden])").wait_for()
+    pg.wait_for_timeout(900)
+    pg.layout = name
+    yield pg
+    assert not errors, errors
+    ctx.close()
+
+
+# Is the element reachable by a tap (its own bar, menu or row, not something on top)? Samples its middle, both ends and
+# just above and below the middle. Returns what covers it instead, or "" when nothing does.
+COVERED = """(el) => {
+  // A hit on its own bar, menu or row counts (a round button's corners are the bar around it).
+  const own = el.closest(".now-playing, .selection-bar, .ctx-menu, .tools-menu, .tabbar, .track-row, .editor") || el;
+  const r = el.getBoundingClientRect();
+  if (!r.width || !r.height) return "it has no size";
+  // The middle, both ends (inside a pill's round ends) and a little above and below the middle.
+  const mx = r.left + r.width / 2, my = r.top + r.height / 2, end = Math.min(r.height / 2, r.width / 2);
+  const pts = [[mx, my], [r.left + end, my], [r.right - end, my], [mx, r.top + r.height * 0.2], [mx, r.bottom - r.height * 0.2]];
+  for (const [x, y] of pts) {
+    if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return `it's outside the window at ${x},${y}`;
+    const hit = document.elementFromPoint(x, y);
+    if (hit && !own.contains(hit)) {
+      const who = hit.closest("[class]") || hit;
+      return `${who.tagName.toLowerCase()}.${String(who.className).split(" ").join(".")} covers it at ${Math.round(x)},${Math.round(y)}`;
+    }
+  }
+  return "";
+}"""
+
+
+def covered(locator) -> str:
+    return locator.evaluate(COVERED)
+
+
+def rect(locator) -> dict:
+    return locator.evaluate("(el) => { const r = el.getBoundingClientRect(); return {top: r.top, bottom: r.bottom, left: r.left, right: r.right, h: innerHeight}; }")
+
+
+def overlap(a: dict, b: dict) -> bool:
+    return a["top"] < b["bottom"] and b["top"] < a["bottom"] and a["left"] < b["right"] and b["left"] < a["right"]
+
+
+def player(pg):
+    return pg.locator(".now-playing")
+
+
+def check_player(pg):
+    """The player is whole, on screen, and (on the desktop layout) flush with the bottom."""
+    assert covered(player(pg).locator(".np-play")) == "", "the play button"
+    r = rect(player(pg))
+    assert r["top"] >= 0 and r["bottom"] <= r["h"] + 0.5, r
+    if pg.layout in DESK:
+        assert abs(r["bottom"] - r["h"]) < 1, f"a gap under the desktop player: {r}"
+
+
+def select_a_song(pg):
+    # A tap on its round box (phones hide the box until you start selecting: click it from the page).
+    pg.locator(".track-row:not(.head)").nth(1).locator("input[type=checkbox]").evaluate("(el) => el.click()")
+    pg.locator(".selection-bar:not([hidden])").wait_for()
+    pg.wait_for_timeout(600)
+
+
+def test_the_player_sits_in_the_window(page):
+    check_player(page)
+    if page.layout == "phone-app":
+        tabbar = page.locator(".tabbar")
+        assert covered(tabbar) == "" and not overlap(rect(tabbar), rect(player(page)))
+
+
+def test_the_selection_bar_and_the_player_both_stay_usable(page):
+    select_a_song(page)
+    check_player(page)
+    bar = page.locator(".selection-bar")
+    if os.environ.get("LAYOUT_SHOTS"):  # a folder: see what it looked like
+        page.screenshot(path=f"{os.environ['LAYOUT_SHOTS']}/selection-{page.layout}.png")
+    assert not overlap(rect(bar), rect(player(page))), (rect(bar), rect(player(page)))
+    for button in bar.locator("button:visible").all():
+        assert covered(button) == "", button.inner_text()
+
+
+def test_a_right_click_menu_opens_over_the_player(page):
+    last = page.locator(".track-row:not(.head)").last
+    last.scroll_into_view_if_needed()
+    last.click(button="right")
+    menu = page.locator(".ctx-menu:visible")
+    menu.wait_for()
+    for item in menu.locator("[role=menuitem]:visible, button:visible").all():
+        assert covered(item) == "", item.inner_text()
+
+
+def test_the_last_song_scrolls_clear_of_the_player(page):
+    select_a_song(page)  # the most in the way it gets: player and selection bar
+    last = page.locator(".track-row:not(.head)").last
+    # Scroll every scrolling box to its very end, then the last song must be reachable.
+    last.evaluate("""(el) => {
+      for (let e = el; e; e = e.parentElement) e.scrollTop = e.scrollHeight;
+      document.scrollingElement.scrollTop = document.scrollingElement.scrollHeight;
+    }""")
+    page.wait_for_timeout(300)
+    assert covered(last.locator(".main-text")) == ""
+
+
+def test_the_editor_and_the_player_share_the_screen(page):
+    if page.layout.startswith("phone"):
+        pytest.skip("on a phone the editor is a full sheet over everything")
+    page.locator(".track-row:not(.head)").nth(2).locator(".main-text").click()
+    editor = page.locator(".editor:not([hidden])")
+    editor.wait_for()
+    page.wait_for_timeout(500)
+    save = editor.locator("button:visible", has_text="Save").last
+    assert covered(save) == ""
+    check_player(page)
+    assert not overlap(rect(editor), rect(player(page))) or page.layout not in DESK, (rect(editor), rect(player(page)))

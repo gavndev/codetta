@@ -3515,6 +3515,12 @@ dialog.confirm.wipe-final-step .sheet-head h2 { width: 100%; }
 @media (min-width: 761px) and (max-width: 1360px) {
   #sel-preset .lbl, #sel-replace .lbl, #sel-actions .lbl, #sel-download .lbl, #sel-compare .lbl { display: none; }
 }
+/* Tablets: every tool but Clear and Edit is its picture, or Edit ends up off the screen. */
+@media (min-width: 761px) and (max-width: 1099px) {
+  .selection-actions .btn:not(#sel-edit):not(#sel-clear) .lbl { display: none; }
+  .selection-bar { gap: 10px; }
+  .selection-actions { gap: 4px; }
+}
 
 /* ---- Copy tags: pick which ---- */
 .copy-picks { display: flex; gap: 6px; margin: 10px 0; }
