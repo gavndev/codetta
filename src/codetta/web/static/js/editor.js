@@ -127,7 +127,7 @@ export function renderEditor() {
     els.editorSub.textContent = byline || (first(t, "title") ? relativeToFolder(t.path) : "No tags yet");
   } else {
     els.editorTitle.translate = els.editorSub.translate = true;
-    els.editorTitle.textContent = `Editing ${tracks.length} tracks`;
+    els.editorTitle.textContent = `Editing ${tracks.length} songs`;
     els.editorSub.textContent = "Only the fields you change are saved";
   }
 
@@ -363,7 +363,7 @@ export function renderToolbar() {
       h("button", { class: "btn small", type: "button", onclick: () => { ed.copyMode = false; renderEditor(); } }, "Cancel"));
   } else {
     setKids(els.toolbarLeft,
-      h("button", { class: "btn small", type: "button", title: "Pick tags to copy, then paste them onto other tracks", onclick: startCopy }, icon("copy"), "Copy"),
+      h("button", { class: "btn small", type: "button", title: "Pick tags to copy, then paste them onto other songs", onclick: startCopy }, icon("copy"), "Copy"),
       clipKeys.length ? h("span", { class: "paste-group" },
         h("button", {
           class: "btn small", type: "button", onclick: pasteTags,
@@ -395,7 +395,7 @@ function finishCopy() {
     if (values.length) tags[key] = values;
   }
   const tracks = editorTracks();
-  const from = tracks.length === 1 ? (first(tracks[0], "title") || tracks[0].name) : `${tracks.length} tracks`;
+  const from = tracks.length === 1 ? (first(tracks[0], "title") || tracks[0].name) : `${tracks.length} songs`;
   saveClipboard({ tags, from });
   ed.copyMode = false;
   renderEditor();
@@ -417,7 +417,7 @@ function pasteTags() {
     n++;
   }
   renderEditor();
-  toast(n ? `Pasted ${plural(n, "tag")}. Review, then Save or Save to folder.` : "These tracks already have those values.");
+  toast(n ? `Pasted ${plural(n, "tag")}. Review, then Save or Save to folder.` : "These songs already have those values.");
 }
 
 // ---- Smart suggestions from the folder ----------------------------------------------------------------
@@ -450,7 +450,7 @@ function folderSuggestions(key) {
   return [...counts.entries()]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .slice(0, 6)
-    .map(([value, n]) => ({ value, note: `${plural(n, "track")} in folder` }));
+    .map(([value, n]) => ({ value, note: `${plural(n, "song")} in folder` }));
 }
 
 /** Attach a suggestion dropdown to an input. Picking one fills the field (doesn't save). */
@@ -645,7 +645,7 @@ function fieldEl(field, model) {
     copyBox = h("input", {
       type: "checkbox", class: "copy-box", "aria-label": `Copy ${field.label}`,
       checked: ed.copyKeys.has(key), disabled: !copyable,
-      title: copyable ? `Copy ${field.label}` : (m.mixed ? "Values differ between tracks" : "Nothing to copy"),
+      title: copyable ? `Copy ${field.label}` : (m.mixed ? "Values differ between songs" : "Nothing to copy"),
       onchange: (e) => { e.target.checked ? ed.copyKeys.add(key) : ed.copyKeys.delete(key); renderToolbar(); },
     });
     wrap.classList.add("copyable");
@@ -683,9 +683,9 @@ function lyricsLookupEl(path, input) {
       const res = await api("GET", `/api/lyrics/lookup?path=${encodeURIComponent(path)}`);
       const r = res.result;
       if (!res.found) {
-        setKids(panel, h("p", { class: "hint" }, "No lyrics found on LRCLIB for this track."));
+        setKids(panel, h("p", { class: "hint" }, "No lyrics found on LRCLIB for this song."));
       } else if (r.instrumental && !r.synced && !r.plain) {
-        setKids(panel, h("p", { class: "hint" }, "LRCLIB lists this track as instrumental."));
+        setKids(panel, h("p", { class: "hint" }, "LRCLIB lists this song as instrumental."));
       } else {
         const text = r.synced || r.plain;
         const lines = text.split("\n");
@@ -708,7 +708,7 @@ function lyricsLookupEl(path, input) {
     }
   });
   return h("div", { class: "lyrics-lookup" },
-    h("div", { class: "lyrics-lookup-row" }, button, h("span", { class: "hint" }, "Looks up this track on lrclib.net")),
+    h("div", { class: "lyrics-lookup-row" }, button, h("span", { class: "hint" }, "Looks up this song on lrclib.net")),
     panel);
 }
 
@@ -794,8 +794,8 @@ function renderChangesPopover(folderCount) {
     h("div", { class: "pop-head" }, `${plural(pendingCount(ed), "change")}`),
     changeList(),
     h("div", { class: "pop-foot" },
-      n === 1 ? "Save → this track" : `Save → ${n} selected tracks`,
-      els.editorSaveFolder.hidden ? null : ` · Save to folder → all ${folderCount} tracks`));
+      n === 1 ? "Save → this song" : `Save → ${n} selected songs`,
+      els.editorSaveFolder.hidden ? null : ` · Save to folder → all ${folderCount} songs`));
 }
 
 // Tags that are normally different on every track of an album.
@@ -809,16 +809,16 @@ export async function saveToFolder() {
   const risky = keys.filter((k) => PER_TRACK_KEYS.has(k)).map(fieldLabel);
   const folderName = isSearch() ? `results for ${searchQuery()}` : state.folder.path ? state.folder.name : "Library";
   const ok = await ask({
-    title: `Save to all ${paths.length} tracks?`,
+    title: `Save to all ${paths.length} songs?`,
     message: keys.length === 1 ? `In “${folderName}”, only this field changes:` : `In “${folderName}”, only these ${keys.length} fields change:`,
     details: [
       changeList(),
       risky.length ? h("div", { class: "confirm-warning" },
-        risky.length === 1 ? `${risky[0]} is usually different on every track, so all ${paths.length} would get the same value.`
-          : `${risky.join(", ")} are usually different on every track, so all ${paths.length} would get the same value.`) : null,
+        risky.length === 1 ? `${risky[0]} is usually different on every song, so all ${paths.length} would get the same value.`
+          : `${risky.join(", ")} are usually different on every song, so all ${paths.length} would get the same value.`) : null,
       h("p", { class: "hint", style: "margin:10px 0 0" }, "You can undo this from Activity."),
     ],
-    confirmLabel: `Save to ${paths.length} tracks`,
+    confirmLabel: `Save to ${paths.length} songs`,
   });
   if (ok) saveEditor(paths);
 }
@@ -878,7 +878,7 @@ async function saveEditorNow(ed, targetPaths) {
   ed.errors = failures;
   ed.copyMode = false;
   if (!failures.length) {
-    toast(saved === 1 ? "Saved" : targetPaths ? `Saved to all ${saved} tracks in this folder` : `Saved ${saved} tracks`, "success");
+    toast(saved === 1 ? "Saved" : targetPaths ? `Saved to all ${saved} songs in this folder` : `Saved ${saved} songs`, "success");
   } else {
     toast(`${plural(failures.length, "file")} couldn't be saved`, "error"); // pending edits are kept for a retry
   }
@@ -936,7 +936,7 @@ function artEl(tracks) {
   // With a cover: a tap shows it full size (Replace, or dropping an image, changes it). Without: a tap picks one.
   const square = h("button", {
     class: "art-square", type: "button",
-    "aria-label": single ? "Change album art" : `Set album art for ${tracks.length} tracks`,
+    "aria-label": single ? "Change the cover" : `Set the cover for ${tracks.length} songs`,
     title: "Click or drop an image",
     onclick: () => {
       const img = square.querySelector("img.loaded");
@@ -948,12 +948,12 @@ function artEl(tracks) {
   const actions = h("div", { class: "art-actions" });
   const btn = (label, onclick, cls = "") => h("button", { class: `btn small ${cls}`, type: "button", onclick }, label);
   const showImage = (src, onLoaded) => {
-    const img = h("img", { alt: "Album art", decoding: "async", draggable: "false" });
+    const img = h("img", { alt: "Cover", decoding: "async", draggable: "false" });
     img.addEventListener("load", () => {
       // The box takes the cover's own shape (3400 × 3000 stays a little wider than tall).
       square.style.setProperty("--ar", String(coverRatio({ width: img.naturalWidth, height: img.naturalHeight })));
       img.classList.add("loaded"); square.classList.add("has-art");
-      square.setAttribute("aria-label", "Show the album art full size");
+      square.setAttribute("aria-label", "Show the cover full size");
       square.title = "Show full size (drop an image to replace it)";
       onLoaded?.(img);
     });
@@ -975,7 +975,7 @@ function artEl(tracks) {
     meta.textContent = `${pending.width} × ${pending.height} · not saved yet`;
     actions.append(btn("Replace", pick), btn("Revert", revertArt));
   } else if (pending?.action === "remove") {
-    placeholder(single ? "Will be removed" : `Will be removed from ${tracks.length} tracks`);
+    placeholder(single ? "Will be removed" : `Will be removed from ${tracks.length} songs`);
     square.classList.add("removing");
     meta.textContent = "Not saved yet";
     actions.append(btn("Revert", revertArt));
@@ -989,10 +989,10 @@ function artEl(tracks) {
     meta.textContent = `${shared.width ?? "?"} × ${shared.height ?? "?"}${single ? "" : ` · same on all ${tracks.length}`}`;
     actions.append(btn("Replace", pick), btn(single ? "Remove" : "Remove from all", stageRemoveArt, "danger"));
   } else if (mixed) {
-    placeholder(`Different art on ${tracks.length} tracks`);
+    placeholder(`Different covers on ${tracks.length} songs`);
     actions.append(btn("Replace all", pick), btn("Remove from all", stageRemoveArt, "danger"));
   } else {
-    placeholder(single ? "Add album art" : `Add art to ${tracks.length} tracks`);
+    placeholder(single ? "Add a cover" : `Add a cover to ${tracks.length} songs`);
   }
   // No cover (or different ones): offer the pictures saved in the folder (cover.jpg, folder.png...).
   const fromFolder = !pending && (!shared || shared.file) ? folderArtEl(tracks) : null;
@@ -1034,7 +1034,7 @@ function folderArtEl(tracks) {
     if (!images.length || state.editor !== ed) return;
     for (const img of images.slice(0, 6)) {
       const pick = h("button", {
-        class: "folder-art-pick", type: "button", title: `Use ${img.name} as the album art`,
+        class: "folder-art-pick", type: "button", title: `Use ${img.name} as the cover`,
         onclick: () => useFolderImage(img, pick),
       },
       h("img", { src: `/api/art/file?path=${encodeURIComponent(img.path)}`, alt: "", loading: "lazy", decoding: "async" }),
