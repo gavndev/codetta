@@ -44,7 +44,7 @@ wheels = [
 
 [[package]]
 name = "codetta"
-version = "0.19.7"
+version = "0.19.8"
 source = { editable = "." }
 dependencies = [
     { name = "fastapi" },

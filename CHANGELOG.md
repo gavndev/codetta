@@ -2,12 +2,15 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.19.8 (2026-12-14)
 
-- **One name for each thing, everywhere.** The editor, the Match on MusicBrainz window, the tools (cue sheets, tags from file names, tracklists, ReplayGain), the Inbox, Soulseek results, Library health and Activity now count songs, not tracks, and say cover, not album art. Presets are used and written ("Use preset", "Write to 6 songs"), like Actions. Every source that fills in your tags is a match too: Match on Deezer, iTunes and Discogs, and "Match album" when MusicBrainz is off. "Find" stays for looking only, like Find in slskd. The Spanish follows, and reads right in the plural.
-- **People, tidied up.** Settings → People lists everyone in one card with their initial, when they were last active and their "Manages the library" switch, explained once at the top instead of under every person. Adding someone has a card of its own.
+The player bar stays where it belongs, Soulseek requests stop getting stuck, and the wording clean-up is finished.
+
 - **The player bar stays put on big screens** ([#21](https://github.com/gavndev/codetta/issues/21)). Selecting songs on the desktop layout lifted the player and left an empty gap under it, over the selection bar; it now stays at the bottom with the selection bar above it. Right-click menus and the ⋯ menus open over the player instead of behind it. On tablets, the selection bar no longer runs off the right edge of the screen (Edit was cut off).
 - **Soulseek requests no longer get stuck on "Matching".** A download you edited in the inbox lost track of the request that brought it, so the request never heard that it was imported, and one removed from the inbox stayed there for good. Now it says Imported, or that it left the inbox (and can be removed), and old stuck ones sort themselves out.
+- **One name for each thing, everywhere.** The editor, the Match on MusicBrainz window, the tools (cue sheets, tags from file names, tracklists, ReplayGain), the Inbox, Soulseek results, Library health and Activity now count songs, not tracks, and say cover, not album art. Presets are used and written ("Use preset", "Write to 6 songs"), like Actions. Every source that fills in your tags is a match too: Match on Deezer, iTunes and Discogs, and "Match album" when MusicBrainz is off. "Find" stays for looking only, like Find in slskd. The Spanish follows, and reads right in the plural.
+- **People, tidied up.** Settings → People lists everyone in one card with their initial, when they were last active and their "Manages the library" switch, explained once at the top instead of under every person. Adding someone has a card of its own.
+- **Unraid.** Codetta has an Unraid template: add `https://github.com/gavndev/codetta` under Docker → Template repositories, then pick Codetta from Add Container ([how](docs/install.md#on-unraid)).
 
 ## 0.19.7 (2026-12-14)
 
