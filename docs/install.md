@@ -86,6 +86,14 @@ Pick an album you know well, make a small change, and check it in your music
 app after its next library scan. Happy? Then it's ready for the rest of your
 library.
 
+## On Unraid
+
+Until Codetta is in Community Applications, add it from its template: on the **Docker** tab, open
+**Template repositories** at the bottom, add `https://github.com/gavndev/codetta`, save, then
+**Add Container** and pick **Codetta** from the template list. Check the **Music** path, apply,
+and open the web UI. The defaults run it as `nobody:users` (PUID 99, PGID 100), Unraid's usual
+owner for shares; settings go to `/mnt/user/appdata/codetta`.
+
 ## More than one music folder
 
 Codetta has one music folder, and every library you have can live inside it. With Docker, mount

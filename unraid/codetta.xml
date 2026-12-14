@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>Codetta</Name>
+  <Repository>ghcr.io/gavndev/codetta:latest</Repository>
+  <Registry>https://github.com/gavndev/codetta/pkgs/container/codetta</Registry>
+  <Network>bridge</Network>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/gavndev/codetta/issues</Support>
+  <Project>https://github.com/gavndev/codetta</Project>
+  <ReadMe>https://github.com/gavndev/codetta#readme</ReadMe>
+  <Overview>A private, self-hosted music library manager and music server. Fix tags on many songs at once, match albums on MusicBrainz, add covers and lyrics, find duplicates and missing songs, file new downloads from an import inbox, and organise folders, with every change undoable. It also plays: in your browser, with mixes from your own listening, and in any Subsonic music app (Symfonium, Narjo, Arpeggi, Feishin, Substreamer).[br][br]Works offline unless you turn connections on. Create your account the first time you open it.</Overview>
+  <Category>MediaApp:Music MediaServer:Music Tools:</Category>
+  <WebUI>http://[IP]:[PORT:8111]/</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/gavndev/codetta/main/unraid/codetta.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/gavndev/codetta/main/src/codetta/web/static/icons/codetta.png</Icon>
+  <ExtraParams>--read-only --tmpfs /tmp --security-opt no-new-privileges:true</ExtraParams>
+  <PostArgs/>
+  <CPUset/>
+  <Requires>Back up your music before the first big change. Codetta writes every tag through a safe copy and can undo everything, but a backup is still the rule for any tool that edits files.</Requires>
+  <Config Name="Web UI port" Target="8111" Default="8111" Mode="tcp" Description="Where Codetta's page and the music-app API (/rest) answer." Type="Port" Display="always" Required="true" Mask="false">8111</Config>
+  <Config Name="Music" Target="/music" Default="/mnt/user/music" Mode="rw" Description="Your music library. Codetta needs to write here to fix tags and organise folders." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/music</Config>
+  <Config Name="Config" Target="/config" Default="/mnt/user/appdata/codetta" Mode="rw" Description="Your account, presets, activity (for undo), listening history and the search index." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/codetta</Config>
+  <Config Name="Inbox (optional)" Target="/inbox" Default="" Mode="rw" Description="Where new music lands, e.g. slskd's downloads folder. Codetta matches and files albums from here. Leave empty if you don't use it." Type="Path" Display="always" Required="false" Mask="false"/>
+  <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="The user that owns your music files (99 = nobody, Unraid's usual owner)." Type="Variable" Display="advanced" Required="true" Mask="false">99</Config>
+  <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Its group (100 = users)." Type="Variable" Display="advanced" Required="true" Mask="false">100</Config>
+  <Config Name="slskd address (optional)" Target="CODETTA_SLSKD_URL" Default="" Mode="" Description="Your slskd, e.g. http://192.168.1.10:5030, to find music on Soulseek. Can also be set in the app." Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="slskd API key (optional)" Target="CODETTA_SLSKD_API_KEY" Default="" Mode="" Description="One of slskd's web.authentication.api_keys." Type="Variable" Display="advanced" Required="false" Mask="true"/>
+</Container>
