@@ -9,6 +9,14 @@ export const $ = (sel, root = document) => root.querySelector(sel);
 /** Sentences side by side, each its own text (a translation matches whole sentences). */
 export const sentences = (list) => list.flatMap((s, i) => (i ? [" ", h("span", {}, s)] : [h("span", {}, s)]));
 
+/** A quiet line saying what's being looked up online ("Looking for a bio on Wikipedia…"), shown only
+ *  if the answer takes a moment, so a quick (already kept) answer never flashes it. */
+export function lookingFor(text, delay = 500) {
+  const el = h("p", { class: "looking-for", role: "status", hidden: true }, text);
+  setTimeout(() => { el.hidden = false; }, delay);
+  return el;
+}
+
 export function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {

@@ -2800,6 +2800,18 @@ html.desk .rpanel .ps-qhead:not(.selecting) .ps-qtitle { visibility: hidden; } /
   opacity: 0; transition: opacity 300ms ease; pointer-events: none; background: transparent; }
 .has-motion > video.motion.ready { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { video.motion { display: none; } }
+
+/* "Looking for a bio on Wikipedia…": what's being fetched online, when it takes a moment */
+.looking-for { display: flex; align-items: center; gap: 8px; margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+.looking-for[hidden] { display: none; }
+.looking-for::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--spot); animation: looking-for 1.6s ease-in-out infinite; }
+@keyframes looking-for { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .looking-for::before { animation: none; } }
+/* On a big cover while Apple's animated one is being found and saved */
+:has(> .motion-note) { position: relative; }
+.motion-note { position: absolute; left: 10px; bottom: 10px; z-index: 2; margin: 0; max-width: calc(100% - 20px); padding: 5px 10px;
+  border-radius: 999px; font-size: 12px; color: #fff; background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  pointer-events: none; }
 /* Lyrics LRCLIB had for a song whose file has none: a note on top to keep them, or not. It stays in
    view while the lines move under it. Solid, not glass: it sits over text that scrolls. */
 .ps-found { position: sticky; top: 8px; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px;

@@ -10,7 +10,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 
 from codetta.core.loudness import find_ffmpeg
-from codetta.core.motioncovers import VIDEO_TYPES, MotionCovers, ffmpeg_save
+from codetta.core.motioncovers import MAX_VIDEO_BYTES, VIDEO_TYPES, MotionCovers, download_save, ffmpeg_save
 from codetta.core.providers import http_get
 from codetta.web.common import MAX_PATH_CHARS, VERSION
 
@@ -27,11 +27,22 @@ def register(app, shared) -> None:
                         max_bytes=6 * 1024 * 1024, service="Apple Music")
         return data.decode("utf-8", "replace") if data is not None else None
 
+    def fetch_bytes(url: str) -> bytes | None:
+        return http_get(url, user_agent, accept="video/mp4,*/*", max_bytes=MAX_VIDEO_BYTES,
+                        service="Apple Music", timeout=60)
+
+    def save(url: str, dest) -> bool:
+        """One MP4 over plain https; ffmpeg only for a playlist that isn't one file (Docker's ffmpeg is
+        a small build that can't download, so it mustn't be needed)."""
+        if download_save(fetch_text, fetch_bytes, url, dest):
+            return True
+        return bool(ffmpeg) and ffmpeg_save(ffmpeg, url, dest, user_agent)
+
     motion = MotionCovers(
         settings.config_dir / "motion-covers", lambda: connections.enabled("applemotion"),
         lambda album, artist: shared.catalogs.itunes_albums(album, artist),
         fetch_text,
-        lambda url, dest: bool(ffmpeg) and ffmpeg_save(ffmpeg, url, dest, user_agent),
+        save,
     )
     app.state.motion = motion  # tests stand in for Apple here
 

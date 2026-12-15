@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from codetta.core.engine import MetadataEngine
-from codetta.core.motioncovers import MotionCovers, is_video, motion_url, pick_stream
+from codetta.core.motioncovers import MotionCovers, download_save, is_video, motion_url, pick_stream, whole_file
 from codetta.web.app import Settings, create_app
 from tests.conftest import FIXTURES_DIR
 
@@ -74,6 +74,35 @@ class FakeApple:
 
 def motion(tmp_path, fake, on=True):
     return MotionCovers(tmp_path / "motion", lambda: on, fake.find, fake.fetch, fake.save)
+
+
+MEDIA = """#EXTM3U
+#EXT-X-VERSION:7
+#EXT-X-MAP:URI="P1_video_768x768.mp4",BYTERANGE="895@0"
+#EXTINF:2.8,
+#EXT-X-BYTERANGE:622920@895
+P1_video_768x768.mp4
+#EXTINF:2.8,
+#EXT-X-BYTERANGE:717742@623815
+P1_video_768x768.mp4
+"""
+VARIANT = "https://mvod.itunes.apple.com/assets/P1_video_768x768.m3u8"
+
+
+def test_apples_byte_ranged_video_is_one_file_to_download():
+    """Docker's ffmpeg is a small build that can't download, so Apple's video is fetched over plain https."""
+    assert whole_file(MEDIA, VARIANT) == "https://mvod.itunes.apple.com/assets/P1_video_768x768.mp4"
+    assert whole_file(MEDIA.replace("P1_video_768x768.mp4\n#EXTINF", "other.mp4\n#EXTINF", 1), VARIANT) is None
+    assert whole_file(MEDIA.replace("P1_video", "https://evil.example/P1_video"), VARIANT) is None
+
+
+def test_the_one_file_is_saved_only_if_its_a_video(tmp_path):
+    mp4 = b"\0\0\0\x18ftypmp42" + b"\0" * 2000
+    dest = tmp_path / "k.mp4"
+    assert download_save(lambda u: MEDIA, lambda u: mp4, VARIANT, dest) and dest.read_bytes() == mp4
+    other = tmp_path / "o.mp4"
+    assert not download_save(lambda u: MEDIA, lambda u: b"<html>nope</html>", VARIANT, other)
+    assert not other.exists() and not list(tmp_path.glob("*.part"))
 
 
 def test_apples_cover_is_fetched_once_and_kept(tmp_path):

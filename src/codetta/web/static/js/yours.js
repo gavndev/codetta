@@ -3,7 +3,7 @@
 // see (kept by the server in listening.sqlite3); nothing here changes your files.
 // Part of Codetta's page; app.js is the entry point (see the note at its top).
 
-import { $, ask, drawInBatches, fitCover, h, icon, ownShape, setKids } from "./dom.js";
+import { $, ask, drawInBatches, fitCover, h, icon, lookingFor, ownShape, setKids } from "./dom.js";
 import { openCoverView } from "./coverview.js";
 import { animate, animateLater } from "./motion.js";
 import { api } from "./api.js";
@@ -572,7 +572,11 @@ function genreBio(name) {
   draft = null; // another genre: a text left unsaved is dropped
   const known = bioCache.get(key);
   if (known && !(known instanceof Promise)) fill(known);
-  else { fill(null); genreInfo(name).then(fill); }
+  else {
+    fill(null);
+    slot.prepend(lookingFor("Looking for the genre on Wikipedia…"));
+    genreInfo(name).then(fill);
+  }
   return slot;
 }
 

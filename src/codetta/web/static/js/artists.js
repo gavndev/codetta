@@ -2,7 +2,7 @@
 // their pictures next to their names, and the artist menu. See core/artists.py and core/artistart.py.
 // Part of Codetta's page; app.js is the entry point (see the note at its top).
 
-import { h, icon, setKids } from "./dom.js";
+import { h, icon, lookingFor, setKids } from "./dom.js";
 import { api } from "./api.js";
 import { isListener, plural, toast } from "./state.js";
 import { currentLanguage } from "./i18n.js";
@@ -126,10 +126,14 @@ function wikiBio(bio, slot) {
 /** Under an album's title: its description from Wikipedia, once the server finds one (else nothing). */
 export function albumBio(folder) {
   const slot = h("div", { class: "artist-extra album-extra" });
-  const fill = (d) => setKids(slot, d?.bio ? wikiBio(d.bio, slot) : null);
+  // (an animated cover still being looked for keeps its line: see motion.js)
+  const fill = (d) => setKids(slot, d?.bio ? wikiBio(d.bio, slot) : null, slot.querySelector(":scope > .motion-line"));
   const known = infoCache.get(`albums:${folder}\u001f${currentLanguage()}`);
   if (known && !(known instanceof Promise)) fill(known);
-  else artistInfo(folder, "albums").then((d) => { if (slot.isConnected || !known) fill(d); });
+  else {
+    setKids(slot, lookingFor("Looking for the album on Wikipedia…"));
+    artistInfo(folder, "albums").then((d) => { if (slot.isConnected || !known) fill(d); });
+  }
   return slot;
 }
 
@@ -163,7 +167,10 @@ export function artistHead(f, counts) {
   };
   const known = infoCache.get(`${folder}\u001f${currentLanguage()}`);
   if (known && !(known instanceof Promise)) fill(known);
-  else artistInfo(folder).then((d) => { if (slot.isConnected || !known) fill(d); });
+  else {
+    setKids(slot, lookingFor("Looking for a bio and similar artists…"));
+    artistInfo(folder).then((d) => { if (slot.isConnected || !known) fill(d); });
+  }
   return h("div", { class: "album-head artist-head" },
     pic,
     h("div", { class: "artist-title" },

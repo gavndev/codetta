@@ -5,7 +5,7 @@ Where an album's animated cover comes from, first that works:
 1. **Apple Music's motion cover**, only while the "Apple Music animated covers" connection is on.
    The album is found with the iTunes search (the exact title, by the same artist: a wrong
    animated cover is worse than none), its music.apple.com page names the motion cover, and
-   ffmpeg saves its H.264 version (every browser plays it; Firefox and most Android browsers
+   its H.264 version is saved (every browser plays it; Firefox and most Android browsers
    can't play HEVC) once, to ``motion-covers/`` in the config folder. It's never streamed from
    Apple. An album Apple has none for is remembered for a month, so it isn't asked again every
    time it plays. Removing one for an album (a wrong match) is remembered for good. They're kept
@@ -97,6 +97,41 @@ def is_video(path: Path) -> bool:
     except OSError:
         return False
     return head[4:8] == b"ftyp" or head[:4] == b"\x1a\x45\xdf\xa3"
+
+
+def whole_file(playlist: str, base: str) -> str | None:
+    """Apple's video playlists cut one fragmented MP4 into byte ranges. That one file, downloaded
+    whole, plays in every browser as it is, so neither ffmpeg nor an HLS player is needed. None if
+    the playlist names more than one file (then ``ffmpeg_save``)."""
+    uris = set(re.findall(r'#EXT-X-MAP:.*?URI="([^"]+)"', playlist))
+    uris |= {ln.strip() for ln in playlist.splitlines() if ln.strip() and not ln.startswith("#")}
+    if len(uris) != 1:
+        return None
+    url = urllib.parse.urljoin(base, uris.pop())
+    return url if _https_on(url, VIDEO_HOST) else None
+
+
+def download_save(fetch_text: Callable[[str], str | None], fetch_bytes: Callable[[str], bytes | None],
+                  url: str, dest: Path) -> bool:
+    """Save the stream at ``url`` as one MP4 file over plain https (see ``whole_file``). Written
+    beside it first, so a failure leaves nothing."""
+    whole = whole_file(fetch_text(url) or "", url)
+    if not whole:
+        return False
+    data = fetch_bytes(whole)
+    if not data or len(data) > MAX_VIDEO_BYTES:
+        return False
+    part = dest.with_name(dest.name + ".part")
+    try:
+        part.write_bytes(data)
+        if not is_video(part):
+            return False
+        os.replace(part, dest)
+        return True
+    except OSError:
+        return False
+    finally:
+        part.unlink(missing_ok=True)
 
 
 def ffmpeg_save(ffmpeg: str, url: str, dest: Path, user_agent: str) -> bool:

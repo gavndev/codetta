@@ -8,7 +8,7 @@
 // Videos off screen pause, so a grid of them costs nothing while it's scrolled away.
 
 import { api } from "./api.js";
-import { h } from "./dom.js";
+import { h, lookingFor } from "./dom.js";
 
 const KEY = "codetta-motion-everywhere";
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -97,7 +97,25 @@ export function animate(box, path, { main = false } = {}) {
   box.dataset.motion = path;
   if (main) box.dataset.motionMain = "1";
   if (reduced.matches || (!main && !motionEverywhere())) return;
+  // A big cover asking Apple for the first time takes seconds: say so on the cover meanwhile.
+  // On a cover big enough to read it (the player), else as a line under the album's title.
+  const fresh = main && !known.has(`${folderOf(path)}\x1f1`) && !settled.has(folderOf(path));
+  let note = null;
+  const timer = fresh ? setTimeout(() => {
+    if (!box.isConnected) return;
+    note = lookingFor("Looking for an animated cover…", 0);
+    if (box.clientWidth >= 220) {
+      note.classList.add("motion-note");
+      box.querySelector(":scope > .motion-note")?.remove();
+      box.append(note);
+    } else {
+      const slot = box.closest(".album-head, .yours-album-head")?.querySelector(".album-extra");
+      if (slot) { note.classList.add("motion-line"); slot.append(note); } else note = null;
+    }
+  }, 700) : 0;
   motionFor(path, main).then((m) => {
+    clearTimeout(timer);
+    note?.remove();
     if (!m?.src || !box.isConnected || box.dataset.motion !== path) return;
     if ([...box.children].some((c) => c.matches?.("video.motion") && c.dataset.src === m.src)) return;
     let v = playing.get(box);
