@@ -115,7 +115,12 @@ export function animate(box, path, { main = false } = {}) {
   }, 700) : 0;
   motionFor(path, main).then((m) => {
     clearTimeout(timer);
-    note?.remove();
+    if (note?.isConnected && !m?.src && !m?.removed) { // it was looked for, in sight: say how it went
+      note.textContent = "No animated cover for this album on Apple Music";
+      note.classList.add("done");
+      const shown = note;
+      setTimeout(() => shown.remove(), 4000);
+    } else note?.remove();
     if (!m?.src || !box.isConnected || box.dataset.motion !== path) return;
     if ([...box.children].some((c) => c.matches?.("video.motion") && c.dataset.src === m.src)) return;
     let v = playing.get(box);

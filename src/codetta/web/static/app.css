@@ -2806,6 +2806,7 @@ html.desk .rpanel .ps-qhead:not(.selecting) .ps-qtitle { visibility: hidden; } /
 .looking-for[hidden] { display: none; }
 .looking-for::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--spot); animation: looking-for 1.6s ease-in-out infinite; }
 @keyframes looking-for { 50% { opacity: 0.25; } }
+.looking-for.done::before { animation: none; background: var(--faint); }
 @media (prefers-reduced-motion: reduce) { .looking-for::before { animation: none; } }
 /* On a big cover while Apple's animated one is being found and saved */
 :has(> .motion-note) { position: relative; }
