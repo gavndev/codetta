@@ -77,6 +77,8 @@ class Settings:
     lidarr_api_key: str | None = None
     media_server: bool | None = None  # rescans on the user's Navidrome / Jellyfin / Emby / Plex
     push: bool | None = None  # phone notifications (ntfy, Gotify, webhook)
+    apple_motion: bool | None = None  # Apple Music animated covers (CODETTA_APPLE_MOTION)
+    wikipedia: bool | None = None  # Wikipedia bios (CODETTA_WIKIPEDIA)
     media_server_env: dict | None = None  # CODETTA_MEDIA_SERVER_KIND/_URL/_USER/_PASSWORD/_TOKEN: set (and lock) details
     inbox_dir: Path | None = None  # a downloads folder outside the library (e.g. slskd's), used as "@inbox"
     inbox_settle_seconds: float = 120  # wait this long after a file changes (downloads still arriving)
@@ -126,6 +128,8 @@ class Settings:
             lidarr_api_key=(env("LIDARR_API_KEY") or "").strip() or None,
             media_server=parse_switch(env("MEDIA_SERVER")),
             push=parse_switch(env("PUSH")),
+            apple_motion=parse_switch(env("APPLE_MOTION")),
+            wikipedia=parse_switch(env("WIKIPEDIA")),
             media_server_env={"kind": env("MEDIA_SERVER_KIND"), "url": env("MEDIA_SERVER_URL"),
                               "username": env("MEDIA_SERVER_USER"), "password": env("MEDIA_SERVER_PASSWORD"),
                               "token": env("MEDIA_SERVER_TOKEN")},
@@ -175,6 +179,7 @@ LISTENER_ROUTES = frozenset({
     ("GET", "/api/search"), ("GET", "/api/search/ideas"), ("GET", "/api/search/suggest"),
     ("GET", "/api/artists"), ("GET", "/api/artists/info"), ("GET", "/api/albums/info"), ("GET", "/api/artists/picture"),
     ("GET", "/api/albums/like"), ("GET", "/api/albums/elsewhere"), ("GET", "/api/genres/info"),
+    ("GET", "/api/motion"), ("GET", "/api/motion/video"),
     # Their own listening
     ("GET", "/api/yours"), ("GET", "/api/yours/album-of"), ("GET", "/api/yours/scrobble"), ("PUT", "/api/yours/scrobble"), ("GET", "/api/yours/scrobble/history"), ("DELETE", "/api/yours/scrobble/history"), ("GET", "/api/yours/starred"), ("POST", "/api/yours/star"),
     ("POST", "/api/yours/favourite"), ("POST", "/api/yours/hearts"), ("POST", "/api/played"),
@@ -201,6 +206,7 @@ MANAGER_ROUTES = LISTENER_ROUTES | frozenset({
     ("POST", "/api/actions/{action_id}/run"), ("POST", "/api/replaygain"),
     ("GET", "/api/presets"), ("POST", "/api/presets"), ("POST", "/api/presets/apply"), ("DELETE", "/api/presets/{name}"),
     ("PUT", "/api/art"), ("DELETE", "/api/art"), ("GET", "/api/art/file"), ("GET", "/api/art/folder"),
+    ("DELETE", "/api/motion"), ("PUT", "/api/motion"),
     ("POST", "/api/folder-covers"), ("POST", "/api/covers/export"),
     ("PUT", "/api/genres/info"), ("POST", "/api/genres/rename"),
     # Matching

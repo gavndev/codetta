@@ -57,6 +57,16 @@ CONNECTIONS: tuple[Connection, ...] = (
         ("itunes.apple.com", "is1-ssl.mzstatic.com"), "ITUNES",
     ),
     Connection(
+        "applemotion", "Apple Music animated covers",
+        "The moving covers Apple Music shows for many albums, in Codetta's player and at the top of the "
+        "album's page. Each one is found once by the album's name, saved on your server and played from "
+        "there. Apple has no official way to get these, so they may stop being found if Apple changes "
+        "its site; your own cover.mp4 in an album folder always works.",
+        "The album and artist names of albums you play or open, and requests for the album's page and "
+        "its video on Apple Music.",
+        ("itunes.apple.com", "music.apple.com", "mvod.itunes.apple.com"), "APPLE_MOTION",
+    ),
+    Connection(
         "discogs", "Discogs",
         "Album details, credits and covers from the Discogs database: strong for vinyl, electronic music "
         "and rare or regional releases. Searching needs your own free Discogs token.",

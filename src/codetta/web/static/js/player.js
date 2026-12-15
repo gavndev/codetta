@@ -11,6 +11,7 @@ import { heartButton } from "./hearts.js";
 import { lineAt, parseLrc, wordAt } from "./lyrics.js";
 import { coverColour, coverTone } from "./theme.js";
 import { openCoverView } from "./coverview.js";
+import { animate } from "./motion.js";
 import { openAddTo } from "./yours.js";
 import { openToolsMenu } from "./tools.js";
 import { t as tr } from "./i18n.js";
@@ -902,6 +903,7 @@ function npRender(playing) {
   e.title.textContent = first(t, "title") || t.name;
   e.artist.textContent = (t.tags.artist || []).join(", ") || first(t, "album");
   setKids(e.art, t.art ? h("img", { src: artUrlFor(t, THUMB), alt: "" }) : icon("note"));
+  animate(e.art, t.path); // with "Animated covers everywhere" on
   if (e.heart.dataset.path !== t.path) { // the same button while the song plays, so its pop isn't cut short
     e.heart.dataset.path = t.path;
     setKids(e.heart, heartButton("song", t.path, first(t, "title") || t.name, { cls: "in-bar" }));
@@ -1201,6 +1203,7 @@ function renderPlayerSheet() {
   // The cover at its own shape. The shape stays while the same cover is redrawn, so it doesn't jump.
   if (!t.art) { e.cover.classList.remove("cover-shape"); e.cover.style.removeProperty("--ar"); }
   setKids(e.cover, t.art ? ownShape(h("img", { src: artUrlFor(t), alt: "" })) : icon("note"));
+  animate(e.cover, t.path, { main: true }); // the album's animated cover, if it has one
   e.cover.classList.toggle("has-art", !!t.art);
   e.cover.classList.toggle("playing", !!playing);
   e.title.textContent = first(t, "title") || t.name;

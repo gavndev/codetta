@@ -4,6 +4,8 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 ## Unreleased
 
+- **Animated covers.** Albums can have a moving cover, a short silent loop where the still cover is. Turn on **Apple Music animated covers** in Settings → Connections and Codetta finds the album's animated cover on Apple Music the first time you play or open it, saves it on your server and plays it from there. Or put your own `cover.mp4` in an album's folder. The player and the top of an album's page always show them; **Settings → Listening → Animated covers everywhere** adds the player bar, grids and lists. Reduced motion keeps every cover still, and **⋯ → Remove animated cover** takes away one that's of the wrong album.
+- **`CODETTA_WIKIPEDIA` now works.** It was in the docs but did nothing; it switches Wikipedia bios on or off and locks the switch in the app, like the other connections.
 - **Up next and lyrics read better on big screens.** In the side panel, Autoplay's heading and its Codetta Mix button sit on one line, the button in line with the songs below. The first and last lines of plain lyrics no longer fade away at the panel's edges, and the queue's scrollbar no longer sits on the drag handles.
 
 ## 0.19.9 (2026-12-15)

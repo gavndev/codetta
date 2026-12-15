@@ -25,6 +25,7 @@ import { renderYoursStats } from "./stats.js";
 import { heartButton } from "./hearts.js";
 import { copySelected, pasteSelected } from "./selection.js";
 import { openCoverView } from "./coverview.js";
+import { animate, animateLater, motionKnown, setAppleMotion } from "./motion.js";
 
 /** The album's cover at its own shape: square, taller (an obi, a cassette J-card) or wider (a long sleeve).
  *  A tap shows it full size. */
@@ -39,8 +40,10 @@ function albumCover(t, title = "") {
       size = `${img.naturalWidth} × ${img.naturalHeight}`;
     }, { once: true });
   }
-  return h("button", { class: "album-cover-btn", type: "button", "aria-label": "Show the cover full size", title: "Show full size",
+  const btn = h("button", { class: "album-cover-btn", type: "button", "aria-label": "Show the cover full size", title: "Show full size",
     onclick: () => openCoverView(src, { title, caption: size }) }, img);
+  animate(btn, t.path, { main: true }); // the album's animated cover, if it has one
+  return btn;
 }
 
 /** A folder at the top of the library that holds albums: an artist's folder. */
@@ -85,6 +88,26 @@ function folderTools(f) {
   ].filter(Boolean).sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group));
 }
 const songsOf = (f) => f.tracks.filter((t) => !t.error).map((t) => t.path).slice(0, 1000);
+
+/** On an album's page: take Apple's animated cover away when it's the wrong album, or bring it back.
+ *  Worked out as the menu opens: the cover asks for it after the page is drawn. */
+function motionTools(f) {
+  const path = !isListener() && !f.search && (!f.yours || f.yours.view === "album") ? f.tracks.find((t) => !t.error)?.path : null;
+  const m = path ? motionKnown(path) : null;
+  const run = (on) => async () => {
+    try {
+      const r = await setAppleMotion(path, on);
+      toast(on ? (r.src ? "The animated cover is back." : "Looking for the animated cover again: it shows when you next open the album.")
+        : "Animated cover removed. Codetta won't look for Apple's for this album again.");
+    } catch (err) { toast(err.message, "error"); }
+  };
+  if (m?.source === "apple") {
+    return [{ icon: "close", label: "Remove animated cover", group: "Fix tags", run: run(false),
+      title: "Apple Music's animated cover is of another album: remove it, and don't look for it again" }];
+  }
+  if (m?.removed) return [{ icon: "spark", label: "Bring back animated cover", group: "Fix tags", run: run(true), title: "Look for Apple Music's animated cover again" }];
+  return [];
+}
 const GROUPS = [undefined, "Fix tags", "Folder", "Danger"]; // menu order: ungrouped (Organize) first
 
 const sizeText = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${Math.round(n / 1e6)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
@@ -394,9 +417,9 @@ export function renderFolderHead() {
     const tools = [album?.id ? scrobbleItem(album.id, album.name) : null, ...folderTools(f)].filter(Boolean);
     els.folderHead.replaceChildren(yoursHead(f), ...!f.tracks.length ? [] : [h("div", { class: "folder-actions" },
       ...tools.filter((t) => t.primary).map((t) => iconButton(t.icon, t.label, t.run, { title: t.title, cls: "tool-desktop tool-labelled" })),
-      tools.some((t) => !t.primary) ? iconButton("more", "More", (e) => openToolsMenu(e.currentTarget, tools.filter((t) => !t.primary)),
+      tools.some((t) => !t.primary) ? iconButton("more", "More", (e) => openToolsMenu(e.currentTarget, [...tools.filter((t) => !t.primary), ...motionTools(f)]),
         { title: "More for these songs", cls: "tool-desktop tool-labelled" }) : null,
-      tools.length ? iconButton("more", "More", (e) => openToolsMenu(e.currentTarget, tools), { cls: "tool-more" }) : null,
+      tools.length ? iconButton("more", "More", (e) => openToolsMenu(e.currentTarget, [...tools, ...motionTools(f)]), { cls: "tool-more" }) : null,
       selectButtons(f),
       f.yours.view === "album" && f.yours.album?.folder != null
         ? h("a", { class: "btn phone-only show-in-lib", href: hashFor(f.yours.album.folder), title: "Open the album's folder, to edit its tags" }, icon("folder"), "Show in Library") : null)]);
@@ -467,9 +490,9 @@ export function renderFolderHead() {
         { title: "Fill in this folder's tags from a Tag Preset (you see every change first)", cls: "tool-labelled" }) : null,
       // Computers: the most-used tools as labelled buttons, the rest in a "More" menu. Phones: one "…" menu.
       ...folderTools(f).filter((t) => t.primary).map((t) => iconButton(t.icon, t.label, t.run, { title: t.title, cls: "tool-desktop tool-labelled" })),
-      folderTools(f).some((t) => !t.primary) ? iconButton("more", "More", (e) => openToolsMenu(e.currentTarget, folderTools(f).filter((t) => !t.primary)),
+      folderTools(f).some((t) => !t.primary) ? iconButton("more", "More", (e) => openToolsMenu(e.currentTarget, [...folderTools(f).filter((t) => !t.primary), ...motionTools(f)]),
         { title: "More tools for this folder", cls: "tool-desktop tool-labelled" }) : null,
-      folderTools(f).length ? iconButton("more", "More", (e) => openToolsMenu(e.currentTarget, folderTools(f)), { cls: "tool-more" }) : null,
+      folderTools(f).length ? iconButton("more", "More", (e) => openToolsMenu(e.currentTarget, [...folderTools(f), ...motionTools(f)]), { cls: "tool-more" }) : null,
       // Phones: selecting is a mode, like the Photos app.
       selectButtons(f)),
   );
@@ -580,8 +603,8 @@ export const folderCovers = new Map(); // folder path -> {path, hash} | null (no
 
 function folderCoverImg(folder) {
   const c = folderCovers.get(folder);
-  return c ? fitCover(h("img", { src: `/api/art?path=${encodeURIComponent(c.path)}&v=${c.hash}&size=${TILE}`, alt: "", loading: "lazy", decoding: "async",
-    onerror: (e) => e.currentTarget.replaceWith(icon("folder")) })) : null;
+  return c ? animateLater(fitCover(h("img", { src: `/api/art?path=${encodeURIComponent(c.path)}&v=${c.hash}&size=${TILE}`, alt: "", loading: "lazy", decoding: "async",
+    onerror: (e) => e.currentTarget.replaceWith(icon("folder")) })), c.path) : null;
 }
 
 async function loadFolderCovers(paths) {

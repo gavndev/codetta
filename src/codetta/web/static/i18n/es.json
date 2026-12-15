@@ -3108,5 +3108,17 @@
   "{x} in the folder, not inside the song": "{x} en la carpeta, no dentro de la canción",
   "{x} in the folder, not inside the songs": "{x} en la carpeta, no dentro de las canciones",
   "Save the cover as cover.jpg in the album's folder, and take it out of the songs to make them smaller if you like": "Guarda la portada como cover.jpg en la carpeta del álbum y, si quieres, quítala de las canciones para que ocupen menos",
-  "Save and take out": "Guardar y quitar"
+  "Save and take out": "Guardar y quitar",
+  "Animated covers everywhere": "Portadas animadas en todas partes",
+  "Albums with an animated cover (Apple Music's, in Connections, or a cover.mp4 in the album folder) always move in the player and at the top of their page. On: in the player bar, grids and lists too.": "Los álbumes con portada animada (la de Apple Music, en Conexiones, o un cover.mp4 en la carpeta del álbum) siempre se mueven en el reproductor y arriba en su página. Activado: también en la barra del reproductor, las cuadrículas y las listas.",
+  "Remove animated cover": "Quitar la portada animada",
+  "Bring back animated cover": "Recuperar la portada animada",
+  "Apple Music's animated cover is of another album: remove it, and don't look for it again": "La portada animada de Apple Music es de otro álbum: quítala y no la busques más",
+  "Look for Apple Music's animated cover again": "Buscar de nuevo la portada animada de Apple Music",
+  "The animated cover is back.": "La portada animada ha vuelto.",
+  "Looking for the animated cover again: it shows when you next open the album.": "Buscando de nuevo la portada animada: aparecerá la próxima vez que abras el álbum.",
+  "Animated cover removed. Codetta won't look for Apple's for this album again.": "Portada animada quitada. Codetta no volverá a buscar la de Apple para este álbum.",
+  "Apple Music animated covers": "Portadas animadas de Apple Music",
+  "The moving covers Apple Music shows for many albums, in Codetta's player and at the top of the album's page. Each one is found once by the album's name, saved on your server and played from there. Apple has no official way to get these, so they may stop being found if Apple changes its site; your own cover.mp4 in an album folder always works.": "Las portadas en movimiento que Apple Music muestra en muchos álbumes, en el reproductor de Codetta y arriba en la página del álbum. Cada una se busca una vez por el nombre del álbum, se guarda en tu servidor y se reproduce desde allí. Apple no ofrece una forma oficial de obtenerlas, así que pueden dejar de encontrarse si Apple cambia su web; tu propio cover.mp4 en la carpeta de un álbum funciona siempre.",
+  "The album and artist names of albums you play or open, and requests for the album's page and its video on Apple Music.": "Los nombres de álbum y artista de los álbumes que reproduces o abres, y peticiones de la página del álbum y su vídeo en Apple Music."
 }

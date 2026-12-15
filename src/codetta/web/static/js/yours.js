@@ -5,6 +5,7 @@
 
 import { $, ask, drawInBatches, fitCover, h, icon, ownShape, setKids } from "./dom.js";
 import { openCoverView } from "./coverview.js";
+import { animate, animateLater } from "./motion.js";
 import { api } from "./api.js";
 import { TILE, els, first, fmtDuration, plural, state, toast } from "./state.js";
 import { SEARCH, YOURS, fold, folderCache, hashFor, loadFolder, navigate, visibleTracks } from "./browse.js";
@@ -168,8 +169,10 @@ function albumPageCover(a) {
   if (!a.cover) return h("span", { class: "yours-album-cover" }, icon("note"));
   const src = `/api/art?path=${encodeURIComponent(a.cover.path)}${a.cover.hash ? `&v=${a.cover.hash}` : ""}`;
   const img = ownShape(h("img", { src: `${src}&size=600`, alt: "", decoding: "async" }));
-  return h("button", { class: "yours-album-cover", type: "button", "aria-label": "Show the cover full size", title: "Show full size",
+  const btn = h("button", { class: "yours-album-cover", type: "button", "aria-label": "Show the cover full size", title: "Show full size",
     onclick: () => openCoverView(src, { title: a.name }) }, img);
+  animate(btn, a.cover.path, { main: true }); // the album's animated cover, if it has one
+  return btn;
 }
 
 function albumHead(f) {
@@ -572,8 +575,8 @@ function viewToggle(section) {
     }, icon(v === "grid" ? "grid" : "rows"))));
 }
 
-const artImg = (path, hash) => fitCover(h("img", { src: `/api/art?path=${encodeURIComponent(path)}${hash ? `&v=${hash}` : ""}&size=${TILE}`,
-  alt: "", loading: "lazy", decoding: "async", onerror: (e) => e.currentTarget.replaceWith(icon("note")) }));
+const artImg = (path, hash) => animateLater(fitCover(h("img", { src: `/api/art?path=${encodeURIComponent(path)}${hash ? `&v=${hash}` : ""}&size=${TILE}`,
+  alt: "", loading: "lazy", decoding: "async", onerror: (e) => e.currentTarget.replaceWith(icon("note")) })), path);
 const albumArt = (a) => (a.cover ? artImg(a.cover.path, a.cover.hash) : icon("note"));
 const songArt = (t) => (t.art ? artImg(t.path, t.art.hash) : icon("note"));
 const albumMeta = (a) => [a.artist, a.year].filter(Boolean).join("\u00a0· ");

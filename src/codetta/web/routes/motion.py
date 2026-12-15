@@ -1,0 +1,107 @@
+"""Animated covers (core/motioncovers.py): which one an album has, the video itself, and taking
+Apple's away for an album it got wrong."""
+
+from __future__ import annotations
+
+import urllib.parse
+
+from fastapi import HTTPException, Query
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse
+
+from codetta.core.loudness import find_ffmpeg
+from codetta.core.motioncovers import VIDEO_TYPES, MotionCovers, ffmpeg_save
+from codetta.core.providers import http_get
+from codetta.web.common import MAX_PATH_CHARS, VERSION
+
+
+def register(app, shared) -> None:
+    settings = shared.settings
+    library = shared.library
+    connections = shared.connections
+    user_agent = f"Codetta/{VERSION} (https://github.com/gavndev/codetta)"
+    ffmpeg = find_ffmpeg(settings.ffmpeg)
+
+    def fetch_text(url: str) -> str | None:
+        data = http_get(url, user_agent, accept="text/html,application/vnd.apple.mpegurl,*/*",
+                        max_bytes=6 * 1024 * 1024, service="Apple Music")
+        return data.decode("utf-8", "replace") if data is not None else None
+
+    motion = MotionCovers(
+        settings.config_dir / "motion-covers", lambda: connections.enabled("applemotion"),
+        lambda album, artist: shared.catalogs.itunes_albums(album, artist),
+        fetch_text,
+        lambda url, dest: bool(ffmpeg) and ffmpeg_save(ffmpeg, url, dest, user_agent),
+    )
+    app.state.motion = motion  # tests stand in for Apple here
+
+    def album_of(path: str) -> tuple:
+        """The song's folder, and the album and artist its tags name."""
+        shared.require_library()
+        song = library.resolve(path)
+        if not song.is_file():
+            raise HTTPException(404, "That song isn't there any more")
+        tags = {}
+        stored = shared.lib_index.stored([path]).get(path)
+        if stored:
+            tags = stored[2].get("tags") or {}
+        if not tags:
+            try:
+                tags = shared.engine.load_metadata(song).tags
+            except Exception:  # noqa: BLE001 - unreadable tags: still the folder's own video
+                tags = {}
+        first = lambda k: next((str(v).strip() for v in tags.get(k) or [] if str(v).strip()), "")  # noqa: E731
+        return song.parent, first("albumartist") or first("artist"), first("album")
+
+    def describe(path: str, fetch: bool) -> dict:
+        folder, artist, album = album_of(path)
+        found = motion.find(folder, artist, album, fetch=fetch)
+        removed = bool(album) and motion.removed(artist, album)
+        if not found:
+            return {"src": None, "source": None, "removed": removed}
+        file, source = found
+        try:
+            st = file.stat()
+        except OSError:
+            return {"src": None, "source": None, "removed": removed}
+        stamp = f"{st.st_mtime_ns:x}{st.st_size:x}"
+        return {"src": f"/api/motion/video?path={urllib.parse.quote(path)}&v={stamp}", "source": source, "removed": removed}
+
+    @app.get("/api/motion")
+    async def motion_cover(path: str = Query(..., max_length=MAX_PATH_CHARS, description="A song, relative to the music folder"),
+                           fetch: bool = Query(False, description="Look for Apple's now if it isn't kept yet (takes seconds)")) -> dict:
+        """The song's album's animated cover: ``src`` to play (null: show the still cover) and where it's
+        from: ``apple`` (Apple Music's, kept on this server) or ``own`` (cover.mp4 in the album folder)."""
+        return await run_in_threadpool(describe, path, fetch)
+
+    @app.get("/api/motion/video")
+    def motion_video(path: str = Query(..., max_length=MAX_PATH_CHARS), v: str = Query("", max_length=40)):
+        """The video itself (only ever one kept or found by ``/api/motion``; never fetched here)."""
+        folder, artist, album = album_of(path)
+        found = motion.find(folder, artist, album)
+        if not found:
+            raise HTTPException(404, "This album has no animated cover")
+        file, _source = found
+        kind = VIDEO_TYPES.get(file.suffix.lower(), "video/mp4")
+        cache = "private, max-age=31536000, immutable" if v else "private, no-cache"
+        return FileResponse(file, media_type=kind, headers={"Cache-Control": cache})
+
+    @app.delete("/api/motion")
+    def remove_motion(path: str = Query(..., max_length=MAX_PATH_CHARS)) -> dict:
+        """Apple matched the wrong album: its video goes, and isn't looked for again (your own cover.mp4 stays)."""
+        _folder, artist, album = album_of(path)
+        if not album:
+            raise HTTPException(422, "This song has no album name")
+        try:
+            motion.remove(artist, album)
+        except OSError as exc:
+            raise HTTPException(500, f"Could not save to the config folder: {exc}") from exc
+        return describe(path, False)
+
+    @app.put("/api/motion")
+    def allow_motion(path: str = Query(..., max_length=MAX_PATH_CHARS)) -> dict:
+        """Look for Apple's animated cover again, after it was removed."""
+        _folder, artist, album = album_of(path)
+        if album:
+            motion.allow(artist, album)
+        return describe(path, False)

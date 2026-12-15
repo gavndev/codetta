@@ -235,6 +235,11 @@ class Catalogs:
                                   lambda a: a.get("artistName") or "")
         return [_itunes_summary(a) for a in picked[:limit]]
 
+    def itunes_albums(self, album: str, artist: str, limit: int = 5) -> list[dict]:
+        """Albums on iTunes by title and artist, best first, as {"title", "artist", "url"}. Not behind the
+        iTunes connection's switch: animated covers (core/motioncovers.py) have a connection of their own."""
+        return [{"title": r["title"], "artist": r["_artist"], "url": r["_url"]} for r in self._itunes_search(album, artist, limit)]
+
     def search_text(self, source: str, text: str, limit: int = 24) -> list[dict]:
         """Albums matching free text on one source (the !dz and !it bangs), as release-shaped dicts."""
         if source not in SOURCES or not self.enabled(source):
@@ -460,3 +465,8 @@ def _closeness(found: str, wanted: str) -> float:
 def _close(a: str, b: str) -> bool:
     norm = lambda s: "".join(ch for ch in s.casefold() if ch.isalnum())  # noqa: E731
     return bool(a and b) and (norm(a) == norm(b) or norm(b) in norm(a) or norm(a) in norm(b))
+
+
+def same_album(title: str, artist: str, album: str, album_artist: str) -> bool:
+    """Is a catalogue's album the one asked for? The same title (editions and "- Single" aside) by the same artist."""
+    return bool(_norm(album)) and _norm(title) == _norm(album) and _similar(artist, album_artist, artist=True)

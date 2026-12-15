@@ -2793,6 +2793,13 @@ html.desk .rpanel .ps-qhead:not(.selecting) .ps-qtitle { visibility: hidden; } /
 @media (prefers-reduced-motion: reduce) { .ps-line, .ps-cover { transition: none; } }
 
 .ps-lyrics { position: relative; }
+/* Animated covers (js/motion.js): the album's video over its still cover, at the cover box's size and
+   corners, fading in once it's playing; the still is all you see until then (and with reduced motion). */
+.has-motion { position: relative; }
+.has-motion > video.motion { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit;
+  opacity: 0; transition: opacity 300ms ease; pointer-events: none; background: transparent; }
+.has-motion > video.motion.ready { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { video.motion { display: none; } }
 /* Lyrics LRCLIB had for a song whose file has none: a note on top to keep them, or not. It stays in
    view while the lines move under it. Solid, not glass: it sits over text that scrolls. */
 .ps-found { position: sticky; top: 8px; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px;

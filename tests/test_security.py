@@ -889,6 +889,7 @@ def test_listeners_reach_only_what_they_may(music, tmp_path):
         ("GET", "/api/search"), ("GET", "/api/search/ideas"), ("GET", "/api/search/suggest"),
         ("GET", "/api/artists"), ("GET", "/api/artists/info"), ("GET", "/api/artists/picture"),
         ("GET", "/api/albums/info"), ("GET", "/api/albums/like"), ("GET", "/api/albums/elsewhere"), ("GET", "/api/genres/info"),
+        ("GET", "/api/motion"), ("GET", "/api/motion/video"),
         ("GET", "/api/yours"), ("GET", "/api/yours/album-of"), ("GET", "/api/yours/scrobble"), ("PUT", "/api/yours/scrobble"), ("GET", "/api/yours/scrobble/history"), ("DELETE", "/api/yours/scrobble/history"), ("GET", "/api/yours/starred"), ("POST", "/api/yours/star"),
         ("POST", "/api/yours/favourite"), ("POST", "/api/yours/hearts"), ("POST", "/api/played"),
         ("GET", "/api/queue"), ("PUT", "/api/queue"),
@@ -936,6 +937,7 @@ def test_library_managers_reach_the_library_and_nothing_of_the_owners(music, tmp
     assert MANAGER_ROUTES - LISTENER_ROUTES == {
         ("POST", "/api/actions/{action_id}/run"), ("GET", "/api/activity"), ("POST", "/api/activity/{entry_id}/undo"),
         ("DELETE", "/api/art"), ("PUT", "/api/art"), ("GET", "/api/art/file"), ("GET", "/api/art/folder"),
+        ("DELETE", "/api/motion"), ("PUT", "/api/motion"),
         ("GET", "/api/catalog/search"), ("POST", "/api/covers/export"), ("GET", "/api/cue"),
         ("POST", "/api/cue/split"), ("GET", "/api/deleted"), ("POST", "/api/deleted/erase"),
         ("POST", "/api/deleted/restore"), ("GET", "/api/editions"), ("POST", "/api/files/delete"),

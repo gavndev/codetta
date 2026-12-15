@@ -536,6 +536,36 @@ When you match an album on MusicBrainz and the Cover Art Archive has more than
 one front for that release (say, with and without the obi), **Which cover** lets
 you pick the one that goes into your files.
 
+## Animated covers
+
+Albums can have a moving cover: a short, silent loop that plays where the
+still cover is. Codetta looks in this order and uses the first it finds:
+
+1. **Apple Music's animated cover**, with the *Apple Music animated covers*
+   connection on (Settings → Connections). The first time an album plays or
+   its page opens, Codetta finds it on Apple Music by its title and artist (the
+   same album only: a wrong animated cover is worse than none), saves the video
+   on your server (a few MB, in `motion-covers` in the config folder) and plays
+   it from there from then on (up to 2 GB in all; past that, the ones played
+   longest ago make room). Apple has no official way to get these, so they
+   may stop being found if Apple changes its site; the ones already saved keep
+   working.
+2. **Your own video**: `cover.mp4` (or `.webm`, `.m4v`, `.mov`, also named
+   `folder` or `front`) in the album folder. Works offline.
+3. Otherwise the still cover, as always: the picture inside the songs, then the
+   one in the album folder.
+
+They play muted and looping, and fade in over the still cover once they're
+ready. The big covers (the player and the top of an album's page) always
+animate; turn on **Settings → Listening → Animated covers everywhere** to see
+them in the player bar, grids and lists too (per browser, off to start with).
+When your device asks for reduced motion, every cover stays still.
+
+Apple matched the wrong album? **⋯ → Remove animated cover** on the album's
+page takes it away and Codetta won't look for it again (**Bring back animated
+cover** undoes that). Music apps keep showing the still cover: the Subsonic API
+has no way to send video.
+
 ## Artist pages
 
 Open an artist's folder (a folder at the top of your library that holds their

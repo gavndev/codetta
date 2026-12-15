@@ -140,6 +140,7 @@ from codetta.web.routes import (
     inbox,
     library,
     lidarr as lidarr_routes,
+    motion as motion_routes,
     mediaserver as mediaserver_routes,
     push as push_routes,
     replaygain as replaygain_routes,
@@ -168,7 +169,7 @@ from codetta.web.security import GuardMiddleware, SelectiveGZip
 # The order matters a little: an area can use what earlier areas share right away,
 # and reaches later ones through shared.later(...).
 ROUTES = (status, push_routes, library, musicbrainz, tags, organize, onboarding, inbox, care, soulseek, lidarr_routes, mediaserver_routes, replaygain_routes, discogs_routes, acoustid_routes, autoplay_routes, artists_routes, listening_routes, people_routes, playlists_routes, subsonic_routes, stats_routes, explore, health, tools,
-          files, cue_routes, support, activity, presets)
+          files, cue_routes, support, activity, presets, motion_routes)
 # Also importable from here, as before the split.
 __all__ = ["ACTIVITY_VALUE_CHARS", "VERSION", "Settings", "_is_public_address", "_to_track_out", "app", "create_app"]
 
@@ -194,7 +195,8 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
         forced={"updates": settings.update_check, "lyrics": settings.lyrics_lookup, "musicbrainz": settings.musicbrainz,
                 "acoustid": settings.acoustid, "slskd": settings.slskd, "lidarr": settings.lidarr,
                 "discogs": settings.discogs, "audiomuse": settings.audiomuse, "listenbrainz": settings.listenbrainz,
-                "lastfm": settings.lastfm, "mediaserver": settings.media_server, "push": settings.push},
+                "lastfm": settings.lastfm, "mediaserver": settings.media_server, "push": settings.push,
+                "applemotion": settings.apple_motion, "wikipedia": settings.wikipedia},
     )
     updates = UpdateChecker(VERSION, settings.update_repo, lambda: connections.enabled("updates"), fetch_release)
     library = Library(settings.music_dir, settings.inbox_dir, settings.config_dir / "replaced", settings.config_dir / "deleted")
