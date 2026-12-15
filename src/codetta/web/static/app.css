@@ -4020,6 +4020,22 @@ dialog.player-sheet.ps-app {
   .ps-app.lyrics-mode .ps-from, .ps-app.queue-mode .ps-from,
   .ps-app.lyrics-mode .ps-lyricline, .ps-app.queue-mode .ps-lyricline { display: none; }
 }
+@media (max-width: 760px) and (min-height: 521px) and (max-height: 780px) {
+  /* A phone whose browser bars take some of the height (Brave, Safari with its toolbar): the spacing
+     gives way before the cover does, so the cover keeps the full width as long as it can. */
+  .ps-app.now-mode .sheet-head { padding-top: max(2px, env(safe-area-inset-top)); }
+  .ps-app.now-mode .sheet-head .icon-btn { margin-block: -4px; }
+  .ps-app.now-mode .sheet-body { gap: 8px; padding-top: 0; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+  .ps-app.now-mode .ps-top { gap: 16px; }
+  .ps-app.now-mode .ps-controls .ps-btn { width: 56px; height: 56px; }
+  .ps-app.now-mode .ps-controls .ps-btn svg { width: 32px; height: 32px; }
+  .ps-app.now-mode .ps-controls .ps-play { width: 68px; height: 68px; }
+  .ps-app.now-mode .ps-controls .ps-play svg { width: 46px; height: 46px; }
+  .ps-app.now-mode .ps-controls .ps-btn.ps-shuffle, .ps-app.now-mode .ps-controls .ps-btn.ps-autoplay { width: 44px; height: 44px; }
+  .ps-app.now-mode .ps-controls .ps-btn.ps-shuffle svg, .ps-app.now-mode .ps-controls .ps-btn.ps-autoplay svg { width: 22px; height: 22px; }
+  .ps-app.now-mode .ps-foot .ps-btn { width: 44px; height: 44px; }
+  .ps-app.now-mode .ps-lyricline { margin-block: -6px; } /* still 44px to tap, 32px in the layout */
+}
 @media (pointer: coarse) {
   /* Under a thumb, everything in the player you can tap is at least 44px tall, without moving anything:
      the heart fills its circle, and the album link, the artist and the slider reach a little past
