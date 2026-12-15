@@ -413,3 +413,26 @@ def test_audiomuse_mode_plays_what_audiomuse_says_in_its_order():
     off = make(audiomuse=am).next_tracks([SEED], n=4, mode="audiomuse")
     assert off["mode"] == "mix" and len(off["paths"]) == 4
     assert make().next_tracks([SEED], n=4, mode="nonsense")["mode"] == "mix"
+
+
+def test_a_genre_spelled_another_way_is_the_same_genre():
+    """"Hip-Hop" and "Hip Hop" are one genre: Autoplay's genre mode finds both, and they count as shared."""
+    tracks = {
+        "a/1.flac": {"artist": ["A"], "title": ["One"], "genre": ["Hip-Hop"], "date": ["2004"]},
+        "b/1.flac": {"artist": ["B"], "title": ["Two"], "genre": ["Hip Hop"], "date": ["2005"]},
+        "c/1.flac": {"artist": ["C"], "title": ["Three"], "genre": ["hiphop; Soul"], "date": ["2003"]},
+        "d/1.flac": {"artist": ["D"], "title": ["Four"], "genre": ["Country"], "date": ["2004"]},
+    }
+
+    class Spelled(FakeIndex):
+        def distinct_values(self, key):
+            return sorted({x.casefold() for t in self.tracks.values() for x in t.get(key, [])})
+
+        def paths_where(self, key, value, limit=5000):
+            v = value.casefold()
+            return {p for p, t in self.tracks.items() if any(x.casefold() == v for x in t.get(key, []))}
+
+    auto = Autoplay(Spelled(tracks), lambda ps: {p: tracks[p] for p in ps if p in tracks}, lambda cid: False,
+                    lambda url: (_ for _ in ()).throw(AssertionError(url)), None, rnd=random.Random(1))
+    got = auto.next_tracks(["a/1.flac"], n=3, mode="genre", fill=False)["paths"]
+    assert set(got) == {"b/1.flac", "c/1.flac"}

@@ -13,6 +13,7 @@ import random
 import logging
 import re
 import time
+from collections import Counter
 from urllib.parse import urlencode
 
 from fastapi import HTTPException, Request
@@ -23,6 +24,7 @@ from starlette.background import BackgroundTask
 from codetta.core.artists import top_folders
 from codetta.core.artwork import sniff_image_type
 from codetta.core.auth import AuthError, LoginRateLimiter
+from codetta.core.genres import genre_key
 from codetta.core.people import current_person
 from codetta.core.covers import CoverCache
 from codetta.core.index import sfold
@@ -302,8 +304,8 @@ def register(app, shared) -> None:
             albums = [a for a in albums if a.year and min(lo, hi) <= a.year <= max(lo, hi)]
             albums.sort(key=lambda a: a.year or 0, reverse=lo > hi)
         elif kind == "byGenre":
-            want = sfold(need(params, "genre"))
-            albums = sorted((a for a in albums if any(sfold(g) == want for g in a.genres)), key=lambda a: sfold(a.name))
+            want = genre_key(need(params, "genre"))  # every spelling of it ("Hip-Hop", "Hip Hop")
+            albums = sorted((a for a in albums if any(genre_key(g) == want for g in a.genres)), key=lambda a: sfold(a.name))
         else:
             albums.sort(key=lambda a: sfold(a.name))
         off, size = number(params, "offset", 0, 10**9), number(params, "size", 10)
@@ -313,23 +315,28 @@ def register(app, shared) -> None:
         return [g["name"] for g in s.base.get("genres", [])]
 
     def random_songs(cat, params: dict, marks) -> list:
-        genre = sfold(params.get("genre", ""))
+        genre = genre_key(params.get("genre", "")) if params.get("genre", "").strip() else ""
         years = "fromYear" in params or "toYear" in params
         lo, hi = number(params, "fromYear", 0, 9999), number(params, "toYear", 9999, 9999)
         pool = [s for s in cat.songs.values()
-                if (not genre or any(sfold(g) == genre for g in song_genres(s)))
+                if (not genre or any(genre_key(g) == genre for g in song_genres(s)))
                 and (not years or (s.base.get("year") and lo <= s.base["year"] <= hi))]
         size = number(params, "size", 10)
         return [cat.song_out(s, marks) for s in random.sample(pool, min(size, len(pool)))]
 
     def genres(cat) -> list:
+        """One genre however its songs spell it ("Hip-Hop", "Hip Hop"), named the way most of them do."""
         counts: dict[str, list] = {}
         for s in cat.songs.values():
-            for g in song_genres(s):
-                c = counts.setdefault(g, [0, set()])
-                c[0] += 1
-                c[1].add(s.album_id)
-        return [{"value": g, "songCount": n, "albumCount": len(albums)} for g, (n, albums) in sorted(counts.items())]
+            for g in dict.fromkeys(song_genres(s)):
+                if not (k := genre_key(g)):
+                    continue
+                c = counts.setdefault(k, [Counter(), set(), set()])
+                c[0][g] += 1
+                c[1].add(s.path)
+                c[2].add(s.album_id)
+        named = [(c[0].most_common(1)[0][0], c) for c in counts.values()]
+        return [{"value": name, "songCount": len(c[1]), "albumCount": len(c[2])} for name, c in sorted(named, key=lambda x: sfold(x[0]))]
 
     def lyrics_of(path: str) -> str:
         try:
@@ -582,8 +589,8 @@ def register(app, shared) -> None:
         if m == "getRandomSongs":
             return {"randomSongs": {"song": random_songs(cat, params, marks)}}
         if m == "getSongsByGenre":
-            want = sfold(need(params, "genre"))
-            songs = [s for s in cat.songs.values() if any(sfold(g) == want for g in song_genres(s))]
+            want = genre_key(need(params, "genre"))
+            songs = [s for s in cat.songs.values() if any(genre_key(g) == want for g in song_genres(s))]
             off = number(params, "offset", 0, 10**9)
             return {"songsByGenre": {"song": [cat.song_out(s, marks) for s in songs[off:off + number(params, "count", 10)]]}}
         if m == "getGenres":

@@ -365,7 +365,8 @@ def test_one_genre_spelled_several_ways_is_one_genre():
     same = [["Hip-Hop", "Hip Hop", "hip hop", "HipHop", "hip_hop", "Hip‐Hop"],
             ["R&B", "RnB", "R'n'B", "R and B", "Rhythm & Blues", "Rhythm and Blues", "rhythm 'n' blues"],
             ["Rock & Roll", "Rock and Roll", "Rock 'n' Roll", "Rock'n'Roll", "rock n roll"],
-            ["Drum & Bass", "Drum and Bass", "Drum'n'Bass", "DnB", "drum n bass"],
+            ["Drum & Bass", "Drum and Bass", "Drum'n'Bass", "DnB", "D&B", "drum n bass"],
+            ["Alternative R&B", "Alt R&B", "alt-R&B", "alternative rnb"], ["Experimental Hip-Hop", "Experimental Hip Hop", "experimental hiphop"],
             ["Synth-Pop", "Synthpop", "synth pop"], ["Contemporary R&B", "Contemporary RnB"], ["Pop/Rock", "Pop Rock", "Pop & Rock"],
             ["Électro", "Electro"]]
     keys = []
@@ -373,7 +374,8 @@ def test_one_genre_spelled_several_ways_is_one_genre():
         assert len({genre_key(g) for g in group}) == 1, group
         keys.append(genre_key(group[0]))
     assert len(set(keys)) == len(keys)  # each group its own
-    for a, b in [("Hip-Hop", "Rap"), ("R&B", "Contemporary R&B"), ("Rock", "Rock & Roll"), ("Pop", "Pop Rock"), ("House", "Deep House")]:
+    for a, b in [("Hip-Hop", "Rap"), ("R&B", "Contemporary R&B"), ("Rock", "Rock & Roll"), ("Pop", "Pop Rock"), ("House", "Deep House"),
+                 ("Hip-Hop", "Experimental Hip-Hop"), ("Electronic", "Electronica"), ("Alternative", "Alternative R&B")]:
         assert genre_key(a) != genre_key(b), (a, b)
     assert genre_key("&") and genre_key("N") and genre_key("  ") == ""
     # Renaming a genre takes every spelling of it, and leaves the song's other genres alone.

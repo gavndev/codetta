@@ -18,7 +18,8 @@ MAX_NAME = 200
 # ``genre_key`` gives them one key, so Your music shows one genre (named the way most songs spell it).
 # Nothing is changed in the files: renaming the genre is what writes one spelling to all of them.
 # Only spellings are joined, never neighbours: Hip-Hop and Rap, or R&B and Contemporary R&B, stay apart.
-_WORDS = {"rnb": "rb", "dnb": "drumbass", "hiphop": "hiphop"}
+_WORDS = {"rnb": "rb", "dnb": "drumbass", "hiphop": "hiphop", "alt": "alternative"}
+_WHOLE = {"db": "drumbass"}  # "D&B" (only the whole name: "db" inside a word is something else)
 _INSIDE = (("rhythmblues", "rb"), ("rocknroll", "rockroll"), ("drumnbass", "drumbass"))
 
 
@@ -32,6 +33,7 @@ def genre_key(name: str) -> str:
     key = "".join(words) or text.replace(" ", "")
     for long, short in _INSIDE:
         key = key.replace(long, short)
+    key = _WHOLE.get(key, key)
     return key or (name or "").strip().casefold()
 
 

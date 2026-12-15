@@ -525,3 +525,27 @@ def test_search_puts_the_closest_names_first(tmp_path):
         assert body["searchResult3"]["album"][0]["name"] == "ICEMAN"
         _, body = call(c, "search3", pw, query="ice")
         assert body["searchResult3"]["song"][0]["title"] == "Ice"
+
+
+def test_a_genre_spelled_several_ways_is_one_genre_in_music_apps(album_dir, tmp_path):  # noqa: F811
+    """Files that disagree on a genre's spelling ("Hip-Hop", "Hip Hop", "hiphop") show one genre in an
+    app, named the way most of them spell it, and asking for any spelling finds every song."""
+    from codetta.core.engine import MetadataEngine
+    engine = MetadataEngine()
+    for f, genre in zip(sorted((album_dir / "Coda Tester" / "Fixture Album").iterdir()), ["Hip-Hop", "Hip-Hop", "hiphop; Soul"]):
+        engine.update_tags(f, {"genre": genre})
+    app = create_app(Settings(music_dir=album_dir, config_dir=tmp_path / "config"))
+    with TestClient(app) as c:
+        c.post("/api/auth/setup", json={"username": "owner", "password": PASSWORD})
+        for _ in range(200):
+            if c.get("/api/search", params={"q": "opening"}).json().get("tracks"):
+                break
+            time.sleep(0.05)
+        pw = turn_on(c)
+        _, body = call(c, "getGenres", pw)
+        got = {g["value"]: g["songCount"] for g in body["genres"]["genre"]}
+        assert got == {"Hip-Hop": 3, "Soul": 1}
+        _, body = call(c, "getSongsByGenre", pw, genre="Hip Hop", count=10)
+        assert len(body["songsByGenre"]["song"]) == 3
+        _, body = call(c, "getAlbumList2", pw, type="byGenre", genre="HIPHOP")
+        assert len(body["albumList2"]["album"]) == 1

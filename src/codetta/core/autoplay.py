@@ -26,10 +26,12 @@ import math
 import random
 import re
 import threading
+import time
 from collections import OrderedDict
 from collections.abc import Callable, Iterable
 
 from codetta.core.catalogs import DeezerBusy, deezer_artist
+from codetta.core.genres import genre_key
 
 log = logging.getLogger("codetta")
 
@@ -100,8 +102,12 @@ def _year(tags: dict) -> int:
     return 0
 
 
+GENRE_SPLIT = re.compile(r"\s*[;,|/]\s*")  # several genres in one value: "Hip-Hop; Trap", "R&B, Soul"
+
+
 def _genres(tags: dict) -> set[str]:
-    return {g.strip().casefold() for v in _all(tags, "genre") for g in re.split(r"\s*[;/]\s*", v) if g.strip()}
+    """The song's genres, as keys: "Hip-Hop", "Hip Hop" and "HipHop" are one genre (core/genres.py)."""
+    return {k for v in _all(tags, "genre") for g in GENRE_SPLIT.split(v) if (k := genre_key(g.strip()))}
 
 
 def _era(a: int, b: int) -> float:
@@ -122,6 +128,7 @@ class Autoplay:
         self.rnd = rnd or random.Random()
         self._cache: OrderedDict[str, object] = OrderedDict()  # recent ListenBrainz/Deezer answers
         self._lock = threading.Lock()
+        self._spellings: tuple[float, dict[str, set[str]]] = (0.0, {})  # genre key -> the tag values that have it
 
     # --- The answer ---------------------------------------------------------------------------
 
@@ -343,13 +350,41 @@ class Autoplay:
     def _same_genres(self, tags: dict, each: int = 80) -> list[str]:
         """Songs sharing a genre with this one: a sample from each, the rarer genres first
         (in a library that's mostly hip hop, "hip hop" says little)."""
-        hits = sorted(((sorted(self.index.paths_where("genre", g, limit=2000)), g) for g in sorted(_genres(tags))),
-                      key=lambda x: (len(x[0]), x[1]))
+        spelled = self._genre_spellings()
+        own: dict[str, set[str]] = {}  # the song's own spellings, always looked for
+        for v in _all(tags, "genre"):
+            for g in GENRE_SPLIT.split(v):
+                if (k := genre_key(g.strip())):
+                    own.setdefault(k, set()).update({v, g.strip()})
+        hits = []
+        for g in sorted(own):  # every spelling of each genre ("Hip-Hop" finds "Hip Hop" too)
+            found: set[str] = set()
+            for value in sorted(own[g] | spelled.get(g, set()))[:16]:
+                found |= self.index.paths_where("genre", value, limit=2000)
+            hits.append((sorted(found), g))
+        hits.sort(key=lambda x: (len(x[0]), x[1]))
         out: list[str] = []
         for paths, _ in hits[:4]:
             self.rnd.shuffle(paths)
             out += paths[:each]
         return out
+
+    def _genre_spellings(self) -> dict[str, set[str]]:
+        """Every genre tag value in the library under its key, looked up again every ten minutes."""
+        at, known = self._spellings
+        if known and time.monotonic() - at < 600:
+            return known
+        known = {}
+        try:
+            values = self.index.distinct_values("genre")
+        except Exception:  # noqa: BLE001 - an index without it (tests): each spelling as it is
+            values = []
+        for value in values:
+            for g in GENRE_SPLIT.split(value):
+                if (k := genre_key(g.strip())):
+                    known.setdefault(k, set()).add(value)
+        self._spellings = (time.monotonic(), known)
+        return known
 
     def _together(self, seed: str, plays: Iterable[tuple]) -> dict[str, float]:
         """Songs played within half an hour of ``seed``, more than once: path -> score."""

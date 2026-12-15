@@ -762,6 +762,15 @@ class LibraryIndex:
                 (kid, want, limit)).fetchall()
         return {p for (p,) in rows}
 
+    def distinct_values(self, key: str, limit: int = 20000) -> list[str]:
+        """Every value of one tag in the library, as it's searched (folded): Autoplay's genre spellings."""
+        with self._lock:
+            kid = self._key_ids.get(key.lower())
+            if kid is None:
+                return []
+            rows = self.db.execute("SELECT DISTINCT value FROM tags WHERE key = ? LIMIT ?", (kid, limit)).fetchall()
+        return sorted({v for (joined,) in rows for v in joined.split("\x1f") if v})
+
     def random_paths(self, n: int) -> list[str]:
         """Up to ``n`` files picked at random (Autoplay's last resort)."""
         with self._lock:
