@@ -203,21 +203,41 @@ def test_onboarding_steps(make_client, tmp_path):
     app = create_app(Settings(music_dir=tmp_path / "music", config_dir=tmp_path / "fresh"))
     with TestClient(app) as c:
         c.post("/api/auth/setup", json={"username": "owner", "password": PASSWORD})
-        assert c.get("/api/onboarding").json()["steps"] == ["connections", "organize", "library", "inbox", "health", "slskd", "lidarr", "listen", "autoplay", "mixes"]
+        assert c.get("/api/onboarding").json()["steps"] == ["connections", "organize", "library", "inbox", "health", "slskd", "lidarr", "listen", "autoplay", "mixes", "covers"]
         c.put("/api/connections", json={"enabled": {}})
-        assert c.post("/api/onboarding/organize").json()["steps"] == ["library", "inbox", "health", "slskd", "lidarr", "listen", "autoplay", "mixes"]
-        assert c.post("/api/onboarding/library").json()["steps"] == ["inbox", "health", "slskd", "lidarr", "listen", "autoplay", "mixes"]
-        assert c.post("/api/onboarding/inbox").json()["steps"] == ["health", "slskd", "lidarr", "listen", "autoplay", "mixes"]
-        assert c.post("/api/onboarding/health").json()["steps"] == ["slskd", "lidarr", "listen", "autoplay", "mixes"]
-        assert c.post("/api/onboarding/slskd").json()["steps"] == ["lidarr", "listen", "autoplay", "mixes"]
-        assert c.post("/api/onboarding/lidarr").json()["steps"] == ["listen", "autoplay", "mixes"]
-        assert c.post("/api/onboarding/listen").json()["steps"] == ["autoplay", "mixes"]
-        assert c.post("/api/onboarding/autoplay").json()["steps"] == ["mixes"]
-        assert c.post("/api/onboarding/mixes").json()["steps"] == []
+        assert c.post("/api/onboarding/organize").json()["steps"] == ["library", "inbox", "health", "slskd", "lidarr", "listen", "autoplay", "mixes", "covers"]
+        assert c.post("/api/onboarding/library").json()["steps"] == ["inbox", "health", "slskd", "lidarr", "listen", "autoplay", "mixes", "covers"]
+        assert c.post("/api/onboarding/inbox").json()["steps"] == ["health", "slskd", "lidarr", "listen", "autoplay", "mixes", "covers"]
+        assert c.post("/api/onboarding/health").json()["steps"] == ["slskd", "lidarr", "listen", "autoplay", "mixes", "covers"]
+        assert c.post("/api/onboarding/slskd").json()["steps"] == ["lidarr", "listen", "autoplay", "mixes", "covers"]
+        assert c.post("/api/onboarding/lidarr").json()["steps"] == ["listen", "autoplay", "mixes", "covers"]
+        assert c.post("/api/onboarding/listen").json()["steps"] == ["autoplay", "mixes", "covers"]
+        assert c.post("/api/onboarding/autoplay").json()["steps"] == ["mixes", "covers"]
+        assert c.post("/api/onboarding/mixes").json()["steps"] == ["covers"]
+        assert c.post("/api/onboarding/covers").json()["steps"] == []
         assert c.post("/api/onboarding/subsonic").status_code == 404  # merged into "listen"
         assert c.post("/api/onboarding/nope").status_code == 404
         c.post("/api/auth/logout")
         assert c.get("/api/onboarding").status_code == 401
+
+
+def test_animated_covers_are_asked_about_once_unless_theres_nothing_to_ask(tmp_path):
+    """Apple Music's animated covers are a connection, off until switched on: existing installs had
+    already made their connection choices, so the step asks them once."""
+    import json
+    cfg = tmp_path / "cfg"
+    cfg.mkdir()
+    (cfg / "onboarding.json").write_text(json.dumps({"done": ["organize", "library", "inbox", "health", "slskd", "lidarr",
+                                                              "listen", "autoplay", "mixes"]}))
+    with TestClient(create_app(Settings(music_dir=tmp_path / "music", config_dir=cfg))) as c:
+        c.post("/api/auth/setup", json={"username": "owner", "password": PASSWORD})
+        c.put("/api/connections", json={"enabled": {"itunes": True}})
+        assert c.get("/api/onboarding").json()["steps"] == ["covers"]
+        c.put("/api/connections", json={"enabled": {"applemotion": True}})
+        assert c.get("/api/onboarding").json()["steps"] == []  # already on: nothing to ask
+    with TestClient(create_app(Settings(music_dir=tmp_path / "music", config_dir=cfg, apple_motion=False))) as c:
+        c.post("/api/auth/login", json={"username": "owner", "password": PASSWORD})
+        assert c.get("/api/onboarding").json()["steps"] == []  # the server's settings decided it
 
 
 def test_someone_who_saw_either_old_listening_step_isnt_asked_again(tmp_path):
@@ -230,7 +250,7 @@ def test_someone_who_saw_either_old_listening_step_isnt_asked_again(tmp_path):
     with TestClient(create_app(Settings(music_dir=tmp_path / "music", config_dir=cfg))) as c:
         c.post("/api/auth/setup", json={"username": "owner", "password": PASSWORD})
         c.put("/api/connections", json={"enabled": {}})
-        assert c.get("/api/onboarding").json()["steps"] == ["mixes"]  # only what's new since (Mixes, 0.19.0)
+        assert c.get("/api/onboarding").json()["steps"] == ["mixes", "covers"]  # only what's new since
 
 
 def test_changelog_is_public_and_parsed(tmp_path):

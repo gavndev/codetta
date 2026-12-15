@@ -19,6 +19,7 @@ import { loadSlskd, refreshInboxBadge, sk } from "./inbox.js";
 import { careChoices, previewFullCare, setHealthEnabled } from "./library.js";
 import { pollNotifications } from "./notifications.js";
 import { refreshUpdate } from "./account.js";
+import { motionEverywhere, setMotionEverywhere } from "./motion.js";
 
 // ---- Connections: online features, all opt-in ------------------------------------------------
 //
@@ -292,6 +293,30 @@ async function renderSetupStep(step) {
     form.onsubmit = async (e) => {
       e.preventDefault();
       try { await api("PUT", "/api/mixes/settings", { on: true, apps: true }); } catch (err) { toast(err.message, "error"); return; }
+      finishStep(step);
+    };
+  } else if (step === "covers") {
+    const everywhere = h("input", { type: "checkbox", role: "switch", checked: motionEverywhere() });
+    setKids(form, setupLogo(), stepCount(),
+      h("h1", {}, "Animated album covers?"),
+      h("p", { class: "auth-sub" }, "Many albums on Apple Music have a moving cover. Codetta can find them, keep a copy on your server and play them, muted, "
+        + "in the player and at the top of the album's page. Only the album and artist names are sent to Apple, once per album."),
+      h("p", { class: "auth-sub" }, "A cover.mp4 in an album's folder always plays, whatever you choose here."),
+      h("label", { class: "switch-row" },
+        h("span", { class: "switch-text" },
+          h("span", { class: "switch-title" }, "Animated covers everywhere"),
+          h("span", { class: "switch-sub" }, "In the player bar, grids and lists too. Just on this device.")),
+        everywhere),
+      h("button", { class: "btn primary auth-submit", type: "submit" }, "Turn on Apple Music's covers"),
+      h("button", { class: "link-btn setup-skip", type: "button", onclick: () => {
+        setMotionEverywhere(everywhere.checked);
+        finishStep(step);
+      } }, "Only my own"),
+      h("p", { class: "auth-foot" }, "You can change this in Settings → Connections and Settings → Listening."));
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      try { state.connections = await api("PUT", "/api/connections", { enabled: { applemotion: true } }); } catch (err) { toast(err.message, "error"); return; }
+      setMotionEverywhere(everywhere.checked);
       finishStep(step);
     };
   } else if (step === "autoplay") {

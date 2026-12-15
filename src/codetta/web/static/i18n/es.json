@@ -3219,6 +3219,13 @@
   "25 songs": "25 canciones",
   "50 songs": "50 canciones",
   "100 songs": "100 canciones",
-  "200 songs": "200 canciones"
+  "200 songs": "200 canciones",
+  "Animated album covers?": "¿Portadas animadas?",
+  "Many albums on Apple Music have a moving cover. Codetta can find them, keep a copy on your server and play them, muted, in the player and at the top of the album's page. Only the album and artist names are sent to Apple, once per album.": "Muchos álbumes de Apple Music tienen una portada en movimiento. Codetta puede encontrarlas, guardar una copia en tu servidor y reproducirlas, sin sonido, en el reproductor y arriba de la página del álbum. A Apple solo se envían los nombres del álbum y del artista, una vez por álbum.",
+  "A cover.mp4 in an album's folder always plays, whatever you choose here.": "Un cover.mp4 en la carpeta de un álbum siempre se reproduce, elijas lo que elijas aquí.",
+  "In the player bar, grids and lists too. Just on this device.": "También en la barra del reproductor, las cuadrículas y las listas. Solo en este dispositivo.",
+  "Turn on Apple Music's covers": "Activar las portadas de Apple Music",
+  "Only my own": "Solo las mías",
+  "You can change this in Settings → Connections and Settings → Listening.": "Puedes cambiarlo en Ajustes → Conexiones y Ajustes → Escuchar."
  }
 }

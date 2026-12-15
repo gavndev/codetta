@@ -21,6 +21,9 @@ def register(app, shared) -> None:
         steps += [s for s in STEPS if s != "connections" and s not in onboarding.done]
         if "acoustid" in steps and (not connections.enabled("acoustid") or shared.acoustid_account.state != "none"):
             steps.remove("acoustid")  # nothing to connect (yet): asked once AcoustID is on
+        if "covers" in steps and (connections.offline or connections.locked_by("applemotion") is not None
+                                  or connections.enabled("applemotion")):
+            steps.remove("covers")  # nothing to ask: already on, or decided by the server's settings
         return {"steps": steps}
 
     @app.post("/api/onboarding/{step}")
