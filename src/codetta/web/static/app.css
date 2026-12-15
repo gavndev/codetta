@@ -2749,10 +2749,12 @@ html.desk .rpanel .ps-qhead:not(.selecting) .ps-qtitle { visibility: hidden; } /
 /* A menu opened from inside a window sits in the browser's top layer with it. */
 .tools-menu[popover] { inset: auto; margin: 0; color: var(--text); }
 .ps-app .tools-menu { background: #2a2b30; border-color: rgba(255, 255, 255, 0.14); -webkit-backdrop-filter: none; backdrop-filter: none; } /* solid on the player's colours */
-.ps-auto-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 16px 4px 8px; border-bottom: 1px solid var(--rule); }
+/* "Autoplay" and how it's picking on one line, the pill flush with the songs' right edge; what it's going by under them. */
+.ps-auto-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 10px; padding: 14px 4px 10px; border-bottom: 1px solid var(--rule); }
 .ps-auto-title { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 13px; letter-spacing: .02em; color: var(--accent); }
 .ps-auto-title svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.ps-auto-sub { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.ps-auto-sub { grid-column: 1 / -1; font-size: 12.5px; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
+.ps-auto-sub:empty { display: none; }
 /* How Autoplay is picking, as a small button in its heading (it opens the choices). */
 .ps-auto-mode { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 8px 0 10px; border: 1px solid var(--rule); border-radius: 14px;
   background: none; color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
@@ -4080,16 +4082,16 @@ dialog.player-sheet.ps-app {
   .rpanel-head { display: flex; align-items: center; justify-content: space-between; }
   .rpanel h2 { font-size: 13px; font-weight: 720; }
   .rpanel-sub { margin: 14px 0 4px; }
-  .rpanel-queue { flex: 0 1 38%; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .rpanel-queue { flex: 0 1 38%; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-gutter: stable; } /* the scrollbar beside the grips, not on them */
   .rpanel-lyrics { flex: 1 1 0; min-height: 0; display: flex; }
   .rpanel .ps-panel { max-height: none; min-height: 0; }
   .rpanel-lyrics .ps-panel { flex: 1; overflow-y: auto; scrollbar-width: none;
-    -webkit-mask-image: linear-gradient(180deg, transparent, #000 8%, #000 82%, transparent); mask-image: linear-gradient(180deg, transparent, #000 8%, #000 82%, transparent); }
+    -webkit-mask-image: linear-gradient(180deg, transparent, #000 28px, #000 calc(100% - 72px), transparent); mask-image: linear-gradient(180deg, transparent, #000 28px, #000 calc(100% - 72px), transparent); }
   .rpanel-lyrics .ps-panel::-webkit-scrollbar { display: none; }
   .rpanel .ps-lines { padding: 18% 0 60%; }
   .rpanel .ps-line { padding: 6px 0; font-size: 19px; font-weight: 760; line-height: 1.25; letter-spacing: -0.01em; transform: none; }
   .rpanel .ps-line.current { transform: none; }
-  .rpanel .ps-plain { font-size: 14.5px; }
+  .rpanel .ps-plain { font-size: 14.5px; padding: 30px 0 84px; } /* clear of the fades: the first and last lines read in full */
   .rpanel .ps-item-title { font-size: 14px; }
   .rpanel .ps-empty { font-size: 13px; }
 

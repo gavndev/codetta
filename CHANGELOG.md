@@ -2,6 +2,10 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **Up next and lyrics read better on big screens.** In the side panel, Autoplay's heading and its Codetta Mix button sit on one line, the button in line with the songs below. The first and last lines of plain lyrics no longer fade away at the panel's edges, and the queue's scrollbar no longer sits on the drag handles.
+
 ## 0.19.9 (2026-12-15)
 
 A quick fix for long-press menus in Firefox on Android.
