@@ -2,6 +2,10 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **Long-press menus work in Firefox on Android, for real this time.** Firefox opens its own long-press menu at nearly the same moment as Codetta's, and sends no tap when your finger lifts. Between them, the menu closed under your next tap, or the tap on Rename or Delete was swallowed. Now the first menu to open is the only one, and your next tap always does what it lands on. Thanks again to AliRazaM.
+
 ## 0.19.8 (2026-12-14)
 
 The player bar stays where it belongs, Soulseek requests stop getting stuck, and the wording clean-up is finished.

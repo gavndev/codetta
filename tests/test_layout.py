@@ -238,3 +238,36 @@ def test_the_editor_and_the_player_share_the_screen(page):
     assert covered(save) == ""
     check_player(page)
     assert not overlap(rect(editor), rect(player(page))) or page.layout not in DESK, (rect(editor), rect(player(page)))
+
+
+@pytest.mark.parametrize("order", ["press-first", "contextmenu-first"])
+def test_a_long_press_menu_takes_the_next_tap(page, order):
+    """A long press opens the song's menu, and the next tap runs what it lands on (AliRazaM, #18).
+
+    Firefox on Android sends its own contextmenu around the same moment as our long-press timer,
+    in either order, and sends no click when the finger lifts. Neither may leave the menu closing
+    under the next tap, or that tap swallowed."""
+    if not page.layout.startswith("phone") and page.layout != "tablet":
+        pytest.skip("long presses are for touch screens")
+    row = page.locator(".track-row:not(.head)").nth(3).locator(".main-text")
+    box = row.bounding_box()
+    x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    press = """([x, y, type]) => {
+      const el = document.elementFromPoint(x, y);
+      const init = {bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, pointerId: 7, pointerType: "touch", isPrimary: true, button: type === "contextmenu" ? 2 : 0};
+      el.dispatchEvent(type === "contextmenu" ? new MouseEvent(type, init) : new PointerEvent(type, init));
+    }"""
+    page.evaluate(press, [x, y, "pointerdown"])
+    if order == "contextmenu-first":
+        page.wait_for_timeout(450)
+        page.evaluate(press, [x, y, "contextmenu"])
+        page.wait_for_timeout(250)
+    else:
+        page.wait_for_timeout(600)
+        page.evaluate(press, [x, y, "contextmenu"])
+    page.evaluate(press, [x, y, "pointerup"])  # and no click: Firefox sends none after a long press
+    page.wait_for_timeout(1000)
+    menu = page.locator(".ctx-menu:visible")
+    assert menu.count() == 1
+    menu.locator("[role=menuitem]", has_text="Select").tap()
+    page.locator(".selection-bar:not([hidden])").wait_for(timeout=3000)
