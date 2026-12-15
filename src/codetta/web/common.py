@@ -185,6 +185,8 @@ LISTENER_ROUTES = frozenset({
     ("POST", "/api/yours/favourite"), ("POST", "/api/yours/hearts"), ("POST", "/api/played"),
     ("GET", "/api/queue"), ("PUT", "/api/queue"),
     ("POST", "/api/autoplay/next"), ("GET", "/api/mixes/settings"), ("PUT", "/api/mixes/settings"), ("GET", "/api/mixes/{mix_id}/cover"),
+    ("GET", "/api/mixes/custom"), ("GET", "/api/mixes/options"), ("POST", "/api/mixes/preview"),
+    ("PUT", "/api/mixes/custom/{slot}"), ("PUT", "/api/mixes/custom/{slot}/on"), ("DELETE", "/api/mixes/custom/{slot}"),
     ("POST", "/api/playlists"), ("PUT", "/api/playlists/{pid}"), ("DELETE", "/api/playlists/{pid}"),
     ("POST", "/api/playlists/spotify"),
     ("GET", "/api/listenbrainz"), ("PUT", "/api/listenbrainz"), ("POST", "/api/listenbrainz/test"),
@@ -932,10 +934,35 @@ def _log_musicbrainz(activity: ActivityLog, release: dict, files: list[dict], re
     )
 
 
+class MixLengthIn(BaseModel):
+    """How long a mix is: ``songs`` (500: as many as fit), or about ``minutes``."""
+    songs: int | None = Field(None, ge=5, le=500)
+    minutes: int | None = Field(None, ge=0, le=1440)
+
+
 class MixesIn(BaseModel):
-    """Settings → Listening → Mixes (each person's own). ``tz``: the browser's offset from UTC in minutes,
-    so "morning" is the listener's morning, not the server's."""
+    """Settings → Listening → Mixes (each person's own). ``zone``: the browser's time zone ("Europe/London"),
+    so "morning" is the listener's morning, daylight saving and all; ``tz``: its offset from UTC in minutes
+    (what pages sent before, used when there's no zone)."""
     on: bool | None = None
     apps: bool | None = None
-    off: list[Annotated[str, Field(max_length=20)]] | None = Field(None, max_length=20)
+    off: list[Annotated[str, Field(max_length=20)]] | None = Field(None, max_length=30)
     tz: int | None = Field(None, ge=-840, le=840)
+    zone: str | None = Field(None, max_length=64)
+    length: MixLengthIn | None = None
+
+
+class CustomMixIn(BaseModel):
+    """A mix of one's own (Make a mix): what goes in and how it's picked. See core/mixes.Recipe."""
+    slot: int | None = Field(None, ge=1, le=3)
+    name: str = Field("", max_length=60)
+    decades: list[int] = Field([], max_length=30)
+    years: list[int] | None = Field(None, min_length=2, max_length=2)
+    genres: list[Annotated[str, Field(max_length=200)]] = Field([], max_length=50)
+    artists: list[Annotated[str, Field(max_length=80)]] = Field([], max_length=50)
+    artist_names: list[Annotated[str, Field(max_length=300)]] = Field([], max_length=50)
+    bpm: list[Annotated[int, Field(ge=0, le=999)]] | None = Field(None, min_length=2, max_length=2)
+    favour: Literal["standard", "only", "none"] = "standard"
+    fresh: Literal["day", "week", "month"] = "week"
+    length: MixLengthIn = MixLengthIn(songs=50)
+    on: bool = True

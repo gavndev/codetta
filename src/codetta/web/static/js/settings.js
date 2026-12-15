@@ -4,7 +4,7 @@
 
 import { $, closeDialog, h, icon, openDialog, setKids } from "./dom.js";
 import { api } from "./api.js";
-import { state, toast, isPerson } from "./state.js";
+import { plural, state, toast, isPerson } from "./state.js";
 import { t as tr } from "./i18n.js";
 import { getTheme, setTheme } from "./theme.js";
 import { layoutChoice, setLayout } from "./appmode.js";
@@ -24,6 +24,7 @@ import { playlistFileSettings } from "./playlistfiles.js";
 import { myMusicApps, peopleSettings } from "./people.js";
 import { bellChanged, pushSettings } from "./push.js";
 import { festiveOn, setFestive, setSnow, snowOn } from "./festive.js";
+import { openMixMaker } from "./mixmaker.js";
 
 const ALL_SECTIONS = [
   { id: "general", title: "General", icon: "gear", sub: "Theme, folder view, language, your account" },
@@ -150,7 +151,7 @@ function drawListening() {
       toggle(motionEverywhere(), setMotionEverywhere), { keys: "animated covers motion video moving artwork apple music cover.mp4 everywhere", local: true }),
     row("Audio quality badges", "On an album's page in Home: Hi-Res, Lossless, or the format and bitrate (like MP3 320), for the album and each song.",
       toggle(badgesOn(), setBadgesOn), { keys: "audio quality badges hi-res hires lossless bitrate flac mp3 format", local: true }),
-    h("div", { id: "set-mixes", "data-keys": "mixes mix playlists automatic morning afternoon evening night rediscover on repeat essentials new gems genre artist covers" }));
+    h("div", { id: "set-mixes", "data-keys": "mixes mix playlists automatic morning afternoon evening night rediscover on repeat essentials new gems genre artist covers discovery daily weekly monthly yearly make a mix custom own length songs hours" }));
   return Promise.all([fill("#set-mixes", mixSettings),
     isPerson() ? null : fill("#set-playlist-files", playlistFileSettings)]); // the owner's playlists, as files
 }
@@ -167,18 +168,52 @@ const MIX_FAMILIES = {
   gems: ["Forgotten Gems", "Songs you played once or twice, then left alone."],
   genre: ["Genre mixes", "Your strongest genres, a new three every Monday."],
   artist: ["Artist mixes", "Your top artists, a new three every Monday."],
+  discover: ["Discovery", "Songs you've never played, by the artists and in the genres you play most."],
+  daily: ["Daily Mix", "A bit of everything you love, with some you haven't played. New every day."],
+  weekly: ["Weekly Mix", "What you played most last week."],
+  monthly: ["Monthly Mix", "What you played most last month."],
+  yearly: ["Yearly Mix", "What you've played most this year."],
+  custom: ["Your own mixes", "The ones you make with Make a mix in Home."],
 };
+const MIX_LENGTHS = [["s25", "25 songs"], ["s50", "50 songs"], ["s100", "100 songs"], ["s200", "200 songs"],
+  ["m60", "About 1 hour"], ["m120", "About 2 hours"], ["m180", "About 3 hours"]];
 
-/** Settings → Listening → Mixes: on or off, in music apps or not, and which ones get made. Each person's own. */
+/** Settings → Listening → Mixes: on or off, in music apps or not, how long, which ones get made, and
+ *  the listener's own mixes. Each person's own. */
 async function mixSettings() {
   let cfg = await api("GET", "/api/mixes/settings");
+  let own = { recipes: [], slots: 3 };
+  try { own = await api("GET", "/api/mixes/custom"); } catch { /* listed without them */ }
   const save = async (change) => {
     try { cfg = await api("PUT", "/api/mixes/settings", change); toast("Saved", "success"); folderCache.clear(); }
     catch (err) { toast(err.message, "error"); }
   };
   const fam = (id) => row(MIX_FAMILIES[id][0], MIX_FAMILIES[id][1],
     toggle(!cfg.off.includes(id), (on) => save({ off: on ? cfg.off.filter((x) => x !== id) : [...cfg.off, id] })));
+  const lengthNow = cfg.length.minutes ? `m${cfg.length.minutes}` : `s${cfg.length.songs}`;
+  const lengthPick = h("select", { "aria-label": "Length of mixes" }, MIX_LENGTHS.map(([v, l]) => h("option", { value: v, selected: v === lengthNow }, l)));
+  if (!MIX_LENGTHS.some(([v]) => v === lengthNow)) lengthPick.prepend(h("option", { value: lengthNow, selected: true }, plural(cfg.length.songs, "song")));
+  lengthPick.addEventListener("change", () => {
+    const v = lengthPick.value;
+    save({ length: v[0] === "m" ? { minutes: +v.slice(1) } : { songs: +v.slice(1) } });
+  });
+  const name = (r) => r.name || tr("Custom Mix {n}", { n: r.slot });
+  const ownRow = (r) => h("div", { class: "switch-row set-row set-own-mix" },
+    h("span", { class: "switch-text" }, h("span", { class: "switch-title", dir: "auto", translate: "no" }, name(r))),
+    h("button", { class: "btn small", type: "button", onclick: () => { closeDialog(dialog()); openMixMaker(r); } }, "Edit"),
+    toggle(r.on !== false, async (on) => {
+      try { own = await api("PUT", `/api/mixes/custom/${r.slot}/on?on=${on}`); toast("Saved", "success"); folderCache.clear(); }
+      catch (err) { toast(err.message, "error"); }
+    }));
+  const mine = h("div", { class: "set-rows" },
+    h("h4", { class: "set-subgroup" }, "Your own mixes"),
+    own.recipes.map(ownRow),
+    own.recipes.length < own.slots ? row(own.recipes.length ? "Make another" : "Make a mix",
+      tr("Pick years, genres, artists and a tempo. Up to {n} of your own.", { n: own.slots }),
+      h("button", { class: "btn small", type: "button", onclick: () => { closeDialog(dialog()); openMixMaker(); } }, icon("plus"), "Make a mix")) : null);
   const which = h("div", { class: "set-mix-list set-rows", hidden: !cfg.on },
+    row("Length of mixes", "Codetta's own mixes. Each of yours has its own length.", lengthPick),
+    mine,
     h("h4", { class: "set-subgroup" }, "Which mixes to make"),
     cfg.families.filter((id) => MIX_FAMILIES[id]).map(fam));
   return h("div", { class: "set-rows" },

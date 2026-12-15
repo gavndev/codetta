@@ -894,6 +894,8 @@ def test_listeners_reach_only_what_they_may(music, tmp_path):
         ("POST", "/api/yours/favourite"), ("POST", "/api/yours/hearts"), ("POST", "/api/played"),
         ("GET", "/api/queue"), ("PUT", "/api/queue"),
         ("POST", "/api/autoplay/next"), ("GET", "/api/mixes/settings"), ("PUT", "/api/mixes/settings"), ("GET", "/api/mixes/{mix_id}/cover"),
+        ("GET", "/api/mixes/custom"), ("GET", "/api/mixes/options"), ("POST", "/api/mixes/preview"),
+        ("PUT", "/api/mixes/custom/{slot}"), ("PUT", "/api/mixes/custom/{slot}/on"), ("DELETE", "/api/mixes/custom/{slot}"),
         ("POST", "/api/playlists"), ("PUT", "/api/playlists/{pid}"), ("DELETE", "/api/playlists/{pid}"),
         ("POST", "/api/playlists/spotify"),
         ("GET", "/api/listenbrainz"), ("PUT", "/api/listenbrainz"), ("POST", "/api/listenbrainz/test"),

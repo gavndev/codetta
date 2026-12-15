@@ -30,6 +30,13 @@ def test_catalogs_are_complete_and_keep_placeholders(path):
 
 
 @pytest.mark.parametrize("path", CATALOGS, ids=lambda p: p.stem)
+def test_every_translation_is_inside_strings(path):
+    """Lines added after "strings" had closed were left at the top of the file, where the page never
+    looks: 105 of them showed in English until they were moved in. A catalog has its three parts and nothing else."""
+    assert set(json.loads(path.read_text("utf-8"))) <= {"meta", "words", "strings"}
+
+
+@pytest.mark.parametrize("path", CATALOGS, ids=lambda p: p.stem)
 def test_every_catalog_is_offered_in_the_language_picker(path):
     src = (STATIC / "js" / "i18n.js").read_text("utf-8")
     languages = re.search(r"export const LANGUAGES = \{([^}]*)\}", src).group(1)

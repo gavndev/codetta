@@ -34,6 +34,11 @@ PALETTES = {
     "essentials": ("#14a593", "#0a524d", "#68dcc6"),
     "new": ("#ff4f7b", "#ff8a4c", "#ffc1d1"),
     "gems": ("#21a06c", "#0c4f46", "#e2c95e"),
+    "discover": ("#00a3c4", "#173b8f", "#7ff0d8"),
+    "daily": ("#f25c3c", "#8f2a5c", "#ffc08a"),
+    "weekly": ("#5c7cfa", "#26307f", "#a5d8ff"),
+    "monthly": ("#c2477f", "#4c1d5e", "#ff9ec4"),
+    "yearly": ("#e0a526", "#7a3210", "#fff0a8"),
 }
 # Genre and artist mixes: the genre tiles' colours (Your music → Genres), picked by the subject.
 TONES = ("#b4485c", "#c2643a", "#a07c1e", "#5a8a3a", "#2f8a74", "#2f7a9e", "#4a62b8", "#7354b0", "#9c4a9a", "#5b6472")
@@ -44,6 +49,7 @@ LINES = {
     "morning": ("Morning", "Mix"), "afternoon": ("Afternoon", "Mix"), "evening": ("Evening", "Mix"), "night": ("Night", "Mix"),
     "onrepeat": ("On Repeat", ""), "rediscover": ("Rediscover", ""), "essentials": ("Essentials", ""),
     "new": ("New", "in Your Library"), "gems": ("Forgotten", "Gems"),
+    "discover": ("Discovery", ""), "daily": ("Daily", "Mix"), "weekly": ("Weekly", "Mix"), "monthly": ("Monthly", "Mix"),
 }
 MIX_WORD = "Mix"  # after a genre or an artist: "Hip hop / Mix"
 
@@ -58,6 +64,7 @@ def _shade(rgb, f: float):
 
 
 def palette(mix_id: str, family: str, subject: str = "") -> tuple:
+    """A mix's colours: its own, or (a genre, an artist, a mix of your own) picked by what it's about."""
     if mix_id in PALETTES:
         return tuple(_rgb(c) for c in PALETTES[mix_id])
     seed = int(hashlib.sha1(f"{family}:{subject.casefold()}".encode()).hexdigest()[:8], 16)
@@ -221,7 +228,7 @@ def render(mix_id: str, family: str, subject: str, text: tuple[str, str], covers
     from PIL import Image, ImageDraw, ImageFilter
 
     s = MASTER
-    colours = palette(mix_id, family, subject)
+    colours = palette(mix_id, family, subject or (text[0] if family == "custom" else ""))
     im = _field(colours, f"{mix_id}:{subject}", s).convert("RGBA")
     d = ImageDraw.Draw(im)
     white = (255, 255, 255, 255)

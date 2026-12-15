@@ -299,3 +299,27 @@ def test_the_cover_expands_into_the_sidebar_and_back(page):
     page.wait_for_function("!document.querySelector('.side-art.open')")
     page.wait_for_timeout(300)
     assert covered(page.locator(".np-art")) == ""
+
+
+def test_make_a_mix_fits_the_screen_with_its_buttons_in_reach(page):
+    """Make a mix is a sheet over everything (the whole screen on a phone): it fits the window, its
+    choices scroll, and Save and the mix's length stay in reach at the foot, over the player."""
+    page.goto(page.url.split("#")[0] + "#%02")
+    card = page.locator(".make-mix").first
+    card.wait_for()
+    card.scroll_into_view_if_needed()
+    card.click()
+    save = page.locator("#mm-foot .btn.primary")
+    save.wait_for()
+    page.locator("#mm-dialog .mm-chip").first.wait_for()
+    page.wait_for_timeout(600)
+    sheet = rect(page.locator("#mm-dialog"))
+    assert sheet["top"] >= -0.5 and sheet["bottom"] <= sheet["h"] + 0.5, sheet
+    assert covered(save) == "", "Save"
+    assert covered(page.locator("#mm-dialog .sheet-head .icon-btn")) == "", "the close button"
+    body = page.locator("#mm-body")
+    assert body.evaluate("(el) => el.scrollHeight > el.clientHeight"), "the choices scroll inside the sheet"
+    body.evaluate("(el) => { el.scrollTop = el.scrollHeight; }")
+    page.wait_for_timeout(200)
+    assert covered(save) == "", "Save, scrolled to the end"
+    page.keyboard.press("Escape")

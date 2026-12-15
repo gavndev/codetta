@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from codetta.core.mixes import DAY, Mark, SongInfo, build, week_key
+from codetta.core.mixes import DAY, UPDATED, Length, Mark, Recipe, SongInfo, build, custom_mix, week_key
 
 NOW = datetime(2026, 12, 9, 15, 0, tzinfo=UTC).timestamp()  # a Wednesday afternoon
 
@@ -116,6 +116,135 @@ def test_no_album_takes_over_and_families_can_be_switched_off():
     assert not any(m.family in ("genre", "new") for m in build(songs, {}, [], NOW, off={"genre", "new"}))
 
 
+def test_time_of_day_follows_your_clock_through_daylight_saving():
+    """Plays are placed in the time of day they happened in, in the listener's own zone: a 12:30 lunch
+    in British summer time is the afternoon, though the clock now (winter) is an hour behind."""
+    songs = library()
+    lunch, breakfast = songs[0].path, songs[20].path
+    history = []
+    for d in range(1, 30):  # June: 12:30 and 08:30 BST (11:30 and 07:30 UTC)
+        base = datetime(2026, 6, 1, tzinfo=UTC).timestamp() + d * DAY
+        history += [(lunch, base + 11.5 * 3600), (breakfast, base + 7.5 * 3600)]
+    history += [(songs[40 + i % 30].path, NOW - DAY * (i % 9) - 3600 * (i % 24)) for i in range(150)]  # enough history
+    history.sort(key=lambda x: x[1])
+    now = datetime(2026, 7, 2, 15, tzinfo=UTC).timestamp()
+    mixes = {m.id: m for m in build(songs, {}, history, now, offset_minutes="Europe/London")}
+    assert lunch in mixes["afternoon"].paths and lunch not in mixes["morning"].paths
+    assert breakfast in mixes["morning"].paths
+    # A fixed offset (what older pages sent) still works, and a made-up zone is UTC rather than an error.
+    assert build(songs, {}, history, now, offset_minutes=60) and build(songs, {}, history, now, offset_minutes="Mars/Olympus")
+
+
+def test_a_quiet_time_of_day_says_so_and_still_has_a_mix():
+    songs = library()
+    marks = {s.path: Mark(plays=5, last_played=NOW - DAY) for s in songs[:60]}
+    history = [(songs[i % 60].path, (NOW // DAY - 1 - i % 30) * DAY + 15 * 3600) for i in range(200)]  # afternoons only
+    history.sort(key=lambda x: x[1])
+    mixes = {m.id: m for m in build(songs, marks, history, NOW)}
+    assert mixes["afternoon"].note.startswith("Built from what you actually play")
+    assert mixes["night"].paths and mixes["night"].note.startswith("You don't play much at night")
+
+
+def test_every_mix_says_when_it_is_updated():
+    songs = library(n_albums=40)
+    p = [s.path for s in songs]
+    marks = {x: Mark(plays=1 + i % 5, last_played=NOW - (i % 200) * DAY, starred=NOW - 400 * DAY if i % 11 == 0 else None)
+             for i, x in enumerate(p[:200])}
+    history = [(p[i % 200], NOW - (i % 120) * DAY - (i % 24) * 3600) for i in range(600)]
+    history.sort(key=lambda x: x[1])
+    mixes = build(songs, marks, history, NOW, off=())
+    assert {"daily", "weekly", "monthly", "yearly", "discover"} <= {m.id for m in mixes}
+    for m in mixes:
+        assert m.updated in UPDATED and m.description.endswith(UPDATED[m.updated]), m.id
+    genre = next(m for m in mixes if m.family == "genre")
+    assert genre.description.startswith(f"{genre.subject}: ") and genre.updated == "weekly"
+
+
+def test_a_favourite_starred_today_isnt_forgotten():
+    songs = library()
+    p = [s.path for s in songs]
+    marks = {p[0]: Mark(starred=NOW - 3600), p[1]: Mark(starred=NOW - 200 * DAY), p[2]: Mark(plays=4, last_played=NOW - 100 * DAY)}
+    mixes = {m.id: m for m in build(songs, marks, [], NOW)}
+    assert set(mixes["rediscover"].paths) == {p[1], p[2]}
+
+
+def test_one_genre_however_it_is_spelled():
+    songs = library(n_albums=8)
+    for i, s in enumerate(songs):
+        s.genres = [["Hip-Hop", "Hip Hop", "hiphop", "Jazz"][i % 4]]
+    mixes = [m for m in build(songs, {}, [], NOW) if m.family == "genre"]
+    assert sorted(m.subject for m in mixes) == ["Hip-Hop", "Jazz"]  # named the way most songs spell it (ties: first seen)
+
+
+def test_discovery_is_what_you_havent_played_by_who_you_play():
+    songs = library(n_albums=24)
+    played = [s for s in songs if s.artist_key == "r1"][:30]
+    marks = {s.path: Mark(plays=9, last_played=NOW - DAY) for s in played}
+    disc = {m.id: m for m in build(songs, marks, [], NOW)}["discover"]
+    assert not set(disc.paths) & set(marks)
+    by = {s.path: s.artist_key for s in songs}
+    assert by[disc.paths[0]] == "r1" or by[disc.paths[1]] == "r1"  # the artist you play, first
+    assert "discover" not in {m.id for m in build(songs, {}, [], NOW)}  # nothing played yet: nothing to lean on
+
+
+def test_weekly_monthly_and_yearly_mixes_are_last_week_last_month_and_this_year():
+    songs = library(n_albums=20)
+    p = [s.path for s in songs]
+    now = datetime(2026, 12, 9, 15, tzinfo=UTC).timestamp()  # Wednesday 9 December
+    p = p[::8]  # one song from each album (no album takes over a mix)
+    songs = library(n_albums=60)
+    p = [s.path for s in songs][::8]
+    last_week = [(p[i], datetime(2026, 12, 1 + i % 6, 12, tzinfo=UTC).timestamp()) for i in range(12)]
+    this_week = [(p[20 + i], datetime(2026, 12, 8, 12, tzinfo=UTC).timestamp()) for i in range(12)]
+    november = [(p[40 + i], datetime(2026, 11, 2 + i, 12, tzinfo=UTC).timestamp()) for i in range(12)]
+    history = sorted(last_week + this_week + november, key=lambda x: x[1])
+    mixes = {m.id: m for m in build(songs, {}, history, now)}
+    assert set(mixes["weekly"].paths) == {x for x, _ in last_week}
+    assert set(mixes["monthly"].paths) == {x for x, _ in november}
+    assert mixes["yearly"].subject == "2026" and set(mixes["yearly"].paths) == {x for x, _ in last_week + november}
+    # Early January: last year's, until this one has enough.
+    jan = datetime(2027, 1, 6, 12, tzinfo=UTC).timestamp()
+    assert {m.id: m for m in build(songs, {}, history, jan)}["yearly"].subject == "2026"
+
+
+def test_mix_length_in_songs_or_time():
+    songs = library(n_albums=40)
+    for s in songs:
+        s.secs = 240
+    marks = {s.path: Mark(plays=1 + i % 9, last_played=NOW - DAY) for i, s in enumerate(songs)}
+    short = {m.id: m for m in build(songs, marks, [], NOW, length=Length(25))}
+    assert len(short["essentials"].paths) == 25 and len(short["new"].paths) == 25
+    hour = {m.id: m for m in build(songs, marks, [], NOW, length=Length.read({"minutes": 60}))}
+    assert len(hour["essentials"].paths) == 15  # 15 four-minute songs
+    assert Length.read({"songs": "all"}).songs == 500 and Length.read({"songs": 9999}).songs == 500
+
+
+def test_custom_mixes_pick_what_you_chose():
+    songs = library(n_albums=40)
+    for i, s in enumerate(songs):
+        s.bpm = 80 + i % 60
+        s.artist_keys = (s.artist_key,)
+    p = [s.path for s in songs]
+    marks = {x: Mark(plays=3, starred=NOW - DAY if i % 3 == 0 else None) for i, x in enumerate(p[:120])}
+    jazz_70s = Recipe(slot=1, name="Old jazz", decades=[1970], genres=["jazz"])
+    m = custom_mix(jazz_70s, songs, marks, NOW)
+    assert m.id == "custom-1" and m.family == "custom" and m.name == "Old jazz"
+    by = {s.path: s for s in songs}
+    assert m.paths and all(by[x].year // 10 * 10 == 1970 and "Jazz" in by[x].genres for x in m.paths)
+    only = custom_mix(Recipe(slot=2, favour="only"), songs, marks, NOW)
+    assert only.paths and all(marks[x].starred for x in only.paths)
+    none = custom_mix(Recipe(slot=2, favour="none"), songs, marks, NOW)
+    assert none.paths and not any(x in marks and marks[x].starred for x in none.paths)
+    fast = custom_mix(Recipe(slot=3, bpm=(120, 130), length=Length(10)), songs, marks, NOW)
+    assert len(fast.paths) == 10 and all(120 <= by[x].bpm <= 130 for x in fast.paths)
+    one = custom_mix(Recipe(slot=3, artists=["r2"], artist_names=["Artist 2"]), songs, marks, NOW)
+    assert {by[x].artist_key for x in one.paths} == {"r2"} and len(one.paths) > 4
+    # Their own come first, with the rest after.
+    mixes = build(songs, marks, [], NOW, recipes=[jazz_70s])
+    assert mixes[0].id == "custom-1"
+    assert "custom-1" not in {x.id for x in build(songs, marks, [], NOW, recipes=[jazz_70s], off={"custom"})}
+
+
 # ---- Through Codetta and music apps -------------------------------------------------------------------
 
 from tests.test_musicbrainz import PASSWORD, album_dir  # noqa: E402, F401 (fixture)
@@ -154,7 +283,7 @@ def test_mixes_are_read_only_playlists_in_music_apps(client):  # noqa: F811
 def test_an_old_time_switch_turns_off_all_four(client, tmp_path):  # noqa: F811
     from codetta.core.listening import Listening
     Listening(tmp_path / "config" / "listening.sqlite3").set_pref("mixes", {"off": ["time", "decade"]})  # saved by a test build
-    assert client.get("/api/mixes/settings").json()["off"] == ["morning", "afternoon", "evening", "night"]
+    assert client.get("/api/mixes/settings").json()["off"] == ["morning", "afternoon", "evening", "night", "daily", "weekly", "monthly", "yearly"]
 
 
 # ---- Covers --------------------------------------------------------------------------------------------
@@ -206,3 +335,31 @@ def test_covers_draw_with_any_name_and_without_album_covers():
     for subject in ("A Very Long Artist Name That Goes On And On Featuring Everyone", "坂本龍一", ""):
         data = render("artist-1", "artist", subject, (subject or "Artist", "Mix"), [b"not an image"], 300)
         assert _jpeg_size(data) == ("JPEG", (300, 300))
+
+
+def test_making_a_mix_of_your_own(client):  # noqa: F811
+    opts = client.get("/api/mixes/options").json()
+    assert opts["total"] == 3 and opts["slots"] == 3 and "genres" in opts and "decades" in opts
+    pre = client.post("/api/mixes/preview", json={"name": "Mine", "favour": "standard"}).json()
+    assert pre["matches"] == 3 and pre["count"] == 3 and len(pre["tracks"]) == 3
+    assert client.post("/api/mixes/preview", json={"decades": [1900]}).json()["matches"] == 0
+    assert client.put("/api/mixes/custom/4", json={}).status_code in (404, 422)
+    saved = client.put("/api/mixes/custom/2", json={"name": "Mine", "fresh": "day", "length": {"songs": 25}}).json()
+    assert [r["slot"] for r in saved["recipes"]] == [2] and saved["recipes"][0]["length"] == {"songs": 25}
+    over = client.get("/api/yours").json()["mixes"]
+    mine = next(m for m in over if m["id"] == "custom-2")
+    assert over[0]["id"] == "custom-2" and mine["name"] == "Mine" and mine["updated"] == "Updated daily." and mine["recipe"]["slot"] == 2
+    page = client.get("/api/yours", params={"view": "mix", "album": "custom-2"}).json()
+    assert len(page["tracks"]) == 3 and page["recipe"]["name"] == "Mine"
+    assert client.delete("/api/mixes/custom/2").json()["recipes"] == []
+    assert not any(m["id"] == "custom-2" for m in client.get("/api/yours").json()["mixes"])
+
+
+def test_mix_settings_keep_zone_length_and_new_mixes_start_off(client):  # noqa: F811
+    s = client.get("/api/mixes/settings").json()
+    assert {"daily", "weekly", "monthly", "yearly"} <= set(s["off"]) and "discover" not in s["off"]
+    s = client.put("/api/mixes/settings", json={"zone": "America/New_York", "length": {"minutes": 120}}).json()
+    assert s["zone"] == "America/New_York" and s["length"] == {"minutes": 120}
+    assert client.put("/api/mixes/settings", json={"zone": "Not/AZone"}).json()["zone"] == ""
+    s = client.put("/api/mixes/settings", json={"off": [x for x in s["off"] if x != "weekly"]}).json()
+    assert "weekly" not in s["off"] and "daily" in s["off"]  # switched on stays on, the others stay off

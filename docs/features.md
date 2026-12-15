@@ -451,10 +451,23 @@ apps:
 | **New in Your Library** | The newest music, newest first | When music arrives |
 | **Forgotten Gems** | Songs you played once or twice, then left alone | Every Monday |
 | **Genre and Artist Mixes** | Your strongest genres and artists, three of each, with your favourites and deeper cuts | Every Monday |
+| **Discovery** | Songs you've never played, the ones by the artists and in the genres you play most first | Daily |
+| **Daily Mix** *(off to start with)* | A bit of everything: favourites and most played, with some you haven't played | Daily |
+| **Weekly, Monthly Mix** *(off to start with)* | Your most played songs last week, and last month | Mondays, and the 1st |
+| **Yearly Mix** *(off to start with)* | Your most played songs this year so far (last year's, in January) | Every Monday |
 
 - **They learn.** The time-of-day mixes need a few weeks of listening (about 150 plays) to know your
-  habits; until then they say "Still learning" and use your most played music. Plays from Codetta
-  and from music apps both count.
+  habits; until then they say "Still learning" and use your most played music. A time of day you
+  rarely listen at says so too, instead of pretending. Plays from Codetta and from music apps both count.
+- **Your clock.** Morning is your morning: your browser tells Codetta its time zone, and every past play
+  is placed in the hour it really happened, daylight saving and all.
+- **They say when they change.** Each mix's description ends with when it's updated (daily, weekly on
+  Mondays, monthly on the 1st, or as new music arrives). In between, it stays the same.
+- **One genre, however it's spelled.** "Hip-Hop", "Hip Hop" and "HipHop", or "R&B" and "Rhythm & Blues",
+  are one genre in the Genre Mixes, Make a mix, Autoplay and your music apps (as they already were in
+  Home). Nothing in your files changes; rename the genre in Home to write one spelling into all of them.
+- **How long.** Settings → Listening → Mixes → **Length of mixes**: 25 to 200 songs, or about 1, 2 or
+  3 hours.
 - **Their own covers.** Each mix has a cover in one shared style: its colour (sunny yellow in the
   morning, deep blue at night, a genre's own colour), its name, and covers from the mix on a slant.
   Music apps show the same covers.
@@ -465,6 +478,24 @@ apps:
 - **Yours alone.** Each person in your household gets mixes from their own listening.
 - **Your choice.** Settings → Listening → Mixes switches each mix on or off, keeps them out of
   your music apps, or turns Mixes off altogether.
+
+### Make a mix
+
+Up to three mixes of your own, from **Make a mix** at the end of the Mixes shelf (or Settings →
+Listening → Mixes). Choose any of:
+
+- **Era:** decades, or exact years (the album's year).
+- **Genres** and **artists:** any of the ones you pick.
+- **Tempo:** a BPM range. Only songs with a BPM tag can match, and Codetta tells you how many have one.
+- **Favourites:** **Standard** leans towards what you love and play most, with songs you haven't played
+  mixed in; **Only favourites** is just the songs you've hearted; **No favourites** leaves those out and
+  leans towards what you rarely play, for finding something new.
+- **Length:** 25 to 200 songs, **All** (up to 500, so apps stay quick), or about 1, 2, 3 or 5 hours.
+- **New songs:** every day, every Monday or every month. In between, the mix stays the same.
+
+The mix redraws beside your choices as you change them, with how many songs match. Your mixes come
+first on the shelf and in music apps, under the name you give them; **Edit** on a mix's page changes
+it, and Settings switches each one on or off.
 
 <p align="center">
   <img src="media/mixes.webp" alt="The Mixes shelf in Home, with covers for Morning, Afternoon, Evening and Night Mix, On Repeat and Rediscover, then opening the Hip Hop Mix and pressing Play" width="900">

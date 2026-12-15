@@ -4561,6 +4561,76 @@ a.album-tag:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
 .yours-mix-kind { color: var(--spot); font-size: 13px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 4px; }
 .yours-mix-note { color: var(--muted); margin-top: 6px; max-width: 60ch; }
 
+/* ---- Make a mix (js/mixmaker.js) ------------------------------------------------------------------ */
+
+button.make-mix { font: inherit; color: inherit; text-align: start; cursor: pointer; }
+.yours-card.make-mix { background: none; border: 0; padding: 0; }
+.make-mix-cover { display: grid; place-items: center; color: var(--muted); background: var(--hover); border: 1px dashed var(--border-strong); }
+.make-mix-cover svg { width: 34%; height: 34%; }
+.yours-row.make-mix { width: 100%; background: none; border: 0; }
+.yours-row.make-mix .make-mix-cover svg { width: 50%; height: 50%; }
+.make-mix:hover .make-mix-cover, .make-mix:focus-visible .make-mix-cover { color: var(--spot); border-color: var(--spot); }
+
+dialog.sheet.mm { width: min(1060px, calc(100vw - 32px)); }
+.set-row > select { width: auto; flex: none; max-width: 55%; }
+.set-own-mix .btn { flex: none; margin-inline-start: auto; }
+.mm-layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.mm-result { position: sticky; top: 0; padding: 14px 16px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); }
+.mm-result h3 { margin: 0 0 4px; font-size: 15px; }
+.mm-count { margin: 0 0 8px; color: var(--muted); font-size: 13.5px; }
+.mm-count.busy { opacity: 0.6; }
+.mm-group { border: 0; margin: 0; padding: 14px 0 0; min-width: 0; box-shadow: 0 -1px 0 var(--rule); }
+.mm-group + .mm-group, .mm-choices > .field + .mm-group { margin-top: 14px; }
+.mm-group > legend { float: left; width: 100%; padding: 0; margin-bottom: 8px; font-weight: 650; font-size: 14px; }
+.mm-group > legend + * { clear: both; }
+.mm-group .hint { margin: 6px 0 0; }
+.mm-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.mm-chips:empty { display: none; }
+.mm-chips + .mm-chips { margin-top: 8px; }
+.mm-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; max-width: 100%; padding: 0 12px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px; cursor: pointer; }
+.mm-chip-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mm-n { color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
+.mm-chip[aria-pressed="true"] { background: var(--accent-soft); border-color: color-mix(in oklab, var(--spot) 55%, transparent); }
+.mm-chip[aria-pressed="true"] .mm-n { color: var(--spot); }
+.mm-chip:disabled { opacity: 0.45; cursor: default; }
+.mm-chip:not(:disabled):hover { border-color: var(--spot); }
+.mm-x svg { width: 12px; height: 12px; color: var(--muted); }
+.mm-search { margin-bottom: 8px; }
+.mm-more { margin-top: 8px; }
+.mm-more summary { cursor: pointer; color: var(--spot); font-size: 13.5px; min-height: 32px; display: flex; align-items: center; }
+.mm-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
+.mm-pair[hidden] { display: none; }
+.mm-pair label span { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 3px; }
+.mm-pair input { width: 100%; }
+.mm-seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; padding: 3px; border-radius: 10px; background: var(--hover); }
+.mm-seg[hidden] { display: none; }
+.mm-seg + .mm-seg { margin-top: 6px; }
+.mm-seg button { min-height: 34px; padding: 3px 8px; border: 0; border-radius: 7px; background: none; color: var(--muted); font: inherit; font-size: 13px; line-height: 1.2; cursor: pointer; }
+.mm-seg button[aria-checked="true"] { background: var(--surface-raised); color: var(--spot); font-weight: 650; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), inset 0 0 0 1px var(--border-strong); }
+.mm-tracks { list-style: none; margin: 0; padding: 0; counter-reset: mm; }
+.mm-tracks li { counter-increment: mm; display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: 46px; border-top: 1px solid var(--rule); }
+.mm-tracks li::before { content: counter(mm); color: var(--faint); font-size: 12px; text-align: end; font-variant-numeric: tabular-nums; }
+.mm-t { min-width: 0; }
+.mm-t b, .mm-t span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mm-t b { font-weight: 550; font-size: 14px; }
+.mm-t span { color: var(--muted); font-size: 12.5px; }
+.mm-meta { text-align: end; color: var(--faint); font-size: 12px; }
+.mm-why { display: flex; justify-content: flex-end; align-items: center; color: var(--spot); font-size: 11.5px; }
+.mm-why svg { width: 13px; height: 13px; fill: currentColor; }
+.mm-more-songs { margin: 8px 0 0; }
+.mm-summary { color: var(--muted); font-size: 13px; }
+@media (max-width: 860px) {
+  .mm-layout { grid-template-columns: minmax(0, 1fr); }
+  .mm-result { position: static; }
+}
+@media (max-width: 760px) {
+  dialog.sheet.mm { width: 100vw; }
+  .mm-chip, .mm-seg button { min-height: 44px; }
+  .mm-pair input, .mm-search, .mm-choices input[type="text"] { font-size: 16px; }
+  .mm-cancel { display: none; } /* the sheet's × closes it: room for the mix's length beside Save */
+}
+
 /* ---- Your music: Stats (js/stats.js) ---------------------------------------------------------------------
    Four numbers, then charts in one colour (the spot), then ranked lists. Text always wears the text
    colours; only the marks carry the spot. */

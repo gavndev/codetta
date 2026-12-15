@@ -18,7 +18,7 @@ from codetta.core import mixcovers
 from codetta.core.albumfacts import album_facts
 from codetta.core import mixes as mixes_mod
 from codetta.core.quality import album_quality, quality
-from codetta.web.common import MAX_PATH_CHARS, VERSION, FavouriteIn, MixesIn, GenreRenameIn, QuietIn, HeartsIn, LastfmAppIn, ListenBrainzIn, PlayedIn, PlaylistChangeIn, QueueIn, MAX_PATHS_PER_REQUEST, PlaylistIn, StarIn
+from codetta.web.common import MAX_PATH_CHARS, VERSION, FavouriteIn, MixesIn, CustomMixIn, GenreRenameIn, QuietIn, HeartsIn, LastfmAppIn, ListenBrainzIn, PlayedIn, PlaylistChangeIn, QueueIn, MAX_PATHS_PER_REQUEST, PlaylistIn, StarIn
 
 LIST_SIZE = 100  # most played / recently played
 SONGS_MAX = 10_000  # Your music → Songs lists this many at most (search finds the rest)
@@ -550,15 +550,42 @@ def register(app, shared) -> None:
         off = list(d.get("off", []))
         if "time" in off:  # before 0.19.0 the four time-of-day mixes went together
             off = [*mixes_mod.TIME_KEYS, *off]
+        # Mixes that start switched off, unless this person switched them on (those they've seen in
+        # Settings are in "seen"; settings saved before these mixes existed knew only the first ones).
+        seen = set(d.get("seen") or mixes_mod.FIRST_FAMILIES)
+        off += [f for f in mixes_mod.DEFAULT_OFF if f not in seen]
+        length = mixes_mod.Length.read(d.get("length"))
         return {"on": d.get("on", True), "apps": d.get("apps", True),
-                "off": [f for f in dict.fromkeys(off) if f in mixes_mod.FAMILIES], "tz": int(d.get("tz", 0) or 0)}
+                "off": [f for f in dict.fromkeys(off) if f in mixes_mod.FAMILIES], "tz": int(d.get("tz", 0) or 0),
+                "zone": str(d.get("zone") or ""), "length": {"minutes": length.minutes} if length.minutes else {"songs": length.songs}}
+
+    def recipes() -> list:
+        """This person's custom mixes (Make a mix), by slot."""
+        out = []
+        for d in (listening.pref("custom_mixes", []) or [])[:mixes_mod.CUSTOM_SLOTS]:
+            try:
+                out.append(mixes_mod.Recipe.read(d))
+            except (TypeError, ValueError):  # a broken one is skipped, not the whole list
+                continue
+        return sorted(out, key=lambda r: r.slot)
+
+    def clock(cfg: dict):
+        """The listener's clock: their time zone's name (daylight saving and all), else their page's offset."""
+        return cfg["zone"] or cfg["tz"]
 
     def mix_songs(cat) -> list:
         out = []
         for s in cat.songs.values():
             a = cat.albums.get(s.album_id)
+            tags = s.track.get("tags") or {}
+            try:
+                bpm = float(((tags.get("bpm") or tags.get("tempo") or ["0"])[0] or "0").strip() or 0)
+            except (ValueError, AttributeError):
+                bpm = 0.0
             out.append(mixes_mod.SongInfo(s.path, a.artist if a else "", s.artist_id, s.album_id,
-                                          list(a.genres) if a else [], a.year if a else None, s.added))
+                                          list(a.genres) if a else [], a.year if a else None, s.added,
+                                          float(s.track.get("duration") or 0), bpm if 20 <= bpm <= 400 else 0.0,
+                                          tuple(dict.fromkeys([s.artist_id, *(a.artist_ids if a else [])]))))
         return out
 
     def current_mixes() -> list:
@@ -573,20 +600,23 @@ def register(app, shared) -> None:
             return []
         now = time.time()
         who = current_person.get() or ""
-        day = mixes_mod.day_key(now, cfg["tz"])
-        sig = (cfg["tz"], tuple(sorted(cfg["off"])))
+        tz = clock(cfg)
+        day = mixes_mod.day_key(now, tz)
+        mine = recipes()
+        length = mixes_mod.Length.read(cfg["length"])
+        sig = (tz, tuple(sorted(cfg["off"])), repr(cfg["length"]), repr([r.dump() for r in mine]))
         hit = mix_cache.get(who)
         if hit is None or hit[0] != day or hit[1] != sig:
             songs = mix_songs(cat)
             marks = {p: mixes_mod.Mark(m.plays, m.starred, m.last_played) for p, m in listening.marks().get("s", {}).items()}
-            history = [(p, at) for p, at, _c in listening.play_history(since=now - 180 * mixes_mod.DAY)]
-            built = mixes_mod.build(songs, marks, history, now, cfg["tz"], off=set(cfg["off"]) | {"new"})
+            history = [(p, at) for p, at, _c in listening.play_history(since=mixes_mod.history_since(now, tz))]
+            built = mixes_mod.build(songs, marks, history, now, tz, off=set(cfg["off"]) | {"new"}, length=length, recipes=mine)
             hit = mix_cache[who] = (day, sig, None, built, None)
         out = list(hit[3])
         if "new" not in cfg["off"]:
             if hit[2] is not cat:  # the library changed: the newest music again
-                hit = mix_cache[who] = (hit[0], hit[1], cat, hit[3], mixes_mod.new_mix(mix_songs(cat)))
-            at = 0 if not out else next((i for i, m in enumerate(out) if m.family not in ("time", "onrepeat", "rediscover", "essentials")), len(out))
+                hit = mix_cache[who] = (hit[0], hit[1], cat, hit[3], mixes_mod.new_mix(mix_songs(cat), length))
+            at = 0 if not out else next((i for i, m in enumerate(out) if m.family not in ("custom", "time", "onrepeat", "rediscover", "essentials")), len(out))
             out[at:at] = hit[4] or []
         known = {s.path for s in cat.songs.values()}
         for m in out:
@@ -637,8 +667,12 @@ def register(app, shared) -> None:
         return cover_store.get(key, size, draw)
 
     def mix_summary(m, cat) -> dict:
-        return {"id": m.id, "family": m.family, "name": m.name, "subject": m.subject, "description": m.description,
-                "note": m.note or m.description, "count": len(m.paths), "cover": mix_cover_key(m, cat)}
+        out = {"id": m.id, "family": m.family, "name": m.name, "subject": m.subject, "description": m.description,
+               "note": m.note or m.description, "updated": mixes_mod.UPDATED.get(m.updated, ""), "count": len(m.paths),
+               "cover": mix_cover_key(m, cat)}
+        if m.family == "custom":  # what it's made of, so the page can say it in the listener's language
+            out["recipe"] = next((r.dump() for r in recipes() if f"custom-{r.slot}" == m.id), None)
+        return out
 
     def mixes_for_page() -> list[dict]:
         try:
@@ -646,6 +680,11 @@ def register(app, shared) -> None:
         except Exception:  # noqa: BLE001
             return []
         return [mix_summary(m, cat) for m in current_mixes()]
+
+    def make_mix_room() -> bool:
+        """Whether Home offers Make a mix: mixes are on, theirs aren't switched off, and a slot is free."""
+        cfg = mix_settings()
+        return cfg["on"] and "custom" not in cfg["off"] and len(recipes()) < mixes_mod.CUSTOM_SLOTS
 
     def mix_by_id(mix_id: str):
         return next((m for m in current_mixes() if m.id == mix_id), None)
@@ -732,10 +771,94 @@ def register(app, shared) -> None:
             d["apps"] = body.apps
         if body.off is not None:
             d["off"] = [f for f in dict.fromkeys(body.off) if f in mixes_mod.FAMILIES]
+            d["seen"] = list(mixes_mod.FAMILIES)  # every mix there is now was on the list they chose from
         if body.tz is not None:
             d["tz"] = body.tz
+        if body.zone is not None:
+            d["zone"] = body.zone if body.zone and str(mixes_mod.zone(body.zone)) == body.zone else ""
+        if body.length is not None:
+            ln = body.length
+            d["length"] = {"minutes": ln.minutes} if ln.minutes else {"songs": ln.songs or mixes_mod.SIZE}
         listening.set_pref("mixes", d)
         return {**mix_settings(), "families": list(mixes_mod.FAMILIES)}
+
+    # ---- Make a mix: up to three of each person's own -------------------------------------------------
+
+    def recipe_of(body: CustomMixIn, slot: int):
+        r = mixes_mod.Recipe.read({**body.model_dump(), "slot": slot})
+        r.artist_names = r.artist_names[:len(r.artists)]
+        return r
+
+    @app.get("/api/mixes/custom")
+    def get_custom_mixes() -> dict:
+        return {"recipes": [r.dump() for r in recipes()], "slots": mixes_mod.CUSTOM_SLOTS}
+
+    @app.get("/api/mixes/options")
+    def mix_options(q: str = Query("", max_length=200)) -> dict:
+        """What Make a mix can choose from in this library: decades, genres (one per spelling), how many
+        songs have a tempo, and artists matching ``q``."""
+        from codetta.core.genres import genre_key
+        from codetta.core.subsonic import sfold
+        shared.require_library()
+        cat = shared.music_catalog.get()
+        songs = mix_songs(cat)
+        if q.strip():
+            want = sfold(q)
+            counts: Counter = Counter()
+            for s in songs:
+                counts.update(s.artist_keys or (s.artist_key,))
+            hits = [(a.name, a.id) for a in cat.artists.values() if want in sfold(a.name) and counts.get(a.id)]
+            hits.sort(key=lambda x: (not sfold(x[0]).startswith(want), -counts[x[1]], sfold(x[0])))
+            return {"artists": [{"id": i, "name": n, "count": counts[i]} for n, i in hits[:12]]}
+        decades = Counter(s.year // 10 * 10 for s in songs if s.year)
+        spelled: dict[str, Counter] = {}
+        for s in songs:
+            for g in dict.fromkeys(s.genres):
+                if (k := genre_key(g)):
+                    spelled.setdefault(k, Counter())[g] += 1
+        genres = sorted(({"name": c.most_common(1)[0][0], "count": sum(c.values())} for c in spelled.values()),
+                        key=lambda g: (-g["count"], sfold(g["name"])))
+        return {"total": len(songs), "decades": [[d, n] for d, n in sorted(decades.items())], "genres": genres[:500],
+                "bpm": sum(1 for s in songs if s.bpm), "slots": mixes_mod.CUSTOM_SLOTS}
+
+    @app.post("/api/mixes/preview")
+    def preview_custom_mix(body: CustomMixIn) -> dict:
+        """The mix these choices make today, before it's saved: how many songs match, and the first 100."""
+        shared.require_library()
+        from codetta.core.subsonic import make_id
+        cat = shared.music_catalog.get()
+        songs = mix_songs(cat)
+        marks = {p: mixes_mod.Mark(m.plays, m.starred, m.last_played) for p, m in listening.marks().get("s", {}).items()}
+        recipe = recipe_of(body, body.slot or 1)
+        m = mixes_mod.custom_mix(recipe, songs, marks, time.time(), clock(mix_settings()))
+        secs = {s.path: s.secs for s in songs}
+        tracks = [song_out(cat.songs[make_id("s", p)]) for p in m.paths[:100] if make_id("s", p) in cat.songs]
+        return {"matches": len(mixes_mod.matches(recipe, songs)), "count": len(m.paths), "secs": round(sum(secs.get(p, 0) for p in m.paths)),
+                "name": m.name, "tracks": tracks, "plays": {p: marks[p].plays for p in m.paths[:100] if p in marks},
+                "starred": [p for p in m.paths[:100] if p in marks and marks[p].starred]}
+
+    @app.put("/api/mixes/custom/{slot}")
+    def put_custom_mix(slot: int, body: CustomMixIn) -> dict:
+        if not 1 <= slot <= mixes_mod.CUSTOM_SLOTS:
+            raise HTTPException(404, f"There are {mixes_mod.CUSTOM_SLOTS} places for mixes of your own")
+        kept = [r for r in recipes() if r.slot != slot] + [recipe_of(body, slot)]
+        listening.set_pref("custom_mixes", [r.dump() for r in sorted(kept, key=lambda r: r.slot)])
+        return get_custom_mixes()
+
+    @app.put("/api/mixes/custom/{slot}/on")
+    def switch_custom_mix(slot: int, on: bool = Query(...)) -> dict:
+        """Settings → Mixes: one of your own on or off, kept either way."""
+        kept = recipes()
+        for r in kept:
+            if r.slot == slot:
+                r.on = on
+        listening.set_pref("custom_mixes", [r.dump() for r in kept])
+        return get_custom_mixes()
+
+    @app.delete("/api/mixes/custom/{slot}")
+    def delete_custom_mix(slot: int) -> dict:
+        listening.set_pref("custom_mixes", [r.dump() for r in recipes() if r.slot != slot])
+        return get_custom_mixes()
 
     @app.get("/api/yours")
     def yours(view: str = Query("", max_length=20), id: int = Query(0, ge=0),
@@ -761,8 +884,7 @@ def register(app, shared) -> None:
             cat = shared.music_catalog.get()
             from codetta.core.subsonic import make_id
             tracks = [song_out(cat.songs[make_id("s", p)]) for p in m.paths if make_id("s", p) in cat.songs]
-            return {"name": m.name, "subject": m.subject, "description": m.description, "note": m.note or m.description,
-                    "family": m.family, "tracks": tracks, "cover": mix_cover_key(m, cat), "id": m.id,
+            return {**mix_summary(m, cat), "tracks": tracks,
                     "total": len(tracks), "plays": {t["path"]: songs[t["path"]].plays for t in tracks if t["path"] in songs},
                     "starred": [t["path"] for t in tracks if t["path"] in songs and songs[t["path"]].starred]}
         if view in ("", "albums", "songs", "genres", "genre"):
@@ -780,7 +902,7 @@ def register(app, shared) -> None:
                         "updated_songs": [song_out(s) for s in updated],
                         # every genre (one cover each), so the page can sort them any way and show the first few
                         "genres": len(lib["genres"]), "top_genres": genres_with_plays(lib, covers=1),
-                        "mixes": mixes_for_page()}
+                        "mixes": mixes_for_page(), "make_mix": make_mix_room()}
             if view == "albums":
                 return {"name": "Albums", "albums": lib["albums"], "tracks": []}
             if view == "genres":

@@ -18,6 +18,7 @@ import { openPlaylistImport } from "./playlistfiles.js";
 import { statsHead, statsQuery } from "./stats.js";
 import { appMode, onLayoutChange } from "./appmode.js";
 import { festiveHello } from "./festive.js";
+import { openMixMaker } from "./mixmaker.js";
 
 export const yoursKey = (view = "", id = "") => YOURS + (["playlist", "genre", "album", "mix"].includes(view) ? `${view}:${id}` : view);
 const parse = (key) => {
@@ -200,12 +201,37 @@ function albumHead(f) {
 
 // ---- Mixes: playlists that build themselves (server: core/mixes.py) ------------------------------------
 
-/** "Morning" is the listener's morning: tell the server this browser's offset from UTC (once a visit). */
+/** "Morning" is the listener's morning: tell the server this browser's time zone (once a visit). Its
+ *  name ("Europe/London") lets the server place every past play right through daylight saving; the
+ *  offset is for a browser that can't say. */
 function sendTimezone() {
   const tz = -new Date().getTimezoneOffset();
-  try { if (sessionStorage.getItem("codetta-tz-sent") === String(tz)) return; sessionStorage.setItem("codetta-tz-sent", String(tz)); } catch { /* private mode */ }
-  api("PUT", "/api/mixes/settings", { tz }).catch(() => {});
+  let zone = "";
+  try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch { /* an old browser: the offset will do */ }
+  const sent = `${tz}|${zone}`;
+  try { if (sessionStorage.getItem("codetta-tz-sent") === sent) return; sessionStorage.setItem("codetta-tz-sent", sent); } catch { /* private mode */ }
+  api("PUT", "/api/mixes/settings", zone ? { tz, zone } : { tz }).catch(() => {});
 }
+
+/** What a mix of your own is made of, in the page's language ("1990s · Hip-Hop, R&B · Only favourites"). */
+function recipeLine(r) {
+  if (!r) return "";
+  const some = (list, n) => list.slice(0, n).join(", ") + (list.length > n ? ` +${list.length - n}` : "");
+  const parts = [];
+  if (r.years) parts.push(`${r.years[0] || "…"}–${r.years[1] || "…"}`);
+  else if (r.decades?.length) parts.push(r.decades.map((d) => `${d}s`).join(", "));
+  if (r.genres?.length) parts.push(some(r.genres, 3));
+  if (r.artist_names?.length) parts.push(some(r.artist_names, 2));
+  if (r.bpm) parts.push(`${r.bpm[0]}–${r.bpm[1]} BPM`);
+  if (r.favour === "only") parts.push(tr("Only favourites"));
+  if (r.favour === "none") parts.push(tr("No favourites"));
+  return parts.join(" · ") || tr("Your whole library");
+}
+
+/** A mix's description, in the page's language: what it is, then when it's updated. */
+const mixNote = (m) => m.family === "custom"
+  ? [recipeLine(m.recipe), m.updated ? tr(m.updated) : ""].filter(Boolean).join(" · ")  // a list of choices, then the sentence
+  : [tr(m.note), m.updated ? tr(m.updated) : ""].filter(Boolean).join(" ");
 
 const albumOf = new Map(); // a Library folder -> its album's ID in Your music (null: not a tagged album)
 
@@ -332,13 +358,26 @@ const mixRow = (m) => h("a", { class: "yours-row", href: hashFor(yoursKey("mix",
     h("span", { class: "yours-row-name", dir: "auto" }, tr(m.name)),
     h("span", { class: "yours-row-meta", dir: "auto", translate: m.subject ? "no" : null }, m.subject || plural(m.count, "song"))));
 
-function mixShelf(mixes) {
-  if (!mixes?.length) return null;
+/** The last card on the mixes shelf: make one of your own. */
+const makeMixCard = () => h("button", { type: "button", class: "folder yours-card yours-mix make-mix", onclick: () => openMixMaker() },
+  h("span", { class: "folder-cover make-mix-cover" }, icon("plus")),
+  h("span", { class: "folder-text" }, h("span", { class: "folder-name" }, "Make a mix"),
+    h("span", { class: "folder-meta" }, "Pick years, genres, artists")));
+
+const makeMixRow = () => h("button", { type: "button", class: "yours-row make-mix", onclick: () => openMixMaker() },
+  h("span", { class: "yours-thumb make-mix-cover" }, icon("plus")),
+  h("span", { class: "yours-row-text" }, h("span", { class: "yours-row-name" }, "Make a mix"),
+    h("span", { class: "yours-row-meta" }, "Pick years, genres, artists")));
+
+function mixShelf(mixes, canMake = false) {
+  if (!mixes?.length && !canMake) return null;
+  const shelf = shelfOf("mixes", mixes || [], mixCard, mixRow);
+  if (canMake) shelf.append(shelf.classList.contains("yours-rows") ? makeMixRow() : makeMixCard());
   return h("section", { class: "yours-sec yours-mixes" },
     h("div", { class: "yours-sec-head" }, h("h2", {}, "Mixes"), h("span", { class: "yours-sec-count" }, plural(mixes.length, "mix", "mixes")),
       h("span", { class: "spacer" }), viewToggle("mixes")),
     h("p", { class: "yours-sec-sub" }, "Playlists that build themselves from how you listen. They're in your music apps too."),
-    shelfOf("mixes", mixes, mixCard, mixRow));
+    shelf);
 }
 
 /** A mix's own page: its covers, name (or this week's subject), what it is, Play and Shuffle. */
@@ -350,11 +389,12 @@ function mixHead(f) {
     h("div", { class: "yours-album-text" },
       m.subject ? h("p", { class: "yours-mix-kind" }, tr(m.name)) : null,
       h("h1", { dir: "auto", translate: m.subject ? "no" : null }, m.subject || m.name),
-      h("p", { class: "yours-mix-note" }, tr(m.note)),
+      h("p", { class: "yours-mix-note" }, mixNote(m)),
       h("p", { class: "yours-album-meta" }, [plural(f.tracks.length, "song"), mins ? `${mins} min` : ""].filter(Boolean).join("\u00a0· ")),
       h("div", { class: "yours-album-actions" },
         h("button", { class: "btn primary", type: "button", disabled: !f.tracks.length, onclick: () => playAll(f.tracks) }, icon("play"), "Play"),
-        h("button", { class: "btn", type: "button", disabled: f.tracks.length < 2, onclick: () => playAll(f.tracks, true) }, icon("shuffle"), "Shuffle"))));
+        h("button", { class: "btn", type: "button", disabled: f.tracks.length < 2, onclick: () => playAll(f.tracks, true) }, icon("shuffle"), "Shuffle"),
+        m.family === "custom" && m.recipe ? h("button", { class: "btn", type: "button", onclick: () => openMixMaker(m.recipe) }, icon("pencil"), "Edit") : null)));
 }
 
 export function yoursHead(f) {
@@ -915,7 +955,7 @@ export function renderYoursBody(f) {
         : tile("recent", "Recently played", "undo", "Nothing yet"),
       tile("stats", "Stats", "chart", "Your listening in numbers")),
     playedSection(y),
-    mixShelf(y.mixes),
+    mixShelf(y.mixes, y.make_mix),
     section("albums", "Albums", y.albums || 0, y.recent_albums || [], y.updated_albums || y.recent_albums || [], NO_ALBUMS),
     section("songs", "Songs", y.songs || 0, y.recent_songs || [], y.updated_songs || y.recent_songs || [], NO_SONGS),
     genreSection(y.genres || 0, y.top_genres || []),
