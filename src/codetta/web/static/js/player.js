@@ -848,6 +848,9 @@ function npBuild() {
   e.close = h("button", { class: "np-close", type: "button", "aria-label": "Stop", title: "Stop", onclick: stopPlayer }, icon("close"));
   e.next = h("button", { class: "np-next", type: "button", "aria-label": "Next song", title: "Next", onclick: playNext }, icon("next"));
   e.art.addEventListener("click", openPlayerSheet);
+  // On a desktop: show the cover big at the foot of the sidebar instead (desk.js), and back.
+  e.expand = h("button", { class: "np-expand", type: "button", "aria-label": "Show the cover in the sidebar", title: "Expand",
+    onclick: () => document.dispatchEvent(new CustomEvent("codetta:side-art", { detail: true })) }, icon("chevron"));
   e.seek = h("input", { class: "np-seek", type: "range", min: "0", max: "1000", value: "0", step: "1", "aria-label": "Position in the song" });
   e.seek.addEventListener("input", () => {
     player.seeking = true;
@@ -882,7 +885,7 @@ function npBuild() {
     try { localStorage.setItem("codetta-volume", e.vol.value); } catch { /* private mode */ }
   });
   box.replaceChildren(h("div", { class: "np-inner" },
-    h("div", { class: "np-left" }, e.art, e.info, e.heart),
+    h("div", { class: "np-left" }, e.expand, e.art, e.info, e.heart),
     h("div", { class: "np-mid" }, e.shuffle, e.prev, e.play, e.next, e.auto, e.time),
     h("div", { class: "np-right" }, e.fmt, e.panel, h("span", { class: "np-more np-volico", "aria-hidden": "true" }, icon("volume")), e.vol, e.close)), e.seek);
   box.setAttribute("role", "region");
@@ -896,6 +899,7 @@ function npRender(playing) {
   const t = player.track;
   if (!t) {
     if (!box.hidden && !box.classList.contains("np-leave")) playOut(box, "np-leave", () => { box.hidden = true; document.dispatchEvent(new CustomEvent("codetta:player")); });
+    if (np.path) { np.path = null; document.dispatchEvent(new CustomEvent("codetta:track", { detail: null })); }
     return;
   }
   npBuild();
@@ -904,6 +908,7 @@ function npRender(playing) {
   e.artist.textContent = (t.tags.artist || []).join(", ") || first(t, "album");
   setKids(e.art, t.art ? h("img", { src: artUrlFor(t, THUMB), alt: "" }) : icon("note"));
   animate(e.art, t.path); // with "Animated covers everywhere" on
+  if (np.path !== t.path) { np.path = t.path; document.dispatchEvent(new CustomEvent("codetta:track", { detail: t })); } // the sidebar's big cover follows
   if (e.heart.dataset.path !== t.path) { // the same button while the song plays, so its pop isn't cut short
     e.heart.dataset.path = t.path;
     setKids(e.heart, heartButton("song", t.path, first(t, "title") || t.name, { cls: "in-bar" }));

@@ -4049,7 +4049,7 @@ dialog.player-sheet.ps-app {
    the player docked along the bottom, and (while something plays) Up next and the lyrics on the
    right. The panel closes to give the Library its full width, and steps aside for the tag editor.
    Nothing here moves by itself. */
-.side, .rpanel, .np-more { display: none; }
+.side, .rpanel, .np-more, .np-expand { display: none; }
 .np-left, .np-mid, .np-right { display: contents; } /* the floating pill keeps its one flat row… */
 .np-time { order: 1; }
 .np-play, .np-next, .np-close { order: 2; }         /* …in the order it always had */
@@ -4113,6 +4113,32 @@ dialog.player-sheet.ps-app {
   html.desk .np-mid { gap: 14px; }
   html.desk .np-right { justify-content: flex-end; gap: 10px; }
   html.desk .np-art { width: 50px; height: 50px; border-radius: 8px; cursor: pointer; }
+  /* Expand: the bar's cover grows into the foot of the sidebar (desk.js), right above the song's name;
+     Collapse puts it back. A quick, steady reveal; the bar's own small cover steps aside meanwhile. */
+  html.desk .np-left { position: relative; }
+  html.desk .np-expand { display: grid; place-items: center; position: absolute; left: 3px; top: 16px; z-index: 1; width: 22px; height: 22px; padding: 0;
+    border: 0; border-radius: 50%; background: rgba(0, 0, 0, 0.62); color: #fff; opacity: 0; transition: opacity 150ms ease; cursor: pointer; }
+  html.desk .np-left:hover .np-expand, html.desk .np-expand:focus-visible { opacity: 1; }
+  html.desk .np-expand svg { width: 13px; height: 13px; transform: rotate(-90deg); fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  html.desk.side-art-open .np-art, html.desk.side-art-open .np-expand { display: none; }
+  .side-art { display: grid; grid-template-rows: 0fr; margin-top: -14px; opacity: 0;
+    transition: grid-template-rows 240ms var(--ease-out, ease), margin-top 240ms var(--ease-out, ease), opacity 180ms ease; }
+  .side-art.open { grid-template-rows: 1fr; margin-top: 0; opacity: 1; }
+  .side-art-inner { position: relative; min-height: 0; overflow: hidden; }
+  /* As big as the sidebar is wide, or as the height left under its places allows (a short window: the
+     places, Settings and the player bar take ~550px), and none at all where even a small one won't fit. */
+  .side-art-cover { display: grid; place-items: center; width: clamp(96px, calc(100dvh - 550px), 100%); margin: 0 auto; aspect-ratio: 1; padding: 0; border: 0; border-radius: 10px; overflow: hidden;
+    background: var(--hover); color: var(--faint); cursor: pointer; }
+  .side-art-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .side-art-cover > svg { width: 30%; height: 30%; fill: none; stroke: currentColor; stroke-width: 1.5; }
+  .side-art-collapse { position: absolute; top: 8px; right: 8px; z-index: 1; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0;
+    border-radius: 50%; background: rgba(0, 0, 0, 0.55); color: #fff; opacity: 0; transition: opacity 150ms ease; cursor: pointer;
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  .side-art:hover .side-art-collapse, .side-art-collapse:focus-visible { opacity: 1; }
+  .side-art-collapse svg { width: 15px; height: 15px; transform: rotate(90deg); fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  @media (hover: none) { html.desk .np-expand, .side-art-collapse { opacity: 0.9; } }
+  @media (max-height: 645px) { html.desk .np-expand, .side-art { display: none; } html.desk.side-art-open .np-art { display: grid; } }
+  @media (prefers-reduced-motion: reduce) { .side-art, .np-expand, .side-art-collapse { transition: none; } }
   html.desk .np-info { flex: 0 1 auto; }
   html.desk .np-more { display: inline-flex; }
   html.desk .np-time, html.desk .np-play, html.desk .np-next, html.desk .np-close { order: 0; }
@@ -4209,6 +4235,11 @@ html.app-mode .search-wrap.active { animation: search-out 180ms var(--ease-out);
    grid, the player, the editor) show a cover that isn't square whole, over a blurred copy of itself. */
 .album-head { grid-template-columns: auto minmax(0, 1fr); }
 .album-cover { width: min(360px, calc(200px * var(--ar, 1))); height: auto; aspect-ratio: var(--ar, 1); object-fit: contain; }
+/* The cover stands beside everything about the album, top to top with the title, however much there
+   is under it (genres, buttons, a bio): never left floating halfway down a tall column. */
+.album-head { align-items: start; }
+.album-head > .album-cover-btn { grid-row: 1 / span 2; align-self: start; margin-top: 10px; }
+@media (min-width: 761px) { .album-cover { width: min(400px, calc(240px * var(--ar, 1))); } }
 /* A cover that isn't square, in a square spot: the cover at its own shape, as wide (or tall) as the spot,
    with the spot itself invisible. The corners and the shadow move onto the cover. On a shelf of cards it
    sits at the bottom of its spot, on the line with the squares beside it; in a small thumbnail, centred. */
@@ -4424,7 +4455,7 @@ html:not([data-role="listener"]):not([data-role="manager"]) .listener-only { dis
 .my-apps dd { margin: 0; overflow-wrap: anywhere; }
 
 /* ---- Your music: an album's own page (cover, title, badge, Play / Shuffle) ---------------------------- */
-.yours-album-head { display: flex; gap: 24px; align-items: flex-end; margin: 8px 0 20px; }
+.yours-album-head { display: flex; gap: 24px; align-items: flex-start; margin: 8px 0 20px; }
 .yours-album-cover { flex: none; width: 200px; height: 200px; border-radius: 12px; overflow: hidden; background: var(--hover);
   display: grid; place-items: center; color: var(--faint); box-shadow: var(--shadow); }
 .yours-album-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }

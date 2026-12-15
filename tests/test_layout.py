@@ -280,3 +280,22 @@ def test_a_long_press_menu_takes_the_next_tap(page, order):
         return
     menu.locator("[role=menuitem]", has_text="Select").tap()
     page.locator(".selection-bar:not([hidden])").wait_for(timeout=3000)
+
+
+def test_the_cover_expands_into_the_sidebar_and_back(page):
+    """Expand on the bar's cover shows it big at the foot of the sidebar, clear of the player; Collapse puts it back."""
+    if page.layout not in DESK:
+        pytest.skip("the sidebar is the desktop layout's")
+    page.locator(".np-art").hover()
+    page.locator(".np-expand").click()
+    big = page.locator(".side-art.open .side-art-cover")
+    big.wait_for()
+    page.wait_for_timeout(400)
+    assert covered(big) == ""
+    assert not overlap(rect(big), rect(player(page))), (rect(big), rect(player(page)))
+    check_player(page)
+    page.locator(".side-art").hover()
+    page.locator(".side-art-collapse").click()
+    page.wait_for_function("!document.querySelector('.side-art.open')")
+    page.wait_for_timeout(300)
+    assert covered(page.locator(".np-art")) == ""

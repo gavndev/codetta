@@ -8,6 +8,8 @@ import { YOURS, hashFor } from "./browse.js";
 import { mixCover, yoursKey, yoursSummary } from "./yours.js";
 import { openSettings } from "./settings.js";
 import { hostPanel } from "./player.js";
+import { artUrlFor } from "./editor.js";
+import { animate } from "./motion.js";
 import { t as tr } from "./i18n.js";
 
 const wide = window.matchMedia("(min-width: 1100px)");
@@ -16,6 +18,8 @@ const PANEL_KEY = "codetta-desk-panel"; // "0": the right panel is closed (it's 
 /** Whether the desktop layout is showing. */
 export const deskMode = () => wide.matches;
 const panelWanted = () => { try { return localStorage.getItem(PANEL_KEY) !== "0"; } catch { return true; } };
+const ART_KEY = "codetta-side-art"; // "1": the playing song's cover shown big at the foot of the sidebar
+const artWanted = () => { try { return localStorage.getItem(ART_KEY) === "1"; } catch { return false; } };
 
 const PLACES = [
   ["home", "Home", () => YOURS],
@@ -60,7 +64,49 @@ function drawSide() {
     rows.length ? h("h2", { class: "side-head" }, "Mixes & playlists") : null,
     rows.length ? h("div", { class: "side-lists" }, rows) : null,
     h("div", { class: "side-foot" },
-      h("button", { class: "side-link", type: "button", onclick: () => openSettings() }, icon("gear"), h("span", {}, "Settings"))));
+      h("button", { class: "side-link", type: "button", onclick: () => openSettings() }, icon("gear"), h("span", {}, "Settings"))),
+    sideArt());
+}
+
+// ---- The playing song's cover, big at the foot of the sidebar --------------------------------------
+//
+// Expand (on the player bar's cover) grows it out of the bar into the sidebar, right above the song's
+// name; Collapse puts it back. One element for good: the sidebar is redrawn often, and an animated
+// cover carries on playing instead of starting over.
+
+const art = { box: null, cover: null, track: null };
+
+function sideArt() {
+  if (!art.box) {
+    art.cover = h("button", { class: "side-art-cover", type: "button", "aria-label": "Open the player", title: "Open the player (queue, lyrics)",
+      onclick: () => $(".np-info")?.click() });
+    art.box = h("div", { class: "side-art", "aria-hidden": "true" },
+      h("div", { class: "side-art-inner" }, art.cover,
+        h("button", { class: "side-art-collapse", type: "button", "aria-label": "Hide the big cover", title: "Collapse",
+          onclick: () => setSideArt(false) }, icon("chevron"))));
+  }
+  return art.box;
+}
+
+function syncSideArt() {
+  const box = sideArt();
+  const t = art.track;
+  const open = deskMode() && !!t && artWanted() && !$("#now-playing")?.hidden;
+  box.classList.toggle("open", open);
+  box.setAttribute("aria-hidden", String(!open));
+  box.inert = !open;
+  document.documentElement.classList.toggle("side-art-open", open);
+  if (t && art.cover.dataset.path !== t.path) {
+    art.cover.dataset.path = t.path;
+    setKids(art.cover, t.art ? h("img", { src: artUrlFor(t, 512), alt: "" }) : icon("note"));
+    animate(art.cover, t.path, { main: true }); // a big cover: its animated one too, if it has one
+  }
+}
+
+function setSideArt(on) {
+  try { localStorage.setItem(ART_KEY, on ? "1" : "0"); } catch { /* private mode: until the page closes */ }
+  syncSideArt();
+  if (!on) document.querySelector(".np-expand")?.focus({ preventScroll: true });
 }
 
 async function loadLists() {
@@ -107,6 +153,7 @@ function apply() {
   if (side) side.hidden = !on;
   if (on) { drawSide(); if (!lists) loadLists(); }
   syncPanel();
+  syncSideArt();
 }
 
 export function setupDesk() {
@@ -116,6 +163,9 @@ export function setupDesk() {
   document.addEventListener("codetta:player", syncPanel);
   document.addEventListener("codetta:layout", syncPanel);
   document.addEventListener("codetta:toggle-panel", () => togglePanel());
+  document.addEventListener("codetta:track", (ev) => { art.track = ev.detail; syncSideArt(); });
+  document.addEventListener("codetta:player", syncSideArt);
+  document.addEventListener("codetta:side-art", (ev) => setSideArt(ev.detail));
   const count = $("#inbox-count");
   if (count) new MutationObserver(() => { if (deskMode()) drawSide(); }).observe(count, { attributes: true, childList: true, characterData: true, subtree: true });
   apply();

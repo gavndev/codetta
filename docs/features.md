@@ -110,7 +110,8 @@ centre:
   Favourites, Stats and the Inbox, with your mixes and playlists under them.
 - **The player** is a bar along the bottom: the song and its heart, the controls, the format and
   bitrate, and the volume. The line of progress runs along its top edge. Click the cover for the
-  big player.
+  big player, or the arrow on it (**Expand**) to show the cover big at the foot of the sidebar,
+  above the song's name; **Collapse** on it puts it back. Codetta remembers which you like.
 - **Up next and the lyrics** are in a panel on the right while something plays. The button in the
   player bar closes and opens it, and it makes way for the tag editor when you open a song.
 

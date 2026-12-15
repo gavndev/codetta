@@ -3120,5 +3120,11 @@
   "Animated cover removed. Codetta won't look for Apple's for this album again.": "Portada animada quitada. Codetta no volverá a buscar la de Apple para este álbum.",
   "Apple Music animated covers": "Portadas animadas de Apple Music",
   "The moving covers Apple Music shows for many albums, in Codetta's player and at the top of the album's page. Each one is found once by the album's name, saved on your server and played from there. Apple has no official way to get these, so they may stop being found if Apple changes its site; your own cover.mp4 in an album folder always works.": "Las portadas en movimiento que Apple Music muestra en muchos álbumes, en el reproductor de Codetta y arriba en la página del álbum. Cada una se busca una vez por el nombre del álbum, se guarda en tu servidor y se reproduce desde allí. Apple no ofrece una forma oficial de obtenerlas, así que pueden dejar de encontrarse si Apple cambia su web; tu propio cover.mp4 en la carpeta de un álbum funciona siempre.",
-  "The album and artist names of albums you play or open, and requests for the album's page and its video on Apple Music.": "Los nombres de álbum y artista de los álbumes que reproduces o abres, y peticiones de la página del álbum y su vídeo en Apple Music."
+  "The album and artist names of albums you play or open, and requests for the album's page and its video on Apple Music.": "Los nombres de álbum y artista de los álbumes que reproduces o abres, y peticiones de la página del álbum y su vídeo en Apple Music.",
+  "Show the cover in the sidebar": "Mostrar la portada en la barra lateral",
+  "Expand": "Expandir",
+  "Open the player": "Abrir el reproductor",
+  "Open the player (queue, lyrics)": "Abrir el reproductor (cola, letra)",
+  "Hide the big cover": "Ocultar la portada grande",
+  "Collapse": "Contraer"
 }
