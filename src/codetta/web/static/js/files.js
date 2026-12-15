@@ -29,8 +29,11 @@ import { heartSong, songHearted } from "./hearts.js";
 // Select; the tag tools; Match on MusicBrainz / slskd; Get info, Download; Delete. Moves and deletes go through the same safe mover as Organize
 // (nothing overwritten, one undo); Delete sends things to "Recently deleted" for 30 days.
 
-const ctx = { menu: null, off: null, openedAt: 0, press: null, suppressClick: false };
+const ctx = { menu: null, off: null, openedAt: 0, at: null, press: null, suppressClick: false };
 const LONG_PRESS_MS = 500;
+// Firefox on Android can send one more press where the finger lifts after a long press: that is
+// the press that opened the menu, not a new one.
+const echo = (e) => !!ctx.at && Date.now() - ctx.openedAt < 800 && Math.hypot(e.clientX - ctx.at.x, e.clientY - ctx.at.y) < 24;
 
 function closeContextMenu() {
   ctx.off?.(); // its listeners go with it: a stale one would close the next menu under your finger
@@ -62,16 +65,10 @@ function openContextMenu(x, y, items, from = null) {
   replay(menu, "opening");
   ctx.menu = menu;
   ctx.openedAt = Date.now();
+  ctx.at = { x, y };
   // No focus on open (a ring around the first item after a click looks like a selection);
   // the first arrow key moves into the menu instead.
-  // Firefox on Android can send one more press where the finger lifts after a long press: that is
-  // the press that opened the menu, not a tap outside it, so it mustn't close it.
-  const echo = (e) => Date.now() - ctx.openedAt < 800 && Math.hypot(e.clientX - x, e.clientY - y) < 24;
-  const away = (e) => {
-    if (echo(e)) return;
-    ctx.suppressClick = false; // a new press: the click of the long press (if any) has come and gone
-    if (!menu.contains(e.target)) closeContextMenu();
-  };
+  const away = (e) => { if (!menu.contains(e.target) && !echo(e)) closeContextMenu(); };
   const key = (e) => {
     if (e.key === "Escape") { closeContextMenu(); return; }
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -91,6 +88,7 @@ function openContextMenu(x, y, items, from = null) {
   };
   ctx.off = off;
   setTimeout(() => {
+    if (ctx.menu !== menu) return; // already closed: nothing to listen for
     document.addEventListener("pointerdown", away, true);
     document.addEventListener("keydown", key, true);
     window.addEventListener("scroll", scrolled, true);
@@ -447,6 +445,9 @@ function contextTarget(el) {
 }
 
 export function setupContextMenu() {
+  // A new press (not Firefox's echo of the long one): the long press's lift, if it sent a click at all,
+  // has come and gone, so nothing is left to swallow, wherever the menu went meanwhile.
+  document.addEventListener("pointerdown", (e) => { if (ctx.suppressClick && !echo(e)) ctx.suppressClick = false; }, true);
   // The page's songs and folders, and (anywhere: the player is a window of its own) the songs in Up next.
   const pageTarget = (el) => (state.folder?.mb ? null : contextTarget(el));
   const floating = (el) => queueTarget(el) || suggestTarget(el); // Up next in the player; the matches under the search box
@@ -456,7 +457,11 @@ export function setupContextMenu() {
       if (!target || (isListener() && !target.player)) return; // move, rename, delete: the owner's
       e.preventDefault();
       if (Date.now() - ctx.openedAt < 700) return; // a long press already opened it (Android fires both)
-      if (ctx.press) { clearTimeout(ctx.press.timer); ctx.press = null; } // ...or it's about to: this one does
+      if (ctx.press) { // ...or it's about to: this one does, and the finger lifting mustn't also open the song
+        clearTimeout(ctx.press.timer);
+        ctx.press = null;
+        ctx.suppressClick = true;
+      }
       openContextMenu(e.clientX, e.clientY, target.items({ x: e.clientX, y: e.clientY }), target.from);
     });
     host.addEventListener("pointerdown", (e) => {

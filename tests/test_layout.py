@@ -240,7 +240,7 @@ def test_the_editor_and_the_player_share_the_screen(page):
     assert not overlap(rect(editor), rect(player(page))) or page.layout not in DESK, (rect(editor), rect(player(page)))
 
 
-@pytest.mark.parametrize("order", ["press-first", "contextmenu-first"])
+@pytest.mark.parametrize("order", ["press-first", "contextmenu-first", "closed-first"])
 def test_a_long_press_menu_takes_the_next_tap(page, order):
     """A long press opens the song's menu, and the next tap runs what it lands on (AliRazaM, #18).
 
@@ -269,5 +269,14 @@ def test_a_long_press_menu_takes_the_next_tap(page, order):
     page.wait_for_timeout(1000)
     menu = page.locator(".ctx-menu:visible")
     assert menu.count() == 1
+    if order == "closed-first":
+        # Put away without a choice: the next tap on a song must still count.
+        page.keyboard.press("Escape")
+        assert menu.count() == 0
+        btn = page.locator(".track-row:not(.head) .play-btn").nth(5)
+        btn.evaluate("(el) => el.addEventListener('click', () => { el.dataset.reached = '1'; })")
+        btn.tap()
+        assert btn.get_attribute("data-reached") == "1", "the tap after the menu was swallowed"
+        return
     menu.locator("[role=menuitem]", has_text="Select").tap()
     page.locator(".selection-bar:not([hidden])").wait_for(timeout=3000)
