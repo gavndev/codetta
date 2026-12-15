@@ -2,7 +2,9 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.19.9 (2026-12-15)
+
+A quick fix for long-press menus in Firefox on Android.
 
 - **Long-press menus work in Firefox on Android, for real this time.** Firefox opens its own long-press menu at nearly the same moment as Codetta's, and sends no tap when your finger lifts. Between them, the menu closed under your next tap, or the tap on Rename or Delete was swallowed. Now the first menu to open is the only one, and your next tap always does what it lands on. Thanks again to AliRazaM.
 
