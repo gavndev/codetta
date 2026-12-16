@@ -47,6 +47,13 @@ CREATE UNIQUE INDEX IF NOT EXISTS plays_once ON plays (path, at);
 CREATE INDEX IF NOT EXISTS plays_at ON plays (at);
 -- This person's own listening preferences (Mixes: which ones, in music apps or not, their timezone).
 CREATE TABLE IF NOT EXISTS prefs (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+-- What an import from another server (Navidrome) added to marks, exactly, so it can be taken out
+-- again without touching what was there before or what changed since: plays added, the star and
+-- rating it set (only where there were none), and the last-played time it moved (with the one before).
+CREATE TABLE IF NOT EXISTS imported_marks (
+    source TEXT NOT NULL, kind TEXT NOT NULL, key TEXT NOT NULL,
+    plays INTEGER NOT NULL DEFAULT 0, starred REAL, rating INTEGER, last_played REAL, before_last REAL,
+    PRIMARY KEY (source, kind, key)) WITHOUT ROWID;
 """
 MAX_PLAYLIST = 10_000
 MAX_QUEUE = 5_000
@@ -211,6 +218,71 @@ class Listening:
             self.version += 1
         return gone
 
+    # --- Brought in from another server --------------------------------------------------------------
+
+    def import_marks(self, source: str, rows: Iterable[tuple[str, str, int, float | None, float | None, int | None, str]]) -> dict:
+        """Marks from another server: (kind, key, plays, last played, starred, rating, fingerprint).
+        Plays are added; a star or rating only goes where there's none, and last played only moves
+        later. What was changed is written down (imported_marks) for ``remove_import``. Counts of what
+        went in."""
+        out = {"favourites": 0, "ratings": 0, "plays": 0}
+        with self._transaction():
+            for kind, key, plays, last, starred, rating, fp in rows:
+                row = self.db.execute("SELECT starred, rating, last_played FROM marks WHERE kind = ? AND key = ?", (kind, key)).fetchone()
+                had_star, had_rating, had_last = row if row else (None, None, None)
+                star = starred if starred and had_star is None else None
+                rate = rating if rating and had_rating is None else None
+                moved = last if last and (had_last is None or last > had_last) else None
+                plays = max(int(plays or 0), 0)
+                if not (star or rate or plays or moved):
+                    continue
+                self.db.execute("INSERT INTO marks (kind, key, starred, rating, plays, last_played, fp) VALUES (?, ?, ?, ?, ?, ?, ?) "
+                                "ON CONFLICT(kind, key) DO UPDATE SET plays = plays + excluded.plays, "
+                                "starred = COALESCE(starred, excluded.starred), rating = COALESCE(rating, excluded.rating), "
+                                "last_played = COALESCE(excluded.last_played, last_played), "
+                                "fp = CASE WHEN fp = '' THEN excluded.fp ELSE fp END",
+                                (kind, key, star, rate, plays, moved, fp or ""))
+                self.db.execute("INSERT OR REPLACE INTO imported_marks VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                                (source, kind, key, plays, star, rate, moved, had_last))
+                out["favourites"] += bool(star)
+                out["ratings"] += bool(rate)
+                out["plays"] += plays
+            self.version += 1
+        return out
+
+    def remove_import(self, source: str) -> dict:
+        """Undo ``import_marks`` for ``source``: its plays come off, and its star, rating and last-played
+        time go wherever they're still the ones it set. Counts of what came out."""
+        out = {"favourites": 0, "ratings": 0, "plays": 0}
+        with self._transaction():
+            rows = self.db.execute("SELECT kind, key, plays, starred, rating, last_played, before_last FROM imported_marks "
+                                   "WHERE source = ?", (source,)).fetchall()
+            for kind, key, plays, star, rate, moved, before in rows:
+                if plays:
+                    self.db.execute("UPDATE marks SET plays = MAX(plays - ?, 0) WHERE kind = ? AND key = ?", (plays, kind, key))
+                if star is not None:
+                    out["favourites"] += self.db.execute("UPDATE marks SET starred = NULL WHERE kind = ? AND key = ? AND starred = ?",
+                                                         (kind, key, star)).rowcount
+                if rate is not None:
+                    out["ratings"] += self.db.execute("UPDATE marks SET rating = NULL WHERE kind = ? AND key = ? AND rating = ?",
+                                                      (kind, key, rate)).rowcount
+                if moved is not None:
+                    self.db.execute("UPDATE marks SET last_played = ? WHERE kind = ? AND key = ? AND last_played = ?",
+                                    (before, kind, key, moved))
+                out["plays"] += plays or 0
+            self.db.execute("DELETE FROM imported_marks WHERE source = ?", (source,))
+            self.db.execute("DELETE FROM marks WHERE plays = 0 AND starred IS NULL AND rating IS NULL")
+            if rows:
+                self.version += 1
+        return out
+
+    def imported(self, source: str) -> dict:
+        """What's in from ``source`` now: favourites, ratings and plays it added."""
+        with self._lock:
+            fav, rated, plays = self.db.execute(
+                "SELECT COUNT(starred), COUNT(rating), COALESCE(SUM(plays), 0) FROM imported_marks WHERE source = ?", (source,)).fetchone()
+        return {"favourites": fav, "ratings": rated, "plays": plays}
+
     def history_from(self, client: str) -> int:
         with self._lock:
             return self.db.execute("SELECT COUNT(*) FROM plays WHERE client = ?", (client,)).fetchone()[0]
@@ -250,6 +322,8 @@ class Listening:
                                 "(SELECT 1 FROM marks WHERE kind = 's' AND key = ?)", (old, new))
                 self.db.execute("UPDATE marks SET key = ? WHERE kind = 's' AND key = ?", (new, old))
                 self.db.execute("UPDATE playlist_entries SET path = ? WHERE path = ?", (new, old))
+                self.db.execute("UPDATE OR IGNORE imported_marks SET key = ? WHERE kind = 's' AND key = ?", (new, old))
+                self.db.execute("DELETE FROM imported_marks WHERE kind = 's' AND key = ?", (old,))
                 self.db.execute("UPDATE OR IGNORE plays SET path = ? WHERE path = ?", (new, old))  # the history follows too
                 self.db.execute("DELETE FROM plays WHERE path = ?", (old,))  # (a play both names already had)
                 self.db.execute("DELETE FROM bookmarks WHERE path = ? AND EXISTS (SELECT 1 FROM bookmarks WHERE path = ?)", (new, old))

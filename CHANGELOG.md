@@ -4,6 +4,7 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 ## Unreleased
 
+- **Moving from Navidrome.** Settings → Listening → **Moving from Navidrome** brings in what you had there: favourite songs, albums and artists, ratings, play counts, your playlists and every play it kept (newer versions of Navidrome keep one). Choose `navidrome.db` from Navidrome's data folder, pick which user is you, and it's in. Nothing you've done in Codetta is overruled (play counts add up), and **Take it out** removes exactly what came in. See [Moving from Navidrome](docs/features.md#moving-from-navidrome).
 - **Bring in your Last.fm history.** Used Last.fm before Codetta? Connect your account in Settings → Listening, then **Bring in my history** in Stats reads your old scrobbles and keeps the ones it finds in your library, just like the ListenBrainz import. Stats, your mixes and your year all count them. A play you scrobbled to both, or one Codetta already counted, is never added twice, and **Take them out** removes them again.
 
 ## 0.20.0 (2026-12-16)

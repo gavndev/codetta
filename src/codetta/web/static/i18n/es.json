@@ -149,6 +149,14 @@
    "valor",
    "valores"
   ],
+  "favourite": [
+   "favorito",
+   "favoritos"
+  ],
+  "rating": [
+   "valoración",
+   "valoraciones"
+  ],
   "disc": [
    "disco",
    "discos"
@@ -3324,6 +3332,36 @@
   "Connect your Last.fm account in Settings → Listening first.": "Primero conecta tu cuenta de Last.fm en Ajustes → Escuchar.",
   "Last.fm has no user called {user}.": "Last.fm no tiene ningún usuario llamado {user}.",
   "Last.fm stopped taking Codetta's sign-in. Connect Last.fm again in Settings → Listening.": "Last.fm dejó de aceptar el inicio de sesión de Codetta. Vuelve a conectar Last.fm en Ajustes → Escuchar.",
-  "Last.fm sent something that wasn't a list of scrobbles.": "Last.fm envió algo que no era una lista de scrobbles."
+  "Last.fm sent something that wasn't a list of scrobbles.": "Last.fm envió algo que no era una lista de scrobbles.",
+  "Moving from Navidrome": "Si vienes de Navidrome",
+  "Couldn't upload it ({status}).": "No se pudo subir ({status}).",
+  "Brought in from Navidrome": "Traído de Navidrome",
+  "Take out what came from Navidrome?": "¿Quitar lo que vino de Navidrome?",
+  "The favourites, ratings, play counts, playlists and plays brought in from Navidrome go. Anything you've changed in Codetta since stays.": "Se van los favoritos, valoraciones, recuentos de reproducciones, listas y reproducciones traídos de Navidrome. Lo que hayas cambiado en Codetta desde entonces se queda.",
+  "Take it out": "Quitarlo",
+  "Uploading: {pct}%": "Subiendo: {pct} %",
+  "Which of these is you in Navidrome?": "¿Cuál de estos eres tú en Navidrome?",
+  "This is what Codetta found in it:": "Esto es lo que Codetta encontró:",
+  "Your Navidrome user": "Tu usuario de Navidrome",
+  "nothing to bring in": "nada que traer",
+  "Bringing it in again replaces what came from Navidrome last time.": "Traerlo de nuevo sustituye lo que vino de Navidrome la última vez.",
+  "Favourites and ratings you already have in Codetta stay as they are; play counts are added to Codetta's.": "Los favoritos y valoraciones que ya tienes en Codetta se quedan como están; los recuentos de reproducciones se suman a los de Codetta.",
+  "Bring them in": "Traerlos",
+  "From Navidrome: {what}.": "De Navidrome: {what}.",
+  "nothing that's still here": "nada que siga aquí",
+  "{n} of its plays are in your history.": "{n} de sus reproducciones están en tu historial.",
+  "Used Navidrome before? Bring in your favourites, ratings, play counts, playlists and listening history, so Codetta knows your music from the start.": "¿Usabas Navidrome? Trae tus favoritos, valoraciones, recuentos de reproducciones, listas e historial de escucha, para que Codetta conozca tu música desde el principio.",
+  "Found {found} of Navidrome's {total} songs in your library.": "Se encontraron {found} de las {total} canciones de Navidrome en tu biblioteca.",
+  "Choose navidrome.db from Navidrome's data folder. Stop Navidrome first (or pick one of the backups it makes), so the copy is whole. Codetta only reads it.": "Elige navidrome.db en la carpeta de datos de Navidrome. Detén Navidrome antes (o elige una de las copias de seguridad que hace), para que la copia esté completa. Codetta solo la lee.",
+  "Bring in again…": "Traer de nuevo…",
+  "Choose navidrome.db…": "Elegir navidrome.db…",
+  "That isn't a Navidrome database. Look for navidrome.db in Navidrome's data folder.": "Eso no es una base de datos de Navidrome. Busca navidrome.db en la carpeta de datos de Navidrome.",
+  "Couldn't read this Navidrome database: {error}": "No se pudo leer esta base de datos de Navidrome: {error}",
+  "That file is bigger than any Navidrome database should be.": "Ese archivo es más grande que cualquier base de datos de Navidrome.",
+  "That file is empty.": "Ese archivo está vacío.",
+  "There's nobody in that Navidrome database.": "No hay nadie en esa base de datos de Navidrome.",
+  "Upload Navidrome's database first.": "Primero sube la base de datos de Navidrome.",
+  "There's nobody with that ID in this Navidrome database.": "No hay nadie con ese ID en esta base de datos de Navidrome.",
+  "Codetta is still reading your library. Try again in a minute.": "Codetta aún está leyendo tu biblioteca. Inténtalo en un minuto."
  }
 }

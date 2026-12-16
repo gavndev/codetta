@@ -904,6 +904,24 @@ a few seconds after it changes files, so edits show up in your player straight
 away, network shares included. Jellyfin, Emby and Plex scan only their music
 libraries. See [Using Codetta with your music server](media-servers.md).
 
+## Moving from Navidrome
+
+Switching from Navidrome? **Settings → Listening → Moving from Navidrome** brings in what you had
+there: favourite songs, albums and artists, ratings, play counts, your playlists (not the smart
+ones: Navidrome works those out itself) and every play it kept (newer versions keep one), so Stats,
+your mixes and your year know your listening from the start.
+
+Choose `navidrome.db` from Navidrome's data folder. Stop Navidrome first, or pick one of the backups
+it makes, so the copy is whole. Codetta only reads the file, and removes its copy once you're done.
+If more than one person used that Navidrome, you pick which one is you; everyone in your household
+brings in their own, into their own Codetta.
+
+Codetta finds Navidrome's songs in your library by their path (Navidrome and Codetta usually read
+the same folders, mounted in different places), and songs you've moved since by their MusicBrainz
+ID, title and artist. It never overrules what you've done in Codetta: a favourite or rating you
+already have stays, and play counts are added to Codetta's. Bringing it in again replaces the last
+import, and **Take it out** removes exactly what came from Navidrome and nothing else.
+
 ## Listen
 
 <p align="center">

@@ -32,6 +32,7 @@ BODY_LIMITS = {
     "/api/account/avatar": MAX_AVATAR_BYTES,
     "/api/import": MAX_IMPORT_BYTES,  # one music file per request, streamed to disk
     "/api/playlists/spotify": 16 * MB,  # every playlist in a Spotify export, as artist/title/album
+    "/api/navidrome/upload": 4 * 1024 * MB,  # a copy of Navidrome's database, streamed to disk (routes/navidrome.py)
 }
 DEFAULT_LIMIT = 1 * MB  # JSON: tag edits, presets, sign-in...
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}

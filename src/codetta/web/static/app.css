@@ -3711,6 +3711,15 @@ dialog.confirm.wipe-final-step .sheet-head h2 { width: 100%; }
 .pl-import-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .pl-import-name { font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
 .pl-import-text .hint { margin: 0; overflow-wrap: anywhere; }
+/* Settings → Listening → Moving from Navidrome */
+.set-nd { display: flex; flex-direction: column; gap: 10px; }
+.set-nd p { margin: 0; }
+.set-nd-actions { flex-wrap: wrap; }
+.set-nd-progress { width: 100%; height: 6px; accent-color: var(--accent); }
+.set-nd-users { display: flex; flex-direction: column; }
+.set-nd-user { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.set-nd-user:last-child { border-bottom: 0; }
+.set-nd-user input { margin-top: 3px; }
 .pl-missing { margin: 6px 0 0 30px; font-size: 13px; color: var(--muted); }
 .pl-missing summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; }
 .pl-missing ul { margin: 6px 0 0; padding-left: 18px; }
