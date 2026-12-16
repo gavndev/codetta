@@ -2,6 +2,10 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **Bring in your Last.fm history.** Used Last.fm before Codetta? Connect your account in Settings → Listening, then **Bring in my history** in Stats reads your old scrobbles and keeps the ones it finds in your library, just like the ListenBrainz import. Stats, your mixes and your year all count them. A play you scrobbled to both, or one Codetta already counted, is never added twice, and **Take them out** removes them again.
+
 ## 0.20.0 (2026-12-16)
 
 Mixes of your own making, Discovery and four new mixes, animated covers, and a bigger cover in the player on phones.

@@ -192,7 +192,7 @@ def register(app, shared) -> None:
 
     shared.activity.listeners.append(follow_moves)
     shared.share(listening=listening, scrobbler=scrobbler, lastfm=lastfm, song_meta=song_meta, forget_person=forget_person,
-                 listening_hub=listening_hub, lb_enabled=lb_enabled)
+                 listening_hub=listening_hub, lb_enabled=lb_enabled, lastfm_hub=lastfm_hub, lfm_enabled=lfm_enabled)
 
     def lb_out() -> dict:
         return {"enabled": lb_enabled(), "has_token": bool(scrobbler.token),

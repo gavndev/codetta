@@ -258,8 +258,9 @@ def wait(c):
 def test_stats_page_and_listenbrainz_import(env):
     c, lb = env
     empty = c.get("/api/stats").json()
-    assert empty["totals"]["plays"] == 0 and empty["import"] == {"available": False, "has_token": False, "user_name": "",
-                                                                  "imported": 0, "job": None}
+    assert empty["totals"]["plays"] == 0 and empty["import"] == {
+        "available": False, "has_token": False, "user_name": "", "imported": 0, "job": None,
+        "lastfm": {"available": False, "connected": False, "user_name": "", "imported": 0, "job": None}}
     assert c.get("/api/stats", params={"period": "decade"}).status_code == 422
     assert c.get("/api/stats", params={"tz": 5000}).status_code == 422
     assert c.post("/api/stats/import").status_code in (403, 409)  # ListenBrainz isn't switched on yet

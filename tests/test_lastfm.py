@@ -174,3 +174,107 @@ def test_a_song_under_30_seconds_isnt_a_scrobble(env, monkeypatch):
     c.post("/api/played", json={"path": SONG})
     time.sleep(0.3)
     assert not lfm.sent("track.scrobble")
+
+
+# ---- Bringing in a Last.fm history (core/lfimport.py) ------------------------------------------------------
+
+
+def scrobble(at, title="opening", artist="Coda Tester", album="", mbid="", now=False):
+    t = {"name": title, "artist": {"#text": artist, "mbid": ""}, "album": {"#text": album}, "mbid": mbid}
+    if now:
+        t["@attr"] = {"nowplaying": "true"}
+    else:
+        t["date"] = {"uts": str(at), "#text": "whenever"}
+    return t
+
+
+class FakeRecent:
+    """A connected person's Last.fm, answering user.getRecentTracks with pages of ``page``."""
+
+    def __init__(self, scrobbles, page=2, first=()):
+        self.scrobbles, self.page, self.first = scrobbles, page, list(first)
+        self.user_name = "gavlistens"
+        self.asked = []
+
+    def recent_tracks(self, page, to, limit=200):
+        from codetta.core.lastfm import LastfmError
+        self.asked.append((page, to))
+        if self.first:
+            code = self.first.pop(0)
+            err = LastfmError(f"Last.fm said: {code}")
+            err.code = code
+            raise err
+        older = [s for s in self.scrobbles if "date" not in s or int(s["date"]["uts"]) <= to]
+        pages = max(1, -(-len(older) // self.page))
+        chunk = older[(page - 1) * self.page: page * self.page]
+        return {"recenttracks": {"track": chunk[0] if len(chunk) == 1 else chunk,
+                                 "@attr": {"page": str(page), "totalPages": str(pages)}}}
+
+
+def test_a_last_fm_history_comes_in_once_and_can_go_again(tmp_path):
+    from codetta.core import lbimport, lfimport
+    from codetta.core.listening import Listening
+    tracks = [("a/1.flac", {"tags": {"title": ["One"], "artist": ["Ann"], "album": ["First"], "musicbrainz_trackid": ["aaaa-1"]}}),
+              ("a/2.flac", {"tags": {"title": ["Two"], "artist": ["Ann & Bob"], "album": ["First"]}})]
+    store = Listening(tmp_path / "l.sqlite3")
+    store.played("a/1.flac", when=1_000_000)  # a play Codetta counted, and scrobbled itself
+    lfm = FakeRecent([
+        scrobble(0, "Two", "Ann", now=True),  # playing right now: not a play yet
+        scrobble(1_000_020, "One", "Ann"),  # that same play
+        scrobble(900_000, "Wrong title", "Somebody", mbid="AAAA-1"),  # by its MusicBrainz ID
+        scrobble(800_000, "two", "Bob", album="First"),  # by title and one of its artists
+        scrobble(700_000, "Not in the library", "Ann"),
+    ], first=[16])  # Last.fm busy at first
+    job, naps = lbimport.ImportJob(), []
+    lfimport.run(job, lfm, lbimport.Matcher(tracks), store, sleep=naps.append, now=lambda: 2_000_000)
+    assert (job.state, job.read, job.matched, job.added, job.oldest) == ("done", 4, 3, 2, 700_000)
+    assert naps[0] == lfimport.SLOW_DOWN and lfimport.PAUSE in naps
+    assert lfm.asked[1:] == [(1, 2_000_000), (2, 2_000_000), (3, 2_000_000)]  # every page up to when it started
+    assert store.history_from("Last.fm") == 2 and store.marks()["s"]["a/1.flac"].plays == 1  # all-time counts stay
+    again = lbimport.ImportJob()
+    lfimport.run(again, FakeRecent(lfm.scrobbles), lbimport.Matcher(tracks), store, sleep=lambda s: None, now=lambda: 2_000_000)
+    assert again.matched == 3 and again.added == 0  # a second import adds nothing
+    assert store.remove_history("Last.fm") == 2 and len(store.play_history()) == 1
+
+
+@pytest.mark.parametrize(("code", "says"), [(6, "no user called gavlistens"), (9, "Connect Last.fm again"),
+                                            (16, "Last.fm said: 16")])
+def test_a_last_fm_import_says_what_went_wrong(tmp_path, code, says):
+    from codetta.core import lbimport, lfimport
+    from codetta.core.listening import Listening
+    job = lbimport.ImportJob()
+    lfimport.run(job, FakeRecent([], first=[code] * 6), lbimport.Matcher([]), Listening(tmp_path / "l.sqlite3"),
+                 sleep=lambda s: None)
+    assert job.state == "failed" and says in job.error and job.finished
+
+
+def test_last_fm_history_through_the_page(env):
+    c, lfm = env["c"], env["lfm"]
+    first = c.get("/api/stats/import").json()["lastfm"]
+    assert first == {"available": False, "connected": False, "user_name": "", "imported": 0, "job": None}
+    assert c.post("/api/stats/import", params={"source": "lastfm"}).status_code in (403, 409)  # not connected yet
+    connect(c, lfm)
+    now = int(time.time())
+    answer = {"recenttracks": {"track": [scrobble(now - 3600), scrobble(now - 7200, "Nothing like it", "Nobody")],
+                               "@attr": {"page": "1", "totalPages": "1"}}}
+    real = lfm.__class__.__call__
+
+    def with_history(self, fields):
+        if fields.get("method") == "user.getRecentTracks":
+            self.calls.append(dict(fields))
+            assert fields["user"] == "gavlistens" and fields["sk"] == "SESSIONKEY0123456789"  # signed, with their session
+            return 200, json.dumps(answer).encode()
+        return real(self, fields)
+
+    lfm.__class__.__call__ = with_history
+    try:
+        assert c.post("/api/stats/import", params={"source": "lastfm"}).json()["lastfm"]["available"] is True
+        assert wait_for(lambda: (c.get("/api/stats/import").json()["lastfm"]["job"] or {}).get("state") == "done")
+    finally:
+        lfm.__class__.__call__ = real
+    d = c.get("/api/stats/import").json()
+    assert d["lastfm"]["imported"] == 1 and d["lastfm"]["job"]["matched"] == 1 and d["imported"] == 0  # ListenBrainz's stays apart
+    assert c.get("/api/stats", params={"period": "week"}).json()["totals"]["plays"] == 1
+    gone = c.delete("/api/stats/import", params={"source": "lastfm"}).json()
+    assert gone["removed"] == 1 and gone["lastfm"]["imported"] == 0
+    assert c.post("/api/stats/import", params={"source": "spotify"}).status_code == 422

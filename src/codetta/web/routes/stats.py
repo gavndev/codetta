@@ -1,6 +1,6 @@
 """Stats: your listening in numbers (core/stats.py), Codetta Wrapped, your year in music
-(core/wrapped.py), and bringing in your ListenBrainz history (core/lbimport.py). Each person sees
-only their own."""
+(core/wrapped.py), and bringing in your ListenBrainz or Last.fm history (core/lbimport.py,
+core/lfimport.py). Each person sees only their own."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from functools import partial
 
 from fastapi import HTTPException, Query
 
-from codetta.core import lbimport
+from codetta.core import lbimport, lfimport
 from codetta.core import wrapped as wrapped_mod
 from codetta.core.listenbrainz import ListenBrainzError, http_get
 from codetta.core.people import current_person
@@ -70,11 +70,18 @@ def register(app, shared) -> None:
         return current_person.get() or ""
 
     def import_out() -> dict:
-        job = jobs.get(who())
+        """Both imports: ListenBrainz's at the top level (as it always was), Last.fm's under "lastfm"."""
+        job = jobs.get(job_key("listenbrainz"))
         lb = shared.scrobbler
+        lfm = shared.lastfm
+        lfm_job = jobs.get(job_key("lastfm"))
         return {"available": bool(lb.token) and shared.lb_enabled(), "has_token": bool(lb.token),
                 "user_name": lb.user_name, "imported": shared.listening.history_from(lbimport.CLIENT),
-                "job": job.out() if job else None}
+                "job": job.out() if job else None,
+                "lastfm": {"available": lfm.connected and lfm.app.ready and shared.lfm_enabled(), "connected": lfm.connected,
+                           "user_name": lfm.user_name if lfm.connected else "",
+                           "imported": shared.listening.history_from(lfimport.CLIENT),
+                           "job": lfm_job.out() if lfm_job else None}}
 
     @app.get("/api/stats")
     def get_stats(period: str = Query("month", max_length=10), tz: int = Query(0, ge=-900, le=900)) -> dict:
@@ -176,9 +183,24 @@ def register(app, shared) -> None:
         shared.listening.set_pref("wrapped_hidden", year if hidden else None)
         return {"year": year, "hidden": hidden}
 
+    def job_key(source: str) -> str:
+        return f"{who()}|{source}"
+
+    def stop_job(source: str) -> None:
+        job = jobs.get(job_key(source))
+        if job and job.state == "running":
+            job.stop.set()
+            for _ in range(50):
+                if job.state != "running":
+                    break
+                time.sleep(0.1)
+
     @app.post("/api/stats/import")
-    def start_import() -> dict:
-        """Bring in this person's ListenBrainz history, in the background (GET /api/stats/import: how far)."""
+    def start_import(source: str = Query("listenbrainz", pattern="^(listenbrainz|lastfm)$")) -> dict:
+        """Bring in this person's ListenBrainz (or Last.fm) history, in the background (GET
+        /api/stats/import: how far)."""
+        if source == "lastfm":
+            return start_lastfm_import()
         if not shared.lb_enabled():
             shared.require_connection("listenbrainz")
         lb = shared.scrobbler
@@ -189,11 +211,10 @@ def register(app, shared) -> None:
                 lb.validate()
             except ListenBrainzError as exc:
                 raise HTTPException(409, str(exc)) from None
-        pid = who()
         with jobs_lock:
-            if pid in jobs and jobs[pid].state == "running":
+            if job_key(source) in jobs and jobs[job_key(source)].state == "running":
                 return import_out()
-            job = jobs[pid] = lbimport.ImportJob(state="running", started=time.time())
+            job = jobs[job_key(source)] = lbimport.ImportJob(state="running", started=time.time())
         store = shared.listening_hub.get(current_person.get())  # this person's, fixed now: the thread has no sign-in
         cat = shared.music_catalog.get()
         matcher = lbimport.Matcher([(s.path, s.track) for s in cat.songs.values()])
@@ -202,21 +223,34 @@ def register(app, shared) -> None:
                          args=(job, user, token, get, matcher, store)).start()
         return import_out()
 
+    def start_lastfm_import() -> dict:
+        if not shared.lfm_enabled():
+            shared.require_connection("lastfm")
+        person = current_person.get()
+        lfm = shared.lastfm_hub.get(person)  # this person's, fixed now: the thread has no sign-in
+        if not lfm.app.ready:
+            raise HTTPException(409, "Last.fm needs its API key first: the owner adds it in Settings → Listening.")
+        if not lfm.connected or not lfm.user_name:
+            raise HTTPException(409, "Connect your Last.fm account in Settings → Listening first.")
+        with jobs_lock:
+            if job_key("lastfm") in jobs and jobs[job_key("lastfm")].state == "running":
+                return import_out()
+            job = jobs[job_key("lastfm")] = lbimport.ImportJob(state="running", started=time.time())
+        store = shared.listening_hub.get(person)
+        cat = shared.music_catalog.get()
+        matcher = lbimport.Matcher([(s.path, s.track) for s in cat.songs.values()])
+        threading.Thread(target=lfimport.run, name="lastfm-import", daemon=True, args=(job, lfm, matcher, store)).start()
+        return import_out()
+
     @app.get("/api/stats/import")
     def import_status() -> dict:
         return import_out()
 
     @app.delete("/api/stats/import")
-    def remove_import() -> dict:
-        """Take every play brought in from ListenBrainz back out (plays Codetta counted itself stay)."""
-        job = jobs.get(who())
-        if job and job.state == "running":
-            job.stop.set()
-            for _ in range(50):
-                if job.state != "running":
-                    break
-                time.sleep(0.1)
-        removed = shared.listening.remove_history(lbimport.CLIENT)
+    def remove_import(source: str = Query("listenbrainz", pattern="^(listenbrainz|lastfm)$")) -> dict:
+        """Take every play brought in from ListenBrainz (or Last.fm) back out (plays Codetta counted itself stay)."""
+        stop_job(source)
+        removed = shared.listening.remove_history(lfimport.CLIENT if source == "lastfm" else lbimport.CLIENT)
         with jobs_lock:
-            jobs.pop(who(), None)
+            jobs.pop(job_key(source), None)
         return {**import_out(), "removed": removed}

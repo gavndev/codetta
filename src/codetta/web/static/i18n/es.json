@@ -3312,6 +3312,18 @@
   "Couldn't draw the picture on this device.": "No se pudo dibujar la imagen en este dispositivo.",
   "Saved to your playlists as “{name}”: {n} songs, in your music apps too.": "Guardada en tus listas como «{name}»: {n} canciones, también en tus apps de música.",
   "Codetta Wrapped opens in December. See you then.": "Codetta Wrapped abre en diciembre. Nos vemos entonces.",
-  "There isn't enough listening in {year} for a Wrapped yet. Play some music and come back.": "Aún no hay suficiente música en {year} para un Wrapped. Pon algo y vuelve."
+  "There isn't enough listening in {year} for a Wrapped yet. Play some music and come back.": "Aún no hay suficiente música en {year} para un Wrapped. Pon algo y vuelve.",
+  "Last.fm history": "Historial de Last.fm",
+  "Take your Last.fm history back out?": "¿Quitar tu historial de Last.fm?",
+  "{x} brought in from Last.fm leave Stats and your mixes. Plays Codetta counted itself stay, and nothing changes on Last.fm.": "{x} traídas de Last.fm salen de Estadísticas y de tus mezclas. Las reproducciones que contó Codetta se quedan, y nada cambia en Last.fm.",
+  "{x} from Last.fm are in your history.": "{x} de Last.fm están en tu historial.",
+  "Your scrobbles from before Codetta kept count can come in from Last.fm. Codetta reads them, keeps the ones it finds in your library, and sends nothing.": "Tus scrobbles de antes de que Codetta llevara la cuenta pueden venir de Last.fm. Codetta los lee, guarda los que encuentra en tu biblioteca y no envía nada.",
+  "Nothing brought in from Last.fm yet. Codetta reads your scrobbles, keeps the ones it finds in your library, and sends nothing.": "Aún no se ha traído nada de Last.fm. Codetta lee tus scrobbles, guarda los que encuentra en tu biblioteca y no envía nada.",
+  "Connect your Last.fm account in Settings → Listening to bring in your scrobbles.": "Conecta tu cuenta de Last.fm en Ajustes → Escuchar para traer tus scrobbles.",
+  "Last.fm needs its API key first: the owner adds it in Settings → Listening.": "Last.fm necesita antes su clave de API: la añade el propietario en Ajustes → Escuchar.",
+  "Connect your Last.fm account in Settings → Listening first.": "Primero conecta tu cuenta de Last.fm en Ajustes → Escuchar.",
+  "Last.fm has no user called {user}.": "Last.fm no tiene ningún usuario llamado {user}.",
+  "Last.fm stopped taking Codetta's sign-in. Connect Last.fm again in Settings → Listening.": "Last.fm dejó de aceptar el inicio de sesión de Codetta. Vuelve a conectar Last.fm en Ajustes → Escuchar.",
+  "Last.fm sent something that wasn't a list of scrobbles.": "Last.fm envió algo que no era una lista de scrobbles."
  }
 }

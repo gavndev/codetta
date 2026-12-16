@@ -513,17 +513,19 @@ it, and Settings switches each one on or off.
   counts for both artists. Artists you'd never played before are marked **New to you**. Tap a song
   to play it, or anything else to open it.
 - **When you listen:** by hour of the day and by day of the week, on your own clock.
-- **Played with:** Codetta's own player and each music app, once you've used more than one. Plays brought in from ListenBrainz aren't counted here.
+- **Played with:** Codetta's own player and each music app, once you've used more than one. Plays brought in from ListenBrainz or Last.fm aren't counted here.
 
 It's worked out on your server from the play history Codetta keeps, and each person in your
 household sees only their own. Songs you've since removed still count towards the totals.
 
-**From before Codetta.** Stats can only count plays Codetta saw. If you used ListenBrainz before,
-**Bring in my history** at the bottom of the page reads your old listens from ListenBrainz and
+**From before Codetta.** Stats can only count plays Codetta saw. If you used ListenBrainz or
+Last.fm before, **Bring in my history** at the bottom of the page reads your old listens and
 keeps the ones it finds in your library (by MusicBrainz ID when the files have one, else by title
 and artist). Your mixes learn from them too. Nothing is sent, a play Codetta already has is never
-added twice, the play counts your music apps show stay as they are, and **Take them out** removes
-every imported play again. It needs your ListenBrainz token in Settings → Listening.
+added twice (not even one you scrobbled to both), the play counts your music apps show stay as
+they are, and **Take them out** removes every imported play again. ListenBrainz needs your token
+in Settings → Listening; Last.fm needs your account connected there, and its card shows up once it
+is.
 
 ## Sharing with your household
 

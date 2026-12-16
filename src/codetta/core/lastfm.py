@@ -175,6 +175,13 @@ class LastfmScrobbler:
             raise err
         return data
 
+    def recent_tracks(self, page: int, to: int, limit: int = 200) -> dict:
+        """One page of this person's scrobbles up to ``to`` (a Unix time), newest first
+        (user.getRecentTracks). Sent with their session, so a profile that hides its listening still
+        answers. For bringing their history into Codetta (core/lfimport.py)."""
+        return self._call("user.getRecentTracks", {"user": self.user_name, "page": str(page), "limit": str(limit),
+                                                   "to": str(to)}, session=True)
+
     def start(self) -> str:
         """Ask Last.fm for a token and give back the page where the person approves Codetta."""
         if not self.app.ready:

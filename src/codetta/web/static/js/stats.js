@@ -256,22 +256,46 @@ function tastes(s) {
   return genres && apps ? h("div", { class: "st-two" }, genres, apps) : genres || apps;
 }
 
-// ---- Bringing in a ListenBrainz history ---------------------------------------------------------------
+// ---- Bringing in a ListenBrainz or Last.fm history ------------------------------------------------------
 
-function importCard(first) {
+// What differs between the two: the API's own part of the answer, and the words.
+const SOURCES = {
+  listenbrainz: {
+    title: "ListenBrainz history",
+    part: (d) => d,
+    askTitle: "Take your ListenBrainz history back out?",
+    askText: "{x} brought in from ListenBrainz leave Stats and your mixes. Plays Codetta counted itself stay, and nothing changes on ListenBrainz.",
+    inHistory: "{x} from ListenBrainz are in your history.",
+    firstTime: "Your listens from before Codetta kept count can come in from ListenBrainz. Codetta reads them, keeps the ones it finds in your library, and sends nothing.",
+    nothingYet: "Nothing brought in from ListenBrainz yet. Codetta reads your listens, keeps the ones it finds in your library, and sends nothing.",
+  },
+  lastfm: {
+    title: "Last.fm history",
+    part: (d) => d.lastfm,
+    askTitle: "Take your Last.fm history back out?",
+    askText: "{x} brought in from Last.fm leave Stats and your mixes. Plays Codetta counted itself stay, and nothing changes on Last.fm.",
+    inHistory: "{x} from Last.fm are in your history.",
+    firstTime: "Your scrobbles from before Codetta kept count can come in from Last.fm. Codetta reads them, keeps the ones it finds in your library, and sends nothing.",
+    nothingYet: "Nothing brought in from Last.fm yet. Codetta reads your scrobbles, keeps the ones it finds in your library, and sends nothing.",
+  },
+};
+
+function importCard(whole, source = "listenbrainz") {
+  const src = SOURCES[source];
   const card = h("section", { class: "st-import" });
+  const first = !src.part(whole).imported;
+  const url = source === "listenbrainz" ? "/api/stats/import" : `/api/stats/import?source=${source}`;
   let timer = 0;
   const call = async (method) => {
-    try { draw(await api(method, "/api/stats/import")); } catch (err) { toast(err.message, "error"); }
+    try { draw(src.part(await api(method, url))); } catch (err) { toast(err.message, "error"); }
   };
   const start = (e) => working(e.currentTarget, () => call("POST"));
   const remove = async (e, n) => {
     const btn = e.currentTarget;
-    if (!await ask({ title: "Take your ListenBrainz history back out?",
-      message: tr("{x} brought in from ListenBrainz leave Stats and your mixes. Plays Codetta counted itself stay, and nothing changes on ListenBrainz.", { x: plural(n, "play") }),
+    if (!await ask({ title: src.askTitle, message: tr(src.askText, { x: plural(n, "play") }),
       confirmLabel: "Take them out", danger: true })) return;
     await working(btn, async () => {
-      try { await api("DELETE", "/api/stats/import"); toast("Taken out", "success"); reload(); } catch (err) { toast(err.message, "error"); }
+      try { await api("DELETE", url); toast("Taken out", "success"); reload(); } catch (err) { toast(err.message, "error"); }
     });
   };
   function draw(d) {
@@ -287,34 +311,41 @@ function importCard(first) {
       timer = setTimeout(async () => {
         if (!card.isConnected) return;
         let next;
-        try { next = await api("GET", "/api/stats/import"); } catch { next = d; }
+        try { next = src.part(await api("GET", "/api/stats/import")); } catch { next = d; }
         if (!card.isConnected) return;
         if (next.job?.state === "running" || !next.job) draw(next); else reload(); // finished: the numbers changed
       }, 1500);
-    } else if (!d.has_token) {
+    } else if (source === "listenbrainz" && !d.has_token) {
       lines = say("Used ListenBrainz before Codetta? Add your ListenBrainz token and Codetta can bring your old listens in, so Stats and your mixes know your listening from the start.");
       actions = [h("button", { class: "btn", type: "button", onclick: () => openSettings("listening") }, icon("gear"), "Open Settings")];
-    } else if (!d.available) {
+    } else if (source === "listenbrainz" && !d.available) {
       lines = say("ListenBrainz is switched off, so your history can't be brought in. Switch it on in Settings → Connections.");
       actions = [h("button", { class: "btn", type: "button", onclick: () => openSettings("connections") }, icon("gear"), "Open Settings")];
+    } else if (source === "lastfm" && !d.available) {
+      lines = say(d.imported ? tr(src.inHistory, { x: plural(d.imported, "play") }) : null,
+        "Connect your Last.fm account in Settings → Listening to bring in your scrobbles.");
+      actions = [h("button", { class: "btn", type: "button", onclick: () => openSettings("listening") }, icon("gear"), "Open Settings"),
+        d.imported ? h("button", { class: "btn", type: "button", onclick: (e) => remove(e, d.imported) }, icon("undo"), "Take them out") : null];
     } else {
       const failed = job?.state === "failed" ? h("span", { class: "st-import-error" }, job.error) : null;
       const done = job?.state === "done" ? tr("Read {x}, found {y} in your library, added {z}.", { x: plural(job.read, "listen"), y: num(job.matched), z: plural(job.added, "play") }) : null;
       lines = d.imported
-        ? say(tr("{x} from ListenBrainz are in your history.", { x: plural(d.imported, "play") }), done, failed)
-        : say(first ? "Your listens from before Codetta kept count can come in from ListenBrainz. Codetta reads them, keeps the ones it finds in your library, and sends nothing."
-          : "Nothing brought in from ListenBrainz yet. Codetta reads your listens, keeps the ones it finds in your library, and sends nothing.", done, failed);
+        ? say(tr(src.inHistory, { x: plural(d.imported, "play") }), done, failed)
+        : say(first ? src.firstTime : src.nothingYet, done, failed);
       actions = [h("button", { class: `btn${d.imported ? "" : " primary"}`, type: "button", onclick: start }, icon("download"),
         failed ? "Try again" : d.imported ? "Check for newer listens" : "Bring in my history"),
       d.imported ? h("button", { class: "btn", type: "button", onclick: (e) => remove(e, d.imported) }, icon("undo"), "Take them out") : null];
     }
     setKids(card, h("div", { class: "st-import-text" },
-      h("h2", {}, "ListenBrainz history", d.user_name && d.has_token ? h("span", { class: "st-import-user", dir: "auto", translate: "no" }, d.user_name) : null), lines),
+      h("h2", {}, src.title, d.user_name && (d.has_token || d.connected) ? h("span", { class: "st-import-user", dir: "auto", translate: "no" }, d.user_name) : null), lines),
     actions.filter(Boolean).length ? h("div", { class: "st-import-actions" }, actions) : null);
   }
-  draw(first);
+  draw(src.part(whole));
   return card;
 }
+
+/** Last.fm's card shows once there's something to do with it: an account connected, plays brought in, or an import going. */
+const lastfmCard = (d) => (d.lastfm && (d.lastfm.connected || d.lastfm.imported || d.lastfm.job) ? importCard(d, "lastfm") : null);
 
 // ---- The page ------------------------------------------------------------------------------------------
 
@@ -329,5 +360,5 @@ export function renderYoursStats(f) {
       : [tiles(s),
         sec("Plays over time", SPAN[s.period], timelineChart(s)),
         quiet ? h("p", { class: "hint yours-empty st-quiet" }, "Nothing played in this time. Try a longer one above.") : [tops(s), clock(s), tastes(s)]],
-    importCard(s.import));
+    importCard(s.import), lastfmCard(s.import));
 }
