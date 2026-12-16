@@ -48,7 +48,6 @@ ALBUM_LIMIT = {"genre": PER_ALBUM, "artist": 6}
 POOL = {"genre": 9, "artist": 15}  # the deeper pool each kind rotates through, a slot-full a week
 TIMES = (("morning", "Morning Mix", 5, 12), ("afternoon", "Afternoon Mix", 12, 17), ("evening", "Evening Mix", 17, 22), ("night", "Night Mix", 22, 5))
 CUSTOM_SLOTS = 3
-DISCOVER_AFTER = 20  # songs played before Discovery knows what to lean towards
 TOP_ENOUGH = 10  # songs played in a week, month or year before its mix is made
 
 # Whole sentences, so the page can translate them (Settings → Language). A mix's description is its
@@ -74,7 +73,6 @@ NOTES = {
     "essentials": "Your most played songs of all time.",
     "new": "The newest music in your library, newest first.",
     "gems": "Songs you played once or twice, then left alone for months.",
-    "discover": "Songs in your library you've never played, leaning towards the artists and genres you play most.",
     "daily": "A bit of everything: your favourites and most played, with some you haven't played yet.",
     "weekly": "Your most played songs last week.",
     "monthly": "Your most played songs last month.",
@@ -84,8 +82,8 @@ NOTES = {
 # What someone can switch off (Settings → Listening → Mixes), in the order it's listed: each
 # time-of-day mix on its own, then each kind of mix. ("time" switched all four off before 0.19.0.)
 FAMILIES = ("morning", "afternoon", "evening", "night", "onrepeat", "rediscover", "essentials", "new", "gems", "genre", "artist",
-            "discover", "daily", "weekly", "monthly", "yearly", "custom")
-FIRST_FAMILIES = FAMILIES[:11]  # the ones there were before Discovery and the rest: settings saved then knew only these
+            "daily", "weekly", "monthly", "yearly", "custom")
+FIRST_FAMILIES = FAMILIES[:11]  # the ones there were before Daily and the rest: settings saved then knew only these
 DEFAULT_OFF = ("daily", "weekly", "monthly", "yearly")  # made only for those who switch them on
 TIME_KEYS = ("morning", "afternoon", "evening", "night")
 FAVOUR = ("standard", "only", "none")  # a custom mix: lean towards favourites, only favourites, or none of them
@@ -320,13 +318,14 @@ def build(songs: list[SongInfo], marks: dict[str, Mark], history: list[tuple[str
                 out.append(_mix("onrepeat", "onrepeat", "On Repeat", NOTES["onrepeat-learning"], "daily", lately[:size]))
 
     if "rediscover" not in off:
+        # Discovery (it was called Rediscover, and keeps that id so app playlists and settings carry on).
         # Loved (a favourite, or played 3+ times) and left alone for three months. A favourite that was
         # never played counts from when it was starred: one starred this morning isn't forgotten.
         since = lambda m: m.last_played or m.starred or 0  # noqa: E731
         loved = [p for p, m in marks.items() if (m.starred or m.plays >= 3) and 0 < since(m) < now - 90 * DAY]
         loved.sort(key=lambda p: (since(marks[p]), p))  # left alone longest first
         if loved:
-            out.append(_mix("rediscover", "rediscover", "Rediscover", NOTES["rediscover"], "daily", _spread(loved, album_of, size)))
+            out.append(_mix("rediscover", "rediscover", "Discovery", NOTES["rediscover"], "daily", _spread(loved, album_of, size)))
 
     if "essentials" not in off and most_played:
         out.append(_mix("essentials", "essentials", "Essentials", NOTES["essentials"], "daily", most_played[:size]))
@@ -344,9 +343,6 @@ def build(songs: list[SongInfo], marks: dict[str, Mark], history: list[tuple[str
     plays_of = {p: m.plays for p, m in marks.items()}
     starred = {p for p, m in marks.items() if m.starred}
 
-    if "discover" not in off:
-        if (m := _discover(songs, plays_of, starred, album_of, rng("discover"), size)):
-            out.append(m)
     if "daily" not in off:
         r = rng("daily")
         ranked = sorted(by_path, key=lambda p: -(math.log1p(plays_of.get(p, 0)) * 2 + (2.5 if p in starred else 0) + r.random() * 6))
@@ -442,38 +438,6 @@ def new_mix(songs: list[SongInfo], length: Length | None = None) -> list[Mix]:
         return []
     paths = _fit([s.path for s in newest], length, {s.path: s.secs for s in newest})
     return [_mix("new", "new", "New in Your Library", NOTES["new"], "library", paths)]
-
-
-def _discover(songs, plays_of, starred, album_of, r, size) -> Mix | None:
-    """Discovery: songs you've never played, the ones by the artists and in the genres you play most first."""
-    by_artist, by_genre = Counter(), Counter()
-    for s in songs:
-        n = plays_of.get(s.path, 0) + (3 if s.path in starred else 0)
-        if n:
-            by_artist[s.artist_key] += n
-            for g in {genre_key(x) for x in s.genres}:
-                by_genre[g] += n
-    fresh = [s for s in songs if not plays_of.get(s.path) and s.path not in starred]
-    if len(fresh) < 10 or sum(1 for n in plays_of.values() if n) < DISCOVER_AFTER:
-        return None  # nothing played yet: it couldn't lean anywhere, so it would only be the whole library
-
-    def score(s: SongInfo) -> float:
-        g = max((by_genre.get(genre_key(x), 0) for x in s.genres), default=0)
-        return math.log1p(by_artist.get(s.artist_key, 0)) * 1.2 + math.log1p(g) * 0.6 + r.random() * 3
-
-    ranked = [s.path for s in sorted(fresh, key=lambda s: (-score(s), s.path))]
-    artists = Counter()
-    by = {s.path: s.artist_key for s in fresh}
-    picked = []
-    for p in _spread(ranked, album_of, MAX_SONGS, 2):
-        if artists[by[p]] >= PER_ARTIST:
-            continue
-        artists[by[p]] += 1
-        picked.append(p)
-        if len(picked) >= size:
-            break
-    return _mix("discover", "discover", "Discovery", NOTES["discover"], "daily",
-                _no_neighbours(picked, by))
 
 
 def _tops(history, by_path, album_of, now, tz, off, size) -> list[Mix]:

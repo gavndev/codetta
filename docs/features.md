@@ -446,12 +446,11 @@ apps:
 |---|---|---|
 | **Morning, Afternoon, Evening, Night Mix** | What you actually play at each time of day, in your timezone. Recent plays count most: a play counts half as much every two weeks | Daily |
 | **On Repeat** | What you've played again and again in the last 30 days | Daily |
-| **Rediscover** | Songs you loved (or played a lot) and haven't played in three months | Daily |
+| **Discovery** | Songs you loved (or played a lot) and haven't played in three months, the longest forgotten first | Daily |
 | **Essentials** | Your most played songs of all time | Daily |
 | **New in Your Library** | The newest music, newest first | When music arrives |
 | **Forgotten Gems** | Songs you played once or twice, then left alone | Every Monday |
 | **Genre and Artist Mixes** | Your strongest genres and artists, three of each, with your favourites and deeper cuts | Every Monday |
-| **Discovery** | Songs you've never played, the ones by the artists and in the genres you play most first | Daily |
 | **Daily Mix** *(off to start with)* | A bit of everything: favourites and most played, with some you haven't played | Daily |
 | **Weekly, Monthly Mix** *(off to start with)* | Your most played songs last week, and last month | Mondays, and the 1st |
 | **Yearly Mix** *(off to start with)* | Your most played songs this year so far (last year's, in January) | Every Monday |

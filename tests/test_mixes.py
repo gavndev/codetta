@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from codetta.core.mixes import DAY, UPDATED, Length, Mark, Recipe, SongInfo, build, custom_mix, week_key
+from codetta.core.mixes import DAY, FAMILIES, UPDATED, Length, Mark, Recipe, SongInfo, build, custom_mix, week_key
 
 NOW = datetime(2026, 12, 9, 15, 0, tzinfo=UTC).timestamp()  # a Wednesday afternoon
 
@@ -153,7 +153,7 @@ def test_every_mix_says_when_it_is_updated():
     history = [(p[i % 200], NOW - (i % 120) * DAY - (i % 24) * 3600) for i in range(600)]
     history.sort(key=lambda x: x[1])
     mixes = build(songs, marks, history, NOW, off=())
-    assert {"daily", "weekly", "monthly", "yearly", "discover"} <= {m.id for m in mixes}
+    assert {"daily", "weekly", "monthly", "yearly", "rediscover"} <= {m.id for m in mixes}
     for m in mixes:
         assert m.updated in UPDATED and m.description.endswith(UPDATED[m.updated]), m.id
     genre = next(m for m in mixes if m.family == "genre")
@@ -176,15 +176,16 @@ def test_one_genre_however_it_is_spelled():
     assert sorted(m.subject for m in mixes) == ["Hip-Hop", "Jazz"]  # named the way most songs spell it (ties: first seen)
 
 
-def test_discovery_is_what_you_havent_played_by_who_you_play():
-    songs = library(n_albums=24)
-    played = [s for s in songs if s.artist_key == "r1"][:30]
-    marks = {s.path: Mark(plays=9, last_played=NOW - DAY) for s in played}
-    disc = {m.id: m for m in build(songs, marks, [], NOW)}["discover"]
-    assert not set(disc.paths) & set(marks)
-    by = {s.path: s.artist_key for s in songs}
-    assert by[disc.paths[0]] == "r1" or by[disc.paths[1]] == "r1"  # the artist you play, first
-    assert "discover" not in {m.id for m in build(songs, {}, [], NOW)}  # nothing played yet: nothing to lean on
+def test_discovery_is_what_rediscover_was_and_keeps_its_id():
+    """Rediscover became Discovery: the same songs (loved, then left alone for three months), the same
+    id, so a playlist in a music app and a switch in Settings carry on."""
+    songs = library()
+    p = [s.path for s in songs]
+    marks = {p[0]: Mark(plays=5, last_played=NOW - 200 * DAY), p[1]: Mark(plays=5, last_played=NOW - DAY)}
+    mix = {m.id: m for m in build(songs, marks, [], NOW)}["rediscover"]
+    assert mix.name == "Discovery" and mix.paths == [p[0]]
+    assert "discover" not in FAMILIES  # the never-played mix is gone
+    assert "rediscover" not in {m.id for m in build(songs, marks, [], NOW, off={"rediscover"})}
 
 
 def test_weekly_monthly_and_yearly_mixes_are_last_week_last_month_and_this_year():
@@ -357,7 +358,7 @@ def test_making_a_mix_of_your_own(client):  # noqa: F811
 
 def test_mix_settings_keep_zone_length_and_new_mixes_start_off(client):  # noqa: F811
     s = client.get("/api/mixes/settings").json()
-    assert {"daily", "weekly", "monthly", "yearly"} <= set(s["off"]) and "discover" not in s["off"]
+    assert {"daily", "weekly", "monthly", "yearly"} <= set(s["off"]) and "rediscover" not in s["off"]
     s = client.put("/api/mixes/settings", json={"zone": "America/New_York", "length": {"minutes": 120}}).json()
     assert s["zone"] == "America/New_York" and s["length"] == {"minutes": 120}
     assert client.put("/api/mixes/settings", json={"zone": "Not/AZone"}).json()["zone"] == ""

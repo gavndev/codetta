@@ -34,7 +34,6 @@ PALETTES = {
     "essentials": ("#14a593", "#0a524d", "#68dcc6"),
     "new": ("#ff4f7b", "#ff8a4c", "#ffc1d1"),
     "gems": ("#21a06c", "#0c4f46", "#e2c95e"),
-    "discover": ("#00a3c4", "#173b8f", "#7ff0d8"),
     "daily": ("#f25c3c", "#8f2a5c", "#ffc08a"),
     "weekly": ("#5c7cfa", "#26307f", "#a5d8ff"),
     "monthly": ("#c2477f", "#4c1d5e", "#ff9ec4"),
@@ -47,9 +46,9 @@ TONES = ("#b4485c", "#c2643a", "#a07c1e", "#5a8a3a", "#2f8a74", "#2f7a9e", "#4a6
 # show the whole translated name).
 LINES = {
     "morning": ("Morning", "Mix"), "afternoon": ("Afternoon", "Mix"), "evening": ("Evening", "Mix"), "night": ("Night", "Mix"),
-    "onrepeat": ("On Repeat", ""), "rediscover": ("Rediscover", ""), "essentials": ("Essentials", ""),
+    "onrepeat": ("On Repeat", ""), "rediscover": ("Discovery", ""), "essentials": ("Essentials", ""),
     "new": ("New", "in Your Library"), "gems": ("Forgotten", "Gems"),
-    "discover": ("Discovery", ""), "daily": ("Daily", "Mix"), "weekly": ("Weekly", "Mix"), "monthly": ("Monthly", "Mix"),
+    "daily": ("Daily", "Mix"), "weekly": ("Weekly", "Mix"), "monthly": ("Monthly", "Mix"),
 }
 MIX_WORD = "Mix"  # after a genre or an artist: "Hip hop / Mix"
 
