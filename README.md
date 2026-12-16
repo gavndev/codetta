@@ -58,7 +58,7 @@ Codetta does can be **undone**.
 
 **Then play it.** Codetta is a music server and a player too. Your albums get pages of their
 own, with Hi-Res and Lossless badges, and **mixes build themselves from how you listen**: a
-Morning Mix, On Repeat, Rediscover, your favourite genres and artists. Its own player has a
+Morning Mix, On Repeat, Discovery, your favourite genres and artists, or mixes of your own making. Its own player has a
 queue, lyrics that follow the song word by word, and **Autoplay** that keeps similar songs coming.
 Symfonium, Feishin and other Subsonic apps play straight from Codetta as well, with your
 favourites, playlists and mixes. Use it
@@ -66,11 +66,11 @@ next to [Navidrome](https://www.navidrome.org/), Jellyfin or Plex (they pick up 
 straight away), or on its own: everything stays on your server.
 
 > [!NOTE]
-> **Codetta is in beta.** The latest, 0.19, is the biggest yet: a new look, a player rebuilt for
-> phone and desktop with word-by-word lyrics, a listening home when it's on your Home Screen,
-> Mixes with their own covers, album pages with audio quality badges, and an Autoplay that picks
-> songs that really go together. 0.18 let your household listen too, each with their own
-> favourites and playlists, and sent notifications to your phone.
+> **Codetta is in beta.** The latest, 0.20, lets you make mixes of your own (by years, genres,
+> artists and tempo), adds Discovery and Daily, Weekly, Monthly and Yearly Mixes, and brings
+> animated album covers. 0.19 was the biggest yet: a new look, a player rebuilt for phone and
+> desktop with word-by-word lyrics, single sign-on, Last.fm scrobbling and library managers for
+> your household.
 > Everything is in the [changelog](CHANGELOG.md). Codetta is careful with your files and used daily
 > on real libraries, but keep a backup of your music, as you would with any tool that edits files.
 
@@ -182,10 +182,11 @@ other songs: the quick fix for strays that split an album in two in your player.
 ### Mixes that build themselves
 
 From what you play and when, Codetta makes mixes: **Morning, Afternoon, Evening and Night**,
-**On Repeat**, **Rediscover**, **Essentials**, **New in Your Library**, **Forgotten Gems**, and mixes of
-your top **genres and artists** that change every Monday. Each has its own cover, in Codetta and in
-your music apps. They're worked out on your server, from your own listening, and you choose which
-ones you get.
+**On Repeat**, **Discovery**, **Essentials**, **New in Your Library**, **Forgotten Gems**, mixes of
+your top **genres and artists** that change every Monday, and **Daily, Weekly, Monthly and Yearly
+Mixes** if you switch them on. **Make a mix** of your own from decades, genres, artists and tempo.
+Each has its own cover, in Codetta and in your music apps. They're worked out on your server, from
+your own listening, and you choose which ones you get.
 
 <p align="center">
   <img src="docs/media/mixes.webp" alt="The Mixes shelf in Home, with covers for Morning, Afternoon, Evening and Night Mix, On Repeat and Rediscover, then opening the Hip Hop Mix and pressing Play" width="900">
@@ -209,8 +210,9 @@ Press play anywhere and Codetta plays it: on a desktop, a player bar along the b
 next** and the **lyrics** beside your library; on a phone, a full-screen player coloured by the
 cover. Synced lyrics follow the song **word by word**. When the queue runs out, **Autoplay** carries
 on with songs that go with it: the same artists and the ones they feature, similar artists, the
-same years and genres, and what you tend to play together. Stop on one device and **pick up where
-you left off** on another. [More →](docs/features.md#listen)
+same years and genres, and what you tend to play together. Albums can have **animated covers**,
+from Apple Music or your own `cover.mp4`. Stop on one device and **pick up where you left off** on
+another. [More →](docs/features.md#listen)
 
 <p align="center">
   <img src="docs/media/player.webp" alt="Playing a song on a desktop: the player bar along the bottom, Up next and the lyrics following the song word by word in the panel on the right, then the big player with its lyrics" width="900">
@@ -231,9 +233,10 @@ radio. [More →](docs/music-apps.md)
 ### For everyone at home
 
 Add the people you live with: each gets their own favourites, playlists, plays, mixes and
-ListenBrainz, in the page and in their music apps. They can play everything and change nothing.
-Plays can go to **ListenBrainz**, and when an album ends, **Autoplay** keeps similar songs from
-your library playing. [More →](docs/features.md#sharing-with-your-household)
+scrobbling, in the page and in their music apps. They can play everything and change nothing, or
+you can let someone you trust **manage the library** too. Everyone can sign in with **single
+sign-on** (Authentik, Authelia, Keycloak and others), and plays can go to **ListenBrainz** or
+**Last.fm**. [More →](docs/features.md#sharing-with-your-household)
 
 ## Built for your server
 
