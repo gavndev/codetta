@@ -15,7 +15,7 @@ const num = (n) => Number(n || 0).toLocaleString(currentLanguage());
 function upload(file, onProgress) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("PUT", "/api/navidrome/upload");
+    xhr.open("PUT", "/api/navidrome/db");
     xhr.setRequestHeader("Content-Type", "application/octet-stream");
     xhr.upload.addEventListener("progress", (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); });
     xhr.addEventListener("load", () => {
@@ -77,7 +77,7 @@ export async function navidromeSettings() {
     redraw();
   });
   const cancel = (e) => working(e.currentTarget, async () => {
-    try { d = await api("DELETE", "/api/navidrome/upload"); } catch (err) { toast(err.message, "error"); }
+    try { d = await api("DELETE", "/api/navidrome/db"); } catch (err) { toast(err.message, "error"); }
     redraw();
   });
   const takeOut = async (e) => {

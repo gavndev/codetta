@@ -135,7 +135,7 @@ def test_moving_from_navidrome(client, tmp_path, millis):
     assert c.get("/api/navidrome").json() == {"imported": {"favourites": 0, "ratings": 0, "plays": 0, "history": 0, "playlists": 0},
                                               "pending": None}
     assert c.post("/api/navidrome/import", json={"user": "u1"}).status_code == 409  # nothing uploaded
-    up = c.put("/api/navidrome/upload", content=make_navidrome(tmp_path / "navidrome.db", millis)).json()
+    up = c.put("/api/navidrome/db", content=make_navidrome(tmp_path / "navidrome.db", millis)).json()
     assert [(u["name"], u["favourites"], u["ratings"], u["plays"], u["playlists"]) for u in up["pending"]["users"]] == [
         ("gav", 5, 3, 129, 2), ("sam", 0, 0, 1, 1)]
     assert c.get("/api/navidrome").json()["pending"]["users"][0]["id"] == "u1"  # still there when Settings opens again
@@ -153,7 +153,7 @@ def test_moving_from_navidrome(client, tmp_path, millis):
     assert c.get("/api/stats", params={"period": "week"}).json()["totals"]["plays"] == 2
 
     # Bringing it in again replaces the last import rather than adding it twice.
-    c.put("/api/navidrome/upload", content=(tmp_path / "navidrome.db").read_bytes())
+    c.put("/api/navidrome/db", content=(tmp_path / "navidrome.db").read_bytes())
     again = c.post("/api/navidrome/import", json={"user": "u1"}).json()
     assert again["imported"]["plays"] == 30 and sum(p["name"].startswith("Road trip") for p in c.get("/api/yours").json()["playlists"]) == 1
 
@@ -165,7 +165,7 @@ def test_moving_from_navidrome(client, tmp_path, millis):
 
 
 def test_an_upload_that_isnt_navidromes_is_refused_and_not_kept(client, tmp_path):
-    r = client.put("/api/navidrome/upload", content=b"SQLite format 3\x00" + b"\x00" * 2000)
+    r = client.put("/api/navidrome/db", content=b"SQLite format 3\x00" + b"\x00" * 2000)
     assert r.status_code == 422 and "Navidrome" in r.json()["detail"]
     assert client.get("/api/navidrome").json()["pending"] is None
     assert not list((tmp_path / "config" / "navidrome-upload").glob("*.db"))

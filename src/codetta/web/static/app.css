@@ -3711,6 +3711,12 @@ dialog.confirm.wipe-final-step .sheet-head h2 { width: 100%; }
 .pl-import-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .pl-import-name { font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
 .pl-import-text .hint { margin: 0; overflow-wrap: anywhere; }
+/* Settings → Backup */
+.set-backup { display: flex; flex-direction: column; gap: 10px; }
+.set-backup p { margin: 0; }
+.set-backup .set-subgroup { margin: 6px 0 0; }
+.set-backup .set-subgroup:first-child { margin-top: 0; }
+.set-backup-actions { flex-wrap: wrap; }
 /* Settings → Listening → Moving from Navidrome */
 .set-nd { display: flex; flex-direction: column; gap: 10px; }
 .set-nd p { margin: 0; }

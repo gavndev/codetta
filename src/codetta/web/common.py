@@ -193,7 +193,7 @@ LISTENER_ROUTES = frozenset({
     ("GET", "/api/listenbrainz"), ("PUT", "/api/listenbrainz"), ("POST", "/api/listenbrainz/test"),
     ("GET", "/api/lastfm"), ("POST", "/api/lastfm/connect"), ("POST", "/api/lastfm/finish"), ("DELETE", "/api/lastfm"),
     ("GET", "/api/stats"), ("GET", "/api/stats/import"), ("POST", "/api/stats/import"), ("DELETE", "/api/stats/import"),
-    ("GET", "/api/navidrome"), ("PUT", "/api/navidrome/upload"), ("DELETE", "/api/navidrome/upload"),
+    ("GET", "/api/navidrome"), ("PUT", "/api/navidrome/db"), ("DELETE", "/api/navidrome/db"),
     ("POST", "/api/navidrome/import"), ("DELETE", "/api/navidrome"),
     # Their own account
     ("GET", "/api/account/avatar"), ("PUT", "/api/account/avatar"), ("DELETE", "/api/account/avatar"),

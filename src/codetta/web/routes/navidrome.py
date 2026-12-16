@@ -69,7 +69,7 @@ def register(app, shared) -> None:
         """What's in from Navidrome, and an uploaded copy waiting for "whose is it?"."""
         return status()
 
-    @app.put("/api/navidrome/upload")
+    @app.put("/api/navidrome/db")
     async def navidrome_upload(request: Request) -> dict:
         """A copy of Navidrome's database (the request body). Kept until it's brought in or removed."""
         shared.require_library()
@@ -103,7 +103,7 @@ def register(app, shared) -> None:
             raise HTTPException(422, "There's nobody in that Navidrome database.")
         return {**status(), "pending": {"users": users, "size": size}}
 
-    @app.delete("/api/navidrome/upload")
+    @app.delete("/api/navidrome/db")
     def navidrome_forget_upload() -> dict:
         upload_file().unlink(missing_ok=True)
         return status()

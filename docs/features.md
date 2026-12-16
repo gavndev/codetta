@@ -1005,6 +1005,24 @@ Sort names (title, artist, album, album artist, composer) and classical fields
 (work, movement, movement number and count, show movement) are stored where
 MusicBrainz Picard puts them, so players that understand them pick them up.
 
+## Backup and restore
+
+**Settings → Backup → Download a backup** saves one file (a .zip) with everything that makes your
+Codetta yours: your account and everyone in your household, favourites, plays, playlists and mixes,
+connections and their keys, presets, the inbox, when each album was added, and your settings. It's
+taken while Codetta runs, and databases are copied whole even while music plays. Your music isn't
+in it (back that up on its own), and nor is anything Codetta makes again by itself (picture caches,
+the search index) or what belongs to this server's files (Recently deleted, Activity). It holds
+your connections' keys and passwords, so keep it somewhere private. Only the owner can make or
+restore one.
+
+**Choose a backup…** under Restore brings one back, after moving to a new server or when something
+went wrong. Codetta checks it first: it must be a Codetta backup, from this version or an older one,
+and every database in it must be whole. Then **Restore and restart**: Codetta restarts by itself and
+puts the backup in place before anything else. What was there before isn't lost: it's moved to
+`backups/before-restore-…` in the config folder. Everyone signs in again, with the passwords from
+the backup. A backup from an older Codetta is brought up to date as it starts, like any update.
+
 ## How Codetta keeps your files safe
 
 Your library matters, so Codetta is careful with it:

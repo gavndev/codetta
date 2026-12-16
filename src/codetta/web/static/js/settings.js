@@ -22,6 +22,7 @@ import { editionSettings } from "./musicbrainz.js";
 import { inboxSettings } from "./inbox.js";
 import { playlistFileSettings } from "./playlistfiles.js";
 import { navidromeSettings } from "./navidrome.js";
+import { backupSettings } from "./backup.js";
 import { myMusicApps, peopleSettings } from "./people.js";
 import { bellChanged, pushSettings } from "./push.js";
 import { festiveOn, setFestive, setSnow, snowOn } from "./festive.js";
@@ -36,6 +37,7 @@ const ALL_SECTIONS = [
   { id: "apps", title: "Music apps & server", icon: "note", sub: "Subsonic apps like Symfonium, and your Navidrome, Jellyfin or Plex" },
   { id: "people", title: "People", icon: "user", sub: "Others who can listen, with their own favourites" },
   { id: "connections", title: "Connections", icon: "spark", sub: "Tags, covers, lyrics and downloads from online" },
+  { id: "backup", title: "Backup", icon: "download", sub: "Save everything that's yours, or restore a backup" },
   { id: "about", title: "About", icon: "info", sub: "Version, updates, help" },
 ];
 // A listener has their own account, listening and music-app sign-in; the rest is the owner's.
@@ -271,6 +273,7 @@ const DRAW = {
   listening: drawListening,
   people: () => fill("#set-people", peopleSettings),
   apps: () => (isPerson() ? myMusicApps() : null),
+  backup: () => fill("#set-backup", backupSettings),
   about: drawFestiveEgg,
 };
 
