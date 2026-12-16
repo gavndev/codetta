@@ -209,6 +209,12 @@ h1, h2, h3, p { margin: 0; }
   z-index: 5;
 }
 
+/* Behind the clock and battery. Installed on the Home Screen, the page scrolls up under them and
+   iOS blurs whatever passes there; a strip in the page's colour leaves it nothing to blur. No height
+   anywhere without that inset (a browser tab, a desktop), and it never takes a tap. */
+.status-strip { position: fixed; top: 0; left: 0; right: 0; z-index: 60; height: env(safe-area-inset-top, 0px);
+  background: var(--bg); pointer-events: none; }
+
 .brand {
   display: flex;
   align-items: center;

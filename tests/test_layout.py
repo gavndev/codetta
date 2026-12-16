@@ -323,3 +323,19 @@ def test_make_a_mix_fits_the_screen_with_its_buttons_in_reach(page):
     page.wait_for_timeout(200)
     assert covered(save) == "", "Save, scrolled to the end"
     page.keyboard.press("Escape")
+
+
+def test_the_strip_behind_the_clock_never_gets_in_the_way(page):
+    """Installed on an iPhone, a strip in the page's colour sits under the clock (iOS blurs whatever
+    scrolls there). Browsers here have no such inset, so give it an iPhone's height: the top bar's
+    buttons under it must still take a tap, and it must stay below the player and the menus."""
+    strip = page.locator(".status-strip")
+    assert strip.evaluate("(el) => getComputedStyle(el).position") == "fixed"
+    assert strip.evaluate("(el) => el.getBoundingClientRect().height") == 0  # no inset, no strip
+    strip.evaluate("(el) => { el.style.height = '60px'; }")
+    for button in page.locator(".topbar button:visible, .topbar a:visible").all():
+        r = rect(button)
+        if r["top"] < 60:
+            assert covered(button) == "", button.get_attribute("aria-label") or button.inner_text()
+    check_player(page)
+
