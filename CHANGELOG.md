@@ -2,7 +2,9 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.20.0 (2026-12-16)
+
+Mixes of your own making, Discovery and four new mixes, animated covers, and a bigger cover in the player on phones.
 
 - **Something's waiting on Home, until January 31.** It's a preview; the full one arrives next December.
 - **Stats reads every genre in a tag.** A genre tag holding several ("Rap, Hip-Hop, Trap") counted as one long genre in Stats; each one counts on its own now, as everywhere else in Codetta.
