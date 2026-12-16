@@ -1,25 +1,29 @@
-"""Stats: your listening in numbers (core/stats.py), and bringing in your ListenBrainz history
-(core/lbimport.py). Each person sees only their own."""
+"""Stats: your listening in numbers (core/stats.py), Codetta Wrapped, your year in music
+(core/wrapped.py), and bringing in your ListenBrainz history (core/lbimport.py). Each person sees
+only their own."""
 
 from __future__ import annotations
 
 import threading
 import time
+from datetime import datetime
 from functools import partial
 
 from fastapi import HTTPException, Query
 
 from codetta.core import lbimport
+from codetta.core import wrapped as wrapped_mod
 from codetta.core.listenbrainz import ListenBrainzError, http_get
 from codetta.core.people import current_person
 from codetta.core.stats import PERIODS, SongInfo, summarize
 
 IMPORT_BYTES = 20_000_000  # one page of 1,000 listens is a few MB at most
+now = time.time  # tests set the date (Wrapped opens in December and January)
 
 
 def song_infos(cat) -> dict[str, SongInfo]:
     """What Stats needs to know about every song, from the music apps' catalogue."""
-    from codetta.core.subsonic import _all, _first
+    from codetta.core.subsonic import _all, _first, _split
     from codetta.core.suggest import credit_names
 
     out: dict[str, SongInfo] = {}
@@ -41,7 +45,7 @@ def song_infos(cat) -> dict[str, SongInfo]:
             artists=tuple(names) or ("Unknown artist",),
             album=album.name if album else "", album_id=album.id if album else "",
             album_artist=album.artist if album else "",
-            genres=tuple(dict.fromkeys(g for g in _all(tags, "genre") if g)),
+            genres=tuple(_split(_all(tags, "genre"))),  # "Rap, Hip-Hop" in one tag is two genres, as everywhere else
             duration=float(s.track.get("duration") or 0), cover=album.cover if album and album.cover else "",
             cover_hash=cover_hash)
     return out
@@ -89,7 +93,88 @@ def register(app, shared) -> None:
         out = summarize(shared.listening.play_history(), songs, time.time(), period, tz, folders)
         for song in out["top_songs"]:  # the whole song, so the page can play it like any other row
             song["track"] = {**cache["tracks"].get(song["path"], {}), "path": song["path"]}
-        return {**out, "import": import_out()}
+        return {**out, "import": import_out(), "wrapped": wrapped_teaser(always=True)}
+
+    # ---- Codetta Wrapped: your year in music (core/wrapped.py) -------------------------------------
+
+    def wrapped_clock():
+        """The listener's clock, the one their mixes use (their time zone's name, else an offset)."""
+        cfg = shared.mix_settings()
+        return cfg["zone"] or cfg["tz"]
+
+    def wrapped_now(zone: str = "") -> tuple[int | None, float, object]:
+        """The year open now, the time, and the clock: the page's own time zone when it sends a real one."""
+        t = now()
+        tz = zone if zone and wrapped_mod.known_zone(zone) else wrapped_clock()
+        return wrapped_mod.season(t, tz), t, tz
+
+    def wrapped_teaser(always: bool = False) -> dict | None:
+        """For Home: this person's Wrapped while it's open and there's a story to tell, unless they
+        put it away (``always``: even then, for the Stats page). Cheap: counts the year's plays."""
+        year, t, tz = wrapped_now()
+        if year is None or (not always and shared.listening.pref("wrapped_hidden", None) == year):
+            return None
+        start = datetime(year, 1, 1, tzinfo=wrapped_mod.zone(tz)).timestamp()
+        if len(shared.listening.play_history(since=start, until=t)) < wrapped_mod.MIN_PLAYS:
+            return None
+        return {"year": year, "preview": year in wrapped_mod.PREVIEW_YEARS, "open_until": wrapped_mod.open_until(year).isoformat()}
+
+    shared.share(wrapped_teaser=wrapped_teaser)
+
+    def wrapped_data(zone: str = "") -> tuple[dict, dict]:
+        year, t, tz = wrapped_now(zone)
+        if year is None:
+            raise HTTPException(404, "Codetta Wrapped opens in December. See you then.")
+        shared.require_library()
+        from codetta.core.artists import top_folders
+        try:
+            cat = shared.music_catalog.get()
+            songs = infos(cat)
+        except Exception:  # noqa: BLE001 - no catalogue yet (still reading the library)
+            songs = {}
+        stars = {p: m.starred for p, m in shared.listening.marks().get("s", {}).items() if m.starred}
+        out = wrapped_mod.build(shared.listening.play_history(), songs, year, t, tz, stars, top_folders(settings.music_dir))
+        if out is None:
+            raise HTTPException(404, f"There isn't enough listening in {year} for a Wrapped yet. Play some music and come back.")
+        return out, cache["tracks"]
+
+    @app.get("/api/wrapped")
+    def get_wrapped(zone: str = Query("", max_length=64, description="The page's time zone (\"America/Chicago\")")) -> dict:
+        """This person's year in music, while it's open (December, and January for the year before)."""
+        out, tracks = wrapped_data(zone)
+        paths = out.pop("playlist")
+        # The whole songs, so the page can play them like any other row: the top songs, then the rest
+        # of the year's most played for "Play your top songs".
+        for song in [*out["top_songs"], *(x for x in (out["loyal"], out["repeat"]) if x)]:
+            song["track"] = {**tracks.get(song["path"], {}), "path": song["path"]}
+        out["top_tracks"] = [{**tracks[p], "path": p} for p in paths if p in tracks]
+        out["hidden"] = shared.listening.pref("wrapped_hidden", None) == out["year"]
+        return out
+
+    @app.post("/api/wrapped/playlist")
+    def save_wrapped_playlist(zone: str = Query("", max_length=64)) -> dict:
+        """Your top songs of the year as a playlist (in your music apps too). Saved again, it's updated."""
+        out, _tracks = wrapped_data(zone)
+        name = f"Your Top Songs {out['year']}"
+        kept = shared.listening.pref("wrapped_playlists", {}) or {}
+        pid = kept.get(str(out["year"]))
+        if pid and shared.listening.playlist(int(pid)) is not None:
+            shared.listening.replace_playlist(int(pid), out["playlist"])
+        else:
+            pid = shared.listening.create_playlist(name, out["playlist"])
+            shared.listening.update_playlist(pid, comment=f"Your most played songs of {out['year']}, from Codetta Wrapped.")
+            shared.listening.set_pref("wrapped_playlists", {**kept, str(out["year"]): pid})
+        pl = shared.listening.playlist(int(pid))
+        return {"id": int(pid), "name": pl.name if pl else name, "songs": len(out["playlist"])}
+
+    @app.put("/api/wrapped/hidden")
+    def hide_wrapped(hidden: bool = Query(True), zone: str = Query("", max_length=64)) -> dict:
+        """Put Wrapped away from Home (it stays a tap away on the Stats page), or bring it back."""
+        year, _t, _tz = wrapped_now(zone)
+        if year is None:
+            raise HTTPException(404, "Codetta Wrapped opens in December. See you then.")
+        shared.listening.set_pref("wrapped_hidden", year if hidden else None)
+        return {"year": year, "hidden": hidden}
 
     @app.post("/api/stats/import")
     def start_import() -> dict:

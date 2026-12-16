@@ -14,6 +14,7 @@ firefox``). ``LAYOUT_SHOTS=<folder>`` also saves a screenshot of each layout wit
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import socket
@@ -339,3 +340,62 @@ def test_the_strip_behind_the_clock_never_gets_in_the_way(page):
             assert covered(button) == "", button.get_attribute("aria-label") or button.inner_text()
     check_player(page)
 
+
+
+WRAPPED = {
+    "year": 2026, "preview": True, "open_until": "2027-01-31", "through": "2026-12-16", "complete": False, "since": "2026-01-01",
+    "short": False, "sources": {"imported": 900, "here": 300}, "hidden": False,
+    "totals": {"plays": 1200, "minutes": 4100, "songs": 300, "artists": 40, "albums": 30, "days": 200, "streak": 21,
+               "new_songs": 120, "new_artists": 9, "favourites": 12},
+    "top_artists": [{"name": f"Artist with a rather long name {i}", "folder": None, "plays": 100 - i, "minutes": 400} for i in range(5)],
+    "top_new_artist": {"name": "Someone New", "folder": None, "plays": 30, "minutes": 90},
+    "top_songs": [{"path": f"x/{i}.flac", "title": f"A song title that goes on and on {i}", "artist": "Artist", "album": "Album",
+                   "plays": 50 - i, "cover": None, "track": {"path": f"x/{i}.flac"}} for i in range(5)],
+    "top_albums": [{"id": f"a{i}", "name": f"Album {i}", "artist": "Artist", "plays": 40 - i, "cover": None, "folder": ""} for i in range(5)],
+    "top_genres": [{"name": g, "plays": 500 - i * 80, "share": 0.5 - i * 0.08} for i, g in enumerate(["Hip-Hop", "Rap", "Soul", "Jazz", "Pop"])],
+    "months": [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120], "hours": list(range(24)),
+    "top_day": {"date": "2026-07-02", "plays": 70}, "night_share": 0.1,
+    "session": {"start": 1789080604.0, "minutes": 300, "songs": 80},
+    "loyal": {"path": "x/9.flac", "title": "Loyal", "artist": "Artist", "album": "Album", "plays": 20, "cover": None, "months": 9,
+              "track": {"path": "x/9.flac"}},
+    "repeat": {"path": "x/0.flac", "title": "Again", "artist": "Artist", "album": "Album", "plays": 30, "cover": None,
+               "week": "2026-07-27", "week_plays": 12, "track": {"path": "x/0.flac"}},
+    "last_year": {"plays": 400, "minutes": 1300, "artists": 20, "songs": 100, "top_artist": "Old Favourite", "top_genre": "Rap",
+                  "top_song": "Last Year's Song", "kept_artists": 15},
+    "top_tracks": [{"path": "x/0.flac", "format": "flac"}],
+}
+
+
+def test_wrapped_fills_the_screen_and_every_card_keeps_its_buttons_in_reach(page):
+    """Codetta Wrapped is a story over everything (the whole screen on a phone, a phone-shaped story on a
+    desktop): Close, Back and Next stay in reach on every card, nothing spills out of the window, and the
+    last card's buttons can be tapped."""
+    page.route("**/api/wrapped?*", lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(WRAPPED)))
+    page.evaluate("""async () => {
+      const app = [...document.querySelectorAll('script[type=module]')].find((s) => /app\\.js/.test(s.src));
+      const m = await import(new URL('js/wrapped.js', app.src));
+      await m.openWrapped();
+    }""")
+    page.locator("#wrapped-dialog .wr-slide.on").wait_for()
+    page.wait_for_timeout(600)  # the sheet has finished coming up
+    story = page.locator("#wrapped-dialog .wr-story")
+    n = page.locator("#wrapped-dialog .wr-slide").count()
+    assert n >= 15, n
+    for i in range(n):
+        page.wait_for_timeout(260)
+        r = rect(story)
+        assert r["top"] >= -0.5 and r["bottom"] <= r["h"] + 0.5, (i, r)
+        assert covered(page.locator("#wrapped-dialog .wr-close")) == "", f"Close, card {i + 1}"
+        if i < n - 1:
+            nxt = page.locator("#wr-next")
+            assert covered(nxt) == "", f"Next, card {i + 1}"
+            card = page.locator("#wrapped-dialog .wr-slide.on")
+            # The card's own words stay inside the story (a long name is cut, not spilling sideways).
+            assert card.evaluate("(el) => el.scrollWidth <= el.clientWidth + 1"), f"card {i + 1} is wider than the story"
+            nxt.click()
+    for button in page.locator("#wrapped-dialog .wr-actions .btn").all():
+        assert covered(button) == "", button.inner_text()
+    assert covered(page.locator("#wr-prev")) == "", "Back, on the last card"
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(400)
+    assert not page.locator("#wrapped-dialog").evaluate("(d) => d.open")

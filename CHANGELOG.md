@@ -4,6 +4,8 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 ## Unreleased
 
+- **Something's waiting on Home, until January 31.** It's a preview; the full one arrives next December.
+- **Stats reads every genre in a tag.** A genre tag holding several ("Rap, Hip-Hop, Trap") counted as one long genre in Stats; each one counts on its own now, as everywhere else in Codetta.
 - **Make a mix.** Up to three mixes of your own: pick decades or exact years, genres, artists and a tempo (BPM), whether to lean on your favourites (**Standard**), use **Only favourites**, or leave them out for **No favourites**, how long it is (25 songs to all of them, or 1 to 5 hours) and how often new songs come in. The mix redraws beside your choices with how many songs match. It's the last card on the Mixes shelf; your mixes come first in Home and in your music apps, and **Edit** on a mix's page changes one.
 - **New mixes: Discovery, and Daily, Weekly, Monthly and Yearly.** **Discovery** is songs you've never played, by the artists and in the genres you play most, new every day. **Daily Mix** is a bit of everything you love; **Weekly**, **Monthly** and **Yearly Mix** are your most played last week, last month and this year. Those four start switched off, so your music apps don't fill up: switch them on in Settings → Listening → Mixes.
 - **Choose how long mixes are.** Settings → Listening → Mixes → **Length of mixes**: 25 to 200 songs, or about 1, 2 or 3 hours.

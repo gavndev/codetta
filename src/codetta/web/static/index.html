@@ -613,6 +613,9 @@
 
   <!-- Save covers as files (drawn by js/coverexport.js) -->
   <!-- Make a mix: one of your own (drawn by js/mixmaker.js) -->
+  <!-- Codetta Wrapped: your year in music (js/wrapped.js) -->
+  <dialog class="sheet wrapped-sheet" id="wrapped-dialog" aria-label="Codetta Wrapped"></dialog>
+
   <dialog class="sheet wide mm" id="mm-dialog" aria-labelledby="mm-title">
     <div class="sheet-head">
       <h2 id="mm-title">Make a mix</h2>
@@ -756,6 +759,7 @@
   <!-- Every module at once, instead of the browser finding them one import at a time
        (tests/test_frontend.py keeps this list in step with static/js/). -->
   <link rel="modulepreload" href="/static/js/account.js">
+<link rel="modulepreload" href="/static/js/wrapped.js">
   <link rel="modulepreload" href="/static/js/activity.js">
   <link rel="modulepreload" href="/static/js/autoplay.js">
   <link rel="modulepreload" href="/static/js/api.js">

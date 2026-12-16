@@ -19,6 +19,7 @@ import { statsHead, statsQuery } from "./stats.js";
 import { appMode, onLayoutChange } from "./appmode.js";
 import { festiveHello } from "./festive.js";
 import { openMixMaker } from "./mixmaker.js";
+import { wrappedCard } from "./wrapped.js";
 
 export const yoursKey = (view = "", id = "") => YOURS + (["playlist", "genre", "album", "mix"].includes(view) ? `${view}:${id}` : view);
 const parse = (key) => {
@@ -410,12 +411,14 @@ export function yoursHead(f) {
       : (name ? `Good evening, ${name}` : "Good evening"));
     return h("div", { class: "yours-head yours-hello" },
       h("h1", { dir: "auto" }, hello),
-      h("a", { class: "yours-hello-stats", href: hashFor(yoursKey("stats")), "aria-label": "Stats", title: "Stats: your listening in numbers" }, icon("chart")));
+      h("a", { class: "yours-hello-stats", href: hashFor(yoursKey("stats")), "aria-label": "Stats", title: "Stats: your listening in numbers" }, icon("chart")),
+      wrappedCard(y.wrapped));
   }
   if (!y.view) {
     return h("div", { class: "yours-head" },
       h("h1", {}, "Home"),
-      h("p", {}, "Favourites, plays, your albums, songs and genres, and playlists, shared with your music apps."));
+      h("p", {}, "Favourites, plays, your albums, songs and genres, and playlists, shared with your music apps."),
+      wrappedCard(y.wrapped));
   }
   if (y.view === "genres") {
     const n = y.genres.length;

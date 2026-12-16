@@ -686,6 +686,8 @@ def register(app, shared) -> None:
         cfg = mix_settings()
         return cfg["on"] and "custom" not in cfg["off"] and len(recipes()) < mixes_mod.CUSTOM_SLOTS
 
+    wrapped_teaser = shared.later("wrapped_teaser")  # routes/stats.py: Codetta Wrapped, while it's open
+
     def mix_by_id(mix_id: str):
         return next((m for m in current_mixes() if m.id == mix_id), None)
 
@@ -902,7 +904,8 @@ def register(app, shared) -> None:
                         "updated_songs": [song_out(s) for s in updated],
                         # every genre (one cover each), so the page can sort them any way and show the first few
                         "genres": len(lib["genres"]), "top_genres": genres_with_plays(lib, covers=1),
-                        "mixes": mixes_for_page(), "make_mix": make_mix_room()}
+                        "mixes": mixes_for_page(), "make_mix": make_mix_room(),
+                        "wrapped": wrapped_teaser()}
             if view == "albums":
                 return {"name": "Albums", "albums": lib["albums"], "tracks": []}
             if view == "genres":

@@ -11,6 +11,7 @@ import { togglePlay } from "./player.js";
 import { currentLanguage, t as tr } from "./i18n.js";
 import { artistAvatar } from "./artists.js";
 import { openSettings } from "./settings.js";
+import { wrappedLink } from "./wrapped.js";
 
 const statsKey = () => `${YOURS}stats`; // a function: YOURS isn't there yet while modules load
 const PERIOD_KEY = "codetta-stats-period";
@@ -56,6 +57,7 @@ export function statsHead(f) {
   return h("div", { class: "yours-head st-head" },
     h("h1", {}, "Stats"),
     h("p", {}, "Your listening in numbers. Worked out on your own server, for your eyes only."),
+    wrappedLink(f.yours.stats.wrapped),
     h("div", { class: "order-toggle st-periods", role: "group", "aria-label": "Show your listening for" },
       PERIODS.map(([id, label]) => h("button", { type: "button", "aria-pressed": String(now === id),
         onclick: () => { if (now !== id) setPeriod(id); } }, label))));
