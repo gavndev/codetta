@@ -28,7 +28,7 @@ import subprocess
 import threading
 import time
 import urllib.parse
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 from codetta.core.catalogs import same_album
@@ -45,6 +45,8 @@ PAGE_HOST = "music.apple.com"
 VIDEO_HOST = "mvod.itunes.apple.com"
 WANT_PIXELS = 700  # the smallest square at least this big: sharp in the player, a few MB to keep
 MAX_CACHE_BYTES = 2 * 1024 ** 3  # Apple's kept videos, at most (~300 albums): the least played go first
+FIND_PAUSE = 8.0  # s between albums while the whole library is looked through (gentle on Apple)
+FIND_FILL = 0.8  # looking through the library stops with the kept videos at this share of their cap
 
 
 def _https_on(url: str, host: str) -> bool:
@@ -292,6 +294,44 @@ class MotionCovers:
             pass
         self._remember(miss, FAIL_SECONDS)
         return None
+
+    # --- Looking through the whole library ---------------------------------------------------------
+
+    def unknown(self, artist: str, album: str) -> bool:
+        """Never looked for (or a "none" that's due to be asked again), and not taken away."""
+        if not sfold(album) or not sfold(artist):
+            return False
+        hit, miss, off = self._files(artist, album)
+        return not (hit.exists() or off.exists() or self._believed(miss))
+
+    def kept_bytes(self) -> int:
+        try:
+            return sum(p.stat().st_size for p in self.cache_dir.glob("*.mp4"))
+        except OSError:
+            return 0
+
+    def look_through(self, albums: Iterable[tuple[str, str]], stop: threading.Event, pause: float = FIND_PAUSE) -> int:
+        """Look for Apple's animated cover for each (artist, album) not looked for yet, one every ``pause``
+        seconds, so a grid shows them without each album being opened first. Stops when ``stop`` is set,
+        the connection goes off, or the kept videos near their cap (then the ones you play keep their room).
+        Returns how many were found."""
+        found = 0
+        room = FIND_FILL * MAX_CACHE_BYTES - self.kept_bytes()
+        for artist, album in albums:
+            if stop.is_set() or not self.apple_on() or room <= 0:
+                break
+            if not self.unknown(artist, album):
+                continue
+            hit = self.apple(artist, album, fetch=True)
+            if hit:
+                found += 1
+                try:
+                    room -= hit.stat().st_size
+                except OSError:
+                    pass
+            if stop.wait(pause):
+                break
+        return found
 
     def remove(self, artist: str, album: str) -> None:
         """A wrong match: Apple's video for this album goes, and isn't looked for again."""

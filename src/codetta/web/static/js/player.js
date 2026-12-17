@@ -1012,7 +1012,7 @@ function npRender(playing) {
   e.title.textContent = first(t, "title") || t.name;
   e.artist.textContent = (t.tags.artist || []).join(", ") || first(t, "album");
   setKids(e.art, t.art ? h("img", { src: artUrlFor(t, THUMB), alt: "" }) : icon("note"));
-  animate(e.art, t.path); // with "Animated covers everywhere" on
+  animate(e.art, t.path); // with Animated covers set to Everywhere
   if (np.path !== t.path) { np.path = t.path; document.dispatchEvent(new CustomEvent("codetta:track", { detail: t })); } // the sidebar's big cover follows
   if (e.heart.dataset.path !== t.path) { // the same button while the song plays, so its pop isn't cut short
     e.heart.dataset.path = t.path;

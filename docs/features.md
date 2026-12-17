@@ -589,10 +589,26 @@ still cover is. Codetta looks in this order and uses the first it finds:
    one in the album folder.
 
 They play muted and looping, and fade in over the still cover once they're
-ready. The big covers (the player and the top of an album's page) always
-animate; turn on **Settings → Listening → Animated covers everywhere** to see
-them in the player bar, grids and lists too (per browser, off to start with).
+ready. **Settings → Listening → Animated covers** decides how much moves, per
+browser (a computer and a phone can choose differently):
+
+- **Off:** every cover stays still, and Apple isn't asked.
+- **Big covers** (the first choice): the player and the top of an album's page.
+- **Everywhere:** the player bar, grids and lists too.
+- **On hover** (with a mouse): the big covers, and a small one comes alive
+  while your pointer rests on it, then fades back when you move on.
+- **When scrolling stops** (on a touch screen): the big covers, and the small
+  ones on screen start once you stop scrolling. They're still while you scroll,
+  so scrolling stays smooth.
+
 When your device asks for reduced motion, every cover stays still.
+
+With the Apple Music connection on, Codetta also looks through your whole
+library by itself in the background, newest albums first, one every few
+seconds, and again every hour for new ones. So grids and lists show animated
+covers without you opening each album first, and they're there every time you
+come back. It stops when the kept videos near their 2 GB, so there's always
+room for the ones you play.
 
 Apple matched the wrong album? **⋯ → Remove animated cover** on the album's
 page takes it away and Codetta won't look for it again (**Bring back animated

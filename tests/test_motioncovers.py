@@ -291,3 +291,62 @@ def test_the_kept_videos_stay_under_their_cap(tmp_path, monkeypatch):
         os.utime(m._files("Northern Lights", album)[0], (1000 + n, 1000 + n))  # played in this order
     kept = {p.name for p in (tmp_path / "motion").glob("*.mp4")}
     assert len(kept) == 2 and m._files("Northern Lights", "One")[0].name not in kept  # the longest unplayed went
+
+
+# --- Looking through the whole library (in the background) ----------------------------------------------
+
+class FakeAppleMany(FakeApple):
+    """Has an animated cover for every album it's asked about."""
+
+    def find(self, album, artist):
+        self.calls.append(f"search {artist} - {album}")
+        return [{"title": album, "artist": artist, "url": f"https://music.apple.com/us/album/x/{len(self.calls)}"}]
+
+
+def test_the_whole_library_is_looked_through_once(tmp_path):
+    import threading
+
+    fake = FakeAppleMany()
+    m = motion(tmp_path, fake)
+    m.remove("Northern Lights", "Taken Away")  # a wrong match you removed stays removed
+    albums = [("Northern Lights", "One"), ("Northern Lights", "Two"), ("Northern Lights", "Taken Away"), ("", "No Artist")]
+    assert m.look_through(albums, threading.Event(), pause=0) == 2
+    assert [c for c in fake.calls if c.startswith("search")] == ["search Northern Lights - One", "search Northern Lights - Two"]
+    assert m.apple("Northern Lights", "One") and m.apple("Northern Lights", "Two")  # kept: plays without asking
+    fake.calls.clear()
+    assert m.look_through(albums, threading.Event(), pause=0) == 0
+    assert fake.calls == []  # found or known already: Apple isn't asked again
+
+
+def test_looking_through_stops_when_asked_or_switched_off_or_nearly_full(tmp_path, monkeypatch):
+    import threading
+
+    import codetta.core.motioncovers as mc
+    fake = FakeAppleMany()
+    albums = [("Artist", f"Album {n}") for n in range(5)]
+    stop = threading.Event()
+    stop.set()
+    assert motion(tmp_path / "a", fake).look_through(albums, stop, pause=0) == 0
+    assert motion(tmp_path / "b", fake, on=False).look_through(albums, threading.Event(), pause=0) == 0
+    assert fake.calls == []
+    # Kept videos near their cap: the finder leaves the room to the covers you actually play.
+    monkeypatch.setattr(mc, "MAX_CACHE_BYTES", int(len(MP4) * 2 / mc.FIND_FILL))
+    assert motion(tmp_path / "c", fake).look_through(albums, threading.Event(), pause=0) == 2
+
+
+def test_the_finder_asks_with_the_same_names_the_page_does(client):
+    """The library's albums are looked up by the names /api/motion asks with, so what's found is what plays."""
+    import threading
+    import time
+
+    client.put("/api/connections", json={"enabled": {"applemotion": True}})
+    albums = []
+    for _ in range(200):  # the library is read in the background
+        albums = client.app.state.motion_albums()
+        if albums:
+            break
+        time.sleep(0.05)
+    assert albums == [("Northern Lights", "Quiet Harbour")]
+    assert client.app.state.motion.look_through(albums, threading.Event(), pause=0) == 1
+    got = client.get("/api/motion", params={"path": SONG}).json()  # a small cover: kept already, Apple isn't asked
+    assert got["source"] == "apple"

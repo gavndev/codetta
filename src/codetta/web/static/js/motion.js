@@ -2,28 +2,47 @@
 //
 // An album's animated cover (Apple Music's, kept on the server, or cover.mp4 in its folder: see
 // core/motioncovers.py) plays over its still cover, muted and looping, and fades in once it's playing,
-// so the still is all you see until then. The big covers (the player, the top of an album's page) always
-// get it; everywhere else (the player bar, grids, lists) only with "Animated covers everywhere" on in
-// Settings → Listening, kept per browser and off to start with. Reduced motion keeps every cover still.
-// Videos off screen pause, so a grid of them costs nothing while it's scrolled away.
+// so the still is all you see until then. How much moves is a choice in Settings → Listening, kept per
+// browser (a computer and a phone want different things):
+//   off         nothing moves anywhere, and Apple isn't asked
+//   big         the big covers only: the player and the top of an album's page (the first choice)
+//   everywhere  the player bar, grids and lists too
+//   hover       (a mouse) the big covers, and a small one while the pointer rests on it
+//   settle      (a touch screen) the big covers, and the small ones on screen once scrolling stops,
+//               still again while you scroll, so scrolling stays smooth
+// Reduced motion keeps every cover still. Videos off screen pause, so a grid of them costs nothing
+// while it's scrolled away. The server finds Apple's for the whole library by itself, in the background
+// (routes/motion.py), so a grid shows them without opening each album first.
 
 import { api } from "./api.js";
 import { h, lookingFor } from "./dom.js";
 
-const KEY = "codetta-motion-everywhere";
+const KEY = "codetta-motion";
+const OLD_KEY = "codetta-motion-everywhere"; // before the choices: "on" was Everywhere
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+const mouse = matchMedia("(hover: hover) and (pointer: fine)");
 
-export function motionEverywhere() {
-  try { return localStorage.getItem(KEY) === "on"; } catch { return false; }
+export const MOTION_MODES = { off: "Off", big: "Big covers", everywhere: "Everywhere", hover: "On hover", settle: "When scrolling stops" };
+
+/** The choices this device has: hover needs a mouse, "when scrolling stops" a touch screen. */
+export const motionModes = () => ["off", "big", "everywhere", mouse.matches ? "hover" : "settle"];
+
+export function motionMode() {
+  let m = null;
+  try { m = localStorage.getItem(KEY) || (localStorage.getItem(OLD_KEY) === "on" ? "everywhere" : null); } catch { /* private mode */ }
+  if (!(m in MOTION_MODES)) return "big";
+  if (m === "hover" || m === "settle") return mouse.matches ? "hover" : "settle"; // the same choice, on this kind of device
+  return m;
 }
 
-export function setMotionEverywhere(on) {
-  try { localStorage.setItem(KEY, on ? "on" : "off"); } catch { /* private mode: until the page closes */ }
+export function setMotionMode(mode) {
+  try { localStorage.setItem(KEY, mode); localStorage.removeItem(OLD_KEY); } catch { /* private mode: until the page closes */ }
   for (const box of document.querySelectorAll("[data-motion]")) {
-    if (box.dataset.motionMain) continue;
-    if (on) animate(box, box.dataset.motion);
-    else stop(box);
+    stop(box);
+    playing.delete(box);
+    animate(box, box.dataset.motion, { main: !!box.dataset.motionMain });
   }
+  if (motionMode() === "settle") settleSoon();
 }
 
 // What the server said, per album folder: looked for ("fetch", the big covers ask Apple if need be)
@@ -69,7 +88,7 @@ export async function setAppleMotion(path, on) {
 
 const seen = "IntersectionObserver" in window ? new IntersectionObserver((entries) => {
   for (const e of entries) {
-    if (e.isIntersecting && !document.hidden) e.target.play().catch(() => {});
+    if (e.isIntersecting && !document.hidden && !e.target.dataset.still) e.target.play().catch(() => {});
     else e.target.pause();
   }
 }, { threshold: 0.1 }) : null;
@@ -77,7 +96,7 @@ const seen = "IntersectionObserver" in window ? new IntersectionObserver((entrie
 document.addEventListener("visibilitychange", () => { // a hidden tab plays nothing
   for (const v of document.querySelectorAll("video.motion")) {
     if (document.hidden) v.pause();
-    else if (!seen) v.play().catch(() => {});
+    else if (!seen && !v.dataset.still) v.play().catch(() => {});
   }
   if (!document.hidden && seen) for (const v of document.querySelectorAll("video.motion")) { seen.unobserve(v); seen.observe(v); }
 });
@@ -91,12 +110,21 @@ function stop(box) {
 const playing = new WeakMap(); // box -> its video
 
 /** Play the animated cover of ``path``'s album over the still cover in ``box`` (if it has one, and it may).
- *  ``main``: one of the big covers, which always animate and may ask Apple for it. */
+ *  ``main``: one of the big covers, which animate unless covers are Off, and may ask Apple for it. */
 export function animate(box, path, { main = false } = {}) {
   if (!box || !path) return;
   box.dataset.motion = path;
   if (main) box.dataset.motionMain = "1";
-  if (reduced.matches || (!main && !motionEverywhere())) return;
+  const mode = motionMode();
+  if (reduced.matches || mode === "off" || (!main && mode !== "everywhere")) {
+    if (!main && mode === "settle") settleSoon(); // a new small cover on screen: it plays once scrolling stops
+    return;
+  }
+  wake(box, path, main);
+}
+
+/** Start (or carry on) ``box``'s video. */
+function wake(box, path, main = false) {
   // A big cover asking Apple for the first time takes seconds: say so on the cover meanwhile.
   // On a cover big enough to read it (the player), else as a line under the album's title.
   const fresh = main && !known.has(`${folderOf(path)}\x1f1`) && !settled.has(folderOf(path));
@@ -122,30 +150,89 @@ export function animate(box, path, { main = false } = {}) {
       setTimeout(() => shown.remove(), 4000);
     } else note?.remove();
     if (!m?.src || !box.isConnected || box.dataset.motion !== path) return;
-    if ([...box.children].some((c) => c.matches?.("video.motion") && c.dataset.src === m.src)) return;
-    let v = playing.get(box);
+    let v = [...box.children].find((c) => c.matches?.("video.motion") && c.dataset.src === m.src);
+    if (v) { // already here, stilled (hover, scrolling): fade it back in
+      delete v.dataset.still;
+      if (!v.paused && v.readyState >= 3) v.classList.add("ready");
+      else v.play().then(() => v.classList.add("ready")).catch(() => {});
+      return;
+    }
+    v = playing.get(box);
     if (!v || v.dataset.src !== m.src) {
       v = h("video", { class: "motion", "aria-hidden": "true", preload: "auto", disablepictureinpicture: "", disableremoteplayback: "" });
       Object.assign(v, { muted: true, defaultMuted: true, loop: true, playsInline: true });
       v.setAttribute("playsinline", "");
       v.dataset.src = m.src;
-      v.addEventListener("playing", () => v.classList.add("ready"), { once: true });
+      v.addEventListener("playing", () => { if (!v.dataset.still) v.classList.add("ready"); });
       v.addEventListener("error", () => { v.remove(); box.classList.remove("has-motion"); }, { once: true });
       v.src = m.src;
       playing.set(box, v);
     }
+    delete v.dataset.still;
     box.classList.add("has-motion");
     box.append(v);
     if (seen) { seen.unobserve(v); seen.observe(v); } else v.play().catch(() => {});
   });
 }
 
+/** Fade ``box``'s video back to the still cover, then pause it underneath (kept, to wake quickly). */
+function still(box) {
+  const v = box.querySelector(":scope > video.motion");
+  if (!v) return;
+  v.dataset.still = "1";
+  v.classList.remove("ready");
+  setTimeout(() => { if (v.dataset.still) v.pause(); }, 320);
+}
+
 /** For small covers built as an image first: animate its box once the image is in it. */
 export function animateLater(img, path) {
-  if (!path || reduced.matches || !motionEverywhere()) {
-    if (path) queueMicrotask(() => { if (img.parentElement) img.parentElement.dataset.motion = path; });
-    return img;
-  }
-  queueMicrotask(() => { if (img.parentElement) animate(img.parentElement, path); });
+  if (path) queueMicrotask(() => { if (img.parentElement) animate(img.parentElement, path); });
   return img;
 }
+
+// ---- On hover (a mouse): the small cover under the pointer, after a short rest --------------------------
+// The rest means sweeping the pointer across a grid doesn't set every cover off on the way.
+
+const smallBox = (el) => el?.closest?.("[data-motion]:not([data-motion-main])");
+let hoverTimer = 0;
+document.addEventListener("pointerover", (e) => {
+  if (e.pointerType !== "mouse" || reduced.matches || motionMode() !== "hover") return;
+  const box = smallBox(e.target);
+  if (!box || box.contains(e.relatedTarget)) return;
+  clearTimeout(hoverTimer);
+  motionFor(box.dataset.motion, false); // ask now, play after the rest
+  hoverTimer = setTimeout(() => { if (box.matches(":hover")) wake(box, box.dataset.motion); }, 120);
+});
+document.addEventListener("pointerout", (e) => {
+  if (motionMode() !== "hover") return;
+  const box = smallBox(e.target);
+  if (!box || box.contains(e.relatedTarget)) return;
+  clearTimeout(hoverTimer);
+  still(box);
+});
+
+// ---- When scrolling stops (a touch screen): the small covers on screen, still again while scrolling ------
+
+const SETTLE = 350; // ms after the last scroll
+const AT_ONCE = 12; // at most this many small covers move at a time (a phone's worth)
+let settleTimer = 0;
+function settleSoon() {
+  clearTimeout(settleTimer);
+  settleTimer = setTimeout(() => {
+    if (motionMode() !== "settle" || reduced.matches || document.hidden) return;
+    let n = 0;
+    for (const box of document.querySelectorAll("[data-motion]:not([data-motion-main])")) {
+      const r = box.getBoundingClientRect();
+      const inView = r.width && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+      if (inView && n < AT_ONCE) { n += 1; wake(box, box.dataset.motion); } else still(box);
+    }
+  }, SETTLE);
+}
+document.addEventListener("scroll", () => {
+  if (motionMode() !== "settle") return;
+  for (const v of document.querySelectorAll("video.motion.ready")) {
+    const box = v.parentElement;
+    if (box && !box.dataset.motionMain) still(box);
+  }
+  settleSoon();
+}, { capture: true, passive: true });

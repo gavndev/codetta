@@ -354,6 +354,7 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
         app.state.soulseek_start()  # carries on with downloads that were under way
         app.state.care_start()  # Library care carries on where it left off (if it's switched on)
         app.state.mbrefresh_start()
+        app.state.motion_finder_start()  # Apple's animated covers for the whole library (with the connection on)
         app.state.playlist_files_start()  # playlists saved as .m3u8 files (if that's switched on)  # matched albums checked for updates on MusicBrainz, slowly
         if lidarr.active:  # what Lidarr is set up like (folders, renaming, tag writing)
             threading.Thread(target=lidarr.check, name="codetta-lidarr-check", daemon=True).start()
@@ -365,6 +366,7 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
         app.state.care_stop()
         app.state.mbrefresh_stop()
         app.state.playlist_files_stop()
+        app.state.motion_finder_stop()
         app.state.inbox_stop()
         app.state.soulseek_stop()
         try:

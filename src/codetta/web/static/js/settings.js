@@ -14,7 +14,7 @@ import { setAdvanced, stopLogPolling } from "./editor.js";
 import { badgesOn, setBadgesOn } from "./yours.js";
 import { folderCache } from "./browse.js";
 import { AUTOPLAY_MODES, autoplayMode, autoplayModes, autoplayOn, setAutoplay, setAutoplayMode } from "./player.js";
-import { motionEverywhere, setMotionEverywhere } from "./motion.js";
+import { MOTION_MODES, motionMode, motionModes, setMotionMode } from "./motion.js";
 import { syncAccountSettings, syncAccountTiles } from "./account.js";
 import { confidenceChooser, connectionOn, loadConnections, renderConnections } from "./setup.js";
 import { careSettings, healthSettings, patternSettings } from "./library.js";
@@ -150,8 +150,11 @@ function drawListening() {
     row("How Autoplay picks", "Codetta Mix weighs the artist, everyone featured, similar artists, era and genre together. The others go by one thing only. Smart shuffle picks the same way.",
       segmented("How Autoplay picks", autoplayModes().map((m) => [m, AUTOPLAY_MODES[m]]), autoplayMode(), setAutoplayMode),
       { keys: "autoplay mode codetta mix audiomuse same artist same genre smart shuffle radio", local: true }),
-    row("Animated covers everywhere", "Albums with an animated cover (Apple Music's, in Connections, or a cover.mp4 in the album folder) always move in the player and at the top of their page. On: in the player bar, grids and lists too.",
-      toggle(motionEverywhere(), setMotionEverywhere), { keys: "animated covers motion video moving artwork apple music cover.mp4 everywhere", local: true }),
+    row("Animated covers", motionModes().includes("hover")
+      ? "Big covers: the player and an album's page. Everywhere: grids and lists too. On hover: a small cover moves while your pointer rests on it. (Apple Music's covers are in Connections; a cover.mp4 in an album folder always counts.)"
+      : "Big covers: the player and an album's page. Everywhere: grids and lists too. When scrolling stops: the small covers on screen move once you stop scrolling. (Apple Music's covers are in Connections; a cover.mp4 in an album folder always counts.)",
+      segmented("Animated covers", motionModes().map((m) => [m, MOTION_MODES[m]]), motionMode(), setMotionMode),
+      { keys: "animated covers motion video moving artwork apple music cover.mp4 everywhere hover scrolling off", local: true }),
     row("Audio quality badges", "On an album's page in Home: Hi-Res, Lossless, or the format and bitrate (like MP3 320), for the album and each song.",
       toggle(badgesOn(), setBadgesOn), { keys: "audio quality badges hi-res hires lossless bitrate flac mp3 format", local: true }),
     h("div", { id: "set-mixes", "data-keys": "mixes mix playlists automatic morning afternoon evening night rediscover on repeat essentials new gems genre artist covers discovery daily weekly monthly yearly make a mix custom own length songs hours" }));

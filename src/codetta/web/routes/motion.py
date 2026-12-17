@@ -3,6 +3,8 @@ Apple's away for an album it got wrong."""
 
 from __future__ import annotations
 
+import logging
+import threading
 import urllib.parse
 
 from fastapi import HTTPException, Query
@@ -13,6 +15,12 @@ from codetta.core.loudness import find_ffmpeg
 from codetta.core.motioncovers import MAX_VIDEO_BYTES, VIDEO_TYPES, MotionCovers, download_save, ffmpeg_save
 from codetta.core.providers import http_get
 from codetta.web.common import MAX_PATH_CHARS, VERSION
+
+
+log = logging.getLogger("codetta.motion")
+
+FIND_START = 120  # s after startup before the library is looked through (the index is read first)
+FIND_EVERY = 3600  # s between rounds: new albums are looked for within the hour
 
 
 def register(app, shared) -> None:
@@ -45,6 +53,51 @@ def register(app, shared) -> None:
         save,
     )
     app.state.motion = motion  # tests stand in for Apple here
+
+    # Apple's animated covers for the whole library, found in the background (with the connection on), so
+    # grids and lists show them without each album being opened first, and they're there next time.
+    # Newest albums first; one every few seconds; again every hour for what's new.
+    finder = {"stop": threading.Event(), "thread": None}
+
+    def library_albums() -> list[tuple[str, str]]:
+        try:
+            cat = shared.music_catalog.get()
+        except Exception:  # noqa: BLE001 - the library is still being read: next time
+            return []
+        out = []
+        for a in sorted(cat.albums.values(), key=lambda a: -a.created):
+            song = cat.songs.get(a.songs[0]) if a.songs else None
+            tags = (song.track.get("tags") or {}) if song else {}
+            first = lambda k: next((str(v).strip() for v in tags.get(k) or [] if str(v).strip()), "")  # noqa: E731
+            # The same names the page asks with (album_of): so a cover found here is the one it plays.
+            artist, album = first("albumartist") or first("artist"), first("album")
+            if artist and album:
+                out.append((artist, album))
+        return list(dict.fromkeys(out))
+
+    def find_run() -> None:
+        stop = finder["stop"]
+        if stop.wait(FIND_START):
+            return
+        while True:
+            if connections.enabled("applemotion"):
+                try:
+                    motion.look_through(library_albums(), stop)
+                except Exception:  # noqa: BLE001 - never takes Codetta down; tried again next round
+                    log.exception("Looking for animated covers failed")
+            if stop.wait(FIND_EVERY):
+                return
+
+    def find_start() -> None:
+        if finder["thread"] and finder["thread"].is_alive():
+            return
+        finder["stop"].clear()
+        finder["thread"] = threading.Thread(target=find_run, name="codetta-motion-finder", daemon=True)
+        finder["thread"].start()
+
+    app.state.motion_albums = library_albums  # (tests)
+    app.state.motion_finder_start = find_start
+    app.state.motion_finder_stop = finder["stop"].set
 
     def album_of(path: str) -> tuple:
         """The song's folder, and the album and artist its tags name."""

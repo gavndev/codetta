@@ -19,7 +19,7 @@ import { loadSlskd, refreshInboxBadge, sk } from "./inbox.js";
 import { careChoices, previewFullCare, setHealthEnabled } from "./library.js";
 import { pollNotifications } from "./notifications.js";
 import { refreshUpdate } from "./account.js";
-import { motionEverywhere, setMotionEverywhere } from "./motion.js";
+import { motionMode, setMotionMode } from "./motion.js";
 
 // ---- Connections: online features, all opt-in ------------------------------------------------
 //
@@ -296,7 +296,8 @@ async function renderSetupStep(step) {
       finishStep(step);
     };
   } else if (step === "covers") {
-    const everywhere = h("input", { type: "checkbox", role: "switch", checked: motionEverywhere() });
+    const everywhere = h("input", { type: "checkbox", role: "switch", checked: motionMode() === "everywhere" });
+    const pick = () => { if (everywhere.checked) setMotionMode("everywhere"); else if (motionMode() === "everywhere") setMotionMode("big"); };
     setKids(form, setupLogo(), stepCount(),
       h("h1", {}, "Animated album covers?"),
       h("p", { class: "auth-sub" }, "Many albums on Apple Music have a moving cover. Codetta can find them, keep a copy on your server and play them, muted, "
@@ -305,18 +306,18 @@ async function renderSetupStep(step) {
       h("label", { class: "switch-row" },
         h("span", { class: "switch-text" },
           h("span", { class: "switch-title" }, "Animated covers everywhere"),
-          h("span", { class: "switch-sub" }, "In the player bar, grids and lists too. Just on this device.")),
+          h("span", { class: "switch-sub" }, "In the player bar, grids and lists too. Just on this device; more choices in Settings → Listening.")),
         everywhere),
       h("button", { class: "btn primary auth-submit", type: "submit" }, "Turn on Apple Music's covers"),
       h("button", { class: "link-btn setup-skip", type: "button", onclick: () => {
-        setMotionEverywhere(everywhere.checked);
+        pick();
         finishStep(step);
       } }, "Only my own"),
       h("p", { class: "auth-foot" }, "You can change this in Settings → Connections and Settings → Listening."));
     form.onsubmit = async (e) => {
       e.preventDefault();
       try { state.connections = await api("PUT", "/api/connections", { enabled: { applemotion: true } }); } catch (err) { toast(err.message, "error"); return; }
-      setMotionEverywhere(everywhere.checked);
+      pick();
       finishStep(step);
     };
   } else if (step === "autoplay") {
