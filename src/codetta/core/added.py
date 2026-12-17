@@ -24,23 +24,29 @@ class AddedDates:
     def __init__(self, db_path: Path | None) -> None:
         self._lock = threading.Lock()
         self.db = sqlite3.connect(str(db_path) if db_path else ":memory:", check_same_thread=False)
+        if db_path is not None:
+            self.db.execute("PRAGMA journal_mode=WAL")
+            self.db.execute("PRAGMA synchronous=NORMAL")
+            self.db.execute("PRAGMA busy_timeout=5000")
         self.db.executescript("""
             CREATE TABLE IF NOT EXISTS added (path TEXT PRIMARY KEY, at REAL NOT NULL);
             CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
         """)
         self.db.commit()
         self.seeded = self.db.execute("SELECT 1 FROM meta WHERE key = 'seeded'").fetchone() is not None
+        self._known: set[str] = {p for (p,) in self.db.execute("SELECT path FROM added")}
 
     def note(self, items: Iterable[tuple[str, float]]) -> None:
         """Paths the index has (path, modification time in seconds): new ones get a date, known ones
         keep theirs. Before the first full scan finishes the date is the modification time, after it now."""
         now = time.time()
-        rows = [(p, (m or now) if not self.seeded else now) for p, m in items if p]
-        if not rows:
-            return
         with self._lock:
+            rows = [(p, (m or now) if not self.seeded else now) for p, m in items if p and p not in self._known]
+            if not rows:
+                return
             self.db.executemany("INSERT OR IGNORE INTO added(path, at) VALUES (?, ?)", rows)
             self.db.commit()
+            self._known.update(p for p, _ in rows)
 
     def mark_seeded(self) -> None:
         """The first full scan is done: from now on a new path is dated when it's first seen."""
@@ -64,6 +70,8 @@ class AddedDates:
                     continue
                 self.db.execute("INSERT OR REPLACE INTO added(path, at) VALUES (?, ?)", (new, row[0]))
                 self.db.execute("DELETE FROM added WHERE path = ?", (old,))
+                self._known.discard(old)
+                self._known.add(new)
             self.db.commit()
 
     def forget(self, paths: Iterable[str]) -> None:
@@ -74,6 +82,7 @@ class AddedDates:
         with self._lock:
             self.db.executemany("DELETE FROM added WHERE path = ?", rows)
             self.db.commit()
+            self._known.difference_update(p for (p,) in rows)
 
     def all(self) -> dict[str, float]:
         """Every known path -> when it was added (seconds)."""

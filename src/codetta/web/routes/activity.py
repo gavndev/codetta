@@ -44,7 +44,7 @@ def register(app, shared) -> None:
 
         items = list(per_file.items())
         with engine.batch() as wb:  # each folder is flushed once, at the end
-            if len(items) > 8:
+            if len(items) >= 2:
                 with ThreadPoolExecutor(max_workers=4, thread_name_prefix="codetta-write") as pool:
                     results = list(pool.map(one, items))
             else:

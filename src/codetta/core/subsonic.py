@@ -30,6 +30,7 @@ import time
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from functools import lru_cache
 from pathlib import Path
 from xml.sax.saxutils import escape as _escape
 from xml.sax.saxutils import quoteattr as _quoteattr
@@ -64,6 +65,7 @@ class SubsonicError(Exception):
 # --- IDs ----------------------------------------------------------------------------------------
 
 
+@lru_cache(maxsize=131072)
 def make_id(kind: str, value: str) -> str:
     return kind + "-" + base64.urlsafe_b64encode(value.encode("utf-8")).decode("ascii").rstrip("=")
 
@@ -148,6 +150,7 @@ def _mbid(tags: dict, key: str, i: int = 0) -> str:
     return v.lower() if re.fullmatch(r"[0-9a-fA-F-]{36}", v) else ""
 
 
+@lru_cache(maxsize=65536)
 def artist_id(name: str) -> str:
     return make_id("r", sfold(name) or name)
 
@@ -231,12 +234,14 @@ class Catalog:
         self.songs: dict[str, Song] = {}
         self.albums: dict[str, Album] = {}
         self.artists: dict[str, Artist] = {}
+        self._artist_seen: dict[str, set[str]] = {}
         self.built = time.time()
         for path, size, mtime, track in rows:
             if track.get("error"):
                 continue
             self._add(path, size, mtime, track)
         self._finish()
+        self._artist_seen.clear()
 
     def _artist(self, name: str, mbid: str = "", sort: str = "") -> Artist:
         aid = artist_id(name)
@@ -275,6 +280,7 @@ class Catalog:
                 a = self._artist(name, _mbid(tags, "musicbrainz_albumartistid", i), _first(tags, "albumartistsort") if i == 0 else "")
                 album.artist_ids.append(a.id)
                 a.albums.append(album_id)
+                self._artist_seen.setdefault(a.id, set()).add(album_id)
         album.songs.append(song.id)
         album.duration += int(track.get("duration") or 0)
         album.created = max(album.created, song.added)
@@ -287,7 +293,9 @@ class Catalog:
             album.cover = path
         for i, name in enumerate(_all(tags, "artist")):
             a = self._artist(name, _mbid(tags, "musicbrainz_artistid", i), _first(tags, "artistsort") if i == 0 else "")
-            if album_id not in a.albums and album_id not in a.appears:
+            seen = self._artist_seen.setdefault(a.id, set())
+            if album_id not in seen:
+                seen.add(album_id)
                 a.appears.append(album_id)
 
     def _finish(self) -> None:

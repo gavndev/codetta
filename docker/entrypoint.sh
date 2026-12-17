@@ -15,8 +15,13 @@ if [ "$(id -u)" = "0" ]; then
     mkdir -p "$CONFIG"
     # The config folder (account, presets, activity log) must belong to the
     # user Codetta runs as. Your music folder is never touched here.
-    if ! chown -R "$PUID:$PGID" "$CONFIG" 2>/dev/null; then
-        echo "codetta: warning: couldn't change the owner of $CONFIG to $PUID:$PGID" >&2
+    # Avoid walking thousands of cached thumbnails in cover-cache/ on every restart
+    # when /config and its top-level entries already have the right owner.
+    if [ "$(stat -c '%u:%g' "$CONFIG" 2>/dev/null)" != "$PUID:$PGID" ] \
+       || find "$CONFIG" -maxdepth 1 \( ! -user "$PUID" -o ! -group "$PGID" \) 2>/dev/null | grep -q .; then
+        if ! chown -R "$PUID:$PGID" "$CONFIG" 2>/dev/null; then
+            echo "codetta: warning: couldn't change the owner of $CONFIG to $PUID:$PGID" >&2
+        fi
     fi
     # Libraries mounted only inside the music folder (/music/audio, /music/library...) leave /music
     # itself as the image's own empty folder, owned by root: Codetta could edit every library but not

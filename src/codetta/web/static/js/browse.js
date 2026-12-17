@@ -164,6 +164,24 @@ export function prefetchFolder(path) {
   fetchFolder(path).then(rememberFolder, () => { /* ignore; the real visit will report errors */ });
 }
 
+function sameData(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  if (Array.isArray(a)) {
+    if (!Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (!sameData(a[i], b[i])) return false;
+    return true;
+  }
+  if (Array.isArray(b)) return false;
+  const ka = Object.keys(a), kb = Object.keys(b);
+  if (ka.length !== kb.length) return false;
+  for (let i = 0; i < ka.length; i++) {
+    const k = ka[i];
+    if (!Object.prototype.hasOwnProperty.call(b, k) || !sameData(a[k], b[k])) return false;
+  }
+  return true;
+}
+
 export async function loadFolder(path, { keepScroll = false } = {}) {
   const token = ++state.loadToken;
   const navigating = !state.folder || path !== state.path;
@@ -192,7 +210,7 @@ export async function loadFolder(path, { keepScroll = false } = {}) {
     clearTimeout(loadingTimer);
     els.browser.classList.remove("is-loading");
     if (token !== state.loadToken) return; // a newer navigation won
-    const unchanged = cached && JSON.stringify(cached) === JSON.stringify(data);
+    const unchanged = cached && sameData(cached, data);
     rememberFolder(unchanged ? cached : data);
     if (unchanged) return;
     const scroll = cached || keepScroll ? els.browser.scrollTop : scrollMemory.get(data.path) ?? 0;

@@ -39,6 +39,7 @@ import time
 import unicodedata
 import zlib
 from collections.abc import Callable, Iterable
+from functools import lru_cache
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
@@ -51,7 +52,7 @@ from codetta.core.tagmap import FIELDS
 
 log = logging.getLogger("codetta.index")
 
-SCHEMA_VERSION = 9  # 9: indexed art_hash column & nkey index; 8: bit depth and codec (audio quality badges); 4: a stored natural sort key per file; 5: keeps musicbrainz_albumid (Library health); 6: FLAC audio checksum, artist/recording MBIDs (Autoplay); 7: ReplayGain values (music apps)
+SCHEMA_VERSION = 10  # 10: FTS5 text index; 9: indexed art_hash column & nkey index; 8: bit depth and codec (audio quality badges); 4: a stored natural sort key per file; 5: keeps musicbrainz_albumid (Library health); 6: FLAC audio checksum, artist/recording MBIDs (Autoplay); 7: ReplayGain values (music apps)
 RESCAN_SECONDS = 15 * 60  # a search re-checks the library if the last scan is older than this
 BATCH = 200  # files per database transaction while scanning
 PAR_CHUNK = 128  # files per job when worker processes help with a big scan
@@ -113,15 +114,23 @@ def _share_strings(track: dict, shared: dict[str, str]) -> dict:
 _NO_SPACES = re.compile(r"[฀-๿⺀-鿿가-힯豈-﫿぀-ヿ]")
 
 
+_APOS = re.compile(r"['’`]")
+_NON_ALNUM = re.compile(r"[\W_]+")
+
+
+@lru_cache(maxsize=131072)
 def sfold(text: str) -> str:
     """Search form of ``text``: no accents or case, punctuation as single spaces.
 
     "Beyoncé" -> "beyonce", "Hip-Hop" -> "hip hop", "Don't" -> "dont".
     """
-    text = unicodedata.normalize("NFKD", text)
-    text = "".join(ch for ch in text if not unicodedata.combining(ch)).casefold()
-    text = re.sub(r"['’`]", "", text)
-    return " ".join(re.split(r"[\W_]+", text)).strip()
+    if not text:
+        return ""
+    if not text.isascii():
+        text = unicodedata.normalize("NFKD", text)
+        text = "".join(ch for ch in text if not unicodedata.combining(ch))
+    text = _APOS.sub("", text.casefold())
+    return " ".join(_NON_ALNUM.split(text)).strip()
 
 
 def natural_sort_text(path: str) -> str:
@@ -374,7 +383,11 @@ class LibraryIndex:
                 db.execute("PRAGMA busy_timeout=5000")
                 version = db.execute("PRAGMA user_version").fetchone()[0]
                 if version not in (0, SCHEMA_VERSION):  # older layout: rebuild from scratch
-                    db.executescript("DROP TABLE IF EXISTS files; DROP TABLE IF EXISTS tags; DROP TABLE IF EXISTS keys; VACUUM;")
+                    db.executescript(
+                        "DROP TRIGGER IF EXISTS files_ai; DROP TRIGGER IF EXISTS files_ad; "
+                        "DROP TRIGGER IF EXISTS files_au; DROP TABLE IF EXISTS files_fts; "
+                        "DROP TABLE IF EXISTS files; DROP TABLE IF EXISTS tags; DROP TABLE IF EXISTS keys; VACUUM;"
+                    )
             except (OSError, sqlite3.Error) as exc:
                 log.warning("Library index can't be saved in the config folder (%s); keeping it in memory.", exc)
                 db = None
@@ -398,6 +411,28 @@ class LibraryIndex:
             CREATE INDEX IF NOT EXISTS files_path_art ON files(path, art_hash) WHERE art_hash IS NOT NULL;
             """
         )
+        self._has_fts = False
+        try:
+            db.executescript(
+                """
+                CREATE VIRTUAL TABLE IF NOT EXISTS files_fts USING fts5(
+                    text, content='files', content_rowid='id', tokenize='unicode61 remove_diacritics 0'
+                );
+                CREATE TRIGGER IF NOT EXISTS files_ai AFTER INSERT ON files BEGIN
+                    INSERT INTO files_fts(rowid, text) VALUES (new.id, new.text);
+                END;
+                CREATE TRIGGER IF NOT EXISTS files_ad AFTER DELETE ON files BEGIN
+                    INSERT INTO files_fts(files_fts, rowid, text) VALUES('delete', old.id, old.text);
+                END;
+                CREATE TRIGGER IF NOT EXISTS files_au AFTER UPDATE OF text ON files BEGIN
+                    INSERT INTO files_fts(files_fts, rowid, text) VALUES('delete', old.id, old.text);
+                    INSERT INTO files_fts(rowid, text) VALUES (new.id, new.text);
+                END;
+                """
+            )
+            self._has_fts = True
+        except sqlite3.OperationalError:
+            self._has_fts = False
         db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
         db.create_function("wm", 2, word_match, deterministic=True)
         db.commit()
@@ -809,10 +844,22 @@ class LibraryIndex:
         self._flush_dirty()
         sql = ["SELECT path FROM files WHERE 1"]
         args: list[str] = []
+        # FTS5 narrows 100k+ tracks to a handful of candidate rowids in C before exact wm() checks.
+        if self._has_fts and query.words:
+            fts_tokens = [
+                f'"{tok}"*'
+                for word in query.words
+                for tok in sfold(word).split()
+                if tok and not _NO_SPACES.search(tok)
+            ]
+            if fts_tokens:
+                sql.append("AND id IN (SELECT rowid FROM files_fts WHERE files_fts MATCH ?)")
+                args.append(" ".join(fts_tokens))
         # instr() (in C) rules most rows out before the Python word check runs on what's left.
         for word in query.words:
+            folded = sfold(word)
             sql.append("AND instr(text, ?) AND wm(text, ?)")
-            args += [sfold(word), sfold(word)]
+            args += [folded, folded]
         for clause in query.clauses:
             needles = [sfold(v) for v in clause.values]
             if not needles:

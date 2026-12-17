@@ -1,6 +1,7 @@
 """Browsing the library, streaming a track and its lyrics."""
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import re
 
 from fastapi import HTTPException, Query
@@ -40,11 +41,16 @@ def register(app, shared) -> None:
         parts = listing.path.split("/") if listing.path else []
         for i, part in enumerate(parts):
             crumbs.append(Crumb(name=part, path="/".join(parts[: i + 1])))
+        if len(listing.folders) > 16:
+            with ThreadPoolExecutor(max_workers=8, thread_name_prefix="codetta-ls") as pool:
+                folders_out = list(pool.map(folder_out, listing.folders))
+        else:
+            folders_out = [folder_out(f) for f in listing.folders]
         return BrowseOut(
             path=listing.path,
             name=crumbs[-1].name,
             breadcrumbs=crumbs,
-            folders=[folder_out(f) for f in listing.folders],
+            folders=folders_out,
             skipped=listing.skipped,
             tracks=tracks_out(listing.files),
         )
