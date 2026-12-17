@@ -65,7 +65,6 @@ class SubsonicError(Exception):
 # --- IDs ----------------------------------------------------------------------------------------
 
 
-@lru_cache(maxsize=131072)
 def make_id(kind: str, value: str) -> str:
     return kind + "-" + base64.urlsafe_b64encode(value.encode("utf-8")).decode("ascii").rstrip("=")
 
@@ -150,7 +149,7 @@ def _mbid(tags: dict, key: str, i: int = 0) -> str:
     return v.lower() if re.fullmatch(r"[0-9a-fA-F-]{36}", v) else ""
 
 
-@lru_cache(maxsize=65536)
+@lru_cache(maxsize=8192)
 def artist_id(name: str) -> str:
     return make_id("r", sfold(name) or name)
 

@@ -52,7 +52,7 @@ from codetta.core.tagmap import FIELDS
 
 log = logging.getLogger("codetta.index")
 
-SCHEMA_VERSION = 10  # 10: FTS5 text index; 9: indexed art_hash column & nkey index; 8: bit depth and codec (audio quality badges); 4: a stored natural sort key per file; 5: keeps musicbrainz_albumid (Library health); 6: FLAC audio checksum, artist/recording MBIDs (Autoplay); 7: ReplayGain values (music apps)
+SCHEMA_VERSION = 9  # 9: indexed art_hash column; 8: bit depth and codec (audio quality badges); 4: a stored natural sort key per file; 5: keeps musicbrainz_albumid (Library health); 6: FLAC audio checksum, artist/recording MBIDs (Autoplay); 7: ReplayGain values (music apps)
 RESCAN_SECONDS = 15 * 60  # a search re-checks the library if the last scan is older than this
 BATCH = 200  # files per database transaction while scanning
 PAR_CHUNK = 128  # files per job when worker processes help with a big scan
@@ -118,7 +118,7 @@ _APOS = re.compile(r"['’`]")
 _NON_ALNUM = re.compile(r"[\W_]+")
 
 
-@lru_cache(maxsize=131072)
+@lru_cache(maxsize=8192)
 def sfold(text: str) -> str:
     """Search form of ``text``: no accents or case, punctuation as single spaces.
 
@@ -393,9 +393,8 @@ class LibraryIndex:
                 db = None
         if db is None:
             db = sqlite3.connect(":memory:", check_same_thread=False)
-        db.execute("PRAGMA cache_size=-32000")
+        db.execute("PRAGMA cache_size=-8000")
         db.execute("PRAGMA temp_store=MEMORY")
-        db.execute("PRAGMA mmap_size=268435456")
         db.executescript(
             """
             CREATE TABLE IF NOT EXISTS files (
@@ -407,32 +406,9 @@ class LibraryIndex:
                 key INTEGER NOT NULL, file INTEGER NOT NULL, value TEXT NOT NULL,
                 PRIMARY KEY (key, file)) WITHOUT ROWID;
             CREATE INDEX IF NOT EXISTS tags_file ON tags(file);
-            CREATE INDEX IF NOT EXISTS files_nkey ON files(nkey);
             CREATE INDEX IF NOT EXISTS files_path_art ON files(path, art_hash) WHERE art_hash IS NOT NULL;
             """
         )
-        self._has_fts = False
-        try:
-            db.executescript(
-                """
-                CREATE VIRTUAL TABLE IF NOT EXISTS files_fts USING fts5(
-                    text, content='files', content_rowid='id', tokenize='unicode61 remove_diacritics 0'
-                );
-                CREATE TRIGGER IF NOT EXISTS files_ai AFTER INSERT ON files BEGIN
-                    INSERT INTO files_fts(rowid, text) VALUES (new.id, new.text);
-                END;
-                CREATE TRIGGER IF NOT EXISTS files_ad AFTER DELETE ON files BEGIN
-                    INSERT INTO files_fts(files_fts, rowid, text) VALUES('delete', old.id, old.text);
-                END;
-                CREATE TRIGGER IF NOT EXISTS files_au AFTER UPDATE OF text ON files BEGIN
-                    INSERT INTO files_fts(files_fts, rowid, text) VALUES('delete', old.id, old.text);
-                    INSERT INTO files_fts(rowid, text) VALUES (new.id, new.text);
-                END;
-                """
-            )
-            self._has_fts = True
-        except sqlite3.OperationalError:
-            self._has_fts = False
         db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
         db.create_function("wm", 2, word_match, deterministic=True)
         db.commit()
@@ -844,17 +820,6 @@ class LibraryIndex:
         self._flush_dirty()
         sql = ["SELECT path FROM files WHERE 1"]
         args: list[str] = []
-        # FTS5 narrows 100k+ tracks to a handful of candidate rowids in C before exact wm() checks.
-        if self._has_fts and query.words:
-            fts_tokens = [
-                f'"{tok}"*'
-                for word in query.words
-                for tok in sfold(word).split()
-                if tok and not _NO_SPACES.search(tok)
-            ]
-            if fts_tokens:
-                sql.append("AND id IN (SELECT rowid FROM files_fts WHERE files_fts MATCH ?)")
-                args.append(" ".join(fts_tokens))
         # instr() (in C) rules most rows out before the Python word check runs on what's left.
         for word in query.words:
             folded = sfold(word)

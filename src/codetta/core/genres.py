@@ -24,7 +24,7 @@ _WHOLE = {"db": "drumbass"}  # "D&B" (only the whole name: "db" inside a word is
 _INSIDE = (("rhythmblues", "rb"), ("rocknroll", "rockroll"), ("drumnbass", "drumbass"))
 
 
-@lru_cache(maxsize=16384)
+@lru_cache(maxsize=4096)
 def genre_key(name: str) -> str:
     """The key spellings of one genre share: no case, accents, spaces or punctuation, "&" and "'n'"
     as "and" (then left out), and the few names with a short form ("RnB", "Rhythm & Blues")."""
