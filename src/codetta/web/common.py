@@ -732,6 +732,12 @@ class HealthIssueIn(BaseModel):
     ignore: bool = True
 
 
+class HealthFixIn(BaseModel):
+    id: str = Field(pattern=r"^[0-9a-f]{12}$")
+    # Duplicates: the copy to keep of each group, when not the one Codetta picked.
+    keep: list[Annotated[str, Field(max_length=MAX_PATH_CHARS)]] | None = Field(None, max_length=100)
+
+
 class SlskdPickIn(BaseModel):
     index: int = Field(ge=0, le=100)
     files: list[Annotated[str, Field(max_length=500)]] | None = Field(default=None, max_length=2000)  # only these (file names)

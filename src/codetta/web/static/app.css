@@ -2300,6 +2300,21 @@ body:has(.now-playing:not([hidden])) .browser { padding-bottom: 120px; }
 .health-thumb svg { width: 22px; height: 22px; fill: none; stroke: var(--muted); stroke-width: 1.6; }
 .health-folders { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin-top: 6px; font-size: 13px; }
 .health-settings .health-cat { margin-top: 14px; }
+/* "Keep the best copy": one row per copy, Codetta's pick ticked and marked Best. */
+.keep-picker { display: flex; flex-direction: column; gap: 12px; margin-top: 4px; max-height: min(50vh, 420px); overflow-y: auto; }
+.keep-group { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.keep-group legend { padding: 0; margin-bottom: 4px; }
+.keep-choice { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--border);
+  border-radius: 10px; cursor: pointer; transition: border-color .15s ease, background-color .15s ease; }
+.keep-choice:hover { background: color-mix(in oklab, var(--text) 4%, transparent); }
+.keep-choice:has(input:checked) { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 8%, transparent); }
+.keep-choice input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.keep-text { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+.keep-name { font-weight: 600; overflow-wrap: anywhere; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.keep-meta { font-size: 13px; color: var(--muted); }
+.keep-best { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--accent);
+  border: 1px solid color-mix(in oklab, var(--accent) 45%, transparent); border-radius: 999px; padding: 1px 7px; }
+@media (prefers-reduced-motion: reduce) { .keep-choice { transition: none; } }
 .health-settings .health-cat h3 { margin: 0 0 4px; }
 /* "Choose which checks run": the 17 check switches folded under one row with a count. */
 .set-fold { margin-top: 8px; border-top: 1px solid var(--border); }

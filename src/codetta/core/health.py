@@ -27,6 +27,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from codetta.core import quality as audio_quality
 from codetta.core.atomicwrite import atomic_write
 from codetta.core.library import is_special
 from codetta.core.inbox import DISC_FOLDER
@@ -36,6 +37,7 @@ CATEGORIES = {
     "tracks": "Tracks",
     "covers": "Covers",
     "tags": "Tags & files",
+    "server": "For your music server and apps",
 }
 
 
@@ -45,6 +47,7 @@ class Check:
     category: str
     label: str
     about: str
+    servers: tuple[str, ...] = ()  # only with one of these music servers set up (core/mediaserver.py); () = always
 
 
 CHECKS: tuple[Check, ...] = (
@@ -86,6 +89,18 @@ CHECKS: tuple[Check, ...] = (
           "Matched albums whose details changed on MusicBrainz since they were tagged: a fixed title, "
           "a corrected date, new credits. Codetta checks each album about once a month, slowly, "
           "and never touches tags you changed by hand unless you ask."),
+    Check("compilation_flag", "server", "Various Artists not marked as a compilation",
+          "An album by Various Artists whose songs aren't marked as part of a compilation. Navidrome, Lyrion, "
+          "Plex and music apps use that mark to keep it together as one album, instead of filing it under "
+          "every artist on it."),
+    Check("album_gain", "server", "Album loudness differs",
+          "Songs on one album with a different album ReplayGain, or none on some. Players that level the "
+          "loudness by album (Lyrion keeps just one value per album) jump in volume between songs. Open the "
+          "album and work out its ReplayGain again, as one album."),
+    Check("split_release_id", "server", "Navidrome splits this album",
+          "Songs in one album folder with different MusicBrainz release IDs, or with one on some songs and "
+          "none on others. Navidrome groups albums by that ID, so it shows one album as several. Matching "
+          "the album on MusicBrainz again gives every song the same one.", ("subsonic",)),
 )
 BY_ID = {c.id: c for c in CHECKS}
 
@@ -94,6 +109,7 @@ IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
 SMALL_COVER = 500
 CUE_LONG = 15 * 60  # seconds: one "track" this long next to a .cue is a whole album
 MB_RELEASE_KEYS = ("musicbrainz_albumid", "musicbrainz album id")
+VARIOUS = {"various artists", "various", "va", "v a"}
 MAX_PATHS = 1000
 MAX_DETAIL = 12
 
@@ -373,8 +389,11 @@ def check_album(album: Album, has_folder_image: Callable[[str], bool],
             detail = ([" = ".join(p.rsplit("/", 1)[-1] for p in ps) + " (identical audio: one is probably the wrong file)"
                        for ps in copies]
                       + [" = ".join(p.rsplit("/", 1)[-1] for p in ps) for ps in doubles])
-            out.append(_issue("duplicate_track", album, summary,
-                              [p for ps in copies + doubles for p in ps], detail))
+            issue = _issue("duplicate_track", album, summary, [p for ps in copies + doubles for p in ps], detail)
+            dict_tracks = dict(tracks)
+            groups = [[_copy_choice(p, dict_tracks[p]) for p in ps] for ps in copies + doubles]
+            _offer_keep(issue, groups, "song")
+            out.append(issue)
 
     broken = [p for p, t in tracks if t.get("error")]
     if broken:
@@ -388,7 +407,84 @@ def check_album(album: Album, has_folder_image: Callable[[str], bool],
         out.append(_issue("mixed_quality", album, f"{len(lossy)} lossy track{'s' if len(lossy) != 1 else ''} in a lossless album"
                           if len(lossy) < len(readable) / 2 else "Lossless and lossy tracks mixed",
                           lossy, [p.rsplit("/", 1)[-1] for p in lossy], None, ("open", "slskd")))
+
+    # --- For your music server and apps ---
+    if is_album and fold(album.common("albumartist")) in VARIOUS:
+        unmarked = [p for p, t in readable if _first(t.get("tags") or {}, "compilation") != "1"]
+        if unmarked:
+            fix = _set_fix(album, "compilation", "1", "Mark as a compilation")
+            if fix:
+                n = len(fix["per_file"])
+                fix["summary"] = "Mark 1 song as part of a compilation" if n == 1 else f"Mark {n} songs as part of a compilation"
+            out.append(_issue("compilation_flag", album, "Not marked as a compilation" if len(unmarked) == len(readable)
+                              else f"{len(unmarked)} of {len(readable)} songs not marked as a compilation",
+                              unmarked, [p.rsplit("/", 1)[-1] for p in unmarked], fix))
+    if is_album and len(readable) >= 2:
+        gains = [_first(t.get("tags") or {}, "replaygain_album_gain") for _, t in readable]
+        if any(gains):
+            kinds_of = {_gain(g) for g in gains}
+            if len(kinds_of) > 1:
+                missing = sum(1 for g in gains if not g)
+                out.append(_issue("album_gain", album, f"{missing} of {len(gains)} songs without an album ReplayGain" if missing
+                                  else f"{len(kinds_of)} different album ReplayGains", paths,
+                                  sorted({g or "(none)" for g in gains})[:MAX_DETAIL], None, ("open",)))
+    if is_album:
+        ids = [next((_first(t.get("tags") or {}, k) for k in MB_RELEASE_KEYS if _first(t.get("tags") or {}, k)), "")
+               for _, t in readable]
+        distinct = {i for i in ids if i}
+        if distinct and (len(distinct) > 1 or not all(ids)):
+            n = len(distinct) + (0 if all(ids) else 1)
+            detail = [f"{sum(1 for i in ids if i == x)} songs: {x}" for x in sorted(distinct)]
+            if not all(ids):
+                detail.append(f"{ids.count('')} songs: no release ID")
+            out.append(_issue("split_release_id", album, f"Shows as {n} albums in Navidrome", paths, detail,
+                              None, ("open", "musicbrainz")))
     return out
+
+
+def _gain(value: str) -> str:
+    """An album gain to compare: "-7.20 dB" and "-7.2" are the same; none is "" (a difference too)."""
+    m = re.match(r"\s*([-+]?\d+(?:[.,]\d+)?)", value or "")
+    return f"{float(m.group(1).replace(',', '.')):.2f}" if m else ""
+
+
+# --- Keep the best copy (Same song twice, Album in two folders) ---------------------------------------
+
+def _copy_rank(q: dict | None, art: bool, matched: bool, ntags: int, songs: int = 0) -> tuple:
+    """Which copy to keep: the better sound first (Hi-Res, then lossless, then the higher bitrate),
+    then the more complete one (more songs, matched on MusicBrainz, a cover, more tags)."""
+    tier = audio_quality.RANK.get(q["tier"], 0) if q else 0
+    return (tier, (q or {}).get("kbps") or 0 if tier == 1 else 0, songs, matched, art, ntags)
+
+
+def _copy_choice(path: str, track: dict) -> dict:
+    q = audio_quality.quality(track)
+    tags = track.get("tags") or {}
+    return {"path": path, "name": path.rsplit("/", 1)[-1], "quality": (q or {}).get("detail") or (q or {}).get("label") or "",
+            "rank": _copy_rank(q, bool(track.get("art")), any(_first(tags, k) for k in MB_RELEASE_KEYS), track.get("ntags") or 0)}
+
+
+def _offer_keep(issue: dict, groups: list[list[dict]], noun: str) -> None:
+    """Give a duplicates issue its choices (the best copy of each group first, marked) and a fix that
+    keeps those and moves the rest to Recently deleted. The page can pick another copy to keep."""
+    choices, keep = [], []
+    for group in groups:
+        ranked = sorted(group, key=lambda c: c["rank"], reverse=True)
+        best = ranked[0]["path"]
+        keep.append(best)
+        choices.append([{k: v for k, v in c.items() if k != "rank"} | {"best": c["path"] == best} for c in ranked])
+    issue["choices"] = choices
+    gone = sum(len(g) - 1 for g in groups)
+    if noun == "album":
+        summary = ("Keep 1 album and move 1 other copy to Recently deleted" if gone == 1
+                   else f"Keep 1 album and move {gone} other copies to Recently deleted")
+    elif len(groups) == 1:
+        summary = ("Keep 1 song and move 1 other copy to Recently deleted" if gone == 1
+                   else f"Keep 1 song and move {gone} other copies to Recently deleted")
+    else:
+        summary = f"Keep {len(groups)} songs and move {gone} other copies to Recently deleted"
+    issue["fix"] = {"label": "Keep the best copy" if len(groups) == 1 else "Keep the best copies", "kind": "keep",
+                    "groups": [[c["path"] for c in g] for g in choices], "keep": keep, "summary": summary}
 
 
 
@@ -452,11 +548,32 @@ def _duplicate_issue(group: list[Album]) -> dict:
     issue = _issue("duplicate_album", first, f"Also in {len(rest)} other folder{'s' if len(rest) != 1 else ''}",
                    [], [a.folder for a in group], None, ("open",))
     issue["folders"] = [a.folder for a in sorted(group, key=lambda a: a.folder)]
+    if all(a.folder for a in group) and not any(b.folder.startswith(a.folder + "/") for a in group for b in group):
+        _offer_keep(issue, [[_album_choice(a) for a in group]], "album")  # (never a folder inside another one)
     return issue
 
 
+def album_summary(album: Album) -> dict:
+    """What the duplicate-album choice shows and weighs, worked out while the album is still whole."""
+    tracks = [t for _, t in album.tracks if not t.get("error")]
+    q = audio_quality.album_quality([audio_quality.quality(t) for t in tracks])
+    return {"songs": len(album.tracks), "q": q, "art": any(t.get("art") for t in tracks),
+            "matched": any(_first(t.get("tags") or {}, k) for t in tracks for k in MB_RELEASE_KEYS),
+            "ntags": max((t.get("ntags") or 0 for t in tracks), default=0)}
+
+
+def _album_choice(album: Album) -> dict:
+    s = album.__dict__.get("summary") or album_summary(album)
+    q = s["q"]
+    return {"path": album.folder, "name": album.folder.rsplit("/", 1)[-1],
+            "quality": (q or {}).get("detail") or (q or {}).get("label") or "",
+            "songs": s["songs"], "matched": s["matched"], "cover": s["art"],
+            "rank": _copy_rank(q, s["art"], s["matched"], s["ntags"], s["songs"])}
+
+
 # Only what the checks read is kept per track while an album is being checked.
-_KEEP_TAGS = ("album", "albumartist", "artist", "title", "tracknumber", "discnumber", "date", "tracktotal", "totaltracks")
+_KEEP_TAGS = ("album", "albumartist", "artist", "title", "tracknumber", "discnumber", "date", "tracktotal", "totaltracks",
+              "compilation", "replaygain_album_gain") + MB_RELEASE_KEYS
 
 
 def _slim(track: dict) -> dict:
@@ -468,7 +585,8 @@ def _slim(track: dict) -> dict:
             kept[k] = first  # the first value is all the checks read: keep just that
     return {"tags": kept, "art": track.get("art"), "error": track.get("error"),
             "format": track.get("format"), "bitrate": track.get("bitrate"), "duration": track.get("duration"),
-            "audio_md5": track.get("audio_md5")}
+            "audio_md5": track.get("audio_md5"), "codec": track.get("codec"), "bits": track.get("bits"),
+            "sample_rate": track.get("sample_rate"), "ntags": sum(1 for v in tags.values() if v)}
 
 
 def _album_folder(path: str) -> str:
@@ -505,6 +623,7 @@ def run(tracks: Iterable[tuple[str, dict]], has_folder_image: Callable[[str], bo
             if key:  # keep a light copy (names only) for the duplicate check at the end
                 light = Album(album.folder, [(p, {"tags": {k: t["tags"].get(k, "") for k in ("album", "albumartist", "artist")}})
                                              for p, t in album.tracks[:3]])
+                light.summary = album_summary(album)  # the whole album's, for "Keep the best copy"
                 dupes.setdefault(key, []).append(light)
 
     for path, track in tracks:

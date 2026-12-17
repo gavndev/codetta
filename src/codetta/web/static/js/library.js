@@ -4,6 +4,7 @@
 import { $, ask, closeDialog, h, icon, openDialog, sentences, setKids } from "./dom.js";
 import { api } from "./api.js";
 import { els, isListener, plural, state, toast } from "./state.js";
+import { t as tr } from "./i18n.js";
 import { folderCache, loadFolder, navigate, renderSelectionBar } from "./browse.js";
 import { setBang } from "./search.js";
 import { folderCovers } from "./tools.js";
@@ -21,7 +22,7 @@ import { openSettings } from "./settings.js";
 // switch for each check.
 
 const health = { summary: null, at: 0, data: null, filter: "all", view: "issues", busy: false };
-const HEALTH_ICON = { splits: "rows", tracks: "disc", covers: "note", tags: "alert" };
+const HEALTH_ICON = { splits: "rows", tracks: "disc", covers: "note", tags: "alert", server: "wifi" };
 
 export async function updateHealthSlot(force = false) {
   if (isListener()) return; // Library health and Auto-match are the owner's
@@ -247,13 +248,37 @@ function afterHealthChange(data) {
   renderHealth();
 }
 
+/** Duplicates: one radio group per song (or album), Codetta's pick ticked, the rest go to Recently deleted. */
+function copyPicker(issue) {
+  const album = issue.check === "duplicate_album";
+  const groups = issue.choices.map((group, g) => h("fieldset", { class: "keep-group" },
+    issue.choices.length > 1 ? h("legend", { class: "field-label" }, tr("Song {n}", { n: g + 1 })) : h("legend", { class: "visually-hidden" }, album ? "Which album to keep" : "Which copy to keep"),
+    group.map((c) => h("label", { class: "keep-choice" },
+      h("input", { type: "radio", name: `keep-${g}`, value: c.path, checked: c.best }),
+      h("span", { class: "keep-text" },
+        h("span", { class: "keep-name", dir: "auto" }, album ? c.path : c.name,
+          c.best ? h("span", { class: "keep-best" }, "Best") : null),
+        h("span", { class: "keep-meta" }, album
+          ? [plural(c.songs, "song"), c.quality, c.matched ? tr("matched on MusicBrainz") : "", c.cover ? "" : tr("no cover")].filter(Boolean).join(" · ")
+          : c.quality))))));
+  return h("div", { class: "keep-picker" }, groups);
+}
+
 async function healthFix(issue) {
-  const ok = await ask({ title: `${issue.fix.label}?`, message: `${issue.fix.summary} in “${issue.album}”. Activity can undo it.`,
-    confirmLabel: "Fix" });
+  const keep = issue.fix.kind === "keep";
+  const picker = keep ? copyPicker(issue) : null;
+  const ok = await ask({ title: `${issue.fix.label}?`,
+    message: keep ? (issue.check === "duplicate_album"
+      ? "Keep the album you choose. The other folders go to Recently deleted for 30 days, and Activity can undo it."
+      : "Keep the copy you choose. The others go to Recently deleted for 30 days, and Activity can undo it.")
+      : `${issue.fix.summary} in “${issue.album}”. Activity can undo it.`,
+    details: picker, confirmLabel: keep ? "Keep and remove the rest" : "Fix", danger: keep });
   if (!ok) return;
+  const body = { id: issue.id };
+  if (keep) body.keep = [...picker.querySelectorAll("input:checked")].map((i) => i.value);
   try {
-    const res = await api("POST", "/api/library-health/fix", { id: issue.id });
-    toast(res.failed ? `Fixed ${res.fixed}, ${res.failed} couldn't be changed` : "Fixed", res.failed ? "error" : "success");
+    const res = await api("POST", "/api/library-health/fix", body);
+    toast(res.failed ? `Fixed ${res.fixed}, ${res.failed} couldn't be changed` : keep ? "Kept the best copy" : "Fixed", res.failed ? "error" : "success");
     folderCache.clear(); folderCovers.clear();
     refreshActivity();
     afterHealthChange(res.health);

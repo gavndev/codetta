@@ -4,6 +4,7 @@ from __future__ import annotations
 import contextlib
 import os
 import time
+from collections.abc import Iterable
 from pathlib import Path
 
 from urllib.parse import quote
@@ -140,11 +141,18 @@ def register(app, shared) -> None:
         """Move files and folders to "Recently deleted" (kept 30 days in the config folder).
         Nothing is erased: Activity can put them back."""
         require_library()
+        return delete_paths(library_entries(body.paths))
+
+    def delete_paths(rels: list[str], message: str | None = None, keep: Iterable[str] = ()) -> dict:
+        """Move these (checked) library paths to Recently deleted, as one undoable Activity entry.
+        A lyrics file stays when a song in ``keep`` shares its name (an MP3 next to its FLAC)."""
         stamp = time.strftime("%Y%m%d-%H%M%S")
-        rels = library_entries(body.paths)
         moves = [m for rel in rels for m in entry_moves(rel, f"{DELETED}/{stamp}/{rel}")]
+        kept_stems = {os.path.splitext(k)[0] for k in keep}
+        for m in moves:
+            m.companions = [(a, b) for a, b in m.companions if os.path.splitext(a)[0] not in kept_stems]
         what = f"“{rels[0].rsplit('/', 1)[-1]}”" if len(rels) == 1 else f"{len(rels)} items"
-        out = run_moves(moves, "delete", f"Deleted {what} (in Recently deleted for 30 days)",
+        out = run_moves(moves, "delete", message or f"Deleted {what} (in Recently deleted for 30 days)",
                         [{"key": "location", "old": _parent(rels[0]), "new": "(recently deleted)"}])
         for rel in rels:  # a deleted folder's empty subfolders go too
             src = library.resolve(rel)
@@ -342,4 +350,4 @@ def register(app, shared) -> None:
                      changes=[{"key": "location", "old": "(recently deleted)", "new": "(gone)"}])
         return {"erased": gone, **recently_deleted()}
 
-    shared.share(run_moves=run_moves)
+    shared.share(run_moves=run_moves, delete_paths=delete_paths, library_entries=library_entries)

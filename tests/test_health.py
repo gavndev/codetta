@@ -199,7 +199,7 @@ def test_api_fix_ignore_and_switch_off(client):
     c, music = client
     data = c.get("/api/library-health").json()
     i = {x["check"]: x for x in data["issues"]}["no_albumartist"]
-    assert "paths" not in i and set(i["fix"]) == {"label", "summary"}  # file lists stay on the server
+    assert "paths" not in i and set(i["fix"]) == {"label", "summary", "kind"}  # file lists stay on the server
     assert c.get("/api/library-health/summary").json()["count"] == data["count"]
     res = c.post("/api/library-health/fix", json={"id": i["id"]}).json()
     assert res["fixed"] == 3 and "no_albumartist" not in {x["check"] for x in res["health"]["issues"]}
@@ -258,3 +258,129 @@ def test_ignore_all_takes_a_whole_list_off(client):
     assert after["count"] == 0 and after["ignored_total"] == data["count"]
     one = after["ignored"][0]["id"]
     assert c.post("/api/library-health/ignore", json={"id": one, "ignore": False}).json()["count"] == 1  # show one again
+
+
+# --- Keep the best copy -----------------------------------------------------------------------------------
+
+
+def test_the_best_copy_is_picked_and_the_choice_is_offered():
+    t = album("A/Alb", n=3)
+    t.append(tr("A/Alb/01 T1.mp3", art=COVER, fmt="mp3", bitrate=320_000, duration=201.0, title="T1", artist="A",
+                album="Alb", tracknumber="1"))
+    i = checks(t)[("duplicate_track", "A/Alb")]
+    (group,) = i["choices"]
+    assert [c["name"] for c in group] == ["01 T1.flac", "01 T1.mp3"] and group[0]["best"] and not group[1]["best"]
+    assert group[1]["quality"].startswith("MP3")
+    assert i["fix"]["kind"] == "keep" and i["fix"]["keep"] == ["A/Alb/01 T1.flac"]
+    assert i["fix"]["summary"] == "Keep 1 song and move 1 other copy to Recently deleted"
+    # A Hi-Res copy beats a CD-quality one.
+    hi = album("H/Alb", n=2)
+    hi.append((("H/Alb/01 T1 (24-96).flac"), {**hi[0][1], "bits": 24, "sample_rate": 96000}))
+    hi[0] = with_md5(hi[0], "c" * 32)
+    hi[2] = with_md5(hi[2], "c" * 32)
+    assert checks(hi)[("duplicate_track", "H/Alb")]["fix"]["keep"] == ["H/Alb/01 T1 (24-96).flac"]
+
+
+def test_the_fuller_album_folder_is_kept():
+    t = album("A/Alb", albumartist="A") + album("Old/Alb copy", n=3, albumartist="A")
+    i = checks(t)[("duplicate_album", "A/Alb")]
+    assert i["fix"]["keep"] == ["A/Alb"] and i["choices"][0][0]["songs"] == 4
+    lossless = album("B/Alb", albumartist="A")
+    lossy = [tr(f"B/Alb mp3/{i:02}.mp3", art=COVER, fmt="mp3", bitrate=320_000, title=f"T{i}", artist="A", album="Alb",
+                albumartist="A", tracknumber=str(i)) for i in range(1, 6)]
+    assert checks(lossless + lossy)[("duplicate_album", "B/Alb")]["fix"]["keep"] == ["B/Alb"]  # sound before songs
+    nested = album("C/Alb", albumartist="A") + album("C/Alb/Alb", albumartist="A")
+    assert checks(nested)[("duplicate_album", "C/Alb")]["fix"] is None  # one inside the other: by hand
+
+
+# --- For your music server and apps ------------------------------------------------------------------------
+
+
+def test_various_artists_not_marked_as_a_compilation():
+    t = album("VA/Hits", albumartist="Various Artists")
+    t[0][1]["tags"]["compilation"] = ["1"]
+    i = checks(t)[("compilation_flag", "VA/Hits")]
+    assert i["message"] == "3 of 4 songs not marked as a compilation"
+    assert i["fix"]["summary"] == "Mark 3 songs as part of a compilation"
+    assert all(v == {"compilation": "1"} for v in i["fix"]["per_file"].values()) and len(i["fix"]["per_file"]) == 3
+    assert ("compilation_flag", "A/Alb") not in checks(album("A/Alb", albumartist="A"))
+
+
+def test_album_gain_that_differs():
+    t = album("A/Alb", albumartist="A", replaygain_album_gain="-7.20 dB")
+    t[1][1]["tags"]["replaygain_album_gain"] = ["-7.2"]  # the same, written another way
+    assert ("album_gain", "A/Alb") not in checks(t)
+    t[2][1]["tags"]["replaygain_album_gain"] = []
+    assert checks(t)[("album_gain", "A/Alb")]["message"] == "1 of 4 songs without an album ReplayGain"
+    assert ("album_gain", "B/Alb") not in checks(album("B/Alb", albumartist="A"))  # none at all is fine
+
+
+def test_release_ids_that_split_an_album_in_navidrome():
+    t = album("A/Alb", albumartist="A", musicbrainz_albumid="r1")
+    assert ("split_release_id", "A/Alb") not in checks(t)
+    t[3][1]["tags"]["musicbrainz_albumid"] = ["r2"]
+    assert checks(t)[("split_release_id", "A/Alb")]["message"] == "Shows as 2 albums in Navidrome"
+    t[3][1]["tags"]["musicbrainz_albumid"] = []
+    assert checks(t)[("split_release_id", "A/Alb")]["detail"][-1] == "1 songs: no release ID"
+
+
+@pytest.fixture
+def dupes(tmp_path):
+    music = tmp_path / "music"
+    folder = music / "Kehlani" / "Sweet"
+    folder.mkdir(parents=True)
+    engine = MetadataEngine()
+    for name, src in (("01 Song.flac", "sample.flac"), ("01 Song.mp3", "sample.mp3"), ("02 Other.ogg", "sample.ogg")):
+        shutil.copy2(FIXTURES_DIR / src, folder / name)
+        engine.update_tags(folder / name, {"title": "Other" if name.startswith("02") else "Song", "artist": "Kehlani",
+                                           "albumartist": "Kehlani", "album": "Sweet", "tracknumber": name[1]})
+    (folder / "01 Song.lrc").write_text("[00:01.00] la")
+    with TestClient(create_app(Settings(music_dir=music, config_dir=tmp_path / "config", auth=False))) as c:
+        end = time.time() + 10
+        while c.get("/api/library-health/summary").json()["indexing"]:
+            assert time.time() < end
+            time.sleep(0.05)
+        yield c, folder
+
+
+def test_keep_the_best_copy_through_the_api_and_undo_it(dupes):
+    c, folder = dupes
+    i = issues(c)["duplicate_track"]
+    assert i["fix"]["kind"] == "keep" and [x["name"] for x in i["choices"][0]][0] == "01 Song.flac"
+    assert c.post("/api/library-health/fix", json={"id": i["id"], "keep": ["../../etc/passwd"]}).status_code == 422
+    both = [x["path"] for x in i["choices"][0]]
+    assert c.post("/api/library-health/fix", json={"id": i["id"], "keep": both}).status_code == 422
+    # Keep the MP3 instead of Codetta's pick.
+    res = c.post("/api/library-health/fix", json={"id": i["id"], "keep": ["Kehlani/Sweet/01 Song.mp3"]}).json()
+    assert res["fixed"] == 1 and not (folder / "01 Song.flac").exists() and (folder / "01 Song.mp3").exists()
+    assert (folder / "01 Song.lrc").exists()  # the lyrics belong to the song, and the kept copy has its name
+    entry = c.get("/api/activity").json()[0]
+    assert entry["message"].startswith("Library health: Keep 1 song and move 1 other copy") and entry["can_undo"]
+    c.post(f"/api/activity/{entry['id']}/undo")
+    assert (folder / "01 Song.flac").exists()
+
+
+def test_an_album_folder_with_other_music_inside_is_left_alone(dupes):
+    c, folder = dupes
+    copy = folder.parent / "Sweet copy"
+    shutil.copytree(folder, copy)
+    (copy / "01 Song.mp3").unlink()
+    (copy / "Bonus").mkdir()
+    shutil.copy2(FIXTURES_DIR / "sample.flac", copy / "Bonus" / "01 Extra.flac")
+    MetadataEngine().update_tags(copy / "Bonus" / "01 Extra.flac", {"title": "Extra", "album": "Bonus", "artist": "X"})
+    c.app.state.index.mark_dirty([f"Kehlani/Sweet copy/{n}" for n in ("01 Song.flac", "02 Other.ogg", "Bonus/01 Extra.flac")])
+    end = time.time() + 10
+    while "duplicate_album" not in issues(c):
+        assert time.time() < end
+        time.sleep(0.1)
+    i = issues(c)["duplicate_album"]
+    r = c.post("/api/library-health/fix", json={"id": i["id"], "keep": ["Kehlani/Sweet"]})
+    assert r.status_code == 409 and "other music" in r.json()["detail"] and (copy / "Bonus" / "01 Extra.flac").exists()
+
+
+def test_navidrome_checks_only_with_navidrome(dupes, monkeypatch):
+    import codetta.core.mediaserver as ms
+    c, _ = dupes
+    assert "split_release_id" not in {x["id"] for x in c.get("/api/library-health").json()["checks"]}
+    monkeypatch.setattr(ms.MediaServer, "active", property(lambda self: True))
+    assert "split_release_id" in {x["id"] for x in c.get("/api/library-health").json()["checks"]}

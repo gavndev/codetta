@@ -794,6 +794,22 @@ A card at the top of the Library page says how many things are worth a look
   **Review updates** shows exactly what changes. Codetta checks each album
   about once a month in the background, one every few seconds, well within
   MusicBrainz's limits.
+- **For your music server and apps:** an album by Various Artists that isn't
+  marked as a compilation (Navidrome, Lyrion, Plex and music apps use that mark
+  to keep it together), and songs on one album with a different album
+  ReplayGain, or none on some (players that level loudness by album jump in
+  volume). With Navidrome set up as your music server (Settings → Music apps &
+  server), also albums whose songs carry different MusicBrainz release IDs,
+  which Navidrome shows as several albums.
+
+**Keep the best copy.** For the same song twice and the same album in two
+folders, Codetta picks the copy to keep: the better sound first (Hi-Res, then
+lossless, then the higher bitrate), then the more complete one (more songs,
+matched on MusicBrainz, a cover, more tags). It's marked **Best**, and you can
+pick another before confirming. The others go to Recently deleted for 30 days,
+a lyrics file stays with the copy you keep, and one Undo in Activity puts
+everything back. An album folder with other music inside it is never removed
+this way: open it and delete what you don't want by hand.
 
 Where the fix is obvious there's a button for it ("Use “Kehlani”" as the album
 artist, "Number from file names", "Number from disc folders"). You see what

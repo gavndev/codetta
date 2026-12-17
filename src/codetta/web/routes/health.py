@@ -1,11 +1,14 @@
 """Library health: what's worth fixing across the library."""
 from __future__ import annotations
 
+import os
 import threading
 import time
+from pathlib import Path
 
 from fastapi import HTTPException, Query
 
+from codetta.core.engine import SUPPORTED_EXTENSIONS as AUDIO_EXTENSIONS
 from codetta.core.library import is_special
 from codetta.core.health import (
     CATEGORIES as HEALTH_CATEGORIES,
@@ -26,7 +29,9 @@ from codetta.core.tagmap import FIELDS
 from codetta.core.health import (
     run as health_run,
 )
-from codetta.web.common import HealthIgnoreAllIn, HealthIssueIn, HealthSettingsIn
+from codetta.core.health import BY_ID as HEALTH_BY_ID
+from codetta.core.health import _album_folder
+from codetta.web.common import HealthFixIn, HealthIgnoreAllIn, HealthIssueIn, HealthSettingsIn
 
 
 def register(app, shared) -> None:
@@ -37,6 +42,13 @@ def register(app, shared) -> None:
     require_library = shared.require_library
     settings = shared.settings
     apply_per_file = shared.later("apply_per_file")  # defined in routes/activity.py
+    delete_paths = shared.later("delete_paths")  # routes/files.py
+    media_server = shared.media_server
+
+    def checks_here() -> list:
+        """The checks for this setup: a music server's own only when that's the server set up."""
+        kind = media_server.store.kind if media_server.active else None
+        return [c for c in HEALTH_CHECKS if not c.servers or kind in c.servers]
 
     health_store = HealthStore(settings.config_dir / "health.json")
     shared.share(health_store=health_store)
@@ -98,7 +110,7 @@ def register(app, shared) -> None:
         """What the page needs: never the file lists or the planned changes themselves."""
         fix = issue.get("fix")
         return {k: v for k, v in issue.items() if k not in ("paths", "fix")} | {
-            "fix": {"label": fix["label"], "summary": fix["summary"]} if fix else None}
+            "fix": {"label": fix["label"], "summary": fix["summary"], "kind": fix.get("kind", "tags")} if fix else None}
 
     def health_visible() -> tuple[dict, list[dict], list[dict]]:
         data = health_data()
@@ -108,8 +120,9 @@ def register(app, shared) -> None:
         order = list(HEALTH_CATEGORIES)
         issues = sorted(data["issues"] + update_issues(),
                         key=lambda i: (order.index(i["category"]), i["folder"].casefold(), i["check"]))
+        here = {c.id for c in checks_here()}
         for issue in issues:
-            if issue["check"] in health_store.disabled or issue["id"] in fixed:
+            if issue["check"] in health_store.disabled or issue["check"] not in here or issue["id"] in fixed:
                 continue
             (ignored if issue["id"] in health_store.ignored else shown).append(issue)
         return data, shown, ignored
@@ -138,7 +151,7 @@ def register(app, shared) -> None:
             "categories": [{"id": c, "label": label, "count": sum(i["category"] == c for i in shown)}
                            for c, label in HEALTH_CATEGORIES.items()],
             "checks": [{"id": c.id, "category": c.category, "label": c.label, "about": c.about,
-                        "enabled": c.id not in health_store.disabled} for c in HEALTH_CHECKS],
+                        "enabled": c.id not in health_store.disabled} for c in checks_here()],
             "category": category, "offset": offset,
             "issues": [health_public(i) for i in (shown if category == "all" else [x for x in shown if x["category"] == category])[offset:offset + limit]],
             "shown_total": len(shown) if category == "all" else sum(x["category"] == category for x in shown),
@@ -195,8 +208,9 @@ def register(app, shared) -> None:
         return get_health(body.category)
 
     @app.post("/api/library-health/fix")
-    def health_fix(body: HealthIssueIn) -> dict:
-        """Apply an issue's one-tap fix: ordinary safe tag writes, one undoable activity entry."""
+    def health_fix(body: HealthFixIn) -> dict:
+        """Apply an issue's one-tap fix: ordinary safe tag writes, or (duplicates) the other copies moved
+        to Recently deleted. Either way one undoable activity entry."""
         require_library()
         if not health_store.enabled:
             raise HTTPException(409, "Library health is switched off.")
@@ -211,7 +225,40 @@ def register(app, shared) -> None:
         if not fix:
             raise HTTPException(409, "This one needs a look by hand.")
         version = lib_index.version
+        if fix.get("kind") == "keep":
+            return keep_copies(issue, fix, body.keep, version)
         done, failed = apply_per_file(fix["per_file"], f"Library health: {fix['summary']}")
         if not failed:
             health_cache["fixed"][issue["id"]] = version  # hidden until the index has the new tags
         return {"fixed": len(done), "failed": len(failed), "errors": failed[:20], "health": get_health()}
+
+    def keep_copies(issue: dict, fix: dict, chosen: list[str] | None, version: int) -> dict:
+        """Keep one copy of each group (Codetta's pick, or the one chosen) and move the rest to Recently
+        deleted, as one entry in Activity that Undo puts back."""
+        chosen = set(chosen or [])
+        if chosen - {p for g in fix["groups"] for p in g}:
+            raise HTTPException(422, "Choose a copy from this issue's list.")
+        remove, kept_paths = [], []
+        for group, best in zip(fix["groups"], fix["keep"]):
+            picked = [p for p in group if p in chosen]
+            if len(picked) > 1:
+                raise HTTPException(422, "Keep one copy of each.")
+            keep = picked[0] if picked else best
+            kept_paths.append(keep)
+            remove += [p for p in group if p != keep]
+        if issue["check"] == "duplicate_album":
+            for folder in remove:  # a whole folder goes only if all the music in it is this album
+                root = library.resolve(folder)
+                for dirpath, _, names in os.walk(root):
+                    for n in names:
+                        rel = library.relative(Path(dirpath) / n)
+                        if Path(n).suffix.lower() in AUDIO_EXTENSIONS and _album_folder(rel) != folder:
+                            raise HTTPException(409, f"“{folder.rsplit('/', 1)[-1]}” has other music in it too. "
+                                                     "Open it and delete what you don't want by hand.")
+        remove = [p for p in remove if library.resolve(p).exists()]
+        if not remove:
+            raise HTTPException(409, "Those copies aren't there any more.")
+        out = delete_paths(remove, f"Library health: {fix['summary']} (“{issue['album']}”)", keep=kept_paths)
+        if not out["failed"]:
+            health_cache["fixed"][issue["id"]] = version
+        return {"fixed": out["moved"], "failed": out["failed"], "errors": out["errors"], "health": get_health()}

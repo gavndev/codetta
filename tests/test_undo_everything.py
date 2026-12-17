@@ -57,7 +57,28 @@ def _cue_album(c):
                                            '  TRACK 02 AUDIO\n    TITLE "Two"\n    INDEX 01 00:00:30\n')
 
 
+def _same_song_twice(c):
+    """An MP3 copy of the FLAC, with the same tags: Library health's "Same song twice"."""
+    flac = next(f for f in _files(c) if f.endswith(".flac"))
+    copy = c.music / F / "01 - copy.mp3"
+    shutil.copy2(FIXTURES_DIR / "sample.mp3", copy)
+    c.engine.update_tags(copy, {k: v for k, v in c.engine.load_metadata(c.music / flac).tags.items()
+                                if k in ("title", "artist", "album", "albumartist", "tracknumber")})
+    c.app.state.index.mark_dirty([f"{F}/01 - copy.mp3"])
+
+
+def _keep_best(c):
+    import time
+    for _ in range(200):
+        found = [i for i in c.get("/api/library-health").json()["issues"] if i["check"] == "duplicate_track"]
+        if found:
+            return {"id": found[0]["id"]}
+        time.sleep(0.05)
+    raise AssertionError("Same song twice wasn't found")
+
+
 STEPS = [
+    ("keep the best copy", _same_song_twice, ("POST", "/api/library-health/fix", _keep_best)),
     ("split a cue album", _cue_album, ("POST", "/api/cue/split", {"folder": F, "cue": "album.cue"})),
     ("edit tags", None, ("PATCH", "/api/tracks", lambda c: {"paths": _files(c), "changes": {
         "title": "X", "genre": ["Pop", "Jazz"], "comment": None, "date": "2001"}})),
