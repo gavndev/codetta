@@ -3,6 +3,7 @@ player), ListenBrainz scrobbling, and plays reported by Codetta's player."""
 
 from __future__ import annotations
 
+import heapq
 import threading
 import time
 from collections import Counter
@@ -64,7 +65,15 @@ def tagged_library(cat) -> dict:
             t = s.track.get("tags") or {}
             if _first(t, "title") and _first(t, "artist"):
                 songs.append(s)
-    return {"albums": albums, "songs": songs, **_genres(albums, songs)}
+    return {
+        "albums": albums,
+        "songs": songs,
+        "recent_albums": heapq.nlargest(PREVIEW, albums, key=lambda a: a["added"]),
+        "updated_albums": heapq.nlargest(PREVIEW, albums, key=lambda a: a["updated"]),
+        "recent_songs": [song_out(s) for s in heapq.nlargest(PREVIEW, songs, key=lambda s: s.added)],
+        "updated_songs": [song_out(s) for s in heapq.nlargest(PREVIEW, songs, key=lambda s: s.mtime)],
+        **_genres(albums, songs),
+    }
 
 
 def _genres(albums: list[dict], songs: list) -> dict:
@@ -453,7 +462,8 @@ def register(app, shared) -> None:
         try:
             cat = shared.music_catalog.get()
         except Exception:  # noqa: BLE001 - Your music still shows lists and playlists
-            return {"albums": [], "songs": [], "genres": [], "genre_songs": {}, "genre_albums": {}}
+            return {"albums": [], "songs": [], "genres": [], "genre_songs": {}, "genre_albums": {},
+                    "recent_albums": [], "updated_albums": [], "recent_songs": [], "updated_songs": []}
         if memo.get("cat") is not cat:
             memo["cat"], memo["lib"] = cat, tagged_library(cat)
         return memo["lib"]
@@ -574,19 +584,21 @@ def register(app, shared) -> None:
         return cfg["zone"] or cfg["tz"]
 
     def mix_songs(cat) -> list:
-        out = []
-        for s in cat.songs.values():
-            a = cat.albums.get(s.album_id)
-            tags = s.track.get("tags") or {}
-            try:
-                bpm = float(((tags.get("bpm") or tags.get("tempo") or ["0"])[0] or "0").strip() or 0)
-            except (ValueError, AttributeError):
-                bpm = 0.0
-            out.append(mixes_mod.SongInfo(s.path, a.artist if a else "", s.artist_id, s.album_id,
-                                          list(a.genres) if a else [], a.year if a else None, s.added,
-                                          float(s.track.get("duration") or 0), bpm if 20 <= bpm <= 400 else 0.0,
-                                          tuple(dict.fromkeys([s.artist_id, *(a.artist_ids if a else [])]))))
-        return out
+        if memo.get("mix_songs_cat") is not cat:
+            out = []
+            for s in cat.songs.values():
+                a = cat.albums.get(s.album_id)
+                tags = s.track.get("tags") or {}
+                try:
+                    bpm = float(((tags.get("bpm") or tags.get("tempo") or ["0"])[0] or "0").strip() or 0)
+                except (ValueError, AttributeError):
+                    bpm = 0.0
+                out.append(mixes_mod.SongInfo(s.path, a.artist if a else "", s.artist_id, s.album_id,
+                                              list(a.genres) if a else [], a.year if a else None, s.added,
+                                              float(s.track.get("duration") or 0), bpm if 20 <= bpm <= 400 else 0.0,
+                                              tuple(dict.fromkeys([s.artist_id, *(a.artist_ids if a else [])]))))
+            memo["mix_songs_cat"], memo["mix_songs"] = cat, out
+        return list(memo["mix_songs"])
 
     def current_mixes() -> list:
         """This person's mixes today ([] when Mixes are off). Built once a day (and again if the
@@ -893,15 +905,13 @@ def register(app, shared) -> None:
             lib = library_now()
             if view == "":
                 # Recently added: when files arrived (a tag edit doesn't count). Recently updated: last changed.
-                added = sorted(lib["songs"], key=lambda s: -s.added)[:PREVIEW]
-                updated = sorted(lib["songs"], key=lambda s: -s.mtime)[:PREVIEW]
                 played_songs, played_albums = recently_played(songs)
                 return {**summary(), "albums": len(lib["albums"]), "songs": len(lib["songs"]),
                         "played_songs": played_songs, "played_albums": played_albums,
-                        "recent_albums": sorted(lib["albums"], key=lambda a: -a["added"])[:PREVIEW],
-                        "recent_songs": [song_out(s) for s in added],
-                        "updated_albums": sorted(lib["albums"], key=lambda a: -a["updated"])[:PREVIEW],
-                        "updated_songs": [song_out(s) for s in updated],
+                        "recent_albums": lib["recent_albums"],
+                        "recent_songs": lib["recent_songs"],
+                        "updated_albums": lib["updated_albums"],
+                        "updated_songs": lib["updated_songs"],
                         # every genre (one cover each), so the page can sort them any way and show the first few
                         "genres": len(lib["genres"]), "top_genres": genres_with_plays(lib, covers=1),
                         "mixes": mixes_for_page(), "make_mix": make_mix_room(),
@@ -954,9 +964,12 @@ def register(app, shared) -> None:
         """The album page in Your music for a folder in the Library: the album most of the folder's
         songs are on (``id`` is null for a folder that isn't a tagged album)."""
         shared.require_library()
+        here = path.strip("/")
+        direct = albums_by_folder().get(here)
+        if direct and len(direct) == 1:
+            return {"id": direct[0]}
         lib = library_now()
         known = {a["id"] for a in lib["albums"]}
-        here = path.strip("/")
         counts = Counter(s.album_id for s in lib["songs"] if s.path.rsplit("/", 1)[0] == here and s.album_id in known)
         if not counts:  # an album in disc folders: its songs are one level down
             counts = Counter(s.album_id for s in lib["songs"] if s.path.startswith(here + "/") and s.album_id in known) if here else Counter()

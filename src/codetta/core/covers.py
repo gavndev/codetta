@@ -12,10 +12,12 @@ already checked it's a real image).
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import io
 import os
 import threading
+import time
 from pathlib import Path
 
 from codetta.core.atomicwrite import atomic_write
@@ -53,6 +55,7 @@ class CoverCache:
         self.max_bytes = max_bytes
         self._lock = threading.Lock()
         self._writes = 0
+        self._pruning = False
 
     def _path(self, key: str, size: int) -> Path:
         return self.folder / (hashlib.sha1(f"{key}\x1f{size}".encode()).hexdigest() + ".jpg")
@@ -63,8 +66,11 @@ class CoverCache:
             return None
         path = self._path(key, size)
         try:
+            st = path.stat()
             out = path.read_bytes()
-            os.utime(path)  # recently used: kept longer
+            if time.time() - st.st_mtime > 3600:  # avoid metadata write on every single read
+                with contextlib.suppress(OSError):
+                    os.utime(path)
             return out
         except OSError:
             return None
@@ -90,19 +96,37 @@ class CoverCache:
             return  # not cached this time; nothing breaks
         with self._lock:
             self._writes += 1
-            if self._writes % 50:
+            if self._writes % 50 or self._pruning:
                 return
-        self.prune()
+            self._pruning = True
+        threading.Thread(target=self._prune_bg, name="codetta-cover-prune", daemon=True).start()
+
+    def _prune_bg(self) -> None:
+        try:
+            self.prune()
+        finally:
+            with self._lock:
+                self._pruning = False
 
     def prune(self) -> None:
         """Remove the least recently used thumbnails until the cache fits its budget."""
+        files = []
         try:
-            files = [(p.stat().st_mtime, p.stat().st_size, p) for p in self.folder.glob("*.jpg")]
+            with os.scandir(self.folder) as entries:
+                for e in entries:
+                    if not e.name.endswith(".jpg"):
+                        continue
+                    try:
+                        st = e.stat()
+                        files.append((st.st_mtime, st.st_size, e.path))
+                    except OSError:
+                        continue
         except OSError:
             return
         total = sum(s for _, s, _ in files)
         for _, s, p in sorted(files):
             if total <= self.max_bytes:
                 break
-            p.unlink(missing_ok=True)
+            with contextlib.suppress(OSError):
+                os.unlink(p)
             total -= s

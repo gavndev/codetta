@@ -429,8 +429,13 @@ class Catalog:
                          key=lambda r: (close(r.name) if words else 0, sfold(r.name)))
         albums = sorted((a for a in self.albums.values() if hit(a.text)),
                         key=lambda a: (min(close(a.name), close(a.artist)) if words else 0, sfold(a.artist), sfold(a.name)))
-        songs = sorted((s for s in self.songs.values() if hit(s.text)),
-                       key=lambda s: (close(s.base.get("title") or "") if words else 0, s.path))
+        songs = sorted(
+            (s for s in self.songs.values() if hit(s.text)),
+            key=lambda s: (
+                close(_first(s.track.get("tags") or {}, "title") or s.path.rsplit("/", 1)[-1]) if words else 0,
+                s.path,
+            ),
+        )
         return artists, albums, songs
 
     def by_fp(self) -> dict[str, str]:

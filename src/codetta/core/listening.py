@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS playlists (
 CREATE TABLE IF NOT EXISTS playlist_entries (
     playlist INTEGER NOT NULL, pos INTEGER NOT NULL, path TEXT NOT NULL,
     PRIMARY KEY (playlist, pos)) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS playlist_entries_path ON playlist_entries(path);
 CREATE TABLE IF NOT EXISTS queue (
     id INTEGER PRIMARY KEY CHECK (id = 1), entries TEXT NOT NULL, current INTEGER, position INTEGER NOT NULL DEFAULT 0,
     changed REAL NOT NULL, client TEXT NOT NULL DEFAULT '');
@@ -78,6 +79,8 @@ class Listening:
             file.parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(str(file) if file else ":memory:", check_same_thread=False, isolation_level=None)
         self.db.execute("PRAGMA journal_mode=WAL")
+        self.db.execute("PRAGMA synchronous=NORMAL")
+        self.db.execute("PRAGMA busy_timeout=5000")
         self.db.executescript(SCHEMA)
         self._lock = threading.RLock()
         self.version = 0  # bumps on every change (callers cache snapshots by it)

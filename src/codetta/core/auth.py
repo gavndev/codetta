@@ -158,14 +158,28 @@ class AccountStore:
         self._env_account = (
             Account(env_username.strip(), hash_password(env_password)) if self.managed_by_env else None
         )
+        self._cached_sig: tuple[int, int, int] | None = None
+        self._cached_account: Account | None = None
 
     def get(self) -> Account | None:
         if self._env_account:
             return self._env_account
+        try:
+            st = self.file.stat()
+            sig = (st.st_mtime_ns, st.st_size, st.st_ino)
+        except OSError:
+            self._cached_sig, self._cached_account = None, None
+            return None
+        if sig == self._cached_sig:
+            return self._cached_account
         data = _read_json(self.file)
-        if isinstance(data, dict) and isinstance(data.get("username"), str) and isinstance(data.get("password_hash"), str):
-            return Account(data["username"], data["password_hash"])
-        return None
+        acc = (
+            Account(data["username"], data["password_hash"])
+            if isinstance(data, dict) and isinstance(data.get("username"), str) and isinstance(data.get("password_hash"), str)
+            else None
+        )
+        self._cached_sig, self._cached_account = sig, acc
+        return acc
 
     @property
     def damaged(self) -> bool:
