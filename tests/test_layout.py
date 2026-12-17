@@ -399,3 +399,33 @@ def test_wrapped_fills_the_screen_and_every_card_keeps_its_buttons_in_reach(page
     page.keyboard.press("Escape")
     page.wait_for_timeout(400)
     assert not page.locator("#wrapped-dialog").evaluate("(d) => d.open")
+
+
+def test_the_sleep_timer_opens_in_reach_and_shows_the_time_left(page):
+    """The moon button (the desktop bar, or the big player on a touch screen) opens its menu clear of
+    everything, and once set it shows the time left without pushing the player's controls out of reach."""
+    if page.layout in DESK:
+        moon = page.locator(".np-sleep")
+    else:
+        page.locator(".np-info").click()
+        page.locator("#player-dialog[open] .ps-sleep").wait_for()
+        page.wait_for_timeout(500)
+        moon = page.locator("#player-dialog .ps-sleep")
+    assert covered(moon) == ""
+    moon.click()
+    menu = page.locator(".tools-menu:visible")
+    menu.wait_for()
+    for item in menu.locator("[role=menuitem]:visible").all():
+        assert covered(item) == "", item.inner_text()
+    menu.locator("[role=menuitem]", has_text="30 minutes").click()
+    page.wait_for_timeout(400)
+    assert moon.locator(".sleep-left").inner_text() == "30 min"
+    assert "on" in moon.get_attribute("class").split()
+    assert covered(moon) == ""
+    if page.layout in DESK:
+        check_player(page)
+        for b in player(page).locator(".np-right > :visible").all():
+            assert covered(b) == "", b.get_attribute("class")
+    else:
+        for b in page.locator("#player-dialog .ps-foot .ps-btn, #player-dialog .ps-controls .ps-btn").all():
+            assert covered(b) == "", b.get_attribute("class")

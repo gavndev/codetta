@@ -3426,6 +3426,21 @@
   "Keep the album you choose. The other folders go to Recently deleted for 30 days, and Activity can undo it.": "Se conserva el álbum que elijas. Las demás carpetas van a Eliminado recientemente durante 30 días, y Actividad puede deshacerlo.",
   "Keep the copy you choose. The others go to Recently deleted for 30 days, and Activity can undo it.": "Se conserva la copia que elijas. Las demás van a Eliminado recientemente durante 30 días, y Actividad puede deshacerlo.",
   "Keep and remove the rest": "Conservar y quitar el resto",
-  "Kept the best copy": "Mejor copia conservada"
+  "Kept the best copy": "Mejor copia conservada",
+  "Sleep timer": "Temporizador de apagado",
+  "Sleep timer: the music stops at the end of this song.": "Temporizador: la música se detiene al final de esta canción.",
+  "Sleep timer: the music stops in 1 hour.": "Temporizador: la música se detiene en 1 hora.",
+  "Sleep timer: the music stops in {x} minutes.": "Temporizador: la música se detiene en {x} minutos.",
+  "Sleep timer off.": "Temporizador desactivado.",
+  "15 minutes": "15 minutos",
+  "30 minutes": "30 minutos",
+  "45 minutes": "45 minutos",
+  "End of this song": "Al final de esta canción",
+  "Stops in {x}": "Se detiene en {x}",
+  "Stops at the end of this song": "Se detiene al final de esta canción",
+  "Stop the music after": "Detener la música tras",
+  "Turn off the sleep timer": "Desactivar el temporizador",
+  "Sleep timer: stops in {x}": "Temporizador: se detiene en {x}",
+  "Sleep timer: stops at the end of this song": "Temporizador: se detiene al final de esta canción"
  }
 }

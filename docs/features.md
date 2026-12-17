@@ -983,6 +983,13 @@ the pill or the big cover) goes to the next or previous song.
   tag, or from a `.lrc` file with the same name next to it (as Navidrome reads
   them); when the tag has only plain words and the file is timed, the file wins.
 
+**Sleep timer.** The moon button (under the big player, and in the bar along the bottom of a
+computer's screen) stops the music after 15, 30 or 45 minutes, an hour, or at the end of the song
+that's playing. While it runs the button shows the time left. When the time's up the music fades out
+over ten seconds and pauses (an iPhone doesn't let a web page change the volume, so there it simply
+pauses); the queue stays as it was, so play picks it up again in the morning. With **End of this
+song**, the player stops there, ready on the next song. Tap the moon again to change or turn it off.
+
 **Pick up where you left off.** What's playing (the song, how far in, the queue) is saved on your
 server as it changes. Open Codetta on another device, or come back later, and it's there, paused
 where it was; press play to carry on. Music apps keep their queue in the same place, so one can

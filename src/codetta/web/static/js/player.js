@@ -305,7 +305,8 @@ function makeAudio() {
   });
   // Only ever one of the two is heard: a spare that starts sounding outside a hand-over is stopped.
   a.addEventListener("playing", () => { if (a !== player.audio && gap.handing !== a) a.pause(); });
-  on("ended", playNext);
+  on("ended", () => (sleep.endOfSong ? stopAtSongEnd() : playNext()));
+  on("timeupdate", sleepTick); // the sleep timer keeps time while the page is asleep too
   on("error", songFailed);
   on("playing", () => { trouble.tries = 0; trouble.skipped = 0; trouble.at = 0; }); // it's sounding: whatever went wrong is over
   return a;
@@ -350,7 +351,7 @@ const nextUp = () => (player.pos + 1 < player.order.length ? player.queue[player
 
 function gaplessTick() {
   const a = player.audio, s = player.spare, next = nextUp();
-  if (!a || !s || gap.off || player.restored || !next || !Number.isFinite(a.duration) || !a.duration) return;
+  if (!a || !s || gap.off || player.restored || sleep.endOfSong || !next || !Number.isFinite(a.duration) || !a.duration) return;
   const left = (songEnd(a) - a.currentTime) / (a.playbackRate || 1);
   if (s.dataset.path !== next.path) { // what's next changed (or nothing's loaded yet): load it, once this song is under way
     if (a.currentTime < 5 && left > 15) return;
@@ -369,7 +370,7 @@ function gaplessTick() {
 
 function handOver(next) {
   const a = player.audio, s = player.spare, from = player.path;
-  if (gap.armed !== next.path || !a || a.paused || nextUp() !== next || s.dataset.path !== next.path) { gap.armed = null; return; }
+  if (gap.armed !== next.path || !a || a.paused || sleep.endOfSong || nextUp() !== next || s.dataset.path !== next.path) { gap.armed = null; return; }
   const left = (songEnd(a) - a.currentTime) / (a.playbackRate || 1);
   if (left > 1.5) { gap.armed = null; return; }
   if (left > LEAD + 0.012) { gap.timer = setTimeout(() => handOver(next), (left - LEAD) * 1000); return; } // woke early: wait out the rest
@@ -402,6 +403,106 @@ function takeOver(t, from) {
   saveQueue();
   syncPlayer();
 }
+
+// ---- Sleep timer ---------------------------------------------------------------------------------------
+// Music to fall asleep to: after 15 minutes to an hour, the music fades out and pauses; or it stops at the
+// end of the song that's playing. The clock is the wall clock, checked every second and as the song plays,
+// so a phone that slept the page in between still stops on time. The queue stays as it was, so play picks
+// up again in the morning. (An iPhone doesn't let a page change the volume: there it just pauses.)
+
+const SLEEP_FADE = 10; // seconds the music takes to fade out
+const sleep = { until: 0, endOfSong: false, timer: 0, base: null };
+const sleepOn = () => sleep.endOfSong || sleep.until > 0;
+
+function sleepLeft() {
+  if (!sleep.until) return "";
+  const s = Math.max(0, Math.round((sleep.until - Date.now()) / 1000));
+  return s >= 60 ? `${Math.ceil(s / 60)} min` : `${s} s`;
+}
+
+/** Start the sleep timer: ``minutes``, "song" (the end of this song), or 0 to switch it off. */
+export function setSleepTimer(minutes) {
+  clearInterval(sleep.timer);
+  restoreVolume();
+  sleep.until = typeof minutes === "number" && minutes > 0 ? Date.now() + minutes * 60_000 : 0;
+  sleep.endOfSong = minutes === "song";
+  if (sleep.until) sleep.timer = setInterval(sleepTick, 1000);
+  if (sleep.endOfSong) { clearTimeout(gap.timer); gap.armed = null; } // no hand-over to the next song
+  showSleep();
+  if (minutes === "song") toast("Sleep timer: the music stops at the end of this song.");
+  else if (sleep.until) toast(`Sleep timer: the music stops in ${minutes >= 60 ? "1 hour" : `${minutes} minutes`}.`);
+  else toast("Sleep timer off.");
+}
+
+function restoreVolume() {
+  if (sleep.base == null) return;
+  for (const a of [player.audio, player.spare]) if (a) a.volume = sleep.base;
+  sleep.base = null;
+}
+
+function sleepTick() {
+  if (!sleep.until) return;
+  const left = (sleep.until - Date.now()) / 1000;
+  const a = player.audio;
+  if (left <= 0) {
+    sleep.until = 0;
+    clearInterval(sleep.timer);
+    if (a && !a.paused) a.pause();
+    restoreVolume(); // for the morning: paused, at the volume it had
+    showSleep();
+    return;
+  }
+  if (left <= SLEEP_FADE && a && !a.paused) {
+    if (sleep.base == null) sleep.base = a.volume;
+    a.volume = Math.max(0, sleep.base * (left / SLEEP_FADE));
+  }
+  showSleep();
+}
+
+/** The song ended with "End of this song" set: stop there, ready on the next song for a tap on play. */
+function stopAtSongEnd() {
+  sleep.endOfSong = false;
+  showSleep();
+  if (player.pos + 1 < player.order.length) {
+    player.pos += 1;
+    const t = player.queue[player.order[player.pos]];
+    const a = player.audio;
+    a.dataset.path = t.path;
+    a.src = streamUrl(t);
+    nowPlaying(t);
+  }
+  saveQueue();
+  syncPlayer();
+}
+
+function sleepMenu(btn) {
+  const choices = [[15, "15 minutes"], [30, "30 minutes"], [45, "45 minutes"], [60, "1 hour"], ["song", "End of this song"]];
+  const group = sleep.until ? `Stops in ${sleepLeft()}` : sleep.endOfSong ? "Stops at the end of this song" : "Stop the music after";
+  openToolsMenu(btn, [
+    ...choices.map(([m, label]) => ({ group, icon: "moon", label, run: () => setSleepTimer(m) })),
+    ...(sleepOn() ? [{ group, icon: "close", label: "Turn off the sleep timer", run: () => setSleepTimer(0) }] : []),
+  ]);
+}
+
+/** The moon buttons (the player and the desktop bar): lit while the timer runs, with the time left. */
+function showSleep() {
+  const label = sleep.until ? `Sleep timer: stops in ${sleepLeft()}` : sleep.endOfSong ? "Sleep timer: stops at the end of this song" : "Sleep timer";
+  for (const b of [ps.els?.sleep, np.els?.sleep]) {
+    if (!b) continue;
+    b.classList.toggle("on", sleepOn());
+    b.setAttribute("aria-label", label);
+    b.title = label;
+    const text = b.querySelector(".sleep-left");
+    if (text) { text.textContent = sleepLeft(); text.hidden = !sleep.until; }
+  }
+}
+
+const sleepButton = (cls) => {
+  const b = h("button", { class: cls, type: "button", "aria-haspopup": "menu", "aria-label": "Sleep timer", title: "Sleep timer" },
+    icon("moon"), h("span", { class: "sleep-left", hidden: true }));
+  b.addEventListener("click", () => sleepMenu(b));
+  return b;
+};
 
 /** Count a play once it's really been listened to (half the song, or 4 minutes), as scrobblers do. */
 function reportPlay() {
@@ -711,6 +812,7 @@ function stopPlayer() {
   if (!player.audio) return;
   clearTimeout(gap.timer); gap.armed = null; player.resumeAt = 0;
   clearTimeout(trouble.timer); trouble.tries = 0; trouble.at = 0;
+  if (sleepOn()) { clearInterval(sleep.timer); restoreVolume(); sleep.until = 0; sleep.endOfSong = false; showSleep(); } // nothing left to stop
   for (const a of [player.audio, player.spare]) { a.pause(); delete a.dataset.path; a.removeAttribute("src"); a.load(); }
   player.path = null;
   player.track = null;
@@ -872,6 +974,7 @@ function npBuild() {
   e.fmt = h("span", { class: "np-more np-fmt" });
   e.panel = h("button", { class: "np-more np-toggle np-panel-btn", type: "button", "aria-label": "Up next and lyrics", title: "Up next and lyrics",
     onclick: () => document.dispatchEvent(new CustomEvent("codetta:toggle-panel")) }, icon("queue"));
+  e.sleep = sleepButton("np-more np-toggle np-sleep");
   e.vol = h("input", { class: "np-more np-vol", type: "range", min: "0", max: "100", step: "1", "aria-label": "Volume" });
   let volume = 100;
   try { volume = Math.min(100, Math.max(0, Number(localStorage.getItem("codetta-volume") ?? 100))); } catch { /* private mode */ }
@@ -881,17 +984,19 @@ function npBuild() {
   e.vol.addEventListener("input", () => {
     player.audio.volume = e.vol.value / 100;
     player.spare.volume = e.vol.value / 100;
+    if (sleep.base != null) sleep.base = e.vol.value / 100; // moved during the sleep timer's fade: the morning's volume
     e.vol.style.setProperty("--pos", `${e.vol.value}%`);
     try { localStorage.setItem("codetta-volume", e.vol.value); } catch { /* private mode */ }
   });
   box.replaceChildren(h("div", { class: "np-inner" },
     h("div", { class: "np-left" }, e.expand, e.art, e.info, e.heart),
     h("div", { class: "np-mid" }, e.shuffle, e.prev, e.play, e.next, e.auto, e.time),
-    h("div", { class: "np-right" }, e.fmt, e.panel, h("span", { class: "np-more np-volico", "aria-hidden": "true" }, icon("volume")), e.vol, e.close)), e.seek);
+    h("div", { class: "np-right" }, e.fmt, e.sleep, e.panel, h("span", { class: "np-more np-volico", "aria-hidden": "true" }, icon("volume")), e.vol, e.close)), e.seek);
   box.setAttribute("role", "region");
   box.setAttribute("aria-label", "Now playing");
   npSwipes(box);
   np.built = true;
+  showSleep();
 }
 
 function npRender(playing) {
@@ -1130,6 +1235,7 @@ function psBuild() {
   const rest = "now"; // where a second tap on Lyrics (or Up next) goes back to
   e.lyricsBtn = h("button", { class: "ps-btn ps-tabbtn", type: "button", "aria-label": "Lyrics", onclick: () => psTab(ps.tab === "lyrics" ? rest : "lyrics") }, icon("lyrics"));
   e.queueBtn = h("button", { class: "ps-btn ps-tabbtn", type: "button", "aria-label": "Up next", onclick: () => psTab(ps.tab === "queue" ? rest : "queue") }, icon("queue"));
+  e.sleep = sleepButton("ps-btn ps-tabbtn ps-sleep");
   // The line being sung, under the title: tap it for the full lyrics.
   e.lyricLine = h("button", { class: "ps-lyricline", type: "button", hidden: true, "aria-label": "Open the lyrics", onclick: () => psTab("lyrics") },
     h("b", { "aria-hidden": "true" }, "\u266a"), h("span", { dir: "auto" }));
@@ -1144,11 +1250,12 @@ function psBuild() {
     h("div", { class: "ps-seekrow" }, e.now, e.seek, e.left, e.fmt),
     // Everything about what plays next on one row; the two panels below.
     h("div", { class: "ps-controls" }, e.shuffle, e.prev, e.play, e.next, e.autoplay),
-    h("div", { class: "ps-foot" }, e.lyricsBtn, e.queueBtn));
+    h("div", { class: "ps-foot" }, e.lyricsBtn, e.queueBtn, e.sleep));
   // Closing the player hands the two lists back to the desktop panel.
   $("#player-dialog").addEventListener("close", () => { dockPanel(); renderPlayerSheet(); });
   psSwipes($("#player-dialog"));
   ps.els = e;
+  showSleep();
 }
 
 /** The desktop's right panel: ``{queue, lyrics}`` to show Up next and the lyrics in while the player
