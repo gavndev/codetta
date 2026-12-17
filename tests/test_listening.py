@@ -2,7 +2,9 @@
 
 import io
 import json
+import os
 import subprocess
+import time
 
 import pytest
 from PIL import Image
@@ -390,3 +392,32 @@ def test_listenbrainz_refuses_redirects():
 def test_a_truncated_cover_is_left_alone():
     good = jpeg(800, 800)
     assert resize(good[: len(good) // 3], 100) is None  # cut short: the original is sent instead
+
+
+def test_a_thumbnail_in_use_is_marked_used_at_most_hourly(tmp_path):
+    cache = CoverCache(tmp_path / "cache")
+    small, _ = cache.get(jpeg(800, 800), "k", 200)
+    f = next((tmp_path / "cache").glob("*.jpg"))
+    os.utime(f, (time.time() - 60, time.time() - 60))  # used a minute ago: left as it is
+    assert cache.cached("k", 200) == small
+    assert time.time() - f.stat().st_mtime > 30
+    os.utime(f, (time.time() - 7200, time.time() - 7200))  # two hours ago: marked as used now
+    assert cache.cached("k", 200) == small
+    assert time.time() - f.stat().st_mtime < 30
+
+
+def test_the_cache_tidies_itself_in_the_background(tmp_path):
+    cache = CoverCache(tmp_path / "cache", max_bytes=1)
+    for i in range(50):  # every 50th new thumbnail sets off a tidy
+        cache.get(jpeg(300, 300), f"k{i}", 100)
+    for _ in range(100):
+        if len(list((tmp_path / "cache").glob("*.jpg"))) <= 1 and not cache._pruning:
+            break
+        time.sleep(0.02)
+    assert len(list((tmp_path / "cache").glob("*.jpg"))) <= 1 and not cache._pruning
+
+
+def test_playlists_find_a_moved_song_by_an_index(tmp_path):
+    store = Listening(tmp_path / "listening.sqlite3")
+    plan = " ".join(r[-1] for r in store.db.execute("EXPLAIN QUERY PLAN UPDATE playlist_entries SET path = 'b' WHERE path = 'a'"))
+    assert "playlist_entries_path" in plan

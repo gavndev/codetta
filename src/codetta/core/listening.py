@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS playlists (
 CREATE TABLE IF NOT EXISTS playlist_entries (
     playlist INTEGER NOT NULL, pos INTEGER NOT NULL, path TEXT NOT NULL,
     PRIMARY KEY (playlist, pos)) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS playlist_entries_path ON playlist_entries(path);  -- a moved song is found without reading every playlist
 CREATE TABLE IF NOT EXISTS queue (
     id INTEGER PRIMARY KEY CHECK (id = 1), entries TEXT NOT NULL, current INTEGER, position INTEGER NOT NULL DEFAULT 0,
     changed REAL NOT NULL, client TEXT NOT NULL DEFAULT '');

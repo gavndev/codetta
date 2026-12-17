@@ -198,6 +198,10 @@ def register(app, shared) -> None:
                 return Response(small, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=31536000, immutable"})
         art = engine.read_artwork(song)
         if art is None:  # nothing inside the song: its folder's cover.jpg (core/foldercovers.py)
+            found = lib_index.folder_covers.for_track(path) if size else None
+            small = covers.cached(f"folderart\x1f{found['hash']}", size) if found else None
+            if small is not None:  # its thumbnail was made before: the picture isn't read again
+                return Response(small, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=31536000, immutable"})
             data, stamp = folder_cover(path)
             if data is None:
                 raise HTTPException(404, "This song has no cover")

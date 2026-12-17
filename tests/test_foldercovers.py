@@ -3,6 +3,7 @@ cover is, and "Save covers as files" can take the covers out of the songs (one u
 
 import shutil
 import time
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -139,3 +140,31 @@ def test_an_existing_different_cover_file_keeps_the_songs_covers(client, lib):
     (lib / "Artist/Embedded Album/cover.jpg").write_bytes(PNG)
     d = client.post("/api/covers/export", json={"folder": "Artist/Embedded Album", "strip": True}).json()
     assert d["preview"][0]["status"] == "exists" and d["stripping"] == 0
+
+
+def test_music_apps_get_a_thumbnail_made_before_without_opening_anything(client, monkeypatch):
+    """A cover a music app saw once comes straight from the cover cache after that: neither the song
+    nor the folder's picture is read again (scrolling a grid of albums stays light on the disk)."""
+    pw = turn_on(client)
+    _, body = call(client, "getAlbumList2", pw, type="alphabeticalByName", size=50)
+    albums = {a["name"]: a for a in body["albumList2"]["album"]}
+    first = {n: call(client, "getCoverArt", pw, id=albums[n]["coverArt"], size=32)[0].content
+             for n in ("Embedded Album", "Files Album")}
+    opened = []
+    real = Path.read_bytes
+    monkeypatch.setattr(MetadataEngine, "read_artwork", lambda self, p: opened.append(p))
+    monkeypatch.setattr(Path, "read_bytes", lambda self: opened.append(self) if self.suffix in (".jpg", ".png") and "cover-cache" not in str(self) else real(self))
+    for name, before in first.items():
+        r, _ = call(client, "getCoverArt", pw, id=albums[name]["coverArt"], size=32)
+        assert r.status_code == 200 and r.content == before and r.headers["content-type"] == "image/jpeg"
+    assert opened == []
+
+
+def test_the_page_gets_a_folder_pictures_thumbnail_without_reading_it_again(client, monkeypatch):
+    path = tracks(client, "Artist/Files Album")["01.flac"]["path"]
+    before = client.get("/api/art", params={"path": path, "size": 32}).content
+    real = Path.read_bytes
+    read = []
+    monkeypatch.setattr(Path, "read_bytes", lambda self: read.append(self) if self.name == "cover.jpg" else real(self))
+    assert client.get("/api/art", params={"path": path, "size": 32}).content == before
+    assert read == []

@@ -64,7 +64,12 @@ def tagged_library(cat) -> dict:
             t = s.track.get("tags") or {}
             if _first(t, "title") and _first(t, "artist"):
                 songs.append(s)
-    return {"albums": albums, "songs": songs, **_genres(albums, songs)}
+    # Your music's overview lists, sorted once per library change rather than on every visit to Home.
+    recent = {"recent_albums": sorted(albums, key=lambda a: -a["added"])[:PREVIEW],
+              "updated_albums": sorted(albums, key=lambda a: -a["updated"])[:PREVIEW],
+              "recent_songs": sorted(songs, key=lambda s: -s.added)[:PREVIEW],
+              "updated_songs": sorted(songs, key=lambda s: -s.mtime)[:PREVIEW]}
+    return {"albums": albums, "songs": songs, **recent, **_genres(albums, songs)}
 
 
 def _genres(albums: list[dict], songs: list) -> dict:
@@ -453,7 +458,8 @@ def register(app, shared) -> None:
         try:
             cat = shared.music_catalog.get()
         except Exception:  # noqa: BLE001 - Your music still shows lists and playlists
-            return {"albums": [], "songs": [], "genres": [], "genre_songs": {}, "genre_albums": {}}
+            return {"albums": [], "songs": [], "genres": [], "genre_songs": {}, "genre_albums": {},
+                    "recent_albums": [], "updated_albums": [], "recent_songs": [], "updated_songs": []}
         if memo.get("cat") is not cat:
             memo["cat"], memo["lib"] = cat, tagged_library(cat)
         return memo["lib"]
@@ -893,15 +899,13 @@ def register(app, shared) -> None:
             lib = library_now()
             if view == "":
                 # Recently added: when files arrived (a tag edit doesn't count). Recently updated: last changed.
-                added = sorted(lib["songs"], key=lambda s: -s.added)[:PREVIEW]
-                updated = sorted(lib["songs"], key=lambda s: -s.mtime)[:PREVIEW]
                 played_songs, played_albums = recently_played(songs)
                 return {**summary(), "albums": len(lib["albums"]), "songs": len(lib["songs"]),
                         "played_songs": played_songs, "played_albums": played_albums,
-                        "recent_albums": sorted(lib["albums"], key=lambda a: -a["added"])[:PREVIEW],
-                        "recent_songs": [song_out(s) for s in added],
-                        "updated_albums": sorted(lib["albums"], key=lambda a: -a["updated"])[:PREVIEW],
-                        "updated_songs": [song_out(s) for s in updated],
+                        "recent_albums": lib["recent_albums"],
+                        "recent_songs": [song_out(s) for s in lib["recent_songs"]],
+                        "updated_albums": lib["updated_albums"],
+                        "updated_songs": [song_out(s) for s in lib["updated_songs"]],
                         # every genre (one cover each), so the page can sort them any way and show the first few
                         "genres": len(lib["genres"]), "top_genres": genres_with_plays(lib, covers=1),
                         "mixes": mixes_for_page(), "make_mix": make_mix_room(),

@@ -403,11 +403,17 @@ def register(app, shared) -> None:
         paths = [s.path for s in songs if s.track.get("art")]
         if kind == "a" and raw in cat.albums and cat.albums[raw].cover:
             paths.insert(0, cat.albums[raw].cover)
+        from_folder = {s.path for s in songs if (s.track.get("art") or {}).get("file")}  # the index knows: cover.jpg, nothing inside
         for path in paths[:3]:
+            # A thumbnail made before is sent as it is, without opening the song or its folder's picture.
+            found = lib_index.folder_covers.for_track(path) if path in from_folder else None
             try:
                 target = library.resolve(path)
-                art = engine.read_artwork(target)
                 stamp = target.stat().st_mtime_ns
+                small = covers.cached(f"folderart\x1f{found['hash']}" if found else f"{path}\x1f{stamp}", size)
+                if small is not None:
+                    return Response(small, media_type="image/jpeg", headers={**CORS, "Cache-Control": "private, max-age=86400"})
+                art = None if found else engine.read_artwork(target)
             except Exception:  # noqa: BLE001 - try the next file
                 continue
             if art is not None and sniff_image_type(art.data):

@@ -16,6 +16,7 @@ import hashlib
 import io
 import os
 import threading
+import time
 from pathlib import Path
 
 from codetta.core.atomicwrite import atomic_write
@@ -23,6 +24,7 @@ from codetta.core.atomicwrite import atomic_write
 MAX_SIZE = 1500  # px: bigger requests get the original
 MAX_PIXELS = 40_000_000  # refuse to decode bigger images (a 6000x6000 cover is already absurd)
 CACHE_BYTES = 200 * 1024 * 1024
+TOUCH_EVERY = 3600  # s: a thumbnail in use is marked as used at most this often
 QUALITY = 85
 
 
@@ -53,6 +55,7 @@ class CoverCache:
         self.max_bytes = max_bytes
         self._lock = threading.Lock()
         self._writes = 0
+        self._pruning = False
 
     def _path(self, key: str, size: int) -> Path:
         return self.folder / (hashlib.sha1(f"{key}\x1f{size}".encode()).hexdigest() + ".jpg")
@@ -64,10 +67,14 @@ class CoverCache:
         path = self._path(key, size)
         try:
             out = path.read_bytes()
-            os.utime(path)  # recently used: kept longer
-            return out
         except OSError:
             return None
+        try:
+            if time.time() - path.stat().st_mtime > TOUCH_EVERY:  # recently used: kept longer
+                os.utime(path)  # (at most hourly, so scrolling a grid doesn't write to the disk for every cover)
+        except OSError:
+            pass
+        return out
 
     def get(self, data: bytes, key: str, size: int | None) -> tuple[bytes, bool]:
         """(bytes, resized). ``key`` identifies the source (path + modification time)."""
@@ -90,9 +97,18 @@ class CoverCache:
             return  # not cached this time; nothing breaks
         with self._lock:
             self._writes += 1
-            if self._writes % 50:
+            if self._writes % 50 or self._pruning:
                 return
-        self.prune()
+            self._pruning = True
+        # Tidied in the background: the cover that set it off is sent straight away.
+        threading.Thread(target=self._prune_soon, name="codetta-cover-prune", daemon=True).start()
+
+    def _prune_soon(self) -> None:
+        try:
+            self.prune()
+        finally:
+            with self._lock:
+                self._pruning = False
 
     def prune(self) -> None:
         """Remove the least recently used thumbnails until the cache fits its budget."""
