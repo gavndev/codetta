@@ -124,8 +124,11 @@ def page(request, browser, server):
     pg.locator(".track-row:not(.head)").first.wait_for()
     # First-run screens (welcome, what's new) aren't what this is about.
     pg.evaluate("document.querySelectorAll('dialog[open]').forEach((d) => d.close()); const w = document.getElementById('welcome'); if (w) w.hidden = true")
-    # Play the first song, and let the bar finish arriving.
-    pg.locator(".track-row:not(.head) .play-btn").first.click()
+    # Play the first song, and let the bar finish arriving. The page settles first (its covers and
+    # lookups loaded): the first page of a browser just started on a slow CI machine (WebKit, mostly)
+    # can still be laying out the album when the click comes, and a click waits for a still button.
+    pg.wait_for_load_state("networkidle")
+    pg.locator(".track-row:not(.head) .play-btn").first.click(timeout=20000)
     pg.locator(".now-playing:not([hidden])").wait_for()
     pg.wait_for_timeout(900)
     pg.layout = name
