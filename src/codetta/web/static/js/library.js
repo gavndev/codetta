@@ -520,6 +520,17 @@ export async function openOrganize() {
   orgPreview(0);
 }
 
+/** The pattern functions ($left, $swapprefix…), folded away; tapping one inserts its example. Used by
+ * the naming pattern here and by "Fill a tag" (filltag.js). */
+export function functionList(functions, insert) {
+  if (!functions?.length) return null;
+  return h("details", { class: "org-funcs" },
+    h("summary", {}, "Functions"),
+    h("p", { class: "hint" }, "Shape the text with $name(…), like in foobar2000 and Picard. Tap one to add an example, then change it. Inside a function, put text with a comma or bracket in 'quotes'."),
+    h("div", { class: "org-func-list" }, functions.map((f) => h("button", { type: "button", class: "org-func", onclick: () => insert(f.example) },
+      h("code", { translate: "no" }, f.name), h("span", {}, f.does)))));
+}
+
 /** The folder-pattern editor (Organize and Settings): the pattern, ready-made patterns, tokens and
  * functions to insert, and a live example. onChange runs on every edit. */
 export function patternField(value, presets, onChange = () => {}, functions = []) {
@@ -561,11 +572,7 @@ export function patternField(value, presets, onChange = () => {}, functions = []
     h("div", { class: "org-pattern-row" }, input, patterns),
     h("div", { class: "org-tokens", role: "group", "aria-label": "Insert" },
       ORG_TOKENS.map(([label, text]) => h("button", { type: "button", class: "chip-btn", onclick: () => insert(text) }, label))),
-    functions.length ? h("details", { class: "org-funcs" },
-      h("summary", {}, "Functions"),
-      h("p", { class: "hint" }, "Shape the text with $name(…), like in foobar2000 and Picard. Tap one to add an example, then change it. Inside a function, put text with a comma or bracket in 'quotes'."),
-      h("div", { class: "org-func-list" }, functions.map((f) => h("button", { type: "button", class: "org-func", onclick: () => insert(f.example) },
-        h("code", { translate: "no" }, f.name), h("span", {}, f.does))))) : null,
+    functionList(functions, insert),
     h("p", { class: "hint org-help" }, "{tag} inserts any tag, like {label} or {catalognumber} · {a|b} uses the first that has a value · [ … ] disappears when a tag in it is empty · / starts a folder. The extension is added for you."),
     exBox);
   return { el, input };

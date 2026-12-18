@@ -10,13 +10,15 @@ from pathlib import Path
 from fastapi import HTTPException
 
 from codetta.core.library import is_special
-from codetta.core.engine import MetadataError
+from codetta.core.engine import COVER_ART_KEYS, MetadataError
 from codetta.core.foldercovers import COVER_NAMES
 from codetta.core.fromnames import PatternError, compile_pattern, suggest
 from codetta.core.tracklist import pair, parse
 from codetta.core.library import LibraryPathError, audio_files
 from codetta.core.matchtags import TRACK_KEYS, album_tags, changes_for, shared_album_tags
-from codetta.core.organize import Move, apply_moves, safe_name
+from codetta.core import patterns as patlang
+from codetta.core.organize import ALIASES, Move, Source, apply_moves, multi_disc_albums, safe_name
+from codetta.core.organize import album_key as organize_album_key
 from codetta.core.plugins import ActionError, PluginManager
 from codetta.web.common import (
     MAX_PATHS_PER_REQUEST,
@@ -30,6 +32,7 @@ from codetta.web.common import (
     WipeIn,
     FolderRenameIn,
     PluginToggleIn,
+    FormatIn,
     ReplaceIn,
     _unique,
 )
@@ -410,6 +413,63 @@ def register(app, shared) -> None:
             return out
         what = f"“{body.find}” → “{body.replace}”" if body.replace else f"removed “{body.find}”"
         done, failed = apply_per_file(plan, f"Find & replace: {what} in 1 song" if len(plan) == 1 else f"Find & replace: {what} in {len(plan)} songs")
+        return {**out, "changed": len(done), "failed": len(failed), "errors": failed[:20]}
+
+    @app.post("/api/tracks/format")
+    def format_tags(body: FormatIn) -> dict:
+        """Fill one tag of many songs from a pattern made of their other tags, with functions
+        (``$swapprefix({albumartist})`` into albumartistsort, ``$left({date},4)`` into date…).
+        ``dry_run`` (the default) only shows what would change; otherwise it writes, as one undoable
+        activity entry. A song where the pattern comes out empty is left as it is. When the pattern
+        uses the tag it fills and a song has several values for it (two artists), each value is
+        worked out on its own, so none of them is lost."""
+        require_library()
+        key = ALIASES.get(body.tag.strip().lower(), body.tag.strip().lower())
+        if not re.fullmatch(r"[a-z0-9][a-z0-9_ .:-]{0,63}", key) or key in COVER_ART_KEYS:
+            raise HTTPException(422, "Choose a tag to fill, like albumartistsort or comment.")
+        try:
+            parts = patlang.parse(body.pattern)
+        except patlang.PatternError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        targets = _unique(body.paths) if body.paths else (
+            audio_files(library, body.folder.strip("/"), False, MAX_PATHS_PER_REQUEST) if body.folder is not None else [])
+        if not targets:
+            raise HTTPException(422, "Choose some songs or a folder.")
+        per_value = key in {alt.strip().lower() for expr in patlang.tags_in(parts) for alt in expr.split("|")}
+        sources, unreadable = [], 0
+        for rel in targets:
+            try:
+                meta = engine.load_metadata(library.resolve(rel))
+                sources.append(Source(rel, meta.tags, meta.format or ""))
+            except (MetadataError, LibraryPathError, OSError):
+                unreadable += 1
+        multi = multi_disc_albums(sources)
+
+        def fill(src: Source) -> str:
+            disc = organize_album_key(src) in multi
+            v = patlang.evaluate(parts, lambda expr: next((x for x in (src.value(a, disc) for a in expr.split("|")) if x), ""))
+            return v if v.strip() else ""
+
+        plan: dict[str, dict] = {}
+        preview, empty = [], 0
+        for src in sources:
+            old = src.tags.get(key) or []
+            if per_value and len(old) > 1:
+                new = [v for v in (fill(Source(src.rel, {**src.tags, key: [one]}, src.format)) for one in old) if v]
+            else:
+                new = [v] if (v := fill(src)) else []
+            if not new:
+                empty += 1
+                continue
+            if new != old:
+                plan[src.rel] = {key: new}
+                if len(preview) < 200:
+                    preview.append({"path": src.rel, "changes": [{"key": key, "old": "; ".join(old), "new": "; ".join(new)}]})
+        out = {"tracks": len(targets), "changing": len(plan), "unreadable": unreadable, "empty": empty, "preview": preview}
+        if body.dry_run or not plan:
+            return out
+        what = f"{key} = {body.pattern}"
+        done, failed = apply_per_file(plan, f"Fill a tag: {what} in 1 song" if len(plan) == 1 else f"Fill a tag: {what} in {len(plan)} songs")
         return {**out, "changed": len(done), "failed": len(failed), "errors": failed[:20]}
 
     @app.post("/api/tags/match")

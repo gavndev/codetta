@@ -3483,6 +3483,27 @@
   "${name} needs a number there. For example: {x}": "${name} necesita un número ahí. Por ejemplo: {x}",
   "${name}( needs a ) to close it.": "${name}( necesita un ) para cerrarse.",
   "A ' needs another ' to close it.": "Una ' necesita otra ' para cerrarse.",
-  "Too many functions and [ ] inside each other.": "Demasiadas funciones y [ ] unas dentro de otras."
+  "Too many functions and [ ] inside each other.": "Demasiadas funciones y [ ] unas dentro de otras.",
+  "Fill a tag": "Rellenar una etiqueta",
+  "Fill one tag from the others with a pattern, like sort names from $swapprefix({albumartist}) (you see every change first)": "Rellena una etiqueta a partir de las demás con un patrón, como los nombres de orden con $swapprefix({albumartist}) (ves cada cambio antes)",
+  "Fill one tag of {x} from their other tags. You see every change before anything is written, and Activity can undo it.": "Rellena una etiqueta de {x} a partir de sus otras etiquetas. Ves cada cambio antes de escribir nada, y Actividad puede deshacerlo.",
+  "Tag to fill": "Etiqueta que rellenar",
+  "Ideas…": "Ideas…",
+  "Ideas": "Ideas",
+  "Fill": "Rellenar",
+  "Fill {x}": "Rellenar {x}",
+  "Choose a tag and write a pattern to see the changes.": "Elige una etiqueta y escribe un patrón para ver los cambios.",
+  "The same tags and functions as Organize's names. A song where the pattern comes out empty keeps its tag as it is. Using the tag you fill, like $caps2({title}) into title, works on each of its values, so a second artist is never lost.": "Las mismas etiquetas y funciones que los nombres de Organizar. Una canción para la que el patrón queda vacío conserva su etiqueta como está. Usar la etiqueta que rellenas, como $caps2({title}) en title, funciona con cada uno de sus valores, así que nunca se pierde un segundo artista.",
+  "1 song keeps its tag: the pattern came out empty for it.": "1 canción conserva su etiqueta: el patrón quedó vacío para ella.",
+  "{n} songs keep their tag: the pattern came out empty for them.": "{n} canciones conservan su etiqueta: el patrón quedó vacío para ellas.",
+  "Sort names: The Beatles → Beatles, The": "Nombres de orden: The Beatles → Beatles, The",
+  "Artist sort names the same way": "Nombres de orden de artista igual",
+  "Only the year in the date": "Solo el año en la fecha",
+  "Capitalize each word of titles": "Mayúscula en cada palabra de los títulos",
+  "Label and catalog number in the comment": "Sello y número de catálogo en el comentario",
+  "Plain letters in titles (Björk → Bjork)": "Letras simples en los títulos (Björk → Bjork)",
+  "Choose a tag to fill, like albumartistsort or comment.": "Elige una etiqueta que rellenar, como albumartistsort o comment.",
+  "Fill a tag: {what} in 1 song": "Rellenar una etiqueta: {what} en 1 canción",
+  "Fill a tag: {what} in {n} songs": "Rellenar una etiqueta: {what} en {n} canciones"
  }
 }

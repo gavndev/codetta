@@ -724,6 +724,14 @@ Activity that **Undo** reverses. On phones they're in the **…** menu.
 - **Find & replace** in tags: "(Official Audio)" → nothing, "ft." → "feat.",
   in every text tag or just one. Turn on **Pattern** for regular expressions
   (`\d+`, and `(…)` with `\1` to keep parts).
+- **Fill a tag** fills one tag from the others with a pattern, the same tags
+  and functions as Organize's names (foobar2000's "Format value from other
+  fields"): `albumartistsort` = `$swapprefix({albumartist})` gives "Beatles,
+  The", `date` = `$left({date},4)` keeps only the year, `comment` =
+  `{label}[ {catalognumber}]`. **Ideas…** has these ready. A song where the
+  pattern comes out empty keeps its tag. A pattern that uses the tag it fills
+  (`title` = `$caps2({title})`) works on each value, so a song with two artists
+  keeps both.
 - **Actions**: one-tap tidy-ups. Built in: **Clean up titles** (removes
   "(Official Video)", "[Explicit]", "(Lyrics)"…), **Write features as
   "feat."**, **Title Case**, **Trim spaces**, and the tag tools: **Change

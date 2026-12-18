@@ -20,6 +20,7 @@ import {
 } from "./editor.js";
 import { activity, renderActivity } from "./activity.js";
 import { openFromNames } from "./fromnames.js";
+import { openFillTag } from "./filltag.js";
 import { openTracklist } from "./tracklist.js";
 import { doApply, openApply, openManage, runPreview, syncApplyUi } from "./presets.js";
 import { setHealthEnabled } from "./library.js";
@@ -148,6 +149,7 @@ export function bindEvents() {
     { icon: "replace", label: "Find & replace", run: () => $("#sel-replace").click() },
     { icon: "wand", label: "Actions", run: () => $("#sel-actions").click() },
     { icon: "tag", label: "Tags from file names", run: () => openFromNames({ paths: [...state.selected] }, plural(state.selected.size, "selected song")) },
+    { icon: "tag", label: "Fill a tag", run: () => openFillTag({ paths: [...state.selected] }, plural(state.selected.size, "selected song")) },
     { icon: "paste", label: "Paste a tracklist", run: () => openTracklist({ paths: [...state.selected] }, plural(state.selected.size, "selected song")) },
     { icon: "download", label: state.selected.size > 1 ? `Download ${state.selected.size} as .zip` : "Download", run: () => $("#sel-download").click() },
   ].filter(Boolean)), { cls: "sel-more phone-only" });

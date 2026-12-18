@@ -17,6 +17,7 @@ import { skReady } from "./inbox.js";
 import { openOrganize, updateHealthSlot } from "./library.js";
 import { openReplayGain, replayGainReady } from "./replaygain.js";
 import { openFromNames } from "./fromnames.js";
+import { openFillTag } from "./filltag.js";
 import { openTracklist } from "./tracklist.js";
 import { openCoverExport } from "./coverexport.js";
 import { albumBio, artistButton, artistHead } from "./artists.js";
@@ -78,6 +79,8 @@ function folderTools(f) {
       run: () => pasteSelected(songsOf(f)), title: "Paste the copied tags onto every song here (you see them first)" } : null,
     f.tracks.length ? { icon: "tag", label: "Tags from file names", group: "Fix tags", run: () => openFromNames(target, label),
       title: "Fill in tags from file and folder names with a pattern (you see every change first)" } : null,
+    f.tracks.length ? { icon: "tag", label: "Fill a tag", group: "Fix tags", run: () => openFillTag(target, label),
+      title: "Fill one tag from the others with a pattern, like sort names from $swapprefix({albumartist}) (you see every change first)" } : null,
     f.tracks.length && !(f.search || f.yours) ? { icon: "paste", label: "Paste a tracklist", group: "Fix tags", run: () => openTracklist({ folder: state.path }, label),
       title: "Titles and numbers from a tracklist you paste (Discogs, Bandcamp, Wikipedia…), paired with the files" } : null,
     // On an album's own page too: that's where people look for what to do with its cover.

@@ -668,6 +668,18 @@
     <div class="sheet-foot" id="names-foot"></div>
   </dialog>
 
+  <!-- Fill a tag from a pattern (drawn by js/filltag.js) -->
+  <dialog class="sheet wide" id="filltag-dialog" aria-labelledby="filltag-title">
+    <div class="sheet-head">
+      <h2 id="filltag-title">Fill a tag</h2>
+      <button class="icon-btn" type="button" data-close aria-label="Close">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
+      </button>
+    </div>
+    <div class="sheet-body" id="filltag-body"></div>
+    <div class="sheet-foot" id="filltag-foot"></div>
+  </dialog>
+
   <!-- ReplayGain (drawn by js/replaygain.js) -->
   <dialog class="sheet wide" id="rg-dialog" aria-labelledby="rg-title">
     <div class="sheet-head">
@@ -789,6 +801,7 @@
   <link rel="modulepreload" href="/static/js/i18n.js">
   <link rel="modulepreload" href="/static/js/replaygain.js">
   <link rel="modulepreload" href="/static/js/fromnames.js">
+  <link rel="modulepreload" href="/static/js/filltag.js">
   <link rel="modulepreload" href="/static/js/tracklist.js">
   <link rel="modulepreload" href="/static/js/coverexport.js">
   <link rel="modulepreload" href="/static/js/cue.js">

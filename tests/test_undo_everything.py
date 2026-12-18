@@ -85,6 +85,8 @@ STEPS = [
     ("add a cover", None, ("ART", None, None)),
     ("remove the cover", _put_art, ("DELETE", lambda c: f"/api/art?{_art_query(c)}", None)),
     ("find & replace", None, ("POST", "/api/tracks/replace", {"folder": F, "find": "song", "replace": "tune", "dry_run": False})),
+    ("fill a tag from a pattern", None, ("POST", "/api/tracks/format",
+                                         {"folder": F, "tag": "title", "pattern": "$upper({title}) [{year}]", "dry_run": False})),
     ("rename a genre", _index_ready, ("POST", "/api/genres/rename", {"name": "Rock", "new_name": "Alt Rock", "dry_run": False})),
     ("match album tags", _stray, ("POST", "/api/tags/match", lambda c: {"paths": _files(c)[:1], "dry_run": False})),
     ("wipe all tags", None, ("POST", "/api/tags/wipe", {"folder": F, "dry_run": False})),

@@ -1926,6 +1926,10 @@ dialog.sheet.wide { width: min(760px, calc(100vw - 32px)); }
 .chip-btn:hover { border-color: var(--spot); color: var(--spot); }
 .org-help { margin: 8px 0 0; }
 .org-funcs { margin-top: 8px; }
+.ft-grid { display: grid; grid-template-columns: minmax(160px, 1fr) minmax(0, 2.4fr); gap: 12px; }
+.ft-tag { font-family: var(--mono); font-size: 13px; }
+.ft-tokens select { width: auto; min-height: 30px; padding-block: 0; font-size: 12px; }
+@media (max-width: 760px) { .ft-grid { grid-template-columns: 1fr; } }
 .org-funcs > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--muted); min-height: 32px; display: inline-flex; align-items: center; }
 .org-funcs > .hint { margin: 2px 0 8px; }
 .org-func-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 12px; }

@@ -568,6 +568,15 @@ class ReplaceIn(BaseModel):
     dry_run: bool = True
 
 
+class FormatIn(BaseModel):
+    """Fill a tag from a pattern ("Format value" in foobar2000 and Mp3tag): tag = pattern, per song."""
+    paths: list[str] = Field(default=[], max_length=MAX_PATHS_PER_REQUEST)  # these files...
+    folder: str | None = Field(default=None, max_length=MAX_PATH_CHARS)  # ...or the audio files in this folder
+    tag: str = Field(min_length=1, max_length=64)
+    pattern: str = Field(min_length=1, max_length=300)
+    dry_run: bool = True
+
+
 class MatchTagsIn(BaseModel):
     paths: list[str] = Field(min_length=1, max_length=MAX_PATHS_PER_REQUEST)  # the tracks to change
     folder: str | None = Field(default=None, max_length=MAX_PATH_CHARS)  # match what this folder's other tracks share...

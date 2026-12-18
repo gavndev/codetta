@@ -1,12 +1,16 @@
 """The pattern language: functions in Organize's names (core/patterns.py, core/organize.py)."""
 
 import pytest
+import shutil
+
 from fastapi.testclient import TestClient
 
 from codetta.core import patterns
 from codetta.core.organize import Source, check_pattern, render
 from codetta.core.patterns import FUNCTIONS, PatternError, evaluate, parse
+from codetta.core.engine import MetadataEngine
 from codetta.web.app import Settings, create_app
+from tests.conftest import FIXTURES_DIR
 
 BEATLES = {"albumartist": ["The Beatles"], "artist": ["The Beatles"], "album": ["Abbey Road"],
            "title": ["Here Comes the Sun"], "tracknumber": ["7/17"], "date": ["1969-09-26"], "genre": ["rock"]}
@@ -174,3 +178,60 @@ def test_settings_list_the_functions_and_the_live_example_uses_them(tmp_path):
         assert c.put("/api/organize/settings", json={"pattern": "$nope({title})"}).status_code == 422
         saved = c.put("/api/organize/settings", json={"pattern": "$initial({albumartist})/{albumartist}/{title}"})
         assert saved.status_code == 200 and saved.json()["pattern"] == "$initial({albumartist})/{albumartist}/{title}"
+
+
+# ---- Fill a tag from a pattern (/api/tracks/format) ---------------------------------------------
+
+def _album(tmp_path):
+    music = tmp_path / "music"
+    (music / "A").mkdir(parents=True)
+    engine = MetadataEngine()
+    songs = {"01.flac": {"title": "here comes the sun", "artist": ["The Beatles", "billy preston"], "albumartist": "The Beatles",
+                         "date": "1969-09-26", "label": "Apple", "catalognumber": "PCS 7088"},
+             "02.flac": {"title": "something", "artist": "The Beatles", "albumartist": None, "date": "1969"}}
+    for name, tags in songs.items():
+        shutil.copy2(FIXTURES_DIR / "sample.flac", music / "A" / name)
+        engine.update_tags(music / "A" / name, tags)
+    return music, engine
+
+
+def test_fill_a_tag_previews_writes_and_undoes(tmp_path):
+    music, engine = _album(tmp_path)
+    with TestClient(create_app(Settings(music_dir=music, config_dir=tmp_path / "config", auth=False))) as c:
+        body = {"folder": "A", "tag": "albumartistsort", "pattern": "$swapprefix({albumartist})"}
+        d = c.post("/api/tracks/format", json=body).json()
+        # 02 has no album artist: the pattern is empty for it, so it keeps its tag (none).
+        assert (d["tracks"], d["changing"], d["empty"]) == (2, 1, 1)
+        assert d["preview"] == [{"path": "A/01.flac", "changes": [{"key": "albumartistsort", "old": "", "new": "Beatles, The"}]}]
+        assert "albumartistsort" not in engine.load_metadata(music / "A/01.flac").tags  # a preview writes nothing
+        done = c.post("/api/tracks/format", json={**body, "dry_run": False}).json()
+        assert done["changed"] == 1 and done["failed"] == 0
+        assert engine.load_metadata(music / "A/01.flac").tags["albumartistsort"] == ["Beatles, The"]
+        entry = c.get("/api/activity", params={"limit": 1}).json()[0]
+        assert entry["message"] == "Fill a tag: albumartistsort = $swapprefix({albumartist}) in 1 song"
+        assert c.post(f"/api/activity/{entry['id']}/undo").status_code == 200
+        assert "albumartistsort" not in engine.load_metadata(music / "A/01.flac").tags
+
+
+def test_fill_a_tag_from_itself_keeps_every_value(tmp_path):
+    music, engine = _album(tmp_path)
+    with TestClient(create_app(Settings(music_dir=music, config_dir=tmp_path / "config", auth=False))) as c:
+        c.post("/api/tracks/format", json={"folder": "A", "tag": "artist", "pattern": "$caps({artist})", "dry_run": False})
+        assert engine.load_metadata(music / "A/01.flac").tags["artist"] == ["The Beatles", "Billy Preston"]
+        c.post("/api/tracks/format", json={"folder": "A", "tag": "date", "pattern": "$left({date},4)", "dry_run": False})
+        assert engine.load_metadata(music / "A/01.flac").tags["date"] == ["1969"]
+        c.post("/api/tracks/format", json={"paths": ["A/01.flac"], "tag": "catno", "pattern": "{label}[ {catalognumber}]",
+                                            "dry_run": False})  # catno: the catalognumber tag, as Organize knows it
+        assert engine.load_metadata(music / "A/01.flac").tags["catalognumber"] == ["Apple PCS 7088"]
+
+
+def test_fill_a_tag_turns_down_what_it_cant_do(tmp_path):
+    music, _ = _album(tmp_path)
+    with TestClient(create_app(Settings(music_dir=music, config_dir=tmp_path / "config", auth=False))) as c:
+        def post(**kw):
+            return c.post("/api/tracks/format", json={"folder": "A", "tag": "title", "pattern": "{title}", **kw})
+        assert post(pattern="$nope({title})").json()["detail"] == "There's no function called $nope."
+        assert post(tag="metadata_block_picture").status_code == 422  # cover art isn't text
+        assert post(tag="../x").status_code == 422
+        assert post(folder="nowhere").status_code in (404, 422)
+        assert post().json()["changing"] == 0  # the same as before: nothing to write
