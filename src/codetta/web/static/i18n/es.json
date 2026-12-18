@@ -3508,6 +3508,7 @@
   "Album version": "Versión del álbum",
   "Album artist disambiguation": "Aclaración del artista del álbum",
   "Move “feat.” to the title": "Pasar “feat.” al título",
-  "“Song” by “Artist feat. Guest” becomes “Song (feat. Guest)” by “Artist”, so the song files under its main artist.": "“Canción” de “Artista feat. Invitado” pasa a ser “Canción (feat. Invitado)” de “Artista”, así la canción se archiva con su artista principal."
+  "“Song” by “Artist feat. Guest” becomes “Song (feat. Guest)” by “Artist”, so the song files under its main artist.": "“Canción” de “Artista feat. Invitado” pasa a ser “Canción (feat. Invitado)” de “Artista”, así la canción se archiva con su artista principal.",
+  "{library} inserts a file's library folder; files already stay inside their own library by default.": "{library} inserta la carpeta de la biblioteca del archivo; por defecto, los archivos ya permanecen dentro de su propia biblioteca."
  }
 }
