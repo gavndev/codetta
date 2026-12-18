@@ -28,7 +28,8 @@ RUN mkdir -p src/codetta && touch src/codetta/__init__.py README.md \
 COPY README.md CHANGELOG.md ./
 COPY src ./src
 RUN pip --python /opt/venv/bin/python install --no-deps . \
-    && find /opt/venv -name "*.dist-info" -prune -o -type d -name tests -prune -exec rm -rf {} +
+    && find /opt/venv -name "*.dist-info" -prune -o -type d -name tests -prune -exec rm -rf {} + \
+    && /opt/venv/bin/python -m compileall -q -j 0 /opt/venv
 
 # Chromaprint's fpcalc for "Identify by sound": the official static build
 # (a few MB, instead of Alpine's package, which pulls in all of ffmpeg),

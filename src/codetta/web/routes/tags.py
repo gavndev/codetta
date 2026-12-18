@@ -17,6 +17,7 @@ from codetta.core.inbox import DISC_FOLDER
 from codetta.core.index import parse_query
 from codetta.core.library import LibraryPathError
 from codetta.core.rawtags import read_raw
+from codetta.core.undo import sha256
 from codetta.web.common import (
     MAX_PATH_CHARS,
     MAX_PATHS_PER_REQUEST,
@@ -120,7 +121,7 @@ def register(app, shared) -> None:
         paths = _unique(body.paths)
         # A tag edit never touches the embedded cover: reuse what the index knows about it
         # instead of opening every file once more just to hash its picture again.
-        known_art = {p: (t.get("art"),) for p, (_, _, t) in lib_index.stored(paths).items()} if len(paths) > 8 else {}
+        known_art = {p: (t.get("art"),) for p, (_, _, t) in lib_index.stored(paths).items()} if paths else {}
 
         def write(rel: str) -> UpdateResult:
             try:
@@ -142,7 +143,7 @@ def register(app, shared) -> None:
                 return UpdateResult(path=rel, ok=False, error=library.message(exc))
 
         with engine.batch() as wb:  # each album folder is flushed once, at the end
-            if len(paths) > 8:
+            if len(paths) >= 2:
                 # Most of a safe write is waiting for the disk, so a few at once is ~1.6x faster
                 # (more on hard drives). Each file still has its own lock and its own safe write.
                 with ThreadPoolExecutor(max_workers=4, thread_name_prefix="codetta-write") as pool:
@@ -198,10 +199,12 @@ def register(app, shared) -> None:
                 return Response(small, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=31536000, immutable"})
         art = engine.read_artwork(song)
         if art is None:  # nothing inside the song: its folder's cover.jpg (core/foldercovers.py)
-            found = lib_index.folder_covers.for_track(path) if size else None
-            small = covers.cached(f"folderart\x1f{found['hash']}", size) if found else None
-            if small is not None:  # its thumbnail was made before: the picture isn't read again
-                return Response(small, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=31536000, immutable"})
+            if size:
+                found = lib_index.folder_covers.for_track(path)
+                if found:
+                    small = covers.cached(f"folderart\x1f{found['hash']}", size)
+                    if small is not None:
+                        return Response(small, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=31536000, immutable"})
             data, stamp = folder_cover(path)
             if data is None:
                 raise HTTPException(404, "This song has no cover")
@@ -288,28 +291,52 @@ def register(app, shared) -> None:
         return _change_art(_unique(path), None)
 
     def _change_art(paths: list[str], image: bytes | None) -> list[UpdateResult]:
-        results, had_art = [], 0
-        art = None
-        undo_files = {}
-        wb = engine.batch()
-        for rel in paths:
+        def apply_one(rel: str):
             try:
                 target = library.resolve(rel)
                 old = engine.read_artwork(target)
-                had_art += old is not None
-                art = engine.update_artwork(target, image, batch=wb)
-                # Keep both images so the change can be undone (and redone).
+                meta_box: dict = {}
+                written = engine.update_artwork(target, image, batch=wb, after=meta_box)
                 try:
-                    before = art_store.save(old.data if old else None)
-                    after = art_store.save(art.data if art else None)
-                    if before != after:
-                        undo_files[rel] = {"before": before, "after": after}
+                    before_hash = art_store.save(old.data if old else None)
                 except OSError:
-                    pass  # couldn't keep a copy: this change just won't be undoable
-                results.append(UpdateResult(path=rel, ok=True, track=to_out(rel, engine.load_metadata(target))))
+                    before_hash = None
+                meta = meta_box.get("meta") or engine.load_metadata(target)
+                try:
+                    mtime = target.stat().st_mtime_ns
+                except OSError:
+                    mtime = None
+                out = _to_track_out(rel, meta, mtime)
+                if written is not None:
+                    out.art = ArtInfo(hash=sha256(written.data)[:16], width=written.width, height=written.height)
+                else:
+                    found = lib_index.folder_covers.for_track(rel)
+                    if found:
+                        out.art = ArtInfo(**found)
+                return UpdateResult(path=rel, ok=True, track=out), written, old is not None, (rel, before_hash)
             except (MetadataError, LibraryPathError, OSError) as exc:
-                results.append(UpdateResult(path=rel, ok=False, error=library.message(exc)))
-        wb.flush()  # the folders' renames, once, before the change is logged
+                return UpdateResult(path=rel, ok=False, error=library.message(exc)), None, False, None
+
+        with engine.batch() as wb:  # each album folder is flushed once, before the change is logged
+            if len(paths) >= 2:
+                with ThreadPoolExecutor(max_workers=4, thread_name_prefix="codetta-art") as pool:
+                    outcomes = list(pool.map(apply_one, paths))
+            else:
+                outcomes = [apply_one(rel) for rel in paths]
+
+        results = [o[0] for o in outcomes]
+        art = next((o[1] for o in outcomes if o[1] is not None), None)
+        had_art = sum(1 for o in outcomes if o[2])
+        undo_files = {}
+        try:
+            after_hash = art_store.save(art.data if art else None)
+            for o in outcomes:
+                if o[3] is not None:
+                    rel, before_hash = o[3]
+                    if before_hash != after_hash:
+                        undo_files[rel] = {"before": before_hash, "after": after_hash}
+        except OSError:
+            pass
         _log_art(activity, image is not None, art, had_art, results,
                  undo={"type": "art", "files": undo_files} if undo_files else None)
         lib_index.mark_dirty(r.path for r in results if r.ok)

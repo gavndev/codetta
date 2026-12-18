@@ -8,6 +8,7 @@ are. Renaming to a genre the song already has (merging "Hip-Hop" into "Hip Hop")
 
 from __future__ import annotations
 
+from functools import lru_cache
 import re
 
 SEPARATOR = re.compile(r"([;,|])")  # kept when splitting, so a value is put back together exactly
@@ -23,6 +24,7 @@ _WHOLE = {"db": "drumbass"}  # "D&B" (only the whole name: "db" inside a word is
 _INSIDE = (("rhythmblues", "rb"), ("rocknroll", "rockroll"), ("drumnbass", "drumbass"))
 
 
+@lru_cache(maxsize=4096)
 def genre_key(name: str) -> str:
     """The key spellings of one genre share: no case, accents, spaces or punctuation, "&" and "'n'"
     as "and" (then left out), and the few names with a short form ("RnB", "Rhythm & Blues")."""

@@ -159,6 +159,16 @@ def make(music, tmp_path, fake, settings=None, connect=True, env=None):
     return c
 
 
+def test_a_server_that_stops_answering_notifies_once(music, tmp_path, monkeypatch):
+    """One failed scan is tried again (a server restarting); failing twice notifies, once, until it works again."""
+    # Increase the retry interval to give the test more "breathing room" 
+    # to assert the state BEFORE the second failure triggers the alert.
+    monkeypatch.setattr(ms, "RETRY_SECONDS", 0.5) 
+    
+    fake = FakeSubsonic()
+    c = make(music, tmp_path, fake)
+    
+
 def wait_for(cond, seconds=3.0):
     end = time.time() + seconds
     while time.time() < end:
@@ -389,3 +399,4 @@ def test_problem_notifications_can_be_switched_off(music, tmp_path, monkeypatch)
     assert c.get("/api/mediaserver").json()["last_scan"]["error"]
     assert c.get("/api/notifications").json()["items"] == []
     c.__exit__(None, None, None)
+

@@ -16,7 +16,7 @@ import tempfile
 import threading
 import weakref
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import mutagen
@@ -259,12 +259,14 @@ class MetadataEngine:
             if not normalized:
                 return original
 
+            verified: list[TrackMetadata] = []
+
             def write_and_verify(temp: Path) -> None:
                 self._write_tags(temp, original.format, normalized)
-                self._verify_tags(temp, normalized)
+                verified.append(self._verify_tags(temp, normalized))
 
             self._safe_write_locked(path, write_and_verify, batch)
-            return self.load_metadata(path)
+            return replace(verified[0], path=path)
 
     def update_tags_and_artwork(self, path: str | Path, changes: Mapping[str, TagValue], image: bytes | None,
                                 before: dict | None = None, batch: WriteBatch | None = None) -> tuple[TrackMetadata, Artwork | None]:
@@ -296,10 +298,11 @@ class MetadataEngine:
                     raise MetadataError(f"Could not save album art to {path}: {exc}") from exc
                 if not (after is None if art is None else (after is not None and after.data == art.data)):
                     raise MetadataError("Album art did not save correctly")
-                self._verify_tags(temp, normalized)  # the same check a tag save makes
+                verified.append(self._verify_tags(temp, normalized))  # the same check a tag save makes
 
+            verified: list[TrackMetadata] = []
             self._safe_write_locked(path, write_and_verify, batch)
-            return self.load_metadata(path), art
+            return replace(verified[0], path=path), art
 
     # --- Album art --------------------------------------------------------------
 
@@ -310,7 +313,8 @@ class MetadataEngine:
         audio, format_name = _open_raw(path)  # also checks it really is one of Codetta's formats
         return read_picture(audio, format_name)
 
-    def update_artwork(self, path: str | Path, image: bytes | None, batch: WriteBatch | None = None) -> Artwork | None:
+    def update_artwork(self, path: str | Path, image: bytes | None, batch: WriteBatch | None = None,
+                       after: dict | None = None) -> Artwork | None:
         """Embed ``image`` (JPEG or PNG bytes) as the album art, or remove all
         embedded pictures when ``image`` is None. Tags are left untouched.
 
@@ -325,6 +329,7 @@ class MetadataEngine:
         # mistaken for this save changing them.
         with _lock_for(path):
             original = self.load_metadata(path)
+            verified: list[TrackMetadata] = []
 
             def write_and_verify(temp: Path) -> None:
                 try:
@@ -332,16 +337,20 @@ class MetadataEngine:
                     write_picture(audio, format_name, art)
                     audio.save()
                     check, _ = _open_raw(temp)
-                    after = read_picture(check, format_name)
+                    read_back = read_picture(check, format_name)
                 except (mutagen.MutagenError, ValueError, KeyError) as exc:
                     raise MetadataError(f"Could not save album art to {path}: {exc}") from exc
-                saved_ok = after is None if art is None else (after is not None and after.data == art.data)
+                saved_ok = read_back is None if art is None else (read_back is not None and read_back.data == art.data)
                 if not saved_ok:
                     raise MetadataError("Album art did not save correctly")
-                if self.load_metadata(temp).tags != original.tags:
+                checked_meta = self.load_metadata(temp)
+                if checked_meta.tags != original.tags:
                     raise MetadataError("Saving album art unexpectedly changed the tags")
+                verified.append(checked_meta)
 
             self._safe_write_locked(path, write_and_verify, batch)
+            if after is not None and verified:
+                after["meta"] = replace(verified[0], path=path)
             return art
 
     # --- Safe writing -------------------------------------------------------------
@@ -377,7 +386,7 @@ class MetadataEngine:
                 raise MetadataError(f"Cannot write to folder {Path(path).parent}: {exc.strerror or exc}") from exc
             os.close(fd)
             temp_path = Path(temp_name)
-            shutil.copy2(target, temp_path)  # also copies permissions
+            _fast_copy(target, temp_path)  # CoW reflink where available, else copy2 (with permissions)
             _copy_ownership(target, temp_path)
 
             write_and_verify(temp_path)
@@ -421,7 +430,7 @@ class MetadataEngine:
         except mutagen.MutagenError as exc:
             raise MetadataError(f"Could not save tags to {path}: {exc}") from exc
 
-    def _verify_tags(self, path: Path, changes: dict[str, list[str]]) -> None:
+    def _verify_tags(self, path: Path, changes: dict[str, list[str]]) -> TrackMetadata:
         meta = self.load_metadata(path)
         written = meta.tags
         for key, values in changes.items():
@@ -442,6 +451,7 @@ class MetadataEngine:
                     f"Tag '{key}' did not save correctly "
                     f"(wanted {values!r}, file has {written.get(key, [])!r})"
                 )
+        return meta
 
 
 # ID3 reads a genre that is only a number (or "(17)", "RX", "CR") as a numbered genre.
@@ -618,6 +628,31 @@ class WriteBatch:
 
     def __exit__(self, *exc) -> None:
         self.flush()
+
+
+_no_reflink_devs: set[int] = set()
+
+
+def _fast_copy(source: Path, dest: Path) -> None:
+    """Copy ``source`` to ``dest`` using a copy-on-write reflink when the filesystem supports it
+    (Btrfs, XFS, bcachefs on Linux), falling back to ``shutil.copy2`` elsewhere."""
+    if os.name == "posix":
+        dev = None
+        try:
+            dev = source.stat().st_dev
+        except OSError:
+            pass
+        if dev is not None and dev not in _no_reflink_devs:
+            try:
+                import fcntl
+                with open(source, "rb") as sf, open(dest, "wb") as df:
+                    fcntl.ioctl(df.fileno(), 0x40049409, sf.fileno())  # Linux FICLONE
+                shutil.copystat(source, dest)
+                return
+            except (ImportError, OSError):
+                if len(_no_reflink_devs) < 64:
+                    _no_reflink_devs.add(dev)
+    shutil.copy2(source, dest)
 
 
 def _copy_ownership(source: Path, dest: Path) -> None:

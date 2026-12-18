@@ -45,6 +45,7 @@ import os
 import re
 import secrets
 import threading
+import time
 import urllib.parse
 from collections import OrderedDict
 from contextlib import asynccontextmanager
@@ -791,8 +792,33 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
                 return out.model_copy(update={"art": ArtInfo(**found)})
         return out
 
+    folder_counts_cache: OrderedDict[str, tuple[float, int, tuple[int, int] | None]] = OrderedDict()
+    FOLDER_COUNTS_MAX = 5000
+    FOLDER_COUNTS_TTL = 60.0
+    folder_counts_lock = threading.Lock()
+
     def folder_out(rel: str) -> FolderOut:
-        counts = count_contents(library.resolve(rel))
+        target = library.resolve(rel)
+        counts = None
+        try:
+            mtime = target.stat().st_mtime_ns
+            now = time.monotonic()
+            with folder_counts_lock:
+                hit = folder_counts_cache.get(rel)
+                if hit is not None and hit[1] == mtime and now - hit[0] < FOLDER_COUNTS_TTL:
+                    folder_counts_cache.move_to_end(rel)
+                    counts = hit[2]
+                    cached = True
+                else:
+                    cached = False
+            if not cached:
+                counts = count_contents(target)
+                with folder_counts_lock:
+                    folder_counts_cache[rel] = (now, mtime, counts)
+                    while len(folder_counts_cache) > FOLDER_COUNTS_MAX:
+                        folder_counts_cache.popitem(last=False)
+        except OSError:
+            counts = None
         return FolderOut(
             name=rel.rsplit("/", 1)[-1], path=rel,
             folders=counts[0] if counts else None, tracks=counts[1] if counts else None,
@@ -816,9 +842,13 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
                 if hit is not None and hit[0] == stamp:
                     track_memory.move_to_end(rel)
                     return with_folder_art(hit[1])  # the folder's picture may have come or gone since
-            out = to_out(rel, engine.load_metadata(target))
-            if out.art is not None and out.art.file:
-                out = out.model_copy(update={"art": None})  # remembered as the song is; the folder is looked at each time
+            meta, art = engine.load_with_artwork(target)  # single file open for tags + art
+            out = _to_track_out(rel, meta, st.st_mtime_ns)
+            info = (sha256(art.data)[:16], art.width, art.height) if art is not None else None
+            if len(art_cache) > 10000:
+                art_cache.clear()
+            art_cache[(rel, st.st_mtime_ns)] = info
+            out.art = ArtInfo(hash=info[0], width=info[1], height=info[2]) if info else None
             with track_memory_lock:
                 track_memory[rel] = (stamp, out)
                 while len(track_memory) > TRACK_MEMORY:
@@ -830,22 +860,39 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
             return TrackOut(path=rel, name=name, error=library.message(exc))
 
     def tracks_out(rels: list[str]) -> list[TrackOut]:
-        """A folder's tracks. Files the search index already knows unchanged (same modification
-        time and size) come from the index: a folder of thousands opens without reading a file."""
-        known = lib_index.stored(rels) if len(rels) > 20 else {}
-        out = []
-        for rel in rels:
-            hit = known.get(rel)
-            if hit is not None:
-                try:
-                    st = library.resolve(rel).stat()
-                    if (st.st_mtime_ns, st.st_size) == (hit[0], hit[1]) and not hit[2].get("error"):
-                        out.append(TrackOut(**hit[2]))
+        """A folder's tracks: checks warm memory first, then the search index for larger folders."""
+        if not rels:
+            return []
+        resolved: list[TrackOut | None] = [None] * len(rels)
+        stats: dict[int, tuple[int, int]] = {}
+        missing_idx: list[int] = []
+        for i, rel in enumerate(rels):
+            try:
+                st = library.resolve(rel).stat()
+                stamp = (st.st_mtime_ns, st.st_size, st.st_ino)
+                with track_memory_lock:
+                    hit = track_memory.get(rel)
+                    if hit is not None and hit[0] == stamp:
+                        track_memory.move_to_end(rel)
+                        resolved[i] = with_folder_art(hit[1])
                         continue
-                except (OSError, LibraryPathError, ValueError):
+                stats[i] = (st.st_mtime_ns, st.st_size)
+            except (OSError, LibraryPathError, ValueError):
+                pass
+            missing_idx.append(i)
+        known = lib_index.stored([rels[i] for i in missing_idx]) if len(missing_idx) > 8 else {}
+        for i in missing_idx:
+            rel = rels[i]
+            hit = known.get(rel)
+            st_pair = stats.get(i)
+            if hit is not None and st_pair is not None and st_pair == (hit[0], hit[1]) and not hit[2].get("error"):
+                try:
+                    resolved[i] = TrackOut(**hit[2])
+                    continue
+                except ValueError:
                     pass
-            out.append(track_out(rel))
-        return out
+            resolved[i] = track_out(rel)
+        return [r for r in resolved if r is not None]
 
     def result_out(r: FileResult) -> ApplyResultOut:
         return ApplyResultOut(
@@ -879,16 +926,22 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
     # other by relative addresses, so they stay under the same stamp. /static/… without a stamp still
     # works (the icons and the manifest, which a phone's home screen remembers by address).
     static_files = StaticFiles(directory=STATIC_DIR)
-    assets: dict = {"sig": None, "stamp": "", "page": b""}
+    assets: dict = {"sig": None, "stamp": "", "page": b"", "checked": 0.0}
+    ASSETS_TTL = 2.0
     assets_lock = threading.Lock()
     stamped = re.compile(r'((?:href|src)=")/static/(?!manifest\.|icon|apple-touch-icon)')
 
     def asset_stamp() -> str:
-        """The stamp, worked out again only when a file under static/ has changed (a new version; or
-        an edit while developing)."""
+        """The stamp, worked out again only when a file under static/ has changed (checked at most
+        every ASSETS_TTL seconds so loading the page's ~50 files doesn't stat static/ 50 times)."""
+        now = time.monotonic()
+        with assets_lock:
+            if assets["stamp"] and now - assets["checked"] < ASSETS_TTL:
+                return assets["stamp"]
         files = sorted(f for f in STATIC_DIR.rglob("*") if f.is_file())
         sig = tuple((str(f), st.st_size, st.st_mtime_ns) for f in files for st in (f.stat(),))
         with assets_lock:
+            assets["checked"] = now
             if assets["sig"] != sig:
                 digest = hashlib.sha256(VERSION.encode())
                 for f in files:

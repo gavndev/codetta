@@ -30,6 +30,7 @@ import time
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from functools import lru_cache
 from pathlib import Path
 from xml.sax.saxutils import escape as _escape
 from xml.sax.saxutils import quoteattr as _quoteattr
@@ -148,6 +149,7 @@ def _mbid(tags: dict, key: str, i: int = 0) -> str:
     return v.lower() if re.fullmatch(r"[0-9a-fA-F-]{36}", v) else ""
 
 
+@lru_cache(maxsize=8192)
 def artist_id(name: str) -> str:
     return make_id("r", sfold(name) or name)
 
@@ -231,12 +233,14 @@ class Catalog:
         self.songs: dict[str, Song] = {}
         self.albums: dict[str, Album] = {}
         self.artists: dict[str, Artist] = {}
+        self._artist_seen: dict[str, set[str]] = {}
         self.built = time.time()
         for path, size, mtime, track in rows:
             if track.get("error"):
                 continue
             self._add(path, size, mtime, track)
         self._finish()
+        self._artist_seen.clear()
 
     def _artist(self, name: str, mbid: str = "", sort: str = "") -> Artist:
         aid = artist_id(name)
@@ -275,6 +279,7 @@ class Catalog:
                 a = self._artist(name, _mbid(tags, "musicbrainz_albumartistid", i), _first(tags, "albumartistsort") if i == 0 else "")
                 album.artist_ids.append(a.id)
                 a.albums.append(album_id)
+                self._artist_seen.setdefault(a.id, set()).add(album_id)
         album.songs.append(song.id)
         album.duration += int(track.get("duration") or 0)
         album.created = max(album.created, song.added)
@@ -287,7 +292,9 @@ class Catalog:
             album.cover = path
         for i, name in enumerate(_all(tags, "artist")):
             a = self._artist(name, _mbid(tags, "musicbrainz_artistid", i), _first(tags, "artistsort") if i == 0 else "")
-            if album_id not in a.albums and album_id not in a.appears:
+            seen = self._artist_seen.setdefault(a.id, set())
+            if album_id not in seen:
+                seen.add(album_id)
                 a.appears.append(album_id)
 
     def _finish(self) -> None:
@@ -429,8 +436,13 @@ class Catalog:
                          key=lambda r: (close(r.name) if words else 0, sfold(r.name)))
         albums = sorted((a for a in self.albums.values() if hit(a.text)),
                         key=lambda a: (min(close(a.name), close(a.artist)) if words else 0, sfold(a.artist), sfold(a.name)))
-        songs = sorted((s for s in self.songs.values() if hit(s.text)),
-                       key=lambda s: (close(s.base.get("title") or "") if words else 0, s.path))
+        songs = sorted(
+            (s for s in self.songs.values() if hit(s.text)),
+            key=lambda s: (
+                close(_first(s.track.get("tags") or {}, "title") or s.path.rsplit("/", 1)[-1]) if words else 0,
+                s.path,
+            ),
+        )
         return artists, albums, songs
 
     def by_fp(self) -> dict[str, str]:

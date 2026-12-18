@@ -12,6 +12,7 @@ already checked it's a real image).
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import io
 import os
@@ -24,7 +25,6 @@ from codetta.core.atomicwrite import atomic_write
 MAX_SIZE = 1500  # px: bigger requests get the original
 MAX_PIXELS = 40_000_000  # refuse to decode bigger images (a 6000x6000 cover is already absurd)
 CACHE_BYTES = 200 * 1024 * 1024
-TOUCH_EVERY = 3600  # s: a thumbnail in use is marked as used at most this often
 QUALITY = 85
 
 
@@ -66,15 +66,14 @@ class CoverCache:
             return None
         path = self._path(key, size)
         try:
+            st = path.stat()
             out = path.read_bytes()
+            if time.time() - st.st_mtime > 3600:  # avoid metadata write on every single read
+                with contextlib.suppress(OSError):
+                    os.utime(path)
+            return out
         except OSError:
             return None
-        try:
-            if time.time() - path.stat().st_mtime > TOUCH_EVERY:  # recently used: kept longer
-                os.utime(path)  # (at most hourly, so scrolling a grid doesn't write to the disk for every cover)
-        except OSError:
-            pass
-        return out
 
     def get(self, data: bytes, key: str, size: int | None) -> tuple[bytes, bool]:
         """(bytes, resized). ``key`` identifies the source (path + modification time)."""
@@ -100,10 +99,9 @@ class CoverCache:
             if self._writes % 50 or self._pruning:
                 return
             self._pruning = True
-        # Tidied in the background: the cover that set it off is sent straight away.
-        threading.Thread(target=self._prune_soon, name="codetta-cover-prune", daemon=True).start()
+        threading.Thread(target=self._prune_bg, name="codetta-cover-prune", daemon=True).start()
 
-    def _prune_soon(self) -> None:
+    def _prune_bg(self) -> None:
         try:
             self.prune()
         finally:
@@ -112,13 +110,23 @@ class CoverCache:
 
     def prune(self) -> None:
         """Remove the least recently used thumbnails until the cache fits its budget."""
+        files = []
         try:
-            files = [(p.stat().st_mtime, p.stat().st_size, p) for p in self.folder.glob("*.jpg")]
+            with os.scandir(self.folder) as entries:
+                for e in entries:
+                    if not e.name.endswith(".jpg"):
+                        continue
+                    try:
+                        st = e.stat()
+                        files.append((st.st_mtime, st.st_size, e.path))
+                    except OSError:
+                        continue
         except OSError:
             return
         total = sum(s for _, s, _ in files)
         for _, s, p in sorted(files):
             if total <= self.max_bytes:
                 break
-            p.unlink(missing_ok=True)
+            with contextlib.suppress(OSError):
+                os.unlink(p)
             total -= s

@@ -39,6 +39,7 @@ import time
 import unicodedata
 import zlib
 from collections.abc import Callable, Iterable
+from functools import lru_cache
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
@@ -51,7 +52,7 @@ from codetta.core.tagmap import FIELDS
 
 log = logging.getLogger("codetta.index")
 
-SCHEMA_VERSION = 8  # 8: bit depth and codec (audio quality badges); 4: a stored natural sort key per file; 5: keeps musicbrainz_albumid (Library health); 6: FLAC audio checksum, artist/recording MBIDs (Autoplay); 7: ReplayGain values (music apps)
+SCHEMA_VERSION = 9  # 9: indexed art_hash column; 8: bit depth and codec (audio quality badges); 4: a stored natural sort key per file; 5: keeps musicbrainz_albumid (Library health); 6: FLAC audio checksum, artist/recording MBIDs (Autoplay); 7: ReplayGain values (music apps)
 RESCAN_SECONDS = 15 * 60  # a search re-checks the library if the last scan is older than this
 BATCH = 200  # files per database transaction while scanning
 PAR_CHUNK = 128  # files per job when worker processes help with a big scan
@@ -92,7 +93,7 @@ def _slim(track: dict) -> dict:
 
 
 def _pack(track: dict) -> bytes:
-    return zlib.compress(json.dumps(_slim(track), ensure_ascii=False, separators=(",", ":")).encode(), 6)
+    return zlib.compress(json.dumps(_slim(track), ensure_ascii=False, separators=(",", ":")).encode(), 1)
 
 
 def _unpack(blob: bytes) -> dict:
@@ -113,15 +114,23 @@ def _share_strings(track: dict, shared: dict[str, str]) -> dict:
 _NO_SPACES = re.compile(r"[฀-๿⺀-鿿가-힯豈-﫿぀-ヿ]")
 
 
+_APOS = re.compile(r"['’`]")
+_NON_ALNUM = re.compile(r"[\W_]+")
+
+
+@lru_cache(maxsize=8192)
 def sfold(text: str) -> str:
     """Search form of ``text``: no accents or case, punctuation as single spaces.
 
     "Beyoncé" -> "beyonce", "Hip-Hop" -> "hip hop", "Don't" -> "dont".
     """
-    text = unicodedata.normalize("NFKD", text)
-    text = "".join(ch for ch in text if not unicodedata.combining(ch)).casefold()
-    text = re.sub(r"['’`]", "", text)
-    return " ".join(re.split(r"[\W_]+", text)).strip()
+    if not text:
+        return ""
+    if not text.isascii():
+        text = unicodedata.normalize("NFKD", text)
+        text = "".join(ch for ch in text if not unicodedata.combining(ch))
+    text = _APOS.sub("", text.casefold())
+    return " ".join(_NON_ALNUM.split(text)).strip()
 
 
 def natural_sort_text(path: str) -> str:
@@ -370,25 +379,34 @@ class LibraryIndex:
                 db_path.parent.mkdir(parents=True, exist_ok=True)
                 db = sqlite3.connect(db_path, check_same_thread=False)
                 db.execute("PRAGMA journal_mode=WAL")
+                db.execute("PRAGMA synchronous=NORMAL")
+                db.execute("PRAGMA busy_timeout=5000")
                 version = db.execute("PRAGMA user_version").fetchone()[0]
                 if version not in (0, SCHEMA_VERSION):  # older layout: rebuild from scratch
-                    db.executescript("DROP TABLE IF EXISTS files; DROP TABLE IF EXISTS tags; DROP TABLE IF EXISTS keys; VACUUM;")
+                    db.executescript(
+                        "DROP TRIGGER IF EXISTS files_ai; DROP TRIGGER IF EXISTS files_ad; "
+                        "DROP TRIGGER IF EXISTS files_au; DROP TABLE IF EXISTS files_fts; "
+                        "DROP TABLE IF EXISTS files; DROP TABLE IF EXISTS tags; DROP TABLE IF EXISTS keys; VACUUM;"
+                    )
             except (OSError, sqlite3.Error) as exc:
                 log.warning("Library index can't be saved in the config folder (%s); keeping it in memory.", exc)
                 db = None
         if db is None:
             db = sqlite3.connect(":memory:", check_same_thread=False)
+        db.execute("PRAGMA cache_size=-8000")
+        db.execute("PRAGMA temp_store=MEMORY")
         db.executescript(
             """
             CREATE TABLE IF NOT EXISTS files (
                 id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE, mtime INTEGER, size INTEGER,
-                text TEXT, track BLOB NOT NULL, nkey TEXT NOT NULL DEFAULT '');
+                text TEXT, track BLOB NOT NULL, nkey TEXT NOT NULL DEFAULT '', art_hash TEXT);
             CREATE TABLE IF NOT EXISTS keys (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE);
             -- One row per file and tag; tag names are stored once, in "keys".
             CREATE TABLE IF NOT EXISTS tags (
                 key INTEGER NOT NULL, file INTEGER NOT NULL, value TEXT NOT NULL,
                 PRIMARY KEY (key, file)) WITHOUT ROWID;
             CREATE INDEX IF NOT EXISTS tags_file ON tags(file);
+            CREATE INDEX IF NOT EXISTS files_path_art ON files(path, art_hash) WHERE art_hash IS NOT NULL;
             """
         )
         db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
@@ -404,34 +422,43 @@ class LibraryIndex:
         return self._key_ids[name]
 
     def _store(self, rows: list[tuple[str, int, int, dict]]) -> None:
+        if not rows:
+            return
+        # Run Unicode folding, sort keys, JSON and zlib outside the SQLite lock so searches never stall.
+        prepared = []
+        for rel, mtime, size, track in rows:
+            tags = track.get("tags") or {}
+            text = "\x1f".join(
+                [sfold(v) for k in FREE_TEXT_KEYS for v in tags.get(k, [])] + [sfold(Path(rel).stem)]
+            )
+            merged: dict[str, list[str]] = {}  # "Genre" and "genre" are the same tag
+            for k, vals in tags.items():
+                kl = k.lower()
+                kept = [sfold(v) for v in vals if _searchable(kl, v)]
+                if kept:
+                    merged.setdefault(kl, []).extend(kept)
+            art = track.get("art") or {}
+            art_hash = art.get("hash") if not art.get("file") else None
+            prepared.append((rel, mtime, size, text, _pack(track), natural_sort_text(rel), art_hash, merged))
         with self._lock:
             cur = self.db.cursor()
-            for rel, mtime, size, track in rows:
-                tags = track.get("tags") or {}
-                text = "\x1f".join(
-                    [sfold(v) for k in FREE_TEXT_KEYS for v in tags.get(k, [])] + [sfold(Path(rel).stem)]
-                )
+            for rel, mtime, size, text, blob, nkey, art_hash, merged in prepared:
                 row = cur.execute("SELECT id FROM files WHERE path=?", (rel,)).fetchone()
                 if row:
                     file_id = row[0]
                     cur.execute("DELETE FROM tags WHERE file=?", (file_id,))
-                    cur.execute("UPDATE files SET mtime=?, size=?, text=?, track=?, nkey=? WHERE id=?",
-                                (mtime, size, text, _pack(track), natural_sort_text(rel), file_id))
+                    cur.execute("UPDATE files SET mtime=?, size=?, text=?, track=?, nkey=?, art_hash=? WHERE id=?",
+                                (mtime, size, text, blob, nkey, art_hash, file_id))
                 else:
-                    cur.execute("INSERT INTO files(path, mtime, size, text, track, nkey) VALUES (?,?,?,?,?,?)",
-                                (rel, mtime, size, text, _pack(track), natural_sort_text(rel)))
+                    cur.execute("INSERT INTO files(path, mtime, size, text, track, nkey, art_hash) VALUES (?,?,?,?,?,?,?)",
+                                (rel, mtime, size, text, blob, nkey, art_hash))
                     file_id = cur.lastrowid
-                merged: dict[str, list[str]] = {}  # "Genre" and "genre" are the same tag
-                for k, vals in tags.items():
-                    kept = [sfold(v) for v in vals if _searchable(k.lower(), v)]
-                    if kept:
-                        merged.setdefault(k.lower(), []).extend(kept)
-                cur.executemany("INSERT INTO tags(key, file, value) VALUES (?,?,?)",
-                                [(self._key_id(cur, k), file_id, "\x1f".join(v)) for k, v in merged.items()])
+                if merged:
+                    cur.executemany("INSERT INTO tags(key, file, value) VALUES (?,?,?)",
+                                    [(self._key_id(cur, k), file_id, "\x1f".join(v)) for k, v in merged.items()])
             self.db.commit()
-            if rows:
-                self.version += 1
-        if self.added is not None and rows:  # new files get a date; known ones keep theirs (a tag save)
+            self.version += 1
+        if self.added is not None:  # new files get a date; known ones keep theirs (a tag save)
             self.added.note((rel, mtime / 1e9) for rel, mtime, _size, _track in rows)
 
     def _remove(self, rels: Iterable[str]) -> None:
@@ -696,26 +723,30 @@ class LibraryIndex:
 
     def cover_tracks(self, folders: Iterable[str], look: int = 30) -> dict[str, tuple[str, str]]:
         """For each folder, a track inside it (at any depth) that has embedded art:
-        folder -> (track path, art hash). Reads the index only (no file is opened); looks at the
-        first ``look`` tracks of each folder, so a huge folder never makes this slow."""
+        folder -> (track path, art hash). Reads the index only (no file is opened or decompressed)."""
+        folders = list(folders)
         out: dict[str, tuple[str, str]] = {}
+        missing_first: dict[str, str] = {}
         with self._lock:
             for folder in folders:
                 lo, hi = (folder + "/", folder + "0") if folder else ("", "\U0010ffff")  # "0" sorts right after "/"
-                rows = self.db.execute("SELECT path, track FROM files WHERE path >= ? AND path < ? ORDER BY path LIMIT ?",
-                                       (lo, hi, look)).fetchall()
-                for path, blob in rows:
-                    art = _unpack(blob).get("art") or {}
-                    if art.get("hash"):
-                        out[folder] = (path, art["hash"])
-                        break
-        for folder in set(folders) - set(out):  # no cover inside the songs: a cover.jpg in the folder
-            with self._lock:
-                row = self.db.execute("SELECT path FROM files WHERE path >= ? AND path < ? ORDER BY path LIMIT 1",
-                                      ((folder + "/", folder + "0") if folder else ("", "\U0010ffff"))).fetchone()
-            found = self.folder_covers.for_track(row[0]) if row else None
+                row = self.db.execute(
+                    "SELECT path, art_hash FROM files WHERE path >= ? AND path < ? AND art_hash IS NOT NULL ORDER BY path LIMIT 1",
+                    (lo, hi),
+                ).fetchone()
+                if row:
+                    out[folder] = (row[0], row[1])
+                else:
+                    first = self.db.execute(
+                        "SELECT path FROM files WHERE path >= ? AND path < ? ORDER BY path LIMIT 1",
+                        (lo, hi),
+                    ).fetchone()
+                    if first:
+                        missing_first[folder] = first[0]
+        for folder, path in missing_first.items():  # no cover inside the songs: a cover.jpg in the folder
+            found = self.folder_covers.for_track(path)
             if found:
-                out[folder] = (row[0], found["hash"])
+                out[folder] = (path, found["hash"])
         return out
 
     def paths_with_any(self, keys: Iterable[str]) -> set[str]:
@@ -791,8 +822,9 @@ class LibraryIndex:
         args: list[str] = []
         # instr() (in C) rules most rows out before the Python word check runs on what's left.
         for word in query.words:
+            folded = sfold(word)
             sql.append("AND instr(text, ?) AND wm(text, ?)")
-            args += [sfold(word), sfold(word)]
+            args += [folded, folded]
         for clause in query.clauses:
             needles = [sfold(v) for v in clause.values]
             if not needles:

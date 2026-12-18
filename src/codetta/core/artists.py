@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import os
 import re
+import threading
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
@@ -43,14 +44,32 @@ def pieces(credit: str) -> list[tuple[int, int]]:
     return [(a, b) for a, b in out if credit[a:b].strip()][:MAX_PIECES]
 
 
+_top_folders_lock = threading.Lock()
+_top_folders_cache: dict[str, tuple[int, dict[str, str]]] = {}
+
+
 def top_folders(music_dir: Path) -> dict[str, str]:
     """Folder names at the top of the music folder, by their search form."""
+    key = os.fspath(music_dir)
     try:
-        with os.scandir(music_dir) as it:
-            return {sfold(e.name): e.name for e in it
-                    if not is_skipped(e.name) and not is_special(e.name) and e.is_dir(follow_symlinks=False)}
+        mtime = os.stat(music_dir).st_mtime_ns
     except OSError:
         return {}
+    with _top_folders_lock:
+        hit = _top_folders_cache.get(key)
+        if hit is not None and hit[0] == mtime:
+            return dict(hit[1])
+    try:
+        with os.scandir(music_dir) as it:
+            found = {sfold(e.name): e.name for e in it
+                     if not is_skipped(e.name) and not is_special(e.name) and e.is_dir(follow_symlinks=False)}
+    except OSError:
+        return {}
+    with _top_folders_lock:
+        if len(_top_folders_cache) > 64:
+            _top_folders_cache.clear()
+        _top_folders_cache[key] = (mtime, found)
+    return dict(found)
 
 
 def resolve(credits: Iterable[str], known: Callable[[str], int], folders: dict[str, str]) -> list[dict]:

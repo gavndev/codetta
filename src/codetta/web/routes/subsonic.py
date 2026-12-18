@@ -92,7 +92,7 @@ def register(app, shared) -> None:
             store.relink(known, by_fp, gone)
 
     # "created" (Recently added in music apps) is when a song was added, not when its tags last changed.
-    cache = CatalogCache(lib_index.catalog_rows, lib_index.fingerprint, on_build=relink, added=shared.added_dates.all)
+    cache = CatalogCache(lib_index.catalog_rows, lambda: (lib_index.version, lib_index._ready), on_build=relink, added=shared.added_dates.all)
     shared.share(music_catalog=cache)  # Your music's Albums and Songs come from it too
 
     people = shared.people
@@ -403,25 +403,32 @@ def register(app, shared) -> None:
         paths = [s.path for s in songs if s.track.get("art")]
         if kind == "a" and raw in cat.albums and cat.albums[raw].cover:
             paths.insert(0, cat.albums[raw].cover)
-        from_folder = {s.path for s in songs if (s.track.get("art") or {}).get("file")}  # the index knows: cover.jpg, nothing inside
         for path in paths[:3]:
-            # A thumbnail made before is sent as it is, without opening the song or its folder's picture.
-            found = lib_index.folder_covers.for_track(path) if path in from_folder else None
             try:
                 target = library.resolve(path)
                 stamp = target.stat().st_mtime_ns
-                small = covers.cached(f"folderart\x1f{found['hash']}" if found else f"{path}\x1f{stamp}", size)
-                if small is not None:
-                    return Response(small, media_type="image/jpeg", headers={**CORS, "Cache-Control": "private, max-age=86400"})
-                art = None if found else engine.read_artwork(target)
+            except Exception:  # noqa: BLE001 - try the next file
+                continue
+            key = f"{path}\x1f{stamp}"
+            if size:
+                hit = covers.cached(key, size)
+                if hit is not None:
+                    return Response(hit, media_type="image/jpeg", headers={**CORS, "Cache-Control": "private, max-age=86400"})
+            try:
+                art = engine.read_artwork(target)
             except Exception:  # noqa: BLE001 - try the next file
                 continue
             if art is not None and sniff_image_type(art.data):
-                return image(art.data, f"{path}\x1f{stamp}", size)
+                return image(art.data, key, size)
             if art is None:  # nothing inside the song: its folder's cover.jpg
-                data, key = shared.folder_cover(path)
+                found = lib_index.folder_covers.for_track(path)
+                if found and size:
+                    fhit = covers.cached(f"folderart\x1f{found['hash']}", size)
+                    if fhit is not None:
+                        return Response(fhit, media_type="image/jpeg", headers={**CORS, "Cache-Control": "private, max-age=86400"})
+                data, fkey = shared.folder_cover(path)
                 if data is not None and sniff_image_type(data):
-                    return image(data, f"folderart\x1f{key}", size)
+                    return image(data, f"folderart\x1f{fkey}", size)
         raise SubsonicError(NOT_FOUND, "No cover art")
 
     def similar(cat, raw: str, count: int, marks) -> list:
