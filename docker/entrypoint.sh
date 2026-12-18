@@ -15,10 +15,10 @@ if [ "$(id -u)" = "0" ]; then
     mkdir -p "$CONFIG"
     # The config folder (account, presets, activity log) must belong to the
     # user Codetta runs as. Your music folder is never touched here.
-    # Avoid walking thousands of cached thumbnails in cover-cache/ on every restart
-    # when /config and its top-level entries already have the right owner.
-    if [ "$(stat -c '%u:%g' "$CONFIG" 2>/dev/null)" != "$PUID:$PGID" ] \
-       || find "$CONFIG" -maxdepth 1 \( ! -user "$PUID" -o ! -group "$PGID" \) 2>/dev/null | grep -q .; then
+    # Only when something in it belongs to someone else (a file made by root through
+    # `docker exec`, say, at any depth): looking stops at the first one and only reads, so
+    # a restart doesn't rewrite the owner of thousands of cached thumbnails every time.
+    if find "$CONFIG" \( ! -user "$PUID" -o ! -group "$PGID" \) -print -quit 2>/dev/null | grep -q .; then
         if ! chown -R "$PUID:$PGID" "$CONFIG" 2>/dev/null; then
             echo "codetta: warning: couldn't change the owner of $CONFIG to $PUID:$PGID" >&2
         fi

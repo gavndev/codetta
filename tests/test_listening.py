@@ -421,3 +421,11 @@ def test_playlists_find_a_moved_song_by_an_index(tmp_path):
     store = Listening(tmp_path / "listening.sqlite3")
     plan = " ".join(r[-1] for r in store.db.execute("EXPLAIN QUERY PLAN UPDATE playlist_entries SET path = 'b' WHERE path = 'a'"))
     assert "playlist_entries_path" in plan
+
+
+def test_peoples_listening_and_added_dates_are_saved_to_disk_every_time(tmp_path):
+    """Plays, favourites, playlists and added dates are people's own data: each change is synced to the disk
+    (SQLite's FULL), so a power cut can't lose the last few. Only the search index, which is rebuilt, may skip it."""
+    from codetta.core.added import AddedDates
+    assert Listening(tmp_path / "listening.sqlite3").db.execute("PRAGMA synchronous").fetchone()[0] == 2
+    assert AddedDates(tmp_path / "added.sqlite3").db.execute("PRAGMA synchronous").fetchone()[0] == 2

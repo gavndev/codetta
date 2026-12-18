@@ -298,9 +298,10 @@ def register(app, shared) -> None:
                 meta_box: dict = {}
                 written = engine.update_artwork(target, image, batch=wb, after=meta_box)
                 try:
-                    before_hash = art_store.save(old.data if old else None)
+                    kept = (rel, art_store.save(old.data if old else None))
                 except OSError:
-                    before_hash = None
+                    kept = None  # couldn't keep a copy of the old cover: this change just won't be undoable
+                    # (never "before: null", which would mean the song had no cover, so Undo would strip it)
                 meta = meta_box.get("meta") or engine.load_metadata(target)
                 try:
                     mtime = target.stat().st_mtime_ns
@@ -313,7 +314,7 @@ def register(app, shared) -> None:
                     found = lib_index.folder_covers.for_track(rel)
                     if found:
                         out.art = ArtInfo(**found)
-                return UpdateResult(path=rel, ok=True, track=out), written, old is not None, (rel, before_hash)
+                return UpdateResult(path=rel, ok=True, track=out), written, old is not None, kept
             except (MetadataError, LibraryPathError, OSError) as exc:
                 return UpdateResult(path=rel, ok=False, error=library.message(exc)), None, False, None
 

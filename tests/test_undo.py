@@ -122,6 +122,26 @@ def test_undo_replacing_and_removing_art_restores_the_old_image(client):
     assert client.get("/api/art", params={"path": p}).content == JPEG
 
 
+def test_a_cover_change_whose_old_cover_couldnt_be_kept_isnt_undoable(client, monkeypatch):
+    """If the old cover can't be kept (config folder full, say), the change just isn't undoable: it must
+    never be written down as "there was no cover", or Undo would strip the new one."""
+    from codetta.core.undo import ArtStore
+    p = "Album/01.flac"
+    client.put("/api/art", params={"path": p}, content=JPEG, headers={"Content-Type": "image/jpeg"})
+    real = ArtStore.save
+
+    def save(self, data):
+        if data == JPEG:
+            raise OSError("No space left on device")
+        return real(self, data)
+    monkeypatch.setattr(ArtStore, "save", save)
+    client.put("/api/art", params={"path": p}, content=PNG, headers={"Content-Type": "image/png"})
+    entry = latest(client)
+    assert not entry["can_undo"]
+    client.post(f"/api/activity/{entry['id']}/undo")
+    assert client.get("/api/art", params={"path": p}).content == PNG  # the cover is still there
+
+
 def test_undo_art_skips_if_art_changed_since(client):
     p = "Album/01.flac"
     client.put("/api/art", params={"path": p}, content=JPEG, headers={"Content-Type": "image/jpeg"})

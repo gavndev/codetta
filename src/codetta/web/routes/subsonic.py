@@ -403,7 +403,14 @@ def register(app, shared) -> None:
         paths = [s.path for s in songs if s.track.get("art")]
         if kind == "a" and raw in cat.albums and cat.albums[raw].cover:
             paths.insert(0, cat.albums[raw].cover)
+        # Songs the index knows have no cover inside, only their folder's cover.jpg: not opened to find that out.
+        from_folder = {s.path for s in songs if (s.track.get("art") or {}).get("file")}
         for path in paths[:3]:
+            if path in from_folder and size:
+                found = lib_index.folder_covers.for_track(path)
+                fhit = covers.cached(f"folderart\x1f{found['hash']}", size) if found else None
+                if fhit is not None:
+                    return Response(fhit, media_type="image/jpeg", headers={**CORS, "Cache-Control": "private, max-age=86400"})
             try:
                 target = library.resolve(path)
                 stamp = target.stat().st_mtime_ns

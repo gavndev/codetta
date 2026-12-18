@@ -86,7 +86,8 @@ class Listening:
             file.parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(str(file) if file else ":memory:", check_same_thread=False, isolation_level=None)
         self.db.execute("PRAGMA journal_mode=WAL")
-        self.db.execute("PRAGMA synchronous=NORMAL")
+        # synchronous stays FULL (the default): this is people's own data, which a power cut mustn't lose
+        # (NORMAL is only for the search index, which can be rebuilt)
         self.db.execute("PRAGMA busy_timeout=5000")
         self.db.executescript(SCHEMA)
         self._lock = threading.RLock()
