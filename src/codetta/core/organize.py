@@ -9,6 +9,8 @@ A *pattern* describes where a file belongs, relative to the music folder:
 - ``[...]`` is optional: it disappears when a tag inside it is empty, so
   ``{album}[ ({year})]`` gives "Abbey Road (1969)" or just "Abbey Road".
 - ``/`` starts a new folder. The file extension is added automatically.
+- ``$name(…)`` is a function (``$left({date},4)``, ``$swapprefix({albumartist})``…), the language
+  ``core/patterns.py`` reads; patterns without one render exactly as they always have.
 
 Extras: ``{track}`` ("01"), ``{disc}`` ("2"), ``{disctrack}`` ("01", or
 "2-01" on multi-disc albums), ``{year}``, ``{ext}``/``{format}``, ``{filename}``
@@ -35,9 +37,11 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from codetta.core import patterns
 from codetta.core.atomicwrite import rename_no_replace as _rename_no_replace
 from codetta.core.library import LibraryPathError, is_special
 from codetta.core.engine import SUPPORTED_EXTENSIONS, file_lock
+from codetta.core.patterns import PatternError
 
 PRESETS: tuple[tuple[str, str], ...] = (
     ("Artist / Album (Year) / 01 Title", "{albumartist|artist}/{album}[ ({year})]/{disctrack} {title}"),
@@ -59,12 +63,7 @@ PLACEHOLDERS = frozenset({"[unknown]", "[untitled]", "[no artist]", "unknown", "
 ALIASES = {"albumtype": "releasetype", "recordlabel": "label", "cataloguenumber": "catalognumber", "catno": "catalognumber"}
 
 _TOKEN = re.compile(r"\{([^{}]*)\}")
-_OPTIONAL = re.compile(r"\[([^\[\]]*)\]")
 _UNSAFE = re.compile(r'[<>:"/\\|?*\x00-\x1f\x7f]')
-
-
-class PatternError(ValueError):
-    """The pattern can't be used (empty, unbalanced, or would leave the library)."""
 
 
 def check_pattern(pattern: str) -> str:
@@ -73,12 +72,10 @@ def check_pattern(pattern: str) -> str:
         raise PatternError("Choose a pattern first.")
     if len(pattern) > MAX_PATTERN:
         raise PatternError(f"The pattern is too long (max {MAX_PATTERN} characters).")
-    if pattern.count("{") != pattern.count("}") or pattern.count("[") != pattern.count("]"):
-        raise PatternError("Every { needs a } and every [ needs a ].")
     if "\\" in pattern:
         raise PatternError("Use / to separate folders.")
-    last = pattern.rsplit("/", 1)[-1]
-    if not _TOKEN.search(last):
+    parts = patterns.parse(pattern)
+    if not patterns.tags_in(patterns.split_folders(parts)[-1]):
         raise PatternError("The file name part (after the last /) needs at least one tag, like {title}.")
     return pattern
 
@@ -173,33 +170,25 @@ def _token_value(src: Source, expr: str, multi_disc: bool) -> str:
 
 def render(pattern: str, src: Source, multi_disc: bool = False) -> str:
     """The library-relative path ``src`` would get (extension included)."""
-    pattern = check_pattern(pattern)
-
-    def optional(m: re.Match) -> str:
-        part = m.group(1)
-        tokens = _TOKEN.findall(part)
-        if any(not _token_value(src, t, multi_disc) for t in tokens):
-            return ""
-        return part
-
-    components = _OPTIONAL.sub(optional, pattern).split("/")
+    parts = patterns.parse(check_pattern(pattern))
     ext = os.path.splitext(src.rel)[1].lower()
-    # No title: the file keeps its own name (in its new folder) instead of "03 03 - old name".
-    keep_name = "title" in [t.split("|")[0].strip().lower() for t in _TOKEN.findall(components[-1])] \
-        and not _token_value(src, "title", multi_disc)
-    expanded_parts = []
-    for component in components:
-        def fill(m: re.Match) -> str:
-            expr = m.group(1)
-            v = _token_value(src, expr, multi_disc)
-            if not v:
-                first_key = expr.split("|")[0].strip().lower()
-                v = FALLBACKS.get(first_key, "")
-                if not v and first_key == "title":
-                    v = src.value("filename", multi_disc)
-            return v.replace("/", "_").replace("\\", "_")
 
-        expanded_parts.append(_TOKEN.sub(fill, component))
+    def lookup(expr: str) -> str:
+        # A tag's own / or \ never makes a folder ("AC/DC"); a / written in the pattern does.
+        return _token_value(src, expr, multi_disc).replace("/", "_").replace("\\", "_")
+
+    # No title: the file keeps its own name (in its new folder) instead of "03 03 - old name".
+    keep_name = not _token_value(src, "title", multi_disc) and "title" in [
+        t.split("|")[0].strip().lower() for t in patterns.tags_in(patterns.split_folders(patterns.settle(parts, lookup))[-1])]
+
+    def fallback(expr: str) -> str:
+        first_key = expr.split("|")[0].strip().lower()
+        v = FALLBACKS.get(first_key, "")
+        if not v and first_key == "title":
+            v = src.value("filename", multi_disc)
+        return v.replace("/", "_").replace("\\", "_")
+
+    expanded_parts = patterns.evaluate(parts, lookup, fallback).split("/")
     if keep_name:
         expanded_parts[-1] = src.value("filename", multi_disc)
     folders = [safe_name(p) for p in expanded_parts[:-1] if p.strip()]

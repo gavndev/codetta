@@ -677,6 +677,33 @@ work too. For example
 
 gives `Kōsei Mori/album/Northern Signal - Low Orbit Records LOR-014 (2021)/03 Harbour Lights.flac`.
 
+**Functions** shape the text, with the names foobar2000 and Picard use.
+They're listed under the tag buttons; tap one to add an example. For example
+
+    $initial($stripprefix({albumartist}))/$swapprefix({albumartist})/[$left({date},4) - ]{album}/$num({tracknumber},2) {title}
+
+gives `B/Beatles, The/1969 - Abbey Road/07 Here Comes the Sun.flac`.
+
+| Function | Does |
+|---|---|
+| `$if(test,then,else)` | `then` when `test` isn't empty, else `else` |
+| `$if2(a,b,…)`, `$if3(…)` | the first value that isn't empty |
+| `$eq(a,b)`, `$not(a)`, `$and(a,b,…)`, `$or(a,b,…)` | tests for `$if`: `$if($eq({releasetype},single),Singles,Albums)` |
+| `$left(x,n)`, `$right(x,n)`, `$substr(x,start,end)`, `$trim(x)` | parts of the text |
+| `$upper`, `$lower`, `$caps` (Each Word Capitalized), `$caps2` (only first letters) | case |
+| `$swapprefix(x)`, `$stripprefix(x)` | "The Beatles" → "Beatles, The" / "Beatles"; give your own words after it, like `$swapprefix({albumartist},Die,Les)` |
+| `$initial(x)` | the first letter, for A–Z folders (`#` for numbers) |
+| `$ascii(x)` | "Björk" → "Bjork", for devices that need plain letters |
+| `$num(x,n)` | a number with leading zeros: "7/17" → "07" |
+| `$replace(x,from,to)` | swaps text; more pairs can follow |
+
+Inside a function, `,` and `)` belong to the function, so put text that has
+them in quotes: `$if({live},'Live, 1999',Studio)`. `''` is an apostrophe. A `/`
+written in a function makes a folder, like one written anywhere else in the
+pattern; a `/` inside a tag ("AC/DC") never does. A tag on its own that's empty
+becomes "Unknown Artist" or "Unknown Album"; inside a function, empty stays
+empty, so `$if` can test it.
+
 Your default pattern lives in **Settings → Library → File and folder names**.
 Organize, Auto-match (with names and folders on) and the inbox all use it.
 

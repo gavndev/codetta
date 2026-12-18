@@ -6,6 +6,7 @@ from fastapi import HTTPException
 from codetta.core.library import is_special
 from codetta.core.engine import MetadataError
 from codetta.core.library import LibraryPathError, TooManyFilesError, audio_files
+from codetta.core.patterns import function_list
 from codetta.core.organize import (
     DEFAULT_PATTERN,
     Move,
@@ -67,7 +68,8 @@ def register(app, shared) -> None:
     @app.get("/api/organize/settings")
     def organize_settings() -> dict:
         return {"pattern": load_pattern(pattern_file), "default": DEFAULT_PATTERN,
-                "presets": [{"name": n, "pattern": p} for n, p in ORGANIZE_PRESETS]}
+                "presets": [{"name": n, "pattern": p} for n, p in ORGANIZE_PRESETS],
+                "functions": function_list()}
 
     @app.put("/api/organize/settings")
     def save_organize_settings(body: PatternIn) -> dict:

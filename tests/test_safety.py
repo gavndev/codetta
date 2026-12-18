@@ -861,3 +861,15 @@ def test_an_import_never_replaces_a_file_that_appears(tmp_path, monkeypatch, har
     assert (tmp_path / "song.flac").read_bytes() == b"someone else's"
     assert target.name == "song (2).flac" and target.read_bytes() == b"new upload"
     assert not [p for p in tmp_path.iterdir() if p.name.startswith(".codetta-import-")]
+
+
+def test_a_pattern_function_cant_name_a_folder_outside_the_library_or_a_hidden_one():
+    """Functions can write a / and any text, so "..", ".hidden" and "@inbox" must still come out
+    harmless: every part of the name goes through the same clean-up as a plain tag."""
+    from codetta.core.organize import Source, render
+
+    src = Source("a/b.flac", {"title": ["T"], "albumartist": [".."], "album": ["@inbox"]}, "flac")
+    for pattern in ("$if({title},'..')/$if({title},'..')/{title}", "$lower({album})/{title}",
+                    "$if({albumartist},{albumartist}/'..'/.git,x)/{title}", "$replace({title},T,'../T')"):
+        out = render(pattern, src)
+        assert not any(p in ("..", ".") or p.startswith((".", "@")) for p in out.split("/")), (pattern, out)

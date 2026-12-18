@@ -1925,6 +1925,17 @@ dialog.sheet.wide { width: min(760px, calc(100vw - 32px)); }
 }
 .chip-btn:hover { border-color: var(--spot); color: var(--spot); }
 .org-help { margin: 8px 0 0; }
+.org-funcs { margin-top: 8px; }
+.org-funcs > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--muted); min-height: 32px; display: inline-flex; align-items: center; }
+.org-funcs > .hint { margin: 2px 0 8px; }
+.org-func-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 12px; }
+.org-func {
+  display: flex; align-items: baseline; gap: 8px; min-height: 32px; padding: 4px 6px; border: 0; border-radius: 6px;
+  background: none; color: var(--text); text-align: left; font-size: 12.5px; cursor: pointer;
+}
+.org-func code { font-family: var(--mono); font-weight: 600; color: var(--spot); flex: none; }
+.org-func span { color: var(--muted); }
+.org-func:hover, .org-func:focus-visible { background: var(--hover); }
 .org-example { display: grid; gap: 2px; margin-top: 10px; padding: 10px 12px; border-left: 2px solid var(--spot); background: var(--hover); border-radius: 0 6px 6px 0; }
 .org-example:empty { display: none; }
 .org-example code { font-family: var(--mono); font-size: 12.5px; overflow-wrap: anywhere; }
@@ -2969,7 +2980,7 @@ body:has(.selection-bar:not([hidden])):has(.now-playing:not([hidden])) .browser 
   .input-wrap input { padding-right: 46px; }
   .input-wrap .clear { right: 0; width: 44px; height: 44px; }  /* the "clear" cross fills the field's end */
   .segmented span { height: 40px; }                            /* + the control's 2px inset = a 44px row */
-  .chip-btn, .health-chip { min-height: 44px; }
+  .chip-btn, .health-chip, .org-func, .org-funcs > summary { min-height: 44px; }
   .link-btn { min-height: 44px; padding: 0 4px; }
   summary { min-height: 44px; display: flex; align-items: center; }
   .np-close, .np-next { width: 44px; height: 44px; }
