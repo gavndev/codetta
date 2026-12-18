@@ -104,3 +104,55 @@ def test_libraries_mounted_only_inside_an_unwritable_music_folder_are_not_read_o
             assert s["music_folders"] == [{"name": "audio", "kind": "link", "writable": True}]
     finally:
         os.chmod(music, 0o755)
+
+
+def test_organize_preserves_mounted_library_roots(tmp_path, monkeypatch):
+    """Organize keeps files inside their own mounted library by default, supports {library},
+    allows explicit cross-library patterns, and never removes a library mount root."""
+    music, config = tmp_path / "music", tmp_path / "config"
+    lib1, lib2 = music / "Library One", music / "Library Two"
+    engine = MetadataEngine()
+    for lib, artist, album_dir, album_tag, year in (
+        (lib1, "Ana Lund", "messy_album", "First Light", "2022"),
+        (lib2, "Bo Reyes", "unsorted", "Night Bus", "2023"),
+    ):
+        d = lib / artist / album_dir
+        d.mkdir(parents=True)
+        shutil.copy2(FIXTURES_DIR / "sample.flac", d / "track.flac")
+        engine.update_tags(d / "track.flac", {
+            "title": f"{artist} Song", "artist": artist, "albumartist": artist,
+            "album": album_tag, "tracknumber": "1/1", "discnumber": None, "date": year,
+        })
+
+    real_ismount = os.path.ismount
+    mounts = {os.path.abspath(lib1), os.path.abspath(lib2)}
+    monkeypatch.setattr(os.path, "ismount", lambda p: os.path.abspath(os.fspath(p)) in mounts or real_ismount(p))
+
+    with TestClient(create_app(Settings(music_dir=music, config_dir=config, auth=False))) as c:
+        prev1 = c.post("/api/organize/preview", json={"folder": "Library One/Ana Lund/messy_album"}).json()
+        assert prev1["moves"][0]["dst"] == "Library One/Ana Lund/First Light (2022)/01 Ana Lund Song.flac"
+        prev2 = c.post("/api/organize/preview", json={"folder": "Library Two/Bo Reyes/unsorted"}).json()
+        assert prev2["moves"][0]["dst"] == "Library Two/Bo Reyes/Night Bus (2023)/01 Bo Reyes Song.flac"
+
+        prev_tok = c.post("/api/organize/preview", json={
+            "folder": "Library One/Ana Lund/messy_album",
+            "pattern": "{library}/{albumartist}/{album}/{track} {title}",
+        }).json()
+        assert prev_tok["moves"][0]["dst"] == "Library One/Ana Lund/First Light/01 Ana Lund Song.flac"
+
+        prev_cross = c.post("/api/organize/preview", json={
+            "folder": "Library One/Ana Lund/messy_album",
+            "pattern": "Library Two/{albumartist}/{album}/{track} {title}",
+        }).json()
+        assert prev_cross["moves"][0]["dst"] == "Library Two/Ana Lund/First Light/01 Ana Lund Song.flac"
+
+        applied = c.post("/api/organize/apply", json={"folder": "Library One/Ana Lund/messy_album"}).json()
+        assert applied["moved"] == 1 and applied["failed"] == 0
+        assert (lib1 / "Ana Lund/First Light (2022)/01 Ana Lund Song.flac").exists()
+        assert not (music / "Ana Lund").exists()
+        assert lib1.is_dir()
+
+        entry = c.get("/api/activity", params={"limit": 1}).json()[0]
+        assert c.post(f"/api/activity/{entry['id']}/undo").status_code == 200
+        assert (lib1 / "Ana Lund/messy_album/track.flac").exists()
+        assert lib1.is_dir()

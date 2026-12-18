@@ -49,14 +49,16 @@ def register(app, shared) -> None:
                 raise HTTPException(422, str(exc)) from exc
         else:
             rels = _unique(body.paths)
+        lib_roots = {f["name"] for f in library.own_folders()}
         sources, errors = [], []
         for rel in rels:
             try:
                 meta = engine.load_metadata(library.resolve(rel))
-                sources.append(Source(rel, meta.tags, meta.format or ""))
+                top = rel.split("/", 1)[0] if "/" in rel else ""
+                sources.append(Source(rel, meta.tags, meta.format or "", top if top in lib_roots else ""))
             except (MetadataError, LibraryPathError, OSError) as exc:
                 errors.append(Move(rel, rel, "error", str(exc)))
-        moves = plan_moves(library.resolve, sources, pattern)
+        moves = plan_moves(library.resolve, sources, pattern, library_roots=lib_roots)
         for m in moves:
             if m.status == "move" and lidarr.names_files(m.src):
                 m.status, m.reason = "lidarr", "Lidarr names the files in its folders, so it stays where it is"
@@ -104,7 +106,8 @@ def register(app, shared) -> None:
     def organize_apply(body: OrganizeIn) -> dict:
         """Rename and move the files (and their extras). One undoable activity entry."""
         pattern, moves = organize_plan(body)
-        results = apply_moves(library.resolve, moves)
+        lib_roots = [f["name"] for f in library.own_folders()]
+        results = apply_moves(library.resolve, moves, library_roots=lib_roots)
         moved = [pair for r in results if r.ok for pair in r.moved]
         ok = [r for r in results if r.ok]
         failed = [r for r in results if not r.ok]
