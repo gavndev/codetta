@@ -157,9 +157,10 @@ def test_failed_listens_are_kept_and_sent_later(tmp_path):
     assert wait_for(lambda: s.pending() == 1)
     fake.status = 200
     s.listened({"artist": "A", "title": "Two"}, when=2)
+    # flush() empties the pending file before it sends, so wait for the send itself, not just the count
+    assert wait_for(lambda: any(c[2] and c[2]["listen_type"] == "import"
+                                and c[2]["payload"][0]["track_metadata"]["track_name"] == "One" for c in fake.calls))
     assert wait_for(lambda: s.pending() == 0)
-    assert any(c[2] and c[2]["listen_type"] == "import" and c[2]["payload"][0]["track_metadata"]["track_name"] == "One"
-               for c in fake.calls)
 
 
 def test_one_listen_listenbrainz_refuses_never_costs_the_others(tmp_path):
