@@ -2,7 +2,9 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.21.1 (2026-12-18)
+
+Faster all round, with thanks to jpjpjunior.
 
 - **Faster all round.** Opening folders and albums, Home, Stats, batch edits, covers in music apps and Docker restarts all do less work: the search index holds the locks for less time and looks covers up directly, a save no longer reads the file again afterwards (and copies it instantly on Btrfs and XFS), and a restart no longer rewrites the owner of every cached thumbnail. The search index rebuilds once after updating. Thanks to [jpjpjunior](https://github.com/jpjpjunior) ([#25](https://github.com/gavndev/codetta/pull/25)).
 
