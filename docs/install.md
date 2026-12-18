@@ -109,9 +109,13 @@ services:
 ```
 
 They show up side by side in the Library, and everything else treats them as one library:
-search, Home, Mixes, Stats, the Inbox and music apps. Organize can move an album from one to
-another even across drives: it copies, checks the copy, and only then removes the original, and
-Undo moves it back. A name with spaces needs no quotes in this form.
+search, Home, Mixes, Stats, the Inbox and music apps. Each library's own folders are its artists,
+with their pictures and bios, and folder-browsing music apps list those artists rather than the
+libraries. Organize keeps every file inside the library it's in, and never removes a library's
+own folder. To move albums between libraries on purpose, start the pattern with a library's name
+(`Library Two/{albumartist}/…`), or use `{library}` for the library a file is in. Organize can
+move an album from one to another even across drives: it copies, checks the copy, and only then
+removes the original, and Undo moves it back. A name with spaces needs no quotes in this form.
 
 **Settings → Library → Music folders** lists each library Codetta found this way, and says which
 ones it can't write to. On a read-only one you can browse, search and play, and saving tags says

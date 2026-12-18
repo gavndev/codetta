@@ -683,7 +683,9 @@ Organize, Auto-match (with names and folders on) and the inbox all use it.
 You see every move before anything happens. Codetta never overwrites a file:
 if a name is taken, that file is listed and left alone. Lyrics files
 (`song.lrc`) follow their song, and when a whole album folder moves, its cover,
-booklet, logs and scans come along. Folders left empty are removed. The whole
+booklet, logs and scans come along. Folders left empty are removed. With more than one
+library inside the music folder, a file stays inside its own library, and `{library}` is the
+name of the library it's in. The whole
 organize is one entry in Activity, so **Undo** puts everything back.
 
 ## Batch tools

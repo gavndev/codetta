@@ -4,6 +4,7 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 ## Unreleased
 
+- **More than one library, done right.** With libraries mounted or linked inside your music folder (`/music/Library One`, `/music/Library Two`), Organize now keeps each file inside its own library instead of moving it to the top of the music folder, and never removes a library's folder. `{library}` names the library a file is in, and a pattern that starts with a library's name still moves albums there on purpose. Each library's folders are its artists again, with their pictures, bios and headers, and the Library calls a folder of only libraries "Libraries". Music apps that browse by folder list the artists inside each library, and in Library health nothing in a read-only library (`:ro`) offers a one-tap fix: it's still listed, so you know. Thanks to [jpjpjunior](https://github.com/jpjpjunior) ([#26](https://github.com/gavndev/codetta/issues/26), [#27](https://github.com/gavndev/codetta/pull/27), [#28](https://github.com/gavndev/codetta/pull/28), [#29](https://github.com/gavndev/codetta/pull/29)).
 - **The Inbox says why it's not sure.** An album waiting for a review now says what's wrong instead of only "not sure": "Only 9 of this album's 17 songs are here" for a download that stopped halfway, or "These 2 songs are on Juve the Great, but their own tags say The Greatest Hits" for a few songs from a compilation that were found on another album.
 
 ## 0.21.1 (2026-12-18)
