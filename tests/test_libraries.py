@@ -156,3 +156,45 @@ def test_organize_preserves_mounted_library_roots(tmp_path, monkeypatch):
         assert c.post(f"/api/activity/{entry['id']}/undo").status_code == 200
         assert (lib1 / "Ana Lund/messy_album/track.flac").exists()
         assert lib1.is_dir()
+
+
+def test_artists_resolve_inside_mounted_libraries(tmp_path, monkeypatch):
+    """Artist detection, local artist.jpg, and /api/artists/info resolve inside mounted library
+    subfolders rather than treating the library mount root itself as an artist."""
+    music, config = tmp_path / "music", tmp_path / "config"
+    lib1, lib2 = music / "Library One", music / "Library Two"
+    engine = MetadataEngine()
+    for lib, artist, album_tag in ((lib1, "Ana Lund", "First Light"), (lib2, "Bo Reyes", "Night Bus")):
+        d = lib / artist / album_tag
+        d.mkdir(parents=True)
+        shutil.copy2(FIXTURES_DIR / "sample.flac", d / "01.flac")
+        engine.update_tags(d / "01.flac", {
+            "title": f"{artist} Song", "artist": artist, "albumartist": artist,
+            "album": album_tag, "tracknumber": "1/1", "discnumber": None,
+            "musicbrainz_albumid": "33333333-3333-3333-3333-333333333333",
+        })
+    jpeg = b"\xff\xd8\xff\xe0" + b"0" * 100
+    (lib1 / "Ana Lund" / "artist.jpg").write_bytes(jpeg)
+
+    real_ismount = os.path.ismount
+    mounts = {os.path.abspath(lib1), os.path.abspath(lib2)}
+    monkeypatch.setattr(os.path, "ismount", lambda p: os.path.abspath(os.fspath(p)) in mounts or real_ismount(p))
+
+    with TestClient(create_app(Settings(music_dir=music, config_dir=config, auth=False))) as c:
+        for _ in range(200):
+            if len(c.get("/api/search", params={"q": "song"}).json().get("tracks", [])) == 2:
+                break
+            time.sleep(0.05)
+
+        resolved = c.get("/api/artists", params={"credit": ["Ana Lund & Bo Reyes"]}).json()["artists"]
+        assert resolved == [
+            {"name": "Ana Lund", "folder": "Library One/Ana Lund", "own": True},
+            {"name": "Bo Reyes", "folder": "Library Two/Bo Reyes", "own": True},
+        ]
+
+        pic = c.get("/api/artists/picture", params={"name": "Ana Lund", "folder": "Library One/Ana Lund"})
+        assert pic.status_code == 200 and pic.content == jpeg
+
+        info = c.get("/api/artists/info", params={"folder": "Library One/Ana Lund"})
+        assert info.status_code == 200 and info.json()["name"] == "Ana Lund" and info.json()["albums"] == 1
+        assert c.get("/api/artists/info", params={"folder": "Library One"}).status_code == 404

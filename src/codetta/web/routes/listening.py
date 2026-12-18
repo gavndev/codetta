@@ -522,7 +522,7 @@ def register(app, shared) -> None:
             except Exception:  # noqa: BLE001 - not an ID this server made
                 continue
             folder = folders.get(folded)
-            name = known[aid].name if aid in known else folder or folded
+            name = known[aid].name if aid in known else (folder.rsplit("/", 1)[-1] if folder else folded)
             out.append({"id": aid, "name": name, "folder": folder})
         return out
 

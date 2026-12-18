@@ -46,9 +46,16 @@ function albumCover(t, title = "") {
   return btn;
 }
 
-/** A folder at the top of the library that holds albums: an artist's folder. */
-const isArtistFolder = (f) => !f.search && !f.mb && !f.yours && f.path && !f.path.includes("/") && !isSpecialPath(f.path)
-  && f.folders.length > 0 && f.tracks.length <= 2;
+const libraryRoots = () => new Set((state.status?.music_folders || []).map((x) => x.name));
+const isLibraryRoot = (path) => !!path && !path.includes("/") && libraryRoots().has(path);
+
+/** An artist's folder: directly under the library root, or directly under a mounted/linked library folder. */
+const isArtistFolder = (f) => {
+  if (f.search || f.mb || f.yours || !f.path || isSpecialPath(f.path) || isLibraryRoot(f.path)) return false;
+  const parts = f.path.split("/");
+  const atArtistDepth = parts.length === 1 || (parts.length === 2 && isLibraryRoot(parts[0]));
+  return atArtistDepth && f.folders.length > 0 && f.tracks.length <= 2;
+};
 
 // ---- Batch tools: find & replace in tags, rename a folder, actions -----------------------------------
 
@@ -531,11 +538,12 @@ export function setFolderView(view) {
   renderFolders();
 }
 
-/** What a folder's subfolders are: albums (they hold songs), artists (at the top, they hold albums), or folders. */
+/** What a folder's subfolders are: libraries (mounted/linked), albums (hold songs), artists (hold albums), or folders. */
 function foldersTitle(f) {
   const subs = f.folders;
+  if (!f.path && subs.length && subs.every((s) => isLibraryRoot(s.name))) return "Libraries";
   if (subs.length && subs.every((s) => s.tracks > 0 && !s.folders)) return "Albums";
-  if (!f.path && subs.filter((s) => s.folders > 0).length * 2 > subs.length) return "Artists";
+  if ((!f.path || isLibraryRoot(f.path)) && subs.filter((s) => s.folders > 0).length * 2 > subs.length) return "Artists";
   return "Folders";
 }
 
@@ -585,7 +593,10 @@ export function renderFolders() {
   const f = state.folder;
   if (f && !f.search && folders.length) {
     const title = foldersTitle(f);
-    sectionHead(els.foldersHead, title, plural(folders.length, title === "Albums" ? "album" : title === "Artists" ? "artist" : "folder"), folderToggle());
+    const countLabel = title === "Libraries"
+      ? plural(folders.length, "library", "libraries")
+      : plural(folders.length, title === "Albums" ? "album" : title === "Artists" ? "artist" : "folder");
+    sectionHead(els.foldersHead, title, countLabel, folderToggle());
   }
   drawInBatches(els.folders, folders, (sub) => list
     ? h("a", { class: "folder", href: hashFor(sub.path), title: sub.name, "data-path": sub.path },

@@ -160,6 +160,10 @@
   "disc": [
    "disco",
    "discos"
+  ],
+  "library": [
+   "biblioteca",
+   "bibliotecas"
   ]
  },
  "strings": {
@@ -236,7 +240,7 @@
   "A {format_name} file can't have a tag called '{key}'": "Un archivo {format_name} no puede tener una etiqueta llamada '{key}'",
   "AND artist:({artist})": "AND artist:({artist})",
   "AND instr(text, ?) AND wm(text, ?)": "AND instr(text, ?) AND wm(text, ?)",
-  "API key": "Clave API",
+  "API key": "Clave de API",
   "API token": "Token de la API",
   "ASF attributes": "ASF attributes",
   "About": "Acerca de",
@@ -3015,7 +3019,6 @@
   "Record label": "Sello discográfico",
   "Remove from the queue": "Quitar de la cola",
   "Select none": "No seleccionar nada",
-  "Drag to move it (or use the arrow keys)": "Arrastra para moverla (o usa las flechas)",
   "Show in Home": "Ver en Inicio",
   "Open this album's page in Home, to listen": "Abre la página de este álbum en Inicio, para escucharlo",
   "Looking for lyrics…": "Buscando la letra…",
@@ -3030,7 +3033,6 @@
   "Couldn't save the lyrics.": "No se pudo guardar la letra.",
   "No more credits in this song's tags yet. Matching its album on MusicBrainz fills in who wrote and produced it.": "Aún no hay más créditos en las etiquetas de esta canción. Al emparejar su álbum en MusicBrainz se añade quién la compuso y la produjo.",
   "32 letters and numbers": "32 letras y números",
-  "API key": "Clave de API",
   "Shared secret": "Secreto compartido",
   "From your API account at ": "De tu cuenta de API en ",
   ". Making a new one needs Last.fm Pro, but any key you already have works for scrobbling. Codetta keeps both on this server and never shows the secret again.": ". Crear una nueva requiere Last.fm Pro, pero cualquier clave que ya tengas sirve para hacer scrobbling. Codetta guarda ambas en este servidor y no vuelve a mostrar el secreto.",
@@ -3059,7 +3061,6 @@
   "{n} plays in your history": "{n} escuchas en tu historial",
   "None in your history": "Ninguna en tu historial",
   "Couldn't count them": "No se pudieron contar",
-  "Wipe {n}": "Borrar {n}",
   "Play counts, Stats, Mixes and Most played forget them. ListenBrainz and Last.fm keep what they already have.": "Las reproducciones, Estadísticas, Mixes y Lo más escuchado las olvidan. ListenBrainz y Last.fm conservan lo que ya tienen.",
   "Past plays wiped": "Escuchas anteriores borradas",
   "Count in Codetta": "Contar en Codetta",
@@ -3131,7 +3132,6 @@
   "Show the cover in the sidebar": "Mostrar la portada en la barra lateral",
   "Expand": "Expandir",
   "Open the player": "Abrir el reproductor",
-  "Open the player (queue, lyrics)": "Abrir el reproductor (cola, letra)",
   "Hide the big cover": "Ocultar la portada grande",
   "Collapse": "Contraer",
   "Updated daily.": "Se actualiza cada día.",
@@ -3453,6 +3453,7 @@
   "Only {n} of this album's {x} songs are here. Find the rest, or tap Use this match to file just these.": "Solo hay {n} de las {x} canciones de este álbum. Busca las demás, o toca Usar esta coincidencia para archivar solo estas.",
   "Only 1 of this album's {x} songs is here. Find the rest, or tap Use this match to file just these.": "Solo hay 1 de las {x} canciones de este álbum. Busca las demás, o toca Usar esta coincidencia para archivar solo esta.",
   "These {n} songs are on “{name}”, but their own tags say “{x}”. Tap Review to check which album you want.": "Estas {n} canciones están en «{name}», pero sus etiquetas dicen «{x}». Toca Revisar para elegir qué álbum quieres.",
-  "This song is on “{name}”, but its own tags say “{x}”. Tap Review to check which album you want.": "Esta canción está en «{name}», pero sus etiquetas dicen «{x}». Toca Revisar para elegir qué álbum quieres."
+  "This song is on “{name}”, but its own tags say “{x}”. Tap Review to check which album you want.": "Esta canción está en «{name}», pero sus etiquetas dicen «{x}». Toca Revisar para elegir qué álbum quieres.",
+  "Libraries": "Bibliotecas"
  }
 }

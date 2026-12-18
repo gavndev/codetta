@@ -280,6 +280,7 @@ def register(app, shared) -> None:
         folders = top_folders(settings.music_dir)
         if folder not in folders.values():
             raise HTTPException(404, "Not an artist folder")
+        folder_name = folder.rsplit("/", 1)[-1]
         # A look at the albums: one file from each of the first few subfolders.
         names, ids, albums = Counter(), Counter(), []
         credits = []  # per file: (album artists named one by one, its MusicBrainz album-artist IDs)
@@ -299,24 +300,24 @@ def register(app, shared) -> None:
                         ids[i] += 1
                     albums += (tags.get("album") or [])[:1]
                     matched = matched or identified(tags)
-                    if sfold((tags.get("albumartist") or tags.get("artist") or [""])[0]) == sfold(folder):
+                    if sfold((tags.get("albumartist") or tags.get("artist") or [""])[0]) == sfold(folder_name):
                         credits.append(([v for v in tags.get("albumartists") or [] if v.strip()],
                                         [i for i in tags.get("musicbrainz_albumartistid") or [] if len(i) == 36]))
         except (LibraryPathError, OSError):
             pass
         top = names.most_common(1)[0][0] if names else ""
-        same = bool(top) and sfold(top) == sfold(folder)
-        name = top if same else folder  # the tags' spelling ("Beyoncé") when it's this artist
+        same = bool(top) and sfold(top) == sfold(folder_name)
+        name = top if same else folder_name  # the tags' spelling ("Beyoncé") when it's this artist
         mbid = ids.most_common(1)[0][0] if ids and same else ""
         mbid = mbid if len(mbid) == 36 else ""
-        together = several(name, folder, credits)
+        together = several(name, folder_name, credits)
         if together:  # "Ali Sethi & Nicolas Jaar": their pictures together, no bio or similar artists of one
             return {"name": name, "albums": len(albums), "bio": None, "similar": [], "artists": together,
                     "can": {"bio": info.bio_ready(), "similar": connections.enabled("deezer")}}
         if not matched:  # nothing here identified: no bio or similar artists guessed from a name
             return {"name": name, "albums": len(albums), "bio": None, "similar": [], "identified": False,
                     "can": {"bio": info.bio_ready(), "similar": connections.enabled("deezer")}}
-        seen = {sfold(name), sfold(folder)}
+        seen = {sfold(name), sfold(folder_name)}
         similar = []
         for n in info.similar(name):
             if sfold(n) not in seen:  # never the artist themselves, nor the same name twice ("che" / "Che")
