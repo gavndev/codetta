@@ -112,8 +112,26 @@ def register(app, shared) -> None:
         return {k: v for k, v in issue.items() if k not in ("paths", "fix")} | {
             "fix": {"label": fix["label"], "summary": fix["summary"], "kind": fix.get("kind", "tags")} if fix else None}
 
+    def readonly_libraries() -> set[str]:
+        """Mounted/linked libraries Codetta can't write to (e.g. Docker :ro mounts)."""
+        return {f["name"] for f in library.own_folders() if not f["writable"]}
+
+    def in_readonly(rel: str, ro: set[str]) -> bool:
+        return bool(ro) and bool(rel) and rel.split("/", 1)[0] in ro
+
+    def touches_readonly(issue: dict, ro: set[str]) -> bool:
+        if not ro:
+            return False
+        if in_readonly(issue["folder"], ro) or any(in_readonly(f, ro) for f in (issue.get("folders") or ())):
+            return True
+        fix = issue.get("fix") or {}
+        targets = ([p for g in fix.get("groups", []) for p in g] if fix.get("kind") == "keep"
+                   else list((fix.get("per_file") or {}).keys()))
+        return any(in_readonly(p, ro) for p in targets)
+
     def health_visible() -> tuple[dict, list[dict], list[dict]]:
         data = health_data()
+        ro = readonly_libraries()
         # A fixed issue stays hidden until a check made after the fix confirms it's gone.
         fixed = {i for i, v in health_cache["fixed"].items() if (health_cache["key"] or 0) <= v}
         shown, ignored = [], []
@@ -124,6 +142,8 @@ def register(app, shared) -> None:
         for issue in issues:
             if issue["check"] in health_store.disabled or issue["check"] not in here or issue["id"] in fixed:
                 continue
+            if issue.get("fix") and touches_readonly(issue, ro):
+                issue = {**issue, "fix": None}
             (ignored if issue["id"] in health_store.ignored else shown).append(issue)
         return data, shown, ignored
 
@@ -224,6 +244,8 @@ def register(app, shared) -> None:
         fix = issue.get("fix")
         if not fix:
             raise HTTPException(409, "This one needs a look by hand.")
+        if touches_readonly(issue, readonly_libraries()):
+            raise HTTPException(409, "That folder is read-only.")
         version = lib_index.version
         if fix.get("kind") == "keep":
             return keep_copies(issue, fix, body.keep, version)
