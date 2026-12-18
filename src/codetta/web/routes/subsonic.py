@@ -575,12 +575,24 @@ def register(app, shared) -> None:
             modified = int(cat.built * 1000)
             out = {"lastModified": modified, "ignoredArticles": IGNORED_ARTICLES}
             if number(params, "ifModifiedSince", 0, 2**63) < modified:
-                groups: dict[str, list] = {}
+                own = {f["name"] for f in library.own_folders()}
+                entries: list[tuple[str, str]] = []
                 for f in library.list_folder("").folders:
                     if is_special(f):
                         continue
-                    letter = (sfold(f)[:1] or "#").upper()
-                    groups.setdefault(letter if letter.isalpha() else "#", []).append({"id": make_id("d", f), "name": f})
+                    if f in own:
+                        try:
+                            for sub in library.list_folder(f).folders:
+                                if not is_special(sub):
+                                    entries.append((sub, sub.rsplit("/", 1)[-1]))
+                        except (LibraryPathError, OSError):
+                            continue
+                    else:
+                        entries.append((f, f))
+                groups: dict[str, list] = {}
+                for rel, name in sorted(entries, key=lambda x: sfold(x[1])):
+                    letter = (sfold(name)[:1] or "#").upper()
+                    groups.setdefault(letter if letter.isalpha() else "#", []).append({"id": make_id("d", rel), "name": name})
                 out["index"] = [{"name": k, "artist": v} for k, v in sorted(groups.items())]
             return {"indexes": out}
         if m == "getMusicDirectory":

@@ -198,3 +198,86 @@ def test_artists_resolve_inside_mounted_libraries(tmp_path, monkeypatch):
         info = c.get("/api/artists/info", params={"folder": "Library One/Ana Lund"})
         assert info.status_code == 200 and info.json()["name"] == "Ana Lund" and info.json()["albums"] == 1
         assert c.get("/api/artists/info", params={"folder": "Library One"}).status_code == 404
+
+
+def test_subsonic_get_indexes_lists_artists_inside_mounted_libraries(tmp_path, monkeypatch):
+    """Subsonic folder browsing (getIndexes) lists artist folders inside mounted libraries
+    rather than listing the library mount names under L."""
+    music, config = tmp_path / "music", tmp_path / "config"
+    lib1, lib2 = music / "Library One", music / "Library Two"
+    engine = MetadataEngine()
+    for lib, artist, album_tag in ((lib1, "Ana Lund", "First Light"), (lib2, "Bo Reyes", "Night Bus")):
+        d = lib / artist / album_tag
+        d.mkdir(parents=True)
+        shutil.copy2(FIXTURES_DIR / "sample.flac", d / "01.flac")
+        engine.update_tags(d / "01.flac", {
+            "title": f"{artist} Song", "artist": artist, "albumartist": artist,
+            "album": album_tag, "tracknumber": "1/1", "discnumber": None,
+        })
+
+    real_ismount = os.path.ismount
+    mounts = {os.path.abspath(lib1), os.path.abspath(lib2)}
+    monkeypatch.setattr(os.path, "ismount", lambda p: os.path.abspath(os.fspath(p)) in mounts or real_ismount(p))
+
+    with TestClient(create_app(Settings(music_dir=music, config_dir=config, auth=False))) as c:
+        for _ in range(200):
+            if len(c.get("/api/search", params={"q": "song"}).json().get("tracks", [])) == 2:
+                break
+            time.sleep(0.05)
+        pw = c.put("/api/subsonic", json={"enabled": True}).json()["password"]
+        body = c.get("/rest/getIndexes", params={"u": "owner", "p": pw, "f": "json"}).json()["subsonic-response"]
+        indexes = {g["name"]: [a["name"] for a in g["artist"]] for g in body["indexes"]["index"]}
+        assert indexes == {"A": ["Ana Lund"], "B": ["Bo Reyes"]}
+
+        ana_id = body["indexes"]["index"][0]["artist"][0]["id"]
+        dir_body = c.get("/rest/getMusicDirectory", params={"u": "owner", "p": pw, "f": "json", "id": ana_id}).json()["subsonic-response"]
+        assert [child["title"] for child in dir_body["directory"]["child"]] == ["First Light"]
+
+
+def test_health_lists_readonly_issues_without_fix_button(tmp_path, monkeypatch):
+    """Issues touching a read-only (:ro) library — including duplicate_album shared with a writable
+    library — stay listed, but never offer one-tap Fix buttons or accept /api/library-health/fix."""
+    music, config = tmp_path / "music", tmp_path / "config"
+    live, archive = music / "Library One", music / "Archive"
+    engine = MetadataEngine()
+    for base in (live, archive):
+        d = base / "Ana Lund" / "First Light"
+        d.mkdir(parents=True)
+        for i, artist in ((1, "Ana Lund"), (2, "Ana Lund feat. Bo")):
+            p = d / f"0{i}.flac"
+            shutil.copy2(FIXTURES_DIR / "sample.flac", p)
+            engine.update_tags(p, {
+                "title": f"Song {i}", "artist": artist, "albumartist": None,
+                "album": "First Light", "tracknumber": str(i), "discnumber": None,
+            })
+
+    real_ismount = os.path.ismount
+    mounts = {os.path.abspath(live), os.path.abspath(archive)}
+    monkeypatch.setattr(os.path, "ismount", lambda p: os.path.abspath(os.fspath(p)) in mounts or real_ismount(p))
+
+    real_access = os.access
+    archive_prefix = os.path.abspath(archive)
+
+    def fake_access(path, mode, *args, **kwargs):
+        ap = os.path.abspath(os.fspath(path))
+        if (mode & os.W_OK) and (ap == archive_prefix or ap.startswith(archive_prefix + os.sep)):
+            return False
+        return real_access(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(os, "access", fake_access)
+
+    with TestClient(create_app(Settings(music_dir=music, config_dir=config, auth=False))) as c:
+        for _ in range(200):
+            if not c.get("/api/library-health/summary").json()["indexing"]:
+                break
+            time.sleep(0.05)
+        issues = c.get("/api/library-health").json()["issues"]
+        dup = next(i for i in issues if i["check"] == "duplicate_album")
+        assert dup["fix"] is None
+        assert c.post("/api/library-health/fix", json={"id": dup["id"]}).status_code == 409
+
+        ro_issue = next(i for i in issues if i["check"] == "no_albumartist" and i["folder"].startswith("Archive/"))
+        live_issue = next(i for i in issues if i["check"] == "no_albumartist" and i["folder"].startswith("Library One/"))
+        assert ro_issue["fix"] is None
+        assert live_issue["fix"] is not None
+        assert c.post("/api/library-health/fix", json={"id": ro_issue["id"]}).status_code == 409
