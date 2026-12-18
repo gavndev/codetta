@@ -125,11 +125,14 @@ class Source:
     rel: str
     tags: dict[str, list[str]]
     format: str = ""
+    library: str = ""
 
     def value(self, key: str, multi_disc: bool) -> str:
         key = key.strip().lower()
         key = ALIASES.get(key, key)
         stem, ext = os.path.splitext(self.rel.rsplit("/", 1)[-1])
+        if key == "library":
+            return self.library
         if key == "track":
             n = _number(_first(self.tags, "tracknumber"))
             return f"{n:02d}" if n is not None else ""
@@ -248,9 +251,9 @@ def _at(root: Root, rel: str) -> Path:
     return root / rel if rel else root
 
 
-def _is_top(folder: str) -> bool:
-    """The music folder itself, or a root alias like "@inbox": never removed."""
-    return folder == "" or ("/" not in folder and is_special(folder))
+def _is_top(folder: str, library_roots: set[str] | frozenset[str] = frozenset()) -> bool:
+    """The music folder itself, a root alias like "@inbox", or a mounted/linked library root: never removed."""
+    return folder == "" or ("/" not in folder and (is_special(folder) or folder in library_roots))
 
 _NUMBERING = re.compile(r"^\s*\d{1,3}(?:[-.]\d{1,3})?(?:\s*[-.]\s*|\s+|_)")  # "02 ", "1-02 ", "02. ", "02 - "
 
@@ -313,9 +316,23 @@ def _has_audio(folder: Path, limit: int = 2000) -> bool:
     return False
 
 
-def plan_moves(root: Root, sources: list[Source], pattern: str) -> list[Move]:
-    """Where each file would go. Reads nothing but names; writes nothing."""
+def plan_moves(root: Root, sources: list[Source], pattern: str,
+               library_roots: Iterable[str] = ()) -> list[Move]:
+    """Where each file would go. Reads nothing but names; writes nothing.
+
+    When ``library_roots`` lists mounted/linked sub-libraries inside the music folder (e.g.
+    ``Library One``), files already inside one of them stay inside that library unless ``pattern``
+    uses ``{library}`` or explicitly starts with a library name."""
     check_pattern(pattern)
+    roots = set(library_roots)
+    roots_cf = {r.casefold() for r in roots}
+    pattern_has_library = any(
+        alt.strip().lower() == "library"
+        for t in _TOKEN.findall(pattern)
+        for alt in t.split("|")
+    )
+    first_seg = pattern.split("/", 1)[0].strip()
+    pattern_targets_root = first_seg.casefold() in roots_cf if roots_cf else False
     multi = multi_disc_albums(sources)
     moves: list[Move] = []
     claimed: dict[str, str] = {}  # destination (case-folded) -> source that takes it
@@ -326,11 +343,20 @@ def plan_moves(root: Root, sources: list[Source], pattern: str) -> list[Move]:
         if needs_names and not s.placeable():
             moves.append(Move(s.rel, s.rel, "keep", "Not enough tags to place it (no artist or album), so it stays where it is"))
             continue
+        src_lib = s.library
+        if not src_lib and roots and "/" in s.rel:
+            top = s.rel.split("/", 1)[0]
+            if top in roots:
+                src_lib = top
+        s_eff = s if s.library == src_lib else Source(s.rel, s.tags, s.format, src_lib)
         try:
-            dst = render(pattern, s, album_key(s) in multi)
+            dst = render(pattern, s_eff, album_key(s_eff) in multi)
         except PatternError as exc:
             moves.append(Move(s.rel, s.rel, "error", str(exc)))
             continue
+        if src_lib and not pattern_has_library and not pattern_targets_root:
+            dst = f"{src_lib}/{dst}"
+
         src_path, dst_path = _at(root, s.rel), _at(root, dst)
         if dst == s.rel:
             moves.append(Move(s.rel, dst, "same"))
@@ -372,7 +398,7 @@ def plan_moves(root: Root, sources: list[Source], pattern: str) -> list[Move]:
     sidecars = {a for m in moves for a, _ in m.companions}
     for folder, group in by_folder.items():
         dests = {m.dst.rsplit("/", 1)[0] if "/" in m.dst else "" for m in group}
-        if len(dests) != 1 or any(m.status != "move" for m in group) or _is_top(folder):
+        if len(dests) != 1 or any(m.status != "move" for m in group) or _is_top(folder, roots):
             continue
         new_folder = dests.pop()
         if new_folder == folder:
@@ -467,19 +493,27 @@ def _copy_then_remove(a: Path, b: Path) -> None:
         a.unlink()
 
 
-def remove_empty_dirs(root: Root, folders: Iterable[str]) -> None:
+def remove_empty_dirs(root: Root, folders: Iterable[str], library_roots: Iterable[str] = ()) -> None:
     """Remove folders a move left empty (and their empty parents), never the
-    music folder or the inbox folder themselves."""
+    music folder, the inbox folder, or a mounted/linked library root themselves."""
+    protected = set(library_roots)
     for folder in sorted(set(folders), key=lambda f: -f.count("/")):
-        while not _is_top(folder):
+        while not _is_top(folder, protected):
+            target = _at(root, folder)
+            if "/" not in folder:
+                try:
+                    if target.is_symlink() or os.path.ismount(target):
+                        break
+                except OSError:
+                    break
             try:
-                _at(root, folder).rmdir()  # only succeeds when empty
+                target.rmdir()  # only succeeds when empty
             except OSError:
                 break
             folder = folder.rsplit("/", 1)[0] if "/" in folder else ""
 
 
-def apply_moves(root: Root, moves: list[Move]) -> list[MoveResult]:
+def apply_moves(root: Root, moves: list[Move], library_roots: Iterable[str] = ()) -> list[MoveResult]:
     """Do the planned moves. Each file is moved on its own; one failure doesn't stop the rest."""
     results = []
     left: list[str] = []
@@ -505,7 +539,7 @@ def apply_moves(root: Root, moves: list[Move]) -> list[MoveResult]:
                     except (OSError, LibraryPathError):
                         pass  # an extra that can't move stays where it is
             results.append(r)
-        remove_empty_dirs(root, left)
+        remove_empty_dirs(root, left, library_roots)
     return results
 
 
