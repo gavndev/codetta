@@ -13,7 +13,7 @@
 
 <p align="center">
   <img alt="Status: beta" src="https://img.shields.io/badge/status-beta-3b82f6">
-  <img alt="Version 0.21.1" src="https://img.shields.io/badge/version-0.21.1-0e7c74">
+  <img alt="Version 0.22.0" src="https://img.shields.io/badge/version-0.22.0-0e7c74">
   <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-555"></a>
   <img alt="Python 3.14" src="https://img.shields.io/badge/python-3.14-3776ab">
   <a href="https://github.com/gavndev/codetta/actions/workflows/ci.yml"><img alt="Tests" src="https://github.com/gavndev/codetta/actions/workflows/ci.yml/badge.svg"></a>
@@ -66,11 +66,11 @@ next to [Navidrome](https://www.navidrome.org/), Jellyfin or Plex (they pick up 
 straight away), or on its own: everything stays on your server.
 
 > [!NOTE]
-> **Codetta is in beta.** The latest, 0.21, is about bringing your stuff and keeping it safe:
-> move over from Navidrome with your favourites, ratings, plays and playlists, bring in your
-> Last.fm history, back up and restore everything from Settings, and let Library health keep the
-> best copy of your duplicates. It also adds a sleep timer and more choices for animated covers.
-> 0.20 brought mixes of your own making, Discovery and animated album covers.
+> **Codetta is in beta.** The latest, 0.22, gives your file and folder names the functions
+> people know from foobar2000 and Picard (`$swapprefix`, `$left`, `$if`…), adds **Fill a tag** to
+> build one tag from the others, and makes more than one library in your music folder work
+> properly. 0.21 was about bringing your stuff and keeping it safe: moving from Navidrome, your
+> Last.fm history, backup and restore, and keeping the best copy of your duplicates.
 > Everything is in the [changelog](CHANGELOG.md). Codetta is careful with your files and used daily
 > on real libraries, but keep a backup of your music, as you would with any tool that edits files.
 

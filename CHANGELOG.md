@@ -2,7 +2,9 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.22.0 (2026-12-18)
+
+Your names learn functions, and more than one library works properly, with thanks to c0utta and jpjpjunior.
 
 - **Functions in your file and folder names.** Organize's patterns now take the functions people know from foobar2000 and Picard: `$swapprefix({albumartist})` gives "Beatles, The", `$left({date},4)` keeps only the year, `$if({compilation},Compilations,{albumartist})` puts compilations together, and `$initial(…)` makes A–Z folders. There are 21 in all, listed under **Functions** below the tag buttons; tap one to add an example. Every pattern you already have works exactly as before. Thanks to c0utta for asking (#30).
 - **Fill a tag from the others.** A new tool next to Find & replace (foobar2000's "Format value from other fields"): pick a tag and write a pattern with the same tags and functions, like `albumartistsort` = `$swapprefix({albumartist})` for proper sort names, or `date` = `$left({date},4)` to keep only the year. **Ideas…** has a few ready. You see every change first, and Undo puts it all back.
