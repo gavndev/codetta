@@ -13,7 +13,7 @@
 
 <p align="center">
   <img alt="Status: beta" src="https://img.shields.io/badge/status-beta-3b82f6">
-  <img alt="Version 0.20.0" src="https://img.shields.io/badge/version-0.20.0-0e7c74">
+  <img alt="Version 0.21.0" src="https://img.shields.io/badge/version-0.21.0-0e7c74">
   <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-555"></a>
   <img alt="Python 3.14" src="https://img.shields.io/badge/python-3.14-3776ab">
   <a href="https://github.com/gavndev/codetta/actions/workflows/ci.yml"><img alt="Tests" src="https://github.com/gavndev/codetta/actions/workflows/ci.yml/badge.svg"></a>
@@ -66,11 +66,11 @@ next to [Navidrome](https://www.navidrome.org/), Jellyfin or Plex (they pick up 
 straight away), or on its own: everything stays on your server.
 
 > [!NOTE]
-> **Codetta is in beta.** The latest, 0.20, lets you make mixes of your own (by years, genres,
-> artists and tempo), adds Discovery and Daily, Weekly, Monthly and Yearly Mixes, and brings
-> animated album covers. 0.19 was the biggest yet: a new look, a player rebuilt for phone and
-> desktop with word-by-word lyrics, single sign-on, Last.fm scrobbling and library managers for
-> your household.
+> **Codetta is in beta.** The latest, 0.21, is about bringing your stuff and keeping it safe:
+> move over from Navidrome with your favourites, ratings, plays and playlists, bring in your
+> Last.fm history, back up and restore everything from Settings, and let Library health keep the
+> best copy of your duplicates. It also adds a sleep timer and more choices for animated covers.
+> 0.20 brought mixes of your own making, Discovery and animated album covers.
 > Everything is in the [changelog](CHANGELOG.md). Codetta is careful with your files and used daily
 > on real libraries, but keep a backup of your music, as you would with any tool that edits files.
 
@@ -142,7 +142,7 @@ files by sound. Discogs, Deezer and iTunes step in for albums MusicBrainz doesn'
 
 - **Organize** renames and moves files from their tags with a pattern like `{albumartist}/{album} ({year})/{disctrack} {title}`, with a preview first.
 - **Auto-match** works through the music you already have in the background, album by album, and writes only confident matches.
-- **Library health** finds albums your player shows split in two, missing tracks and covers, and real duplicates, with one-tap fixes.
+- **Library health** finds albums your player shows split in two, missing tracks and covers, and real duplicates (and keeps the best copy), with one-tap fixes.
 
 <p align="center">
   <img src="docs/media/tidy.webp" alt="Turning on Auto-match with tags, names and folders in Settings, previewing the new file names, then the Auto-match card on the Library page as it starts on the albums" width="900">
@@ -236,7 +236,8 @@ Add the people you live with: each gets their own favourites, playlists, plays, 
 scrobbling, in the page and in their music apps. They can play everything and change nothing, or
 you can let someone you trust **manage the library** too. Everyone can sign in with **single
 sign-on** (Authentik, Authelia, Keycloak and others), and plays can go to **ListenBrainz** or
-**Last.fm**. [More →](docs/features.md#sharing-with-your-household)
+**Last.fm**. Moving from Navidrome? Each person brings their favourites, ratings, plays and
+playlists along. [More →](docs/features.md#sharing-with-your-household)
 
 ## Built for your server
 
@@ -244,6 +245,7 @@ sign-on** (Authentik, Authelia, Keycloak and others), and plays can go to **List
 
 - **Verified writes:** every save goes to a temporary copy that's checked before it replaces the original.
 - **Undo anything** from Activity, across restarts. Deleted files wait 30 days in Recently deleted.
+- **Backup and restore** from Settings: one file with your accounts, favourites, plays, playlists and settings.
 - **Offline by default:** no tracking or telemetry; every online service is off until you turn it on, and says exactly what it sends. See [PRIVACY.md](PRIVACY.md) and [SECURITY.md](SECURITY.md).
 
 ### Fits your setup

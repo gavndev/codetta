@@ -2,7 +2,9 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.21.0 (2026-12-18)
+
+Bring your stuff and keep it safe: moving from Navidrome, your Last.fm history, backup and restore, and Library health that keeps the best copy. Plus a sleep timer, and animated covers your way.
 
 - **Animated covers, your way.** Settings → Listening → **Animated covers** now has choices: Off, Big covers (the player and album pages), Everywhere, and On hover on a computer or When scrolling stops on a phone. With the Apple Music connection on, Codetta finds them for your whole library in the background, so grids show them without opening each album first. See [Animated covers](docs/features.md#animated-covers).
 - **Sleep timer.** The moon button in the player stops the music after 15, 30 or 45 minutes, an hour, or at the end of this song. The music fades out and pauses, and the queue waits for you in the morning. See [Listen](docs/features.md#listen).
