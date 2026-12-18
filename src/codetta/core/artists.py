@@ -23,7 +23,7 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 
 from codetta.core.index import sfold
-from codetta.core.library import is_skipped, is_special
+from codetta.core.library import is_library_folder, is_skipped, is_special
 
 # Separators between artists in one credit. Words need spaces around them ("x" in
 # "Metro Boomin x Future", never the x in "Xzibit").
@@ -45,30 +45,65 @@ def pieces(credit: str) -> list[tuple[int, int]]:
 
 
 _top_folders_lock = threading.Lock()
-_top_folders_cache: dict[str, tuple[int, dict[str, str]]] = {}
+_top_folders_cache: dict[str, tuple[int, tuple[tuple[str, int], ...], dict[str, str]]] = {}
 
 
 def top_folders(music_dir: Path) -> dict[str, str]:
-    """Folder names at the top of the music folder, by their search form."""
+    """Artist folder paths by their search form.
+
+    In a single library these are top-level folders ("Radiohead"). When libraries of their own
+    are mounted or linked inside the music folder (e.g. ``/music/Library One``), their direct
+    subfolders are the artist folders ("Library One/Radiohead") rather than the mount itself.
+    """
     key = os.fspath(music_dir)
     try:
-        mtime = os.stat(music_dir).st_mtime_ns
+        root_st = os.stat(music_dir)
+        mtime = root_st.st_mtime_ns
+        root_dev = root_st.st_dev
     except OSError:
         return {}
     with _top_folders_lock:
         hit = _top_folders_cache.get(key)
-        if hit is not None and hit[0] == mtime:
-            return dict(hit[1])
+    if hit is not None and hit[0] == mtime:
+        try:
+            if all(os.stat(music_dir / name).st_mtime_ns == mt for name, mt in hit[1]):
+                return dict(hit[2])
+        except OSError:
+            pass
+    found: dict[str, str] = {}
+    lib_mtimes: list[tuple[str, int]] = []
     try:
         with os.scandir(music_dir) as it:
-            found = {sfold(e.name): e.name for e in it
-                     if not is_skipped(e.name) and not is_special(e.name) and e.is_dir(follow_symlinks=False)}
+            entries = sorted(
+                (e for e in it if not is_skipped(e.name) and not is_special(e.name)),
+                key=lambda e: e.name.casefold(),
+            )
     except OSError:
         return {}
+    nested: list[tuple[str, str]] = []
+    for e in entries:
+        if is_library_folder(e.path, root_dev):
+            try:
+                lib_mtimes.append((e.name, os.stat(e.path).st_mtime_ns))
+                with os.scandir(e.path) as sub_it:
+                    for sub in sorted(sub_it, key=lambda x: x.name.casefold()):
+                        if not is_skipped(sub.name) and not is_special(sub.name) and sub.is_dir(follow_symlinks=False):
+                            nested.append((sfold(sub.name), f"{e.name}/{sub.name}"))
+            except OSError:
+                continue
+        else:
+            try:
+                if e.is_dir(follow_symlinks=False):
+                    found[sfold(e.name)] = e.name
+            except OSError:
+                continue
+    for k, rel in nested:
+        if k:
+            found.setdefault(k, rel)
     with _top_folders_lock:
         if len(_top_folders_cache) > 64:
             _top_folders_cache.clear()
-        _top_folders_cache[key] = (mtime, found)
+        _top_folders_cache[key] = (mtime, tuple(lib_mtimes), found)
     return dict(found)
 
 
@@ -92,14 +127,15 @@ def resolve(credits: Iterable[str], known: Callable[[str], int], folders: dict[s
             return None
         folder = folders.get(key)
         if folder is not None or known(name):
-            return {"name": folder or name, "folder": folder, "own": True}
+            label = folder.rsplit("/", 1)[-1] if folder else name
+            return {"name": label, "folder": folder, "own": True}
         return None
 
     def band(credit: str, parts: list[tuple[int, int]], i: int, j: int) -> dict | None:
         name = credit[parts[i][0]:parts[j][1]].strip()
         folder = folders.get(sfold(name))
         if folder is not None:
-            return {"name": folder, "folder": folder, "own": True}
+            return {"name": folder.rsplit("/", 1)[-1], "folder": folder, "own": True}
         if known(name) >= 2 and not any(has(credit[a:b].strip()) for a, b in parts[i:j + 1]):
             return {"name": name, "folder": None, "own": True}
         return None

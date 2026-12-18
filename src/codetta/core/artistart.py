@@ -25,6 +25,7 @@ from pathlib import Path
 from codetta.core.atomicwrite import atomic_write
 from codetta.core.catalogs import DeezerBusy, deezer_artist
 from codetta.core.index import sfold
+from codetta.core.library import is_library_folder, is_special
 
 LOCAL_NAMES = ("artist", "folder", "poster")
 LOCAL_EXTS = (".jpg", ".jpeg", ".png", ".webp")
@@ -56,8 +57,14 @@ class ArtistArt:
         self._guard = threading.Lock()
 
     def local(self, folder: str | None) -> tuple[bytes, str] | None:
-        """``artist.jpg`` and friends in a top-level folder of the library."""
-        if not folder or "/" in folder or folder.startswith("."):
+        """``artist.jpg`` and friends in an artist folder (top-level, or directly inside a
+        mounted/linked library folder)."""
+        if not folder or "\\" in folder or "\x00" in folder:
+            return None
+        parts = folder.split("/")
+        if len(parts) > 2 or any(not p or p in (".", "..") or p.startswith(".") or is_special(p) for p in parts):
+            return None
+        if len(parts) == 2 and not is_library_folder(self.music_dir / parts[0]):
             return None
         base = self.music_dir / folder
         try:

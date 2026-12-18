@@ -51,6 +51,22 @@ def is_skipped(name: str) -> bool:
     return name.startswith(".") or name in SYSTEM_FOLDERS
 
 
+def is_library_folder(path: str | Path, root_dev: int | None = None) -> bool:
+    """True when a top-level folder inside the music folder is a library of its own:
+    a mounted drive/share (Docker volume mount) or a symlink to a folder elsewhere."""
+    p = Path(path)
+    try:
+        if not p.is_dir():
+            return False
+        if p.is_symlink() or os.path.ismount(p):
+            return True
+        if root_dev is None:
+            root_dev = p.parent.stat().st_dev
+        return p.stat().st_dev != root_dev
+    except OSError:
+        return False
+
+
 class Library:
     def __init__(self, root: str | Path, inbox: str | Path | None = None, replaced: str | Path | None = None,
                  deleted: str | Path | None = None) -> None:

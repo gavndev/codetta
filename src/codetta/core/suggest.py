@@ -215,8 +215,9 @@ class Suggester:
             # A collaboration's whole credit is only an artist of its own with a folder or albums under it.
             if len(pieces(name)) > 1 and folder is None and albums_of[k] < 1:
                 continue
-            self.artists.append(Entry("artist", folder or name, k, math.log1p(len(paths)),
-                                      {"name": folder or name, "folder": folder, "songs": len(paths), "albums": albums_of[k]},
+            display = folder.rsplit("/", 1)[-1] if folder else name
+            self.artists.append(Entry("artist", display, k, math.log1p(len(paths)),
+                                      {"name": display, "folder": folder, "songs": len(paths), "albums": albums_of[k]},
                                       tuple(paths)))
         for a in cat.albums.values():
             paths = tuple(cat.songs[sid].path for sid in a.songs)
