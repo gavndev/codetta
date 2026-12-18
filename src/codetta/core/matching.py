@@ -49,3 +49,23 @@ class MatchingStore:
         with self.lock:
             self.level = level
             atomic_write(self.file, json.dumps({"confidence": level}))
+
+
+def why_unsure(best: dict, files: list[dict], own_album: str = "") -> str:
+    """Why an album wasn't sure enough to file on its own, in words the Inbox shows on its card: the
+    songs' own tags name another album (a few songs from a compilation, found on a studio album);
+    only some of the album's songs are there (a download that stopped halfway); or the match
+    itself is in doubt."""
+    from codetta.core.catalogs import same_album
+
+    n, total = len(files), best.get("track_count") or 0
+    title, artist = best.get("title") or "", best.get("artist") or ""
+    if own_album and title and not best.get("single") and not same_album(title, artist, own_album, artist):
+        songs = "This song is" if n == 1 else f"These {n} songs are"
+        return (f"{songs} on “{title}”, but {'its' if n == 1 else 'their'} own tags say “{own_album}”. "
+                "Tap Review to check which album you want.")
+    if not best.get("single") and total > n > 0:
+        here = "Only 1 of this album's" if n == 1 else f"Only {n} of this album's"
+        return (f"{here} {total} songs {'is' if n == 1 else 'are'} here. "
+                "Find the rest, or tap Use this match to file just these.")
+    return "Codetta isn't sure this is the right album. Tap Review to check."

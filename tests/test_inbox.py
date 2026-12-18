@@ -149,6 +149,34 @@ def test_auto_files_confident_matches(make_client, music):
     assert (music / "Coda Tester" / "Fixture Album (2024)" / "02 Middle.mp3").exists()
 
 
+def test_an_album_with_songs_missing_says_so(make_client, music):
+    """A download that stopped halfway: the card says how many of the album's songs are there,
+    instead of only "not sure"."""
+    sorted((music / ALBUM_DIR).glob("*.mp3"))[0].unlink()  # 2 of the 3 songs
+    c = make_client()
+    c.put("/api/inbox/settings", json={"folder": "Downloads", "auto": True})
+    g = settle(c)["groups"][0]
+    assert g["status"] == "review" and g["note"].startswith("Only 2 of this album's 3 songs are here.")
+    assert (music / ALBUM_DIR).exists()  # nothing moved
+
+
+def test_why_an_album_waits_for_review_in_words():
+    from codetta.core.matching import why_unsure
+    best = {"title": "Juve the Great", "artist": "Juvenile", "track_count": 17}
+    nine, two, one = [{}] * 9, [{}] * 2, [{}]
+    assert why_unsure(best, nine, "Juve the Great") == (
+        "Only 9 of this album's 17 songs are here. Find the rest, or tap Use this match to file just these.")
+    assert why_unsure(best, one, "Juve the Great (Explicit)").startswith("Only 1 of this album's 17 songs is here.")
+    # Two songs from a greatest-hits album, found on the studio album: the tags name another album.
+    assert why_unsure(best, two, "The Greatest Hits") == (
+        "These 2 songs are on “Juve the Great”, but their own tags say “The Greatest Hits”. "
+        "Tap Review to check which album you want.")
+    assert why_unsure(best, one, "The Greatest Hits").startswith("This song is on “Juve the Great”, but its own tags")
+    # Every song there (or more files than songs): only the match itself is in doubt.
+    assert why_unsure(best, [{}] * 17, "Juve the Great") == "Codetta isn't sure this is the right album. Tap Review to check."
+    assert why_unsure({**best, "single": True}, one, "Slow Motion") == "Codetta isn't sure this is the right album. Tap Review to check."
+
+
 def test_uncertain_matches_wait_for_review(make_client, music):
     (music / ALBUM_DIR / "bonus.flac").write_bytes((FIXTURES_DIR / "sample.flac").read_bytes())  # 4 files, 3 tracks
     c = make_client()

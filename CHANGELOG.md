@@ -2,6 +2,10 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **The Inbox says why it's not sure.** An album waiting for a review now says what's wrong instead of only "not sure": "Only 9 of this album's 17 songs are here" for a download that stopped halfway, or "These 2 songs are on Juve the Great, but their own tags say The Greatest Hits" for a few songs from a compilation that were found on another album.
+
 ## 0.21.1 (2026-12-18)
 
 Faster all round, with thanks to jpjpjunior.

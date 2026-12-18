@@ -3449,6 +3449,10 @@
   "Big covers: the player and an album's page. Everywhere: grids and lists too. On hover: a small cover moves while your pointer rests on it. (Apple Music's covers are in Connections; a cover.mp4 in an album folder always counts.)": "Portadas grandes: el reproductor y la página de un álbum. En todas partes: también cuadrículas y listas. Al pasar el puntero: una portada pequeña se mueve mientras el puntero está sobre ella. (Las portadas de Apple Music están en Conexiones; un cover.mp4 en la carpeta de un álbum siempre cuenta.)",
   "Big covers: the player and an album's page. Everywhere: grids and lists too. When scrolling stops: the small covers on screen move once you stop scrolling. (Apple Music's covers are in Connections; a cover.mp4 in an album folder always counts.)": "Portadas grandes: el reproductor y la página de un álbum. En todas partes: también cuadrículas y listas. Al dejar de desplazar: las portadas pequeñas en pantalla se mueven cuando dejas de desplazarte. (Las portadas de Apple Music están en Conexiones; un cover.mp4 en la carpeta de un álbum siempre cuenta.)",
   "In the player bar, grids and lists too. Just on this device; more choices in Settings → Listening.": "También en la barra del reproductor, cuadrículas y listas. Solo en este dispositivo; más opciones en Ajustes → Escuchar.",
-  "Everywhere": "En todas partes"
+  "Everywhere": "En todas partes",
+  "Only {n} of this album's {x} songs are here. Find the rest, or tap Use this match to file just these.": "Solo hay {n} de las {x} canciones de este álbum. Busca las demás, o toca Usar esta coincidencia para archivar solo estas.",
+  "Only 1 of this album's {x} songs is here. Find the rest, or tap Use this match to file just these.": "Solo hay 1 de las {x} canciones de este álbum. Busca las demás, o toca Usar esta coincidencia para archivar solo esta.",
+  "These {n} songs are on “{name}”, but their own tags say “{x}”. Tap Review to check which album you want.": "Estas {n} canciones están en «{name}», pero sus etiquetas dicen «{x}». Toca Revisar para elegir qué álbum quieres.",
+  "This song is on “{name}”, but its own tags say “{x}”. Tap Review to check which album you want.": "Esta canción está en «{name}», pero sus etiquetas dicen «{x}». Toca Revisar para elegir qué álbum quieres."
  }
 }

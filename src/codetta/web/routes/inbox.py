@@ -28,7 +28,7 @@ from codetta.core.inbox import (
 )
 from codetta.core.library import INBOX as INBOX_ALIAS
 from codetta.core.library import LibraryPathError
-from codetta.core.matching import LEVELS, MatchingStore, confident
+from codetta.core.matching import LEVELS, MatchingStore, confident, why_unsure
 from codetta.core.organize import Move, apply_moves, prune_replaced
 from codetta.core.slskd import IMPORTED as SK_IMPORTED
 from codetta.core.slskd import SlskdError, folder_progress
@@ -153,7 +153,7 @@ def register(app, shared) -> None:
             exact = confident_match(best, files)
             settled = settle(status=READY if exact else REVIEW, title=best["title"], artist=best["artist"],
                              release=best, score=best["score"], recordings=recordings,
-                             note="" if exact else "Codetta isn't sure this is the right album. Tap Review to check.")
+                             note="" if exact else why_unsure(best, files, title))
             if settled and exact and inbox_auto(key):
                 inbox_file(key, automatic=True)
         except HTTPException as exc:
