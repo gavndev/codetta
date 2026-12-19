@@ -123,23 +123,32 @@ function artistInfo(folder, what = "artists") {
   return infoCache.get(key);
 }
 
-/** A Wikipedia summary, three lines until "More" opens ``slot`` (an artist's bio, an album's description). */
-function wikiBio(bio, slot) {
-  return h("div", { class: "artist-bio" },
+/** The top of a bio card: what it is, and where it's from (Wikipedia's W, or nothing for your own text). */
+export function bioTop(label, wiki = true) {
+  return h("p", { class: "bio-card-top" }, h("span", {}, label),
+    wiki ? h("span", { class: "bio-card-w", "aria-hidden": "true", translate: "no" }, "W") : null);
+}
+
+/** A Wikipedia summary in its own card, three lines until "More" opens ``slot`` (an artist's bio, an
+ *  album's description). */
+function wikiBio(bio, slot, label = "About") {
+  return h("div", { class: "artist-bio bio-card" },
+    bioTop(label),
     h("p", { class: "artist-bio-text", dir: "auto", lang: bio.lang }, bio.text),
     h("p", { class: "artist-bio-foot" },
-      h("button", { class: "link-btn artist-bio-more", type: "button", onclick: (e) => {
+      h("button", { class: "btn artist-bio-more", type: "button", "aria-expanded": "false", onclick: (e) => {
         const open = slot.classList.toggle("bio-open");
         e.currentTarget.textContent = open ? "Less" : "More";
+        e.currentTarget.setAttribute("aria-expanded", String(open));
       } }, "More"),
-      " · ", h("a", { href: bio.url, target: "_blank", rel: "noopener noreferrer" }, "From Wikipedia")));
+      h("a", { href: bio.url, target: "_blank", rel: "noopener noreferrer" }, "From Wikipedia")));
 }
 
 /** Under an album's title: its description from Wikipedia, once the server finds one (else nothing). */
 export function albumBio(folder) {
   const slot = h("div", { class: "artist-extra album-extra" });
   // (an animated cover still being looked for keeps its line: see motion.js)
-  const fill = (d) => setKids(slot, d?.bio ? wikiBio(d.bio, slot) : null, slot.querySelector(":scope > .motion-line"));
+  const fill = (d) => setKids(slot, d?.bio ? wikiBio(d.bio, slot, "About the album") : null, slot.querySelector(":scope > .motion-line"));
   const known = infoCache.get(`albums:${folder}\u001f${currentLanguage()}`);
   if (known && !(known instanceof Promise)) fill(known);
   else {

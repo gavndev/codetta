@@ -3509,6 +3509,7 @@
   "Album artist disambiguation": "Aclaración del artista del álbum",
   "Move “feat.” to the title": "Pasar “feat.” al título",
   "“Song” by “Artist feat. Guest” becomes “Song (feat. Guest)” by “Artist”, so the song files under its main artist.": "“Canción” de “Artista feat. Invitado” pasa a ser “Canción (feat. Invitado)” de “Artista”, así la canción se archiva con su artista principal.",
-  "Their folder together": "Su carpeta en común"
+  "Their folder together": "Su carpeta en común",
+  "About the album": "Sobre el álbum"
  }
 }

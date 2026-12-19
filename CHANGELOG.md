@@ -4,6 +4,7 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 ## Unreleased
 
+- **Bios in a card of their own.** An artist's Wikipedia bio, an album's description and a genre's text now sit in a card with an "About" label, a proper More button and where they're from, instead of grey text running into the page.
 - **Similar artists in one line.** On an artist's page they sit in a single row you scroll sideways, instead of filling several lines.
 
 - **Every artist behind a collaboration.** Tapping the artist on an album, in Home or in the Library, lists everyone it names: "Jeezy & Metro Boomin" filed in a folder of their own offers that folder, and Jeezy and Metro Boomin on their own too (with their pictures), where you have them. Home's album pages couldn't be tapped there at all before. Home and the player keep the list simple (names and pictures), the Library also says where each one leads, and the player now shows the artist's picture beside their name.

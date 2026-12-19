@@ -13,7 +13,7 @@ import { openToolsMenu, popMenu, renderFolderHead, renderFolders, renderTracks }
 import { playAll, togglePlay } from "./player.js";
 import { currentLanguage, t as tr } from "./i18n.js";
 import { heartButton, markSongs } from "./hearts.js";
-import { albumBio, albumCredits, artistAvatar, artistButton } from "./artists.js";
+import { albumBio, albumCredits, artistAvatar, artistButton, bioTop } from "./artists.js";
 import { openPlaylistImport } from "./playlistfiles.js";
 import { statsHead, statsQuery } from "./stats.js";
 import { appMode, onLayoutChange } from "./appmode.js";
@@ -517,14 +517,16 @@ function genreBio(name) {
       : showOwn ? [link("Edit your text", () => edit(d)), wiki ? link("Switch back to Wikipedia", () => use(d, true)) : null]
       : [link("Switch to your own text", () => use(d, false)), link("Edit your text", () => edit(d))];
     setKids(slot,
-      text ? h("div", { class: "artist-bio" },
+      text ? h("div", { class: "artist-bio bio-card" },
+        bioTop("About", !!bio),
         h("p", { class: `artist-bio-text${showOwn ? " own" : ""}`, dir: "auto", lang: bio ? bio.lang : null }, text),
         h("p", { class: "artist-bio-foot" },
-          h("button", { class: "link-btn artist-bio-more", type: "button", onclick: (e) => {
+          h("button", { class: "btn artist-bio-more", type: "button", "aria-expanded": "false", onclick: (e) => {
             const open = slot.classList.toggle("bio-open");
             e.currentTarget.textContent = open ? "Less" : "More";
+            e.currentTarget.setAttribute("aria-expanded", String(open));
           } }, "More"),
-          " · ", bio ? h("a", { href: bio.url, target: "_blank", rel: "noopener noreferrer" }, "From Wikipedia")
+          bio ? h("a", { href: bio.url, target: "_blank", rel: "noopener noreferrer" }, "From Wikipedia")
             : h("span", {}, "Your own text"))) : null,
       h("p", { class: "genre-own-link" }, links.filter(Boolean).flatMap((b, i) => (i ? [" · ", b] : [b]))));
     // "More" only when the text is cut off (a short text of your own fits whole).
@@ -532,7 +534,7 @@ function genreBio(name) {
       const p = slot.querySelector(".artist-bio-text");
       if (p && !slot.classList.contains("bio-open") && p.scrollHeight <= p.clientHeight + 1) {
         const more = slot.querySelector(".artist-bio-more");
-        if (more) { more.nextSibling?.remove(); more.remove(); } // and its " · "
+        more?.remove(); // the text fits whole: nothing to open
         slot.classList.add("bio-open"); // shown whole, with your line breaks
       }
     });

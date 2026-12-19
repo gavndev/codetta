@@ -3673,6 +3673,16 @@ dialog.confirm.wipe-final-step .sheet-head h2 { width: 100%; }
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
 .artist-extra.bio-open .artist-bio-text { -webkit-line-clamp: unset; line-clamp: unset; display: block; }
 .artist-bio-foot { margin: 4px 0 0; font-size: 13px; color: var(--faint); }
+/* The bio as a card of its own: a label, the text, a "More" pill and where it's from. */
+.bio-card { padding: 14px 16px 12px; border-radius: 16px; background: var(--surface-raised); border: 1px solid var(--border); box-shadow: var(--shadow); }
+.bio-card-top { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--muted); }
+.bio-card-w { margin-inline-start: auto; font: 600 14px/1 Georgia, "Times New Roman", serif; letter-spacing: 0; text-transform: none; color: var(--faint); }
+.bio-card .artist-bio-text { color: var(--text); }
+.bio-card .artist-bio-foot { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.bio-card .artist-bio-more { min-height: 34px; padding: 0 16px; border-radius: 999px; font-size: 13.5px; font-weight: 600; }
+.bio-card .artist-bio-foot > a, .bio-card .artist-bio-foot > span { margin-inline-start: auto; font-size: 12.5px; }
+@media (max-width: 760px) { .bio-card .artist-bio-more { min-height: 44px; } }
 .artist-bio-foot a { color: var(--muted); }
 .artist-similar { display: grid; gap: 6px; }
 .artist-similar-label { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
