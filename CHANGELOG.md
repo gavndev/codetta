@@ -2,7 +2,9 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.22.2 (2026-12-19)
+
+A fix for people who look after the music with you.
 
 - **Fix: library managers couldn't use Fill a tag.** Someone you trust with the music (a library manager) got "not allowed" from Fill a tag, though Find & replace and the other tag tools worked for them. Now it does too.
 
