@@ -121,6 +121,9 @@ def page(request, browser, server):
           HTMLMediaElement.prototype.pause = function () { const was = this.__playing; this.__playing = false; pause.call(this); if (was) this.dispatchEvent(new Event("pause")); };
         """)
     ctx.set_default_timeout(8000)
+    # Settings follow the account (js/prefsync.js); the tests share one server, so each page starts
+    # with none, and what one test chooses never carries into the next.
+    ctx.route("**/api/account/prefs", lambda route: route.fulfill(json={"prefs": {}}))
     pg = ctx.new_page()
     errors = []
     pg.on("pageerror", lambda e: errors.append(str(e)))

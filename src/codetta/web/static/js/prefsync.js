@@ -9,7 +9,7 @@ export const SYNCED = new Set([
   "codetta-theme", "codetta-lang", "codetta-folder-view", "codetta-layout", "codetta-yours-menu",
   "codetta-advanced", "codetta-album-bg", "codetta-motion", "codetta-autoplay", "codetta-autoplay-mode",
   "codetta-smart-shuffle", "codetta-quality-badges", "codetta-festive", "codetta-festive-snow",
-  "codetta-stats-period", "codetta-yours-played", "codetta-side-art",
+  "codetta-stats-period", "codetta-yours-played",
   "codetta-missing-off", "codetta-missing-show", "codetta-acoustid-notice",
 ]);
 
