@@ -2,6 +2,10 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **Fix: library managers couldn't use Fill a tag.** Someone you trust with the music (a library manager) got "not allowed" from Fill a tag, though Find & replace and the other tag tools worked for them. Now it does too.
+
 ## 0.22.1 (2026-12-19)
 
 Same-named artists and albums stay apart, and guests move to the title, with thanks to Eric-sson.

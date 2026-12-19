@@ -206,7 +206,7 @@ LISTENER_ROUTES = frozenset({
 # Like every other list here, a route is left out until it's added on purpose.
 MANAGER_ROUTES = LISTENER_ROUTES | frozenset({
     # Tags, covers and lyrics
-    ("PATCH", "/api/tracks"), ("POST", "/api/tracks/replace"), ("GET", "/api/track/raw"),
+    ("PATCH", "/api/tracks"), ("POST", "/api/tracks/replace"), ("POST", "/api/tracks/format"), ("GET", "/api/track/raw"),
     ("POST", "/api/tags/from-names"), ("POST", "/api/tags/match"), ("POST", "/api/tags/tracklist"), ("POST", "/api/tags/wipe"),
     ("POST", "/api/actions/{action_id}/run"), ("POST", "/api/replaygain"),
     ("GET", "/api/presets"), ("POST", "/api/presets"), ("POST", "/api/presets/apply"), ("DELETE", "/api/presets/{name}"),
