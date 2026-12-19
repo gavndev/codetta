@@ -3676,7 +3676,13 @@ dialog.confirm.wipe-final-step .sheet-head h2 { width: 100%; }
 .artist-bio-foot a { color: var(--muted); }
 .artist-similar { display: grid; gap: 6px; }
 .artist-similar-label { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
-.artist-similar-list { display: flex; flex-wrap: wrap; gap: 6px; }
+/* One line that scrolls sideways (fading at the edge that has more), never a wall of chips. */
+.artist-similar-list { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity; padding-block: 1px; margin-inline-end: -4px;
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+.artist-similar-list::-webkit-scrollbar { display: none; }
+.artist-similar-list.at-end { mask-image: none; }
+.artist-similar-list > .artist-chip { flex: none; scroll-snap-align: start; }
 .artist-chip { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px 0 4px; border-radius: 999px;
   border: 1px solid var(--border); background: var(--surface); color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
 .artist-chip.here { color: var(--text); font-weight: 600; border-color: var(--border-strong); }
@@ -3697,7 +3703,6 @@ dialog.confirm.wipe-final-step .sheet-head h2 { width: 100%; }
   .artist-head > .artist-av { grid-row: 1; }
   .artist-head > .artist-extra { grid-column: 1 / -1; margin-top: 14px; }
   .album-head > .album-extra { grid-column: 1 / -1; margin-top: -4px; }
-  .artist-chip:nth-child(n + 7) { display: none; }
   .artist-head > .artist-av { width: 96px; height: 96px; }
   .artist-head > .artist-av .artist-av-ini { font-size: 30px; }
 }

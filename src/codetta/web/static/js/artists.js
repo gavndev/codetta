@@ -175,6 +175,12 @@ export function artistHead(f, counts) {
       }, artistAvatar(a, 24), h("span", { dir: "auto" }, a.name))))) : null;
     const hint = !isListener() && d.identified !== false && !d.can?.bio && !d.can?.similar ? h("button", { class: "link-btn artist-hint", type: "button",
       onclick: () => openSettings("connections") }, icon("spark"), "Add a bio and similar artists (Settings → Connections)") : null;
+    const list = similar?.querySelector(".artist-similar-list");
+    if (list) { // the fade at the right edge only while there's more to scroll to
+      const edge = () => list.classList.toggle("at-end", list.scrollLeft + list.clientWidth >= list.scrollWidth - 2);
+      list.addEventListener("scroll", edge, { passive: true });
+      new ResizeObserver(edge).observe(list); // measured once it is on the page (and when it resizes)
+    }
     setKids(slot, bio, similar, hint);
   };
   const known = infoCache.get(`${folder}\u001f${currentLanguage()}`);
