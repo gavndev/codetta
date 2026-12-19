@@ -5433,3 +5433,31 @@ dialog.sheet.wrapped-sheet::backdrop { background: #08080a; }
 .wr-actions .btn { min-height: 44px; white-space: nowrap; }
 .wr-story .btn:not(.primary) { background: rgba(255, 255, 255, 0.14); color: #fff; border-color: transparent; }
 .wr-story .btn.primary { background: #fff; color: #111; border-color: transparent; }
+
+/* ---- Album colours (js/albumbg.js): Home's album page in its cover's colours -------------------------
+   A fixed layer behind the page. Solid: the main colour, a little deeper at the bottom. Gradient: soft
+   pools of the cover's other colours on it. Fluid: the pools drift (transform only, so it's cheap; paused
+   while the tab is hidden; never with Reduce Motion). A 15% veil toward the text's side keeps it readable.
+   The page's own surfaces go clear so the colour shows; the playing bar and the tab bar keep theirs. */
+#album-bg { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; opacity: 0;
+  background: var(--abg-base); transition: opacity 0.9s ease, background-color 0.9s ease; }
+#album-bg::after { content: ""; position: absolute; inset: 0; background: rgb(255 255 255 / 0.15); }
+html[data-theme="dark"] #album-bg::after { background: rgb(0 0 0 / 0.15); }
+html.album-bg #album-bg { opacity: 1; }
+html.abg-solid #album-bg { background: linear-gradient(180deg, var(--abg-base) 0%, var(--abg-deep) 100%); }
+.abg-blob { position: absolute; width: 90vmax; height: 90vmax; border-radius: 50%; opacity: 0; transition: opacity 0.9s ease; }
+html.abg-gradient .abg-blob, html.abg-fluid .abg-blob { opacity: 0.85; }
+.abg-blob-1 { left: -35vmax; top: -40vmax; background: radial-gradient(closest-side, var(--abg-1), transparent); }
+.abg-blob-2 { right: -40vmax; top: -5vmax; background: radial-gradient(closest-side, var(--abg-2), transparent); }
+.abg-blob-3 { left: -25vmax; bottom: -50vmax; background: radial-gradient(closest-side, var(--abg-3), transparent); }
+html.abg-moving .abg-blob { will-change: transform; animation: abg-drift 24s ease-in-out infinite alternate; }
+html.abg-moving .abg-blob-2 { animation-duration: 28s; animation-direction: alternate-reverse; }
+html.abg-moving .abg-blob-3 { animation-duration: 20s; }
+html.abg-moving.abg-paused .abg-blob { animation-play-state: paused; }
+@keyframes abg-drift { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(12vmax, 8vmax, 0) scale(1.15); } }
+@media (prefers-reduced-motion: reduce) { .abg-blob { animation: none !important; } }
+html.album-bg body { background: var(--abg-page); } /* the accent colour is fitted against it */
+html.album-bg .browser, html.album-bg .status-strip { background: transparent; }
+html.album-bg .topbar { background: color-mix(in oklab, var(--abg-base, var(--bg)) 55%, transparent); border-bottom-color: transparent; }
+html.album-bg .yours-album-actions .btn:not(.primary) { background: color-mix(in oklab, var(--text) 12%, transparent); border-color: transparent; box-shadow: none; }
+html.album-bg .spot-chip { background: color-mix(in oklab, var(--text) 9%, transparent); }

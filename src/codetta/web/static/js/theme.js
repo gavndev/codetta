@@ -44,11 +44,11 @@ export function applyTheme(theme) {
 const spotCache = new Map(); // cover hash -> [r, g, b] or null (a grey or unreadable cover)
 let spotRgb = null; // the current cover's raw colour
 
-const luminance = ([r, g, b]) => {
+export const luminance = ([r, g, b]) => {
   const c = [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 };
-const contrast = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+export const contrast = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
 
 function rgbToHsl([r, g, b]) {
   r /= 255; g /= 255; b /= 255;
@@ -130,7 +130,7 @@ function fitSpot(rgb) {
   return `rgb(${r} ${g} ${b})`;
 }
 
-function refitSpot() {
+export function refitSpot() {
   const root = document.documentElement;
   if (spotRgb) root.style.setProperty("--spot", fitSpot(spotRgb));
   else root.style.removeProperty("--spot"); // back to the house colour

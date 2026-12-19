@@ -3510,6 +3510,12 @@
   "Move “feat.” to the title": "Pasar “feat.” al título",
   "“Song” by “Artist feat. Guest” becomes “Song (feat. Guest)” by “Artist”, so the song files under its main artist.": "“Canción” de “Artista feat. Invitado” pasa a ser “Canción (feat. Invitado)” de “Artista”, así la canción se archiva con su artista principal.",
   "Their folder together": "Su carpeta en común",
-  "About the album": "Sobre el álbum"
+  "About the album": "Sobre el álbum",
+  "Album colours": "Colores del álbum",
+  "Home's album pages in the colours of their cover. Solid is one colour, Gradient blends a few. Fluid moves them slowly, which keeps the screen redrawing and uses more battery on a phone.": "Las páginas de álbum de Inicio con los colores de su portada. Sólido es un color, Degradado mezcla varios. Fluido los mueve despacio, lo que mantiene la pantalla redibujándose y gasta más batería en un móvil.",
+  "Solid": "Sólido",
+  "Gradient": "Degradado",
+  "Fluid": "Fluido",
+  "Fluid moves while an album is open: it uses a little more battery. Reduce Motion turns the movement off.": "Fluido se mueve mientras hay un álbum abierto: gasta algo más de batería. Reducir movimiento lo detiene."
  }
 }

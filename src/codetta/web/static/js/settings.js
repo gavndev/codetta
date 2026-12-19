@@ -7,6 +7,7 @@ import { api } from "./api.js";
 import { plural, state, toast, isPerson } from "./state.js";
 import { t as tr } from "./i18n.js";
 import { getTheme, setTheme } from "./theme.js";
+import { ALBUM_BG, albumBgChoice, setAlbumBg } from "./albumbg.js";
 import { layoutChoice, setLayout } from "./appmode.js";
 import { setYoursMenu, yoursMenu } from "./files.js";
 import { isPhone, folderView, setFolderView } from "./tools.js";
@@ -84,6 +85,11 @@ function drawGeneral() {
     row("Theme", "Automatic follows your device's light or dark mode.",
       segmented("Theme", [["system", "Automatic"], ["light", "Light"], ["dark", "Dark"]], getTheme(),
         (v) => { setTheme(v); syncAccountTiles(); }), { keys: "theme dark light mode appearance", local: true }),
+    row("Album colours", "Home's album pages in the colours of their cover. Solid is one colour, Gradient blends a few. Fluid moves them slowly, which keeps the screen redrawing and uses more battery on a phone.",
+      segmented("Album colours", ALBUM_BG, albumBgChoice(), (v) => {
+        setAlbumBg(v);
+        if (v === "fluid") toast("Fluid moves while an album is open: it uses a little more battery. Reduce Motion turns the movement off.");
+      }), { keys: "album colours colors background gradient fluid cover adaptive", local: true }),
     row("Folders", "How folders are shown when you browse your library.",
       segmented("Folders", [["list", "List"], ["grid", "Grid"]], folderView(), setFolderView),
       { keys: "view list grid folders layout", local: true }),

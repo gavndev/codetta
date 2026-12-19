@@ -4,6 +4,8 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 ## Unreleased
 
+- **Album colours.** Home's album pages can take their colours from the cover (Settings → General → Album colours): **Solid** fills the page with its main colour, **Gradient** blends a few of them, and **Fluid** lets them drift slowly (a little more battery; Reduce Motion keeps it still). Text and buttons turn white or dark by whichever reads better, a black-and-white cover is tinted with its one strong colour, and leaving the album gives you your own theme back. Off by default: Codetta looks as it always has until you pick one.
+
 - **Bios in a card of their own.** An artist's Wikipedia bio, an album's description and a genre's text now sit in a card with an "About" label, a proper More button and where they're from, instead of grey text running into the page.
 - **Room for the cover in the playing bar.** On a phone the cover sat against the bar's round end; it now sits inside it, with even space around.
 - **Similar artists in one line.** On an artist's page they sit in a single row you scroll sideways, instead of filling several lines.

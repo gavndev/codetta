@@ -432,3 +432,36 @@ def test_the_sleep_timer_opens_in_reach_and_shows_the_time_left(page):
     else:
         for b in page.locator("#player-dialog .ps-foot .ps-btn, #player-dialog .ps-controls .ps-btn").all():
             assert covered(b) == "", b.get_attribute("class")
+
+
+def test_album_colours_stay_behind_everything_and_go_when_you_leave(page):
+    """Album colours (off by default) put a fixed layer of the cover's colours behind Home's album page,
+    and borrow the dark or light theme for it. Nothing on the page may end up under the layer, the
+    drifting stops with Reduce Motion, and leaving the album gives the page its own theme back."""
+    page.evaluate("localStorage.setItem('codetta-album-bg', 'fluid')")
+    folder = ALBUM
+    aid = page.evaluate("(f) => fetch(`/api/yours/album-of?path=${encodeURIComponent(f)}`).then((r) => r.json()).then((d) => d.id)", folder)
+    assert aid, "the album is in Home"
+    page.evaluate("(id) => { location.hash = `#yours/album/${id}`; }", aid)
+    page.locator(".yours-album-actions .btn.primary").wait_for()
+    # This album has no cover: hand the page a purple one, the way an album with a cover would.
+    page.evaluate("""async () => {
+      const c = document.createElement("canvas"); c.width = c.height = 64;
+      const x = c.getContext("2d"); x.fillStyle = "#2a1650"; x.fillRect(0, 0, 64, 64); x.fillStyle = "#b84f8a"; x.fillRect(0, 32, 32, 32);
+      const src = document.querySelector('script[type=module]').src.replace(/app\\.js.*/, "js/albumbg.js");
+      const m = await import(src);
+      await m.albumBackdrop(c.toDataURL());
+    }""")
+    page.wait_for_function("document.documentElement.classList.contains('album-bg')")
+    layer = page.locator("#album-bg")
+    assert layer.evaluate("(el) => [getComputedStyle(el).position, getComputedStyle(el).pointerEvents]") == ["fixed", "none"]
+    assert page.evaluate("document.documentElement.dataset.theme") == "dark"  # white text on a dark cover
+    assert covered(page.locator(".yours-album-actions .btn.primary")) == "", "Play on the album page"
+    for button in page.locator(".topbar button:visible").all():
+        assert covered(button) == "", button.get_attribute("aria-label") or button.inner_text()
+    check_player(page)
+    page.evaluate(f"location.hash = '#/{folder.replace(' ', '%20')}'")
+    page.locator(".track-row:not(.head)").first.wait_for()
+    page.wait_for_timeout(300)
+    assert page.evaluate("[document.documentElement.classList.contains('album-bg'), document.documentElement.dataset.theme || '']") == [False, ""]
+    page.evaluate("localStorage.removeItem('codetta-album-bg')")
