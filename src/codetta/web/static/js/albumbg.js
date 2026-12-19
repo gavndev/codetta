@@ -30,51 +30,63 @@ const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const mix = (a, b, t) => a.map((v, k) => v * (1 - t) + b[k] * t);
 const css = (c) => `rgb(${c.map(Math.round).join(" ")})`;
 
-/** Up to four colours of a cover (a 32×32 look, by how much of it each covers), and whether text on
- *  them reads better dark or light. A grey cover (black and white, a cream sleeve) is tinted with
- *  its one strong colour when it has one. */
-function palette(url) {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.decoding = "async";
-    img.onload = () => {
-      try {
-        const n = 32, c = document.createElement("canvas");
-        c.width = c.height = n;
-        const ctx = c.getContext("2d", { willReadFrequently: true });
-        ctx.drawImage(img, 0, 0, n, n);
-        const px = ctx.getImageData(0, 0, n, n).data;
-        const buckets = new Map();
-        for (let i = 0; i < px.length; i += 4) {
-          const k = (px[i] >> 5) * 64 + (px[i + 1] >> 5) * 8 + (px[i + 2] >> 5);
-          const b = buckets.get(k) || { n: 0, r: 0, g: 0, b: 0 };
-          b.n++; b.r += px[i]; b.g += px[i + 1]; b.b += px[i + 2];
-          buckets.set(k, b);
-        }
-        const all = [...buckets.values()].map((b) => ({ w: b.n, rgb: [b.r / b.n, b.g / b.n, b.b / b.n] })).sort((a, b) => b.w - a.w);
-        let pal = [];
-        for (const x of all) if (pal.length < 4 && pal.every((p) => dist(p.rgb, x.rgb) > 70)) pal.push(x);
-        const accent = all.filter((x) => sat(x.rgb) > 0.35 && x.w / (n * n) > 0.02)
-          .sort((a, b) => sat(b.rgb) * b.w - sat(a.rgb) * a.w)[0];
-        if (sat(pal[0].rgb) < 0.12) { // grey: tint with the strong colour, and leave the greys out of the shapes
-          const pale = luminanceOf(pal[0].rgb) > 0.3;
-          if (accent) {
-            const base = pale ? mix(accent.rgb, [255, 255, 255], 0.82) : mix(accent.rgb, [0, 0, 0], 0.7);
-            const second = pale ? mix(accent.rgb, [255, 255, 255], 0.55) : accent.rgb;
-            pal = [{ w: pal[0].w, rgb: base }, { w: pal[0].w / 3, rgb: second }, ...pal.filter((p) => sat(p.rgb) > 0.2)].slice(0, 4);
-          } else {
-            pal = pal.filter((p, i) => i === 0 || sat(p.rgb) > 0.2);
-          }
-        }
-        const W = pal.reduce((s, p) => s + p.w, 0);
-        const avg = [0, 1, 2].map((k) => pal.reduce((s, p) => s + p.rgb[k] * p.w, 0) / W);
-        const dark = contrast(avg, [255, 255, 255]) >= contrast(avg, [18, 18, 18]); // white text reads better
-        resolve({ colours: pal.map((p) => p.rgb), dark });
-      } catch { resolve(null); }
-    };
-    img.onerror = () => resolve(null);
-    img.src = url;
-  });
+/** Up to four colours of a cover (a 32×32 look), and whether text on them reads better dark or light.
+ *  Shades of one colour count together (a photo's orange is many slightly different pixels, its
+ *  shadows one black), black or white leads only when the cover really is mostly that, and a grey
+ *  cover (black and white, a cream sleeve) is tinted with its one strong colour when it has one. */
+async function palette(url) {
+  const img = new Image();
+  img.src = url;
+  try { await img.decode(); } catch { return null; } // drawn before it's decoded, an iPhone reads empty (black) pixels
+  try {
+    const n = 32, c = document.createElement("canvas");
+    c.width = c.height = n;
+    const ctx = c.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0, n, n);
+    const px = ctx.getImageData(0, 0, n, n).data;
+    const buckets = new Map();
+    let seen = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      if (px[i + 3] < 250) continue; // see-through: not the cover's colour
+      seen++;
+      const k = (px[i] >> 4) * 256 + (px[i + 1] >> 4) * 16 + (px[i + 2] >> 4);
+      const b = buckets.get(k) || { n: 0, r: 0, g: 0, b: 0 };
+      b.n++; b.r += px[i]; b.g += px[i + 1]; b.b += px[i + 2];
+      buckets.set(k, b);
+    }
+    if (seen < (n * n) / 4) return null; // mostly nothing read: no colours rather than wrong ones
+    // Gather shades into colours: biggest first, each pixel group joins the first colour close enough.
+    const groups = [];
+    for (const b of [...buckets.values()].sort((x, y) => y.n - x.n)) {
+      const rgb = [b.r / b.n, b.g / b.n, b.b / b.n];
+      const g = groups.find((x) => dist(x.rgb, rgb) < 60);
+      if (g) { const w = g.w + b.n; g.rgb = g.rgb.map((v, k) => (v * g.w + rgb[k] * b.n) / w); g.w = w; }
+      else groups.push({ w: b.n, rgb });
+    }
+    const flat = (rgb) => { const L = luminanceOf(rgb); return (L < 0.012 || L > 0.85) && sat(rgb) < 0.25; };
+    // Black or white leads only when it covers most of the cover; otherwise the colour does.
+    const score = (g) => g.w * (flat(g.rgb) ? (g.w / seen > 0.55 ? 1 : 0.3) : 1);
+    let pal = [];
+    for (const g of [...groups].sort((a, b) => score(b) - score(a))) if (pal.length < 4 && pal.every((p) => dist(p.rgb, g.rgb) > 70)) pal.push(g);
+    const accent = groups.filter((x) => sat(x.rgb) > 0.35 && x.w / seen > 0.02).sort((a, b) => sat(b.rgb) * b.w - sat(a.rgb) * a.w)[0];
+    if (sat(pal[0].rgb) < 0.12) { // grey: tint with the strong colour, and leave the greys out of the shapes
+      const pale = luminanceOf(pal[0].rgb) > 0.3;
+      if (accent) {
+        const base = pale ? mix(accent.rgb, [255, 255, 255], 0.82) : mix(accent.rgb, [0, 0, 0], 0.7);
+        const second = pale ? mix(accent.rgb, [255, 255, 255], 0.55) : accent.rgb;
+        pal = [{ w: pal[0].w, rgb: base }, { w: pal[0].w / 3, rgb: second }, ...pal.filter((p) => sat(p.rgb) > 0.2)].slice(0, 4);
+      } else {
+        pal = pal.filter((p, i) => i === 0 || sat(p.rgb) > 0.2);
+      }
+    }
+    // A very dark colour (a brown that's nearly black) is lifted just enough to read as that colour.
+    const [r0, g0, b0] = pal[0].rgb, mx = Math.max(r0, g0, b0);
+    if (sat(pal[0].rgb) > 0.2 && mx < 60) pal[0] = { ...pal[0], rgb: pal[0].rgb.map((v) => v * (60 / Math.max(mx, 1))) };
+    const W = pal.reduce((s, p) => s + p.w, 0);
+    const avg = [0, 1, 2].map((k) => pal.reduce((s, p) => s + p.rgb[k] * p.w, 0) / W);
+    const dark = contrast(avg, [255, 255, 255]) >= contrast(avg, [18, 18, 18]); // white text reads better
+    return { colours: pal.map((p) => p.rgb), dark };
+  } catch { return null; }
 }
 
 const luminanceOf = ([r, g, b]) => {
