@@ -4,6 +4,8 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 ## Unreleased
 
+- **Picked up from another device: one small pill.** When Codetta picks up what was playing on another device (Narjo, your computer), a slim "Resume playing from Narjo" pill now waits above the tab bar, instead of a message and the whole player stacked on top of each other. Tap it and the player takes its place, playing.
+
 - **Your settings, the same everywhere.** Theme, album colours, language, layout, autoplay and the rest of your choices are now kept with your account instead of in each browser, so Safari, Codetta on your Home Screen and your computer all match (an iPhone gives a Home Screen app storage of its own, so they used to differ). Each person in your household keeps their own. Where you left off on a device, like the volume, stays on that device.
 
 - **Album colours.** Home's album pages can take their colours from the cover (Settings → General → Album colours): **Solid** fills the page with its main colour, **Gradient** blends a few of them, and **Fluid** lets them drift slowly (a little more battery; Reduce Motion keeps it still). Text and buttons turn white or dark by whichever reads better, a black-and-white cover is tinted with its one strong colour, and leaving the album gives you your own theme back. Off by default: Codetta looks as it always has until you pick one.

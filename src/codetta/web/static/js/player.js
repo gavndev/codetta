@@ -38,6 +38,7 @@ export function canPlay(format) {
 }
 
 const player = {
+  handoff: null, // the device a waiting song was picked up from (the resume pill shows), or null
   audio: null, spare: null, resumeAt: 0, path: null, folder: null, folderName: "", track: null, seeking: false, restored: false,
   queue: [], order: [], pos: -1, // what plays (folder order), the play order (shuffled or not), where we are in it
   shuffle: (() => { try { return localStorage.getItem("codetta-shuffle") === "1"; } catch { return false; } })(),
@@ -287,6 +288,7 @@ function makeAudio() {
   const a = new Audio();
   a.preload = "none";
   const on = (ev, fn) => a.addEventListener(ev, (e) => { if (a === player.audio) fn(e); });
+  on("play", () => { player.handoff = null; }); // it's starting: the resume pill gives way to the player (before it's drawn)
   for (const ev of ["play", "pause", "ended", "emptied"]) on(ev, syncPlayer);
   on("timeupdate", npProgress);
   on("timeupdate", reportPlay);
@@ -781,7 +783,10 @@ export async function resumeQueue() {
   lockScreen(t);
   syncPlayer();
   renderPlayerSheet();
-  if (!mine) toast(`Picked up from ${d.device || "another device"}. Press play to carry on.`);
+  // From another device: one small pill ("Resume playing from Narjo") stands in for the player until
+  // it plays. Brought back on this same device: the paused player, as it was.
+  player.handoff = mine ? null : (d.device || "another device");
+  npRender(false);
 }
 /** A song brought back part-way starts to sound. On iPhone and Safari, a place set before the first
  *  play moves the clock (the time, the lyrics) but not always the sound, which starts from the top:
@@ -999,9 +1004,45 @@ function npBuild() {
   showSleep();
 }
 
+// ---- Picked up from another device: one pill until it plays ---------------------------------------
+// "Resume playing from Narjo", centred above the tab bar, in the tab bar's own look. A tap plays, and
+// the player takes its place. Anything else that starts the music (the lock screen, another song) does
+// the same.
+
+function showHandoff(from) {
+  const pill = $("#resume-pill");
+  if (pill.dataset.from !== from) {
+    pill.dataset.from = from;
+    setKids(pill, h("span", { class: "resume-dot", "aria-hidden": "true" }),
+      h("span", { class: "resume-text" }, tr("Resume playing from "), h("b", { class: "resume-from", dir: "auto", translate: "no" }, from)),
+      h("span", { class: "resume-play", "aria-hidden": "true" }, icon("play")));
+    pill.setAttribute("aria-label", tr("Resume playing from {from}", { from }));
+    pill.onclick = () => { if (player.track) togglePlay(player.track); };
+  }
+  pill.classList.remove("resume-leave");
+  if (pill.hidden) { pill.hidden = false; replay(pill, "resume-enter"); }
+}
+
+/** The pill goes; true when it was showing (the player then crossfades in where it was). */
+function hideHandoff() {
+  const pill = $("#resume-pill");
+  if (pill.hidden) return false;
+  delete pill.dataset.from;
+  playOut(pill, "resume-leave", () => { pill.hidden = true; });
+  return true;
+}
+
 function npRender(playing) {
   const box = $("#now-playing");
   const t = player.track;
+  if (!t) player.handoff = null;
+  if (t && player.handoff) { // waiting to carry on from another device: the pill, not the player
+    showHandoff(player.handoff);
+    if (!box.hidden) { box.hidden = true; document.dispatchEvent(new CustomEvent("codetta:player")); }
+    return;
+  }
+  player.handoff = null;
+  const swapping = hideHandoff();
   if (!t) {
     if (!box.hidden && !box.classList.contains("np-leave")) playOut(box, "np-leave", () => { box.hidden = true; document.dispatchEvent(new CustomEvent("codetta:player")); });
     if (np.path) { np.path = null; document.dispatchEvent(new CustomEvent("codetta:track", { detail: null })); }
@@ -1031,7 +1072,7 @@ function npRender(playing) {
   if (box.hidden) {
     box.classList.remove("np-leave");
     box.hidden = false;
-    replay(box, "np-enter");
+    replay(box, swapping ? "np-swap" : "np-enter"); // from the pill: a quick crossfade, not the grow
     document.dispatchEvent(new CustomEvent("codetta:player")); // the desktop layout makes room (and opens its panel)
   }
   if (ps.host) renderPlayerSheet(); // the panel's Up next and lyrics follow the song

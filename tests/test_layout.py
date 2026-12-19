@@ -114,7 +114,11 @@ def page(request, browser, server):
         # closes on that error. What's on screen is the point here, not the sound.
         ctx.add_init_script("""
           addEventListener("error", (e) => { if (e.target instanceof HTMLMediaElement) e.stopImmediatePropagation(); }, true);
-          HTMLMediaElement.prototype.play = function () { this.dispatchEvent(new Event("play")); this.dispatchEvent(new Event("playing")); return Promise.resolve(); };
+          // Playing as far as the page can tell: "paused" says so too (the page checks it).
+          const pause = HTMLMediaElement.prototype.pause;
+          Object.defineProperty(HTMLMediaElement.prototype, "paused", { configurable: true, get() { return !this.__playing; } });
+          HTMLMediaElement.prototype.play = function () { this.__playing = true; this.dispatchEvent(new Event("play")); this.dispatchEvent(new Event("playing")); return Promise.resolve(); };
+          HTMLMediaElement.prototype.pause = function () { const was = this.__playing; this.__playing = false; pause.call(this); if (was) this.dispatchEvent(new Event("pause")); };
         """)
     ctx.set_default_timeout(8000)
     pg = ctx.new_page()
@@ -465,3 +469,40 @@ def test_album_colours_stay_behind_everything_and_go_when_you_leave(page):
     page.wait_for_timeout(300)
     assert page.evaluate("[document.documentElement.classList.contains('album-bg'), document.documentElement.dataset.theme || '']") == [False, ""]
     page.evaluate("localStorage.removeItem('codetta-album-bg')")
+
+
+def test_a_song_picked_up_from_another_device_waits_in_one_small_pill(page):
+    """Music picked up from another device (Narjo, say) waits paused: one slim pill, "Resume playing
+    from Narjo", stands where the player sits (no toast as well), never on the tab bar or the songs'
+    buttons. A tap plays, and the player is back in its place."""
+    page.evaluate("""async () => {
+      const a = document.querySelector('audio'); if (a) a.pause();
+      const songs = [...document.querySelectorAll('.track-row:not(.head)')].map((r) => r.dataset.path).filter(Boolean);
+      const orig = window.fetch;
+      window.fetch = (url, opts) => String(url).endsWith('/api/queue') && (!opts || !opts.method || opts.method === 'GET')
+        ? orig(String(url)).then(async (r) => { const d = await r.json(); return new Response(JSON.stringify({ ...d, device: 'Narjo', changed: Date.now() / 1000 }), { headers: { 'Content-Type': 'application/json' } }); })
+        : orig(url, opts);
+    }""")
+    page.locator(".np-play").click()  # pause what's playing, so there is a queue saved to pick up
+    page.wait_for_timeout(1500)
+    page.evaluate("""async () => {
+      const src = document.querySelector('script[type=module]').src.replace(/app\\.js.*/, 'js/player.js');
+      localStorage.removeItem('codetta-queue-saved'); localStorage.removeItem('codetta-queue-closed');
+      const m = await import(src); await m.resumeQueue();
+    }""")
+    pill = page.locator("#resume-pill")
+    pill.wait_for(state="visible")
+    page.wait_for_timeout(400)
+    assert "Narjo" in pill.inner_text() and pill.get_attribute("aria-label") == "Resume playing from Narjo"
+    assert player(page).is_hidden() and page.locator(".toast", has_text="Picked up").count() == 0
+    assert covered(pill) == ""
+    if page.layout.startswith("phone"):
+        tabbar = page.locator(".tabbar")
+        if tabbar.is_visible():
+            assert not overlap(rect(pill), rect(tabbar))
+        assert rect(pill)["right"] - rect(pill)["left"] < 360  # it hugs its words
+    pill.click()
+    player(page).wait_for(state="visible")
+    page.wait_for_timeout(400)
+    assert pill.is_hidden()
+    check_player(page)
