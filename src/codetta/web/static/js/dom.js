@@ -311,8 +311,8 @@ export function drawInBatches(container, items, build, { head = [], first = 120,
     for (const it of items.slice(i, i + batch)) frag.append(build(it));
     container.append(frag);
     i += batch;
-    done?.();
     if (i < items.length) setTimeout(step, 0);
+    else done?.();
   };
   setTimeout(step, 0);
 }

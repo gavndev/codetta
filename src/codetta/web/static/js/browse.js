@@ -157,11 +157,17 @@ function fetchFolder(path) {
   return inflight.get(path);
 }
 
-/** Start loading a folder as soon as a finger touches its link (or the mouse hovers it). */
-export function prefetchFolder(path) {
+const MAX_PREFETCH = 2;
+let activePrefetches = 0;
+
+/** Start loading a folder as soon as a finger touches its link (or the mouse rests on it). */
+export function prefetchFolder(path, { force = false } = {}) {
   if (isMbKey(path)) return; // MusicBrainz allows one request a second: only fetch what's opened
   if (path == null || folderCache.has(path) || inflight.has(path)) return;
-  fetchFolder(path).then(rememberFolder, () => { /* ignore; the real visit will report errors */ });
+  if (!force && activePrefetches >= MAX_PREFETCH) return;
+  activePrefetches += 1;
+  fetchFolder(path).then(rememberFolder, () => { /* ignore; the real visit will report errors */ })
+    .finally(() => { activePrefetches -= 1; });
 }
 
 function sameData(a, b) {
@@ -315,11 +321,14 @@ export function trackByPath(path) {
   return i === undefined ? undefined : state.folder.tracks[i];
 }
 
+let tracksVer = 0;
+
 /** Replace a track's data after a save (keeps the index valid). */
 export function replaceTrack(track) {
   const i = folderIndex().byPath.get(track.path);
   if (i === undefined) return;
   state.folder.tracks[i] = track;
+  tracksVer += 1;
   // New track or disc numbers: the folder's order is worked out again (1, 2, 3, not 1, 3, 2).
   discCache.delete(state.folder);
   numberedCache.delete(state.folder);
@@ -330,17 +339,16 @@ export function fold(text) {
   return String(text).normalize("NFKD").replace(/\p{M}+/gu, "").toLowerCase();
 }
 
-function matchesTagFilters(track) {
-  return state.tagFilters.every(({ key, value }) => {
+function matchesTagFilters(track, compiled) {
+  return compiled.every(({ key, folded }) => {
     const values = listParts(key, track.tags[key] || []).map(fold);
-    return value === "" ? values.length === 0 : values.includes(fold(value));
+    return folded === "" ? values.length === 0 : values.includes(folded);
   });
 }
 
-function matchesFilter(track) {
-  if (!matchesTagFilters(track)) return false;
-  if (!state.filter) return true;
-  const q = fold(state.filter);
+function matchesFilter(track, q, compiledTags) {
+  if (compiledTags.length && !matchesTagFilters(track, compiledTags)) return false;
+  if (!q) return true;
   // Folded once per track version, not on every keystroke.
   track._search ??= fold([track.name, first(track, "title"), ...(track.tags.artist || []),
     first(track, "album"), first(track, "albumartist")].join("\n"));
@@ -374,19 +382,39 @@ function numberedAlbum(f = state.folder) {
   return yes;
 }
 
+const visibleCache = { folder: null, tracksLen: -1, ver: -1, filter: "", tagKey: "", result: [] };
+
 export function visibleTracks() {
-  const tracks = (state.folder?.tracks || []).filter(matchesFilter);
+  const f = state.folder;
+  const raw = f?.tracks || [];
+  const tagKey = state.tagFilters.length ? state.tagFilters.map((x) => `${x.key}\x1f${x.value}`).join("\x1e") : "";
+  if (visibleCache.folder === f && visibleCache.tracksLen === raw.length && visibleCache.ver === tracksVer
+      && visibleCache.filter === state.filter && visibleCache.tagKey === tagKey) {
+    return visibleCache.result;
+  }
+  const q = state.filter ? fold(state.filter) : "";
+  const compiledTags = state.tagFilters.map(({ key, value }) => ({ key, folded: value === "" ? "" : fold(value) }));
+  const tracks = (q || compiledTags.length) ? raw.filter((t) => matchesFilter(t, q, compiledTags)) : raw;
   const discs = discInfo();
-  if (!discs && !numberedAlbum()) return tracks;
-  // By disc, then track number (the tags, not the file names: a MusicBrainz match can renumber
-  // tracks); files without numbers keep their place within the disc.
-  const order = new Map(tracks.map((t, i) => [t, i]));
-  const discOf = discs ? discs.discOf : () => 0;
-  const key = (t) => [t.error ? Infinity : discOf(t), Number.isInteger(trackNum(t)) ? trackNum(t) : Infinity, order.get(t)];
-  return [...tracks].sort((a, b) => {
-    const [x, y] = [key(a), key(b)];
-    return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
-  });
+  let result = tracks;
+  if (discs || numberedAlbum()) {
+    // By disc, then track number (the tags, not the file names: a MusicBrainz match can renumber
+    // tracks); files without numbers keep their place within the disc.
+    const order = new Map(tracks.map((t, i) => [t, i]));
+    const discOf = discs ? discs.discOf : () => 0;
+    const key = (t) => [t.error ? Infinity : discOf(t), Number.isInteger(trackNum(t)) ? trackNum(t) : Infinity, order.get(t)];
+    result = [...tracks].sort((a, b) => {
+      const [x, y] = [key(a), key(b)];
+      return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+    });
+  }
+  visibleCache.folder = f;
+  visibleCache.tracksLen = raw.length;
+  visibleCache.ver = tracksVer;
+  visibleCache.filter = state.filter;
+  visibleCache.tagKey = tagKey;
+  visibleCache.result = result;
+  return result;
 }
 
 function renderBrowser() {

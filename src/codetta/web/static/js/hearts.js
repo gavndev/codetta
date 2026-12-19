@@ -11,10 +11,38 @@ import { favouritesChanged } from "./yours.js";
 // are albums (tagged with an album title and album artist) are in there, so others get no heart.
 const known = { artist: new Map(), album: new Map(), song: new Map() };
 const wanted = { artist: new Set(), album: new Set(), song: new Set() };
+const live = { artist: new Map(), album: new Map(), song: new Map() }; // key -> Set<Element>
 let asking = null;
 
 const SAY_MS = 1000; // "Favourited!" shows for a moment, then shrinks back into the heart
-const buttons = (kind, key) => [...document.querySelectorAll(`.heart-btn[data-kind="${kind}"]`)].filter((b) => b.dataset.key === key);
+
+function trackButton(kind, key, btn) {
+  let bag = live[kind].get(key);
+  if (!bag) { bag = new Set(); live[kind].set(key, bag); }
+  bag.add(btn);
+}
+
+function buttons(kind, key) {
+  const bag = live[kind].get(key);
+  if (!bag) return [];
+  const out = [];
+  for (const b of bag) {
+    if (b.isConnected) out.push(b);
+    else bag.delete(b);
+  }
+  if (!bag.size) live[kind].delete(key);
+  return out;
+}
+
+function pruneLive() {
+  for (const map of Object.values(live)) {
+    if (map.size <= 4000) continue;
+    for (const [key, bag] of map) {
+      for (const b of bag) if (!b.isConnected) bag.delete(b);
+      if (!bag.size) map.delete(key);
+    }
+  }
+}
 
 function show(btn, on) {
   btn.setAttribute("aria-pressed", String(on));
@@ -37,6 +65,7 @@ function ask(kind, key) {
 }
 
 async function flush() {
+  pruneLive();
   while (wanted.artist.size || wanted.album.size || wanted.song.size) {
     const artists = [...wanted.artist].slice(0, 2000), folders = [...wanted.album].slice(0, 200), songs = [...wanted.song].slice(0, 2000);
     for (const a of artists) wanted.artist.delete(a);
@@ -51,6 +80,15 @@ async function flush() {
     } catch { break; } // hearts stay empty; a tap still works
   }
   asking = null;
+}
+
+/** Seed known song hearts from a response that already told us which ones are starred (e.g. /api/yours). */
+export function seedSongs(paths, starred) {
+  const on = new Set(starred || []);
+  for (const p of paths) {
+    wanted.song.delete(p);
+    set("song", p, on.has(p));
+  }
 }
 
 /** Songs favourited another way (Add to… → Favourites): hearts on screen follow. */
@@ -109,6 +147,7 @@ export function heartButton(kind, key, label = key, { cls = "" } = {}) {
     onclick: (e) => { e.preventDefault(); e.stopPropagation(); toggle(e.currentTarget); } },
   icon("heart"), h("span", { class: "heart-say", "aria-hidden": "true" }, "Favourited!"));
   if (kind === "album") btn.hidden = true;
+  trackButton(kind, key, btn);
   show(btn, known[kind].get(key) === true);
   ask(kind, key);
   return btn;

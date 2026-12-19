@@ -27,16 +27,25 @@ export const MOTION_MODES = { off: "Off", big: "Big covers", everywhere: "Everyw
 /** The choices this device has: hover needs a mouse, "when scrolling stops" a touch screen. */
 export const motionModes = () => ["off", "big", "everywhere", mouse.matches ? "hover" : "settle"];
 
+let cachedRawMode;
+window.addEventListener("storage", (e) => { if (e.key === KEY || e.key === OLD_KEY || e.key === null) cachedRawMode = undefined; });
+
 export function motionMode() {
-  let m = null;
-  try { m = localStorage.getItem(KEY) || (localStorage.getItem(OLD_KEY) === "on" ? "everywhere" : null); } catch { /* private mode */ }
+  if (cachedRawMode === undefined) {
+    cachedRawMode = null;
+    try { cachedRawMode = localStorage.getItem(KEY) || (localStorage.getItem(OLD_KEY) === "on" ? "everywhere" : null); } catch { /* private mode */ }
+  }
+  const m = cachedRawMode;
   if (!(m in MOTION_MODES)) return "big";
   if (m === "hover" || m === "settle") return mouse.matches ? "hover" : "settle"; // the same choice, on this kind of device
   return m;
 }
 
 export function setMotionMode(mode) {
+  cachedRawMode = mode;
   try { localStorage.setItem(KEY, mode); localStorage.removeItem(OLD_KEY); } catch { /* private mode: until the page closes */ }
+  settleVisible.clear();
+  activeSmall.clear();
   for (const box of document.querySelectorAll("[data-motion]")) {
     stop(box);
     playing.delete(box);
@@ -93,6 +102,29 @@ const seen = "IntersectionObserver" in window ? new IntersectionObserver((entrie
   }
 }, { threshold: 0.1 }) : null;
 
+// Defer /api/motion requests and <video> creation for off-screen small tiles in "everywhere" mode.
+const boxSeen = "IntersectionObserver" in window ? new IntersectionObserver((entries) => {
+  for (const e of entries) {
+    if (!e.isIntersecting) continue;
+    const box = e.target;
+    boxSeen.unobserve(box);
+    if (!box.isConnected || reduced.matches || motionMode() !== "everywhere") continue;
+    if (box.dataset.motion) wake(box, box.dataset.motion, false);
+  }
+}, { rootMargin: "200px 0px" }) : null;
+
+// Track on-screen small tiles in "settle" mode without calling getBoundingClientRect() on every box.
+const settleVisible = new Set();
+const activeSmall = new Set();
+const settleSeen = "IntersectionObserver" in window ? new IntersectionObserver((entries) => {
+  for (const e of entries) {
+    const box = e.target;
+    if (!box.isConnected) { settleSeen.unobserve(box); settleVisible.delete(box); activeSmall.delete(box); continue; }
+    if (e.isIntersecting) settleVisible.add(box);
+    else { settleVisible.delete(box); if (activeSmall.has(box)) still(box); }
+  }
+}, { threshold: 0.05 }) : null;
+
 document.addEventListener("visibilitychange", () => { // a hidden tab plays nothing
   for (const v of document.querySelectorAll("video.motion")) {
     if (document.hidden) v.pause();
@@ -102,6 +134,10 @@ document.addEventListener("visibilitychange", () => { // a hidden tab plays noth
 });
 
 function stop(box) {
+  boxSeen?.unobserve(box);
+  settleSeen?.unobserve(box);
+  settleVisible.delete(box);
+  activeSmall.delete(box);
   for (const v of box.querySelectorAll(":scope > video.motion")) { seen?.unobserve(v); v.removeAttribute("src"); v.load(); v.remove(); }
   box.classList.remove("has-motion");
 }
@@ -117,9 +153,13 @@ export function animate(box, path, { main = false } = {}) {
   if (main) box.dataset.motionMain = "1";
   const mode = motionMode();
   if (reduced.matches || mode === "off" || (!main && mode !== "everywhere")) {
-    if (!main && mode === "settle") settleSoon(); // a new small cover on screen: it plays once scrolling stops
+    if (!main && mode === "settle") {
+      settleSeen?.observe(box);
+      settleSoon(); // a new small cover on screen: it plays once scrolling stops
+    }
     return;
   }
+  if (!main && boxSeen) { boxSeen.unobserve(box); boxSeen.observe(box); return; }
   wake(box, path, main);
 }
 
@@ -150,6 +190,7 @@ function wake(box, path, main = false) {
       setTimeout(() => shown.remove(), 4000);
     } else note?.remove();
     if (!m?.src || !box.isConnected || box.dataset.motion !== path) return;
+    if (!main) activeSmall.add(box);
     let v = [...box.children].find((c) => c.matches?.("video.motion") && c.dataset.src === m.src);
     if (v) { // already here, stilled (hover, scrolling): fade it back in
       delete v.dataset.still;
@@ -164,7 +205,7 @@ function wake(box, path, main = false) {
       v.setAttribute("playsinline", "");
       v.dataset.src = m.src;
       v.addEventListener("playing", () => { if (!v.dataset.still) v.classList.add("ready"); });
-      v.addEventListener("error", () => { v.remove(); box.classList.remove("has-motion"); }, { once: true });
+      v.addEventListener("error", () => { v.remove(); box.classList.remove("has-motion"); activeSmall.delete(box); }, { once: true });
       v.src = m.src;
       playing.set(box, v);
     }
@@ -177,6 +218,7 @@ function wake(box, path, main = false) {
 
 /** Fade ``box``'s video back to the still cover, then pause it underneath (kept, to wake quickly). */
 function still(box) {
+  activeSmall.delete(box);
   const v = box.querySelector(":scope > video.motion");
   if (!v) return;
   v.dataset.still = "1";
@@ -221,6 +263,13 @@ function settleSoon() {
   settleTimer = setTimeout(() => {
     if (motionMode() !== "settle" || reduced.matches || document.hidden) return;
     let n = 0;
+    if (settleSeen) {
+      for (const box of [...settleVisible]) {
+        if (!box.isConnected) { settleVisible.delete(box); activeSmall.delete(box); continue; }
+        if (n < AT_ONCE) { n += 1; wake(box, box.dataset.motion); } else still(box);
+      }
+      return;
+    }
     for (const box of document.querySelectorAll("[data-motion]:not([data-motion-main])")) {
       const r = box.getBoundingClientRect();
       const inView = r.width && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
@@ -230,9 +279,9 @@ function settleSoon() {
 }
 document.addEventListener("scroll", () => {
   if (motionMode() !== "settle") return;
-  for (const v of document.querySelectorAll("video.motion.ready")) {
-    const box = v.parentElement;
-    if (box && !box.dataset.motionMain) still(box);
+  for (const box of [...activeSmall]) {
+    if (!box.isConnected) { activeSmall.delete(box); settleVisible.delete(box); continue; }
+    still(box);
   }
   settleSoon();
 }, { capture: true, passive: true });
