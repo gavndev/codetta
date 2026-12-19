@@ -3518,6 +3518,7 @@
   "Fluid": "Fluido",
   "Fluid moves while an album is open: it uses a little more battery. Reduce Motion turns the movement off.": "Fluido se mueve mientras hay un álbum abierto: gasta algo más de batería. Reducir movimiento lo detiene.",
   "Resume playing from ": "Seguir escuchando de ",
-  "Resume playing from {from}": "Seguir escuchando de {from}"
+  "Resume playing from {from}": "Seguir escuchando de {from}",
+  "{library} inserts a file's library folder; files already stay inside their own library by default.": "{library} inserta la carpeta de la biblioteca del archivo; por defecto, los archivos ya permanecen dentro de su propia biblioteca."
  }
 }
