@@ -2,7 +2,9 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.22.1 (2026-12-19)
+
+Same-named artists and albums stay apart, and guests move to the title, with thanks to Eric-sson.
 
 - **Same names, separate folders.** Match on MusicBrainz now also writes its disambiguation: the album's ("Deluxe edition", stored where beets and Navidrome read it as the album version) and the album artist's ("UK band"). Organize can use them as `{albumversion}` and `{albumartistcomment}`, so two artists or albums with the same name no longer end up in one folder. Thanks to Eric-sson for asking (#31).
 - **Move "feat." to the title.** A new action: "Song" by "Artist feat. Guest" becomes "Song (feat. Guest)" by "Artist", so the song files under its main artist. Songs whose title already names the guests are left alone (#31).
