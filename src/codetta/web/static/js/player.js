@@ -1324,7 +1324,7 @@ function renderPlayerSheet() {
     setKids(e.heart, heartButton("song", t.path, first(t, "title") || t.name));
   }
   const credit = (t.tags.artist || []).join(", ");
-  setKids(e.artist, credit ? artistButton(credit, t.tags.artist || [], { before: () => closeDialog($("#player-dialog")) }) : "");
+  setKids(e.artist, credit ? artistButton(credit, t.tags.artist || [], { before: () => closeDialog($("#player-dialog")), plain: true, pictures: 20, faces: t.tags.artists }) : "");
   // The album of the song that's playing, not of the one the queue started from: Autoplay and
   // playlists move from album to album.
   const from = player.track ? first(player.track, "album") || (trackFolder(player.track) || "").split("/").pop() : "";

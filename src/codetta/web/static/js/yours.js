@@ -188,7 +188,7 @@ function albumHead(f) {
       h("h1", { dir: "auto", translate: "no" }, a.name,
         a.folder != null ? heartButton("album", a.folder, a.name, { cls: "in-title" }) : null), // the same favourite as on its Library page
       h("p", { class: "yours-album-artist", dir: "auto", translate: "no" },
-        a.artist ? artistButton(a.artist, albumCredits(a.artist, f.tracks), { pictures: true, faces: albumCredits(a.artist, f.tracks).slice(1) }) : ""),
+        a.artist ? artistButton(a.artist, albumCredits(a.artist, f.tracks), { pictures: true, faces: albumCredits(a.artist, f.tracks).slice(1), plain: true }) : ""),
       h("p", { class: "yours-album-meta" }, [(facts.date && longDate(facts.date)) || a.year, plural(a.songs, "song"), mins ? `${mins} min` : ""].filter(Boolean).join("\u00a0· "),
         qualityBadge(a.quality, { album: true })),
       labels.length ? h("p", { class: "yours-album-label" }, labels.map((name, i) => [i ? ", " : "", h("a", { href: hashFor(SEARCH + `label:"${name}"`),
