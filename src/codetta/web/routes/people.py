@@ -92,5 +92,6 @@ def register(app, shared) -> None:
             raise HTTPException(500, f"Could not save the list of listeners: {exc}") from exc
         sessions.revoke_user(person.username)
         avatars.delete(person.username)
+        shared.prefs.forget(person.username)
         log.info("Listener %r removed", person.username)
         return {"ok": True}

@@ -87,6 +87,7 @@ from codetta.core.oidc import Oidc, OidcError, in_group
 from codetta.core.people import People, current_person
 from codetta.core.connections import ConnectionStore
 from codetta.core.describe import describe_file, describe_many
+from codetta.core.prefs import PrefStore
 from codetta.core.editions import EditionStore
 from codetta.core.engine import MetadataEngine, MetadataError, TrackMetadata
 from codetta.core.index import LibraryIndex
@@ -114,6 +115,7 @@ from codetta.core.slskd import http_request as slskd_http_request
 from codetta.core.undo import ArtStore, art_hashes, sha256
 from codetta.core.updates import Fetcher, UpdateChecker, fetch_latest_release
 from codetta.web.common import (
+    PrefsIn,
     ACTIVITY_VALUE_CHARS,
     SESSION_COOKIE,
     STATIC_DIR,
@@ -212,6 +214,7 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
     activity = ActivityLog(settings.config_dir / "activity.jsonl")
     art_store = ArtStore(settings.config_dir / "undo-art")
     avatars = AvatarStore(settings.config_dir / "avatars")
+    prefs = PrefStore(settings.config_dir / "prefs.json")
     accounts = AccountStore(settings.config_dir / "auth.json", settings.username, settings.password)
     sessions = SessionStore(settings.config_dir / "sessions.json")
     people = People(settings.config_dir / "people.json", settings.config_dir / "people")
@@ -718,6 +721,21 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
             raise HTTPException(401, "Sign in required")
         return user
 
+    # --- Preferences: the same everywhere you sign in (core/prefs.py) ---------------------------
+
+    @app.get("/api/account/prefs")
+    def get_prefs(request: Request) -> dict:
+        return {"prefs": prefs.get(current_user(request))}
+
+    @app.put("/api/account/prefs")
+    def put_prefs(request: Request, body: PrefsIn) -> dict:
+        try:
+            return {"prefs": prefs.set(current_user(request), body.prefs)}
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except OSError as exc:
+            raise HTTPException(500, f"Could not save to the config folder: {exc}") from exc
+
     @app.get("/api/account/avatar", responses={200: {"content": {"image/webp": {}, "image/jpeg": {}, "image/png": {}}}})
     def get_avatar(request: Request):
         found = avatars.get(current_user(request))
@@ -905,7 +923,7 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
 
     # --- The API, one area per module in codetta/web/routes ----------------------------------
     shared = Shared(
-        accounts=accounts, people=people, sessions=sessions, whois=whois, avatars=avatars, acoustid=acoustid, acoustid_account=acoustid_account, activity=activity, audiomuse_request=audiomuse_request,
+        accounts=accounts, people=people, sessions=sessions, whois=whois, avatars=avatars, prefs=prefs, acoustid=acoustid, acoustid_account=acoustid_account, activity=activity, audiomuse_request=audiomuse_request,
         listenbrainz_post=listenbrainz_post, lastfm_post=lastfm_post, art_cache=art_cache, art_info=art_info, art_store=art_store,
         catalog_fetch=catalog_fetch, connections=connections, discogs_fetch=fetch_discogs or discogs_fetch,
         discogs_token=discogs_token, download_art=download_art, editions=editions,

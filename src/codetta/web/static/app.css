@@ -3466,8 +3466,6 @@ dialog.settings::backdrop { background: var(--bg); }
 .set-seg button { height: 30px; padding: 0 12px; border: 0; border-radius: 7px; background: none; color: var(--muted);
   font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap; }
 .set-seg button.active { background: var(--surface-raised); color: var(--spot); font-weight: 650; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), inset 0 0 0 1px var(--border-strong); }
-.set-badge { display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600;
-  vertical-align: 1px; color: var(--muted); background: var(--hover); }
 .set-flash { animation: set-flash 1.8s ease; border-radius: 10px; }
 @keyframes set-flash { 0%, 40% { box-shadow: 0 0 0 3px var(--accent-soft); background: var(--accent-soft); } }
 .set-result { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 0; border: 0;

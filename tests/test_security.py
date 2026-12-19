@@ -902,6 +902,7 @@ def test_listeners_reach_only_what_they_may(music, tmp_path):
         ("GET", "/api/listenbrainz"), ("PUT", "/api/listenbrainz"), ("POST", "/api/listenbrainz/test"),
         ("GET", "/api/lastfm"), ("POST", "/api/lastfm/connect"), ("POST", "/api/lastfm/finish"), ("DELETE", "/api/lastfm"),
         ("GET", "/api/account/avatar"), ("PUT", "/api/account/avatar"), ("DELETE", "/api/account/avatar"),
+        ("GET", "/api/account/prefs"), ("PUT", "/api/account/prefs"),
         ("GET", "/api/stats"), ("GET", "/api/stats/import"), ("POST", "/api/stats/import"), ("DELETE", "/api/stats/import"),
         ("GET", "/api/navidrome"), ("PUT", "/api/navidrome/db"), ("DELETE", "/api/navidrome/db"),
         ("POST", "/api/navidrome/import"), ("DELETE", "/api/navidrome"),

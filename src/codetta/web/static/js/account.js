@@ -1,6 +1,7 @@
 // Signing in, the profile picture, the account sheet and version & updates.
 // Part of Codetta's page; app.js is the entry point (see the note at its top).
 
+import { prefsAfterSignIn } from "./prefsync.js";
 import { $, ask, closeDialog, h, icon, openDialog, replay, setKids } from "./dom.js";
 import { api } from "./api.js";
 import { els, state, toast, isListener, isManager, isPerson } from "./state.js";
@@ -72,6 +73,7 @@ async function submitAuth(e) {
     $("#auth-pass").value = "";
     $("#auth-confirm").value = "";
     $("#auth").hidden = true;
+    await prefsAfterSignIn(); // this account's preferences, the same as in every other browser
     if (!appStarted) await startApp();
     else { loadFolder(state.path, { keepScroll: true }); refreshActivity(); }
     if (authMode === "setup") toast(`Welcome, ${res.username}! Your library is now protected.`, "success");

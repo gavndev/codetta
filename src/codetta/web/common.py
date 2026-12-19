@@ -197,6 +197,7 @@ LISTENER_ROUTES = frozenset({
     ("POST", "/api/navidrome/import"), ("DELETE", "/api/navidrome"),
     # Their own account
     ("GET", "/api/account/avatar"), ("PUT", "/api/account/avatar"), ("DELETE", "/api/account/avatar"),
+    ("GET", "/api/account/prefs"), ("PUT", "/api/account/prefs"),
     ("GET", "/api/me/music-apps"), ("POST", "/api/me/music-apps/password"),
 })
 
@@ -537,6 +538,10 @@ class CoverExportIn(BaseModel):
     replace: bool = False  # replace an image file of that name that's already there
     strip: bool = False  # then take the cover out of each song that shows the saved file (smaller files)
     dry_run: bool = True
+
+
+class PrefsIn(BaseModel):
+    prefs: dict[str, str | None] = Field(max_length=40)  # name -> value (None: back to the default)
 
 
 class GenreNoteIn(BaseModel):

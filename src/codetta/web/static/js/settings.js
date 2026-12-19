@@ -51,14 +51,12 @@ const dialog = () => $("#settings-dialog");
 
 // ---- Small pieces ----------------------------------------------------------------------------------
 
-const browserOnly = () => h("span", { class: "set-badge", title: tr("Saved in this browser only, so each device can differ") }, "This browser");
-
-function row(title, sub, control, { keys = "", local = false } = {}) {
+function row(title, sub, control, { keys = "" } = {}) {
   // A switch's row is its label: the whole row toggles it (a big target on phones) and names it for screen readers.
   const tag = control?.tagName === "INPUT" ? "label" : "div";
   return h(tag, { class: "switch-row set-row", "data-keys": keys },
     h("span", { class: "switch-text" },
-      h("span", { class: "switch-title" }, title, local ? browserOnly() : null),
+      h("span", { class: "switch-title" }, title),
       sub ? h("span", { class: "switch-sub" }, sub) : null),
     control);
 }
@@ -84,24 +82,24 @@ function drawGeneral() {
   setKids($("#set-general"),
     row("Theme", "Automatic follows your device's light or dark mode.",
       segmented("Theme", [["system", "Automatic"], ["light", "Light"], ["dark", "Dark"]], getTheme(),
-        (v) => { setTheme(v); syncAccountTiles(); }), { keys: "theme dark light mode appearance", local: true }),
+        (v) => { setTheme(v); syncAccountTiles(); }), { keys: "theme dark light mode appearance" }),
     row("Album colours", "Home's album pages in the colours of their cover. Solid is one colour, Gradient blends a few. Fluid moves them slowly, which keeps the screen redrawing and uses more battery on a phone.",
       segmented("Album colours", ALBUM_BG, albumBgChoice(), (v) => {
         setAlbumBg(v);
         if (v === "fluid") toast("Fluid moves while an album is open: it uses a little more battery. Reduce Motion turns the movement off.");
-      }), { keys: "album colours colors background gradient fluid cover adaptive", local: true }),
+      }), { keys: "album colours colors background gradient fluid cover adaptive" }),
     row("Folders", "How folders are shown when you browse your library.",
       segmented("Folders", [["list", "List"], ["grid", "Grid"]], folderView(), setFolderView),
-      { keys: "view list grid folders layout", local: true }),
+      { keys: "view list grid folders layout" }),
     row("On a phone", "Listening puts your music first: a home with your mixes and what you played last, and Home, Library and Search along the bottom. Automatic uses it when Codetta is opened from your Home Screen.",
       segmented("Layout on a phone", [["auto", "Automatic"], ["app", "Listening"], ["library", "Library"]], layoutChoice(), setLayout),
-      { keys: "layout phone app home screen listening mode installed pwa", local: true }),
+      { keys: "layout phone app home screen listening mode installed pwa" }),
     row("Menus in Home", "Right-click or long-press a song or album in Home. Player keeps it to playing and queueing, with More… for the rest; Everything shows the Library's full menu.",
       segmented("Menus in Home", [["player", "Player"], ["full", "Everything"]], yoursMenu(), setYoursMenu),
-      { keys: "menu context right click long press your music player simple full", local: true }),
+      { keys: "menu context right click long press your music player simple full" }),
     row("Advanced", "Shows how each tag is stored in the file, and the server log (under About).",
       toggle(state.advanced, (on) => { setAdvanced(on); syncAccountTiles(); toast(on ? "Advanced mode on" : "Advanced mode off"); }),
-      { keys: "advanced raw tags native names log debug", local: true }));
+      { keys: "advanced raw tags native names log debug" }));
   syncAccountSettings();
 }
 
@@ -152,17 +150,17 @@ function drawLibrary() {
 function drawListening() {
   setKids($("#set-listening"),
     row("Autoplay", "When your queue ends, similar songs keep playing. Codetta finds them with AudioMuse-AI or ListenBrainz (below) or Deezer (in Connections), whichever is on.",
-      toggle(autoplayOn(), setAutoplay), { keys: "autoplay similar radio keep playing queue", local: true }),
+      toggle(autoplayOn(), setAutoplay), { keys: "autoplay similar radio keep playing queue" }),
     row("How Autoplay picks", "Codetta Mix weighs the artist, everyone featured, similar artists, era and genre together. The others go by one thing only. Smart shuffle picks the same way.",
       segmented("How Autoplay picks", autoplayModes().map((m) => [m, AUTOPLAY_MODES[m]]), autoplayMode(), setAutoplayMode),
-      { keys: "autoplay mode codetta mix audiomuse same artist same genre smart shuffle radio", local: true }),
+      { keys: "autoplay mode codetta mix audiomuse same artist same genre smart shuffle radio" }),
     row("Animated covers", motionModes().includes("hover")
       ? "Big covers: the player and an album's page. Everywhere: grids and lists too. On hover: a small cover moves while your pointer rests on it. (Apple Music's covers are in Connections; a cover.mp4 in an album folder always counts.)"
       : "Big covers: the player and an album's page. Everywhere: grids and lists too. When scrolling stops: the small covers on screen move once you stop scrolling. (Apple Music's covers are in Connections; a cover.mp4 in an album folder always counts.)",
       segmented("Animated covers", motionModes().map((m) => [m, MOTION_MODES[m]]), motionMode(), setMotionMode),
-      { keys: "animated covers motion video moving artwork apple music cover.mp4 everywhere hover scrolling off", local: true }),
+      { keys: "animated covers motion video moving artwork apple music cover.mp4 everywhere hover scrolling off" }),
     row("Audio quality badges", "On an album's page in Home: Hi-Res, Lossless, or the format and bitrate (like MP3 320), for the album and each song.",
-      toggle(badgesOn(), setBadgesOn), { keys: "audio quality badges hi-res hires lossless bitrate flac mp3 format", local: true }),
+      toggle(badgesOn(), setBadgesOn), { keys: "audio quality badges hi-res hires lossless bitrate flac mp3 format" }),
     h("div", { id: "set-mixes", "data-keys": "mixes mix playlists automatic morning afternoon evening night rediscover on repeat essentials new gems genre artist covers discovery daily weekly monthly yearly make a mix custom own length songs hours" }));
   return Promise.all([fill("#set-mixes", mixSettings),
     isPerson() ? null : fill("#set-playlist-files", playlistFileSettings), // the owner's playlists, as files

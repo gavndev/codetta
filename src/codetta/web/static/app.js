@@ -10,5 +10,8 @@
 
 import { boot } from "./js/account.js";
 import { startI18n } from "./js/i18n.js";
+import { startPrefs } from "./js/prefsync.js";
 
-startI18n().finally(boot); // the reader's language first (English needs nothing), then the page
+// Your preferences from your account first (the same in every browser), then your language
+// (English needs nothing), then the page.
+startPrefs().finally(() => startI18n().finally(boot));
