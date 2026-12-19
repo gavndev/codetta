@@ -57,6 +57,18 @@ def test_a_collaborations_own_credit_doesnt_hide_its_artists():
     assert found == ["Justice", "Michael McDonald", "Juvenile", "Big Tymers", "B.G.", "Ann", "Bob"]
 
 
+def test_a_collaboration_filed_together_still_offers_each_artist():
+    from codetta.core.index import sfold
+    folders = {**FOLDERS, sfold("Jeezy & Metro Boomin"): "Jeezy & Metro Boomin", sfold("Simon & Garfunkel"): "Simon & Garfunkel"}
+    found = resolve(["Jeezy & Metro Boomin", "Jeezy", "Metro Boomin"], count, folders)
+    # Their shared folder first, then each of them (Jeezy only from the album's own list of artists).
+    assert [(a["name"], a.get("together", False)) for a in found] == [
+        ("Jeezy & Metro Boomin", True), ("Metro Boomin", False), ("Jeezy", False)]
+    assert found[1]["with"] == "Jeezy & Metro Boomin"
+    # A band filed under its own name stays one: its members aren't artists of their own here.
+    assert [a["name"] for a in resolve(["Simon & Garfunkel"], count, folders)] == ["Simon & Garfunkel"]
+
+
 def test_several_credits_and_no_repeats():
     assert names("Future", "Metro Boomin & Future", "Yung Lean") == ["Future", "Metro Boomin", "Yung Lean"]
 

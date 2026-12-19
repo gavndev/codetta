@@ -52,11 +52,20 @@ export function artistAvatar(a, size = 40) {
   return box;
 }
 
-const subLine = (a) => (a.folder ? "Artist folder" : a.own ? "Songs in your library" : "Featured: songs they're on");
+const subLine = (a) => (a.together ? "Their folder together" : a.folder ? "Artist folder"
+  : a.own ? "Songs in your library" : "Featured: songs they're on");
+
+/** Each album artist on their own ("Album artists (all)", as MusicBrainz writes it), after the credit
+ *  itself: "Jeezy & Metro Boomin" filed together still offers Jeezy and Metro Boomin. */
+export function albumCredits(albumArtist, tracks) {
+  const each = tracks.flatMap((t) => t.tags?.albumartists || []);
+  return [...new Set([albumArtist, ...each].map((v) => (v || "").trim()).filter(Boolean))];
+}
 
 /** The artist menu: a picture, the name and where a tap leads, for each artist in the credit. */
 function artistMenu(anchor, artists, before) {
-  const menu = h("div", { class: "tools-menu artist-menu", role: "menu" }, artists.map((a) => h("button", {
+  const menu = h("div", { class: "tools-menu artist-menu", role: "menu", "aria-label": plural(artists.length, "artist") },
+    h("p", { class: "artist-menu-head", "aria-hidden": "true" }, plural(artists.length, "artist")), artists.map((a) => h("button", {
     class: "artist-item", type: "button", role: "menuitem",
     onclick: () => { menu.remove(); before(); goTo(a); },
   }, artistAvatar(a, 40), h("span", { class: "artist-item-text" },
@@ -77,7 +86,9 @@ export async function openArtist(anchor, credits, before = () => {}) {
 /** Put the credit's artist pictures (overlapping, up to 3) at the start of ``el``. */
 function addArtistPictures(el, credits, size = 22) {
   artistsOf(credits).then((list) => {
-    if (list.length) el.prepend(h("span", { class: "artist-stack", "aria-hidden": "true" }, list.slice(0, 3).map((a) => artistAvatar(a, size))));
+    // A folder of several filed together has no face of its own: theirs show instead.
+    const faces = list.length > 1 ? list.filter((a) => !a.together) : list;
+    if (faces.length) el.prepend(h("span", { class: "artist-stack", "aria-hidden": "true" }, faces.slice(0, 3).map((a) => artistAvatar(a, size))));
   }).catch(() => {});
   return el;
 }

@@ -13,7 +13,7 @@ import { openToolsMenu, popMenu, renderFolderHead, renderFolders, renderTracks }
 import { playAll, togglePlay } from "./player.js";
 import { currentLanguage, t as tr } from "./i18n.js";
 import { heartButton, markSongs } from "./hearts.js";
-import { albumBio, artistAvatar } from "./artists.js";
+import { albumBio, albumCredits, artistAvatar, artistButton } from "./artists.js";
 import { openPlaylistImport } from "./playlistfiles.js";
 import { statsHead, statsQuery } from "./stats.js";
 import { appMode, onLayoutChange } from "./appmode.js";
@@ -187,7 +187,8 @@ function albumHead(f) {
     h("div", { class: "yours-album-text" },
       h("h1", { dir: "auto", translate: "no" }, a.name,
         a.folder != null ? heartButton("album", a.folder, a.name, { cls: "in-title" }) : null), // the same favourite as on its Library page
-      h("p", { class: "yours-album-artist", dir: "auto", translate: "no" }, a.artist),
+      h("p", { class: "yours-album-artist", dir: "auto", translate: "no" },
+        a.artist ? artistButton(a.artist, albumCredits(a.artist, f.tracks), { pictures: true, faces: albumCredits(a.artist, f.tracks).slice(1) }) : ""),
       h("p", { class: "yours-album-meta" }, [(facts.date && longDate(facts.date)) || a.year, plural(a.songs, "song"), mins ? `${mins} min` : ""].filter(Boolean).join("\u00a0· "),
         qualityBadge(a.quality, { album: true })),
       labels.length ? h("p", { class: "yours-album-label" }, labels.map((name, i) => [i ? ", " : "", h("a", { href: hashFor(SEARCH + `label:"${name}"`),

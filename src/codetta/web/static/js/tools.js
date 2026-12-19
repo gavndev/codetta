@@ -20,7 +20,7 @@ import { openFromNames } from "./fromnames.js";
 import { openFillTag } from "./filltag.js";
 import { openTracklist } from "./tracklist.js";
 import { openCoverExport } from "./coverexport.js";
-import { albumBio, artistButton, artistHead } from "./artists.js";
+import { albumBio, albumCredits, artistButton, artistHead } from "./artists.js";
 import { qualityBadge, scrobbleItem, yoursLink, renderYoursBody, renderYoursFavourites, renderYoursGenre, renderYoursLibrary, reorderGrip, yoursHead, yoursView } from "./yours.js";
 import { renderYoursStats } from "./stats.js";
 import { heartButton } from "./hearts.js";
@@ -477,7 +477,7 @@ export function renderFolderHead() {
           isSpecialPath(state.path) ? null : heartButton("album", f.path, common("album") || f.name, { cls: "in-title" })),
         h("p", { class: "album-meta" },
           [common("albumartist") || common("artist"), common("date").slice(0, 4)].filter(Boolean).flatMap((v, i) => [i ? "\u00a0· " : "",
-            v === (common("albumartist") || common("artist")) && i === 0 ? h("b", {}, artistButton(v, [v], { pictures: true })) : h("b", { dir: "auto" }, v)]),
+            v === (common("albumartist") || common("artist")) && i === 0 ? h("b", {}, artistButton(v, albumCredits(v, f.tracks), { pictures: true, faces: albumCredits(v, f.tracks).slice(1) })) : h("b", { dir: "auto" }, v)]),
           counts.length ? [common("albumartist") || common("artist") || common("date") ? "\u00a0· " : "",
             h("span", { class: "nowrap" }, `${counts.join("\u00a0· ")}${runtime(f.tracks)}`)] : "", skippedNote),
         h("div", { class: "album-chips" },

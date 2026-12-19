@@ -108,7 +108,9 @@ def top_folders(music_dir: Path) -> dict[str, str]:
 
 
 def resolve(credits: Iterable[str], known: Callable[[str], int], folders: dict[str, str]) -> list[dict]:
-    """The artists the credits name: [{"name", "folder", "own"}] in credit order. ``own``: the
+    """The artists the credits name: [{"name", "folder", "own"}] in credit order (``together``: a
+    folder of several artists filed as one, followed by each of them the library has on their own,
+    ``with`` naming it). ``own``: the
     library has them under their own name (a folder or a tag of their own), not only credited
     alongside others; every name is listed either way.
 
@@ -135,7 +137,9 @@ def resolve(credits: Iterable[str], known: Callable[[str], int], folders: dict[s
         name = credit[parts[i][0]:parts[j][1]].strip()
         folder = folders.get(sfold(name))
         if folder is not None:
-            return {"name": folder.rsplit("/", 1)[-1], "folder": folder, "own": True}
+            # "Jeezy & Metro Boomin" filed in a folder of their own: that folder, and (below) each of
+            # them the library also has on their own. A band's members usually aren't, so it stays one.
+            return {"name": folder.rsplit("/", 1)[-1], "folder": folder, "own": True, "together": True}
         if known(name) >= 2 and not any(has(credit[a:b].strip()) for a, b in parts[i:j + 1]):
             return {"name": name, "folder": None, "own": True}
         return None
@@ -149,6 +153,11 @@ def resolve(credits: Iterable[str], known: Callable[[str], int], folders: dict[s
                 hit = band(credit, parts, i, j)
                 if hit:
                     found.setdefault(sfold(hit["name"]), hit)
+                    if hit.get("together"):
+                        for a, b in parts[i:j + 1]:
+                            one = has(credit[a:b].strip())
+                            if one:
+                                found.setdefault(sfold(one["name"]), {**one, "with": hit["name"]})
                     i = j + 1
                     break
             else:
