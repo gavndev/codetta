@@ -234,6 +234,26 @@ export async function loadFolder(path, { keepScroll = false } = {}) {
   }
 }
 
+/** Back to where you were. A long list (hundreds of artists) is drawn a screenful at a time, so the
+ *  place may not exist yet: it's set again as the rest arrives, for a moment, and never once you
+ *  scroll yourself. */
+function restoreScroll(target) {
+  const el = els.browser;
+  el.scrollTop = target;
+  if (!target || el.scrollTop >= target - 1) return;
+  let stop = false;
+  const quit = () => { stop = true; };
+  for (const ev of ["wheel", "touchstart", "keydown", "pointerdown"]) el.addEventListener(ev, quit, { once: true, passive: true });
+  const until = performance.now() + 1500;
+  const again = () => {
+    if (stop || performance.now() > until || state.path !== at) return;
+    el.scrollTop = target;
+    if (el.scrollTop < target - 1) requestAnimationFrame(again);
+  };
+  const at = state.path;
+  requestAnimationFrame(again);
+}
+
 function showFolder(data, scrollTop) {
   if (navTarget === data.path) navTarget = null;
   const sameFolder = state.folder && data.path === state.path;
@@ -270,7 +290,7 @@ function showFolder(data, scrollTop) {
   if (!bang.kind) els.filter.placeholder = roll.on ? "" : filterPlaceholder();
   syncRoll();
   renderBrowser();
-  els.browser.scrollTop = scrollTop;
+  restoreScroll(scrollTop);
   updateSpot();
   syncTabbar();
 }
