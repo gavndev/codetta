@@ -66,7 +66,8 @@ FIELD_GROUPS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("credits", "Credits", ("artists", "albumartists", "composer", "lyricist", "producer", "engineer",
                             "mixer", "djmixer", "remixer", "arranger", "conductor")),
     ("release", "Release details", ("originaldate", "releasetype", "releasestatus", "releasecountry", "label",
-                                    "catalognumber", "barcode", "media", "discsubtitle", "compilation", "script")),
+                                    "catalognumber", "barcode", "media", "discsubtitle", "compilation", "script",
+                                    "musicbrainz_albumcomment", "musicbrainz_albumartistcomment")),
     ("sorting", "Sort names", ("artistsort", "albumartistsort")),
     ("ids", "MusicBrainz IDs & ISRC", ("musicbrainz_albumid", "musicbrainz_releasegroupid", "musicbrainz_trackid",
                                        "musicbrainz_releasetrackid", "musicbrainz_artistid",
@@ -84,6 +85,7 @@ ID_LABELS = {
     "musicbrainz_albumartistid": "Album artist IDs",
     "musicbrainz_workid": "Work ID",
     "script": "Script",
+    "musicbrainz_albumartistcomment": "Album artist disambiguation",
 }
 ALL_FIELDS = tuple(k for _, _, keys in FIELD_GROUPS for k in keys)
 
@@ -179,6 +181,14 @@ def credit_string(credits: list | None, sort: bool = False) -> str:
         name = (artist.get("sort-name") if sort else None) or c.get("name") or artist.get("name") or ""
         out.append(f"{name}{c.get('joinphrase') or ''}")
     return _clip("".join(out).strip())
+
+
+def _first_disambiguation(credits: list | None) -> str:
+    """The main (first credited) artist's disambiguation, e.g. "UK band"."""
+    for c in credits or []:
+        if isinstance(c, dict):
+            return _clip(str((c.get("artist") or {}).get("disambiguation") or "").strip())
+    return ""
 
 
 def credit_names(credits: list | None) -> list[str]:
@@ -797,6 +807,10 @@ def album_tags(rel: dict) -> dict[str, list[str]]:
         "releasecountry": [rel.get("country") or ""],
         "barcode": [rel.get("barcode") or ""],
         "script": [(rel.get("text-representation") or {}).get("script") or ""],
+        # MusicBrainz's notes that tell same-named releases and artists apart ("Deluxe edition",
+        # "UK band"), so Organize can keep them in separate folders.
+        "musicbrainz_albumcomment": [rel.get("disambiguation") or ""],
+        "musicbrainz_albumartistcomment": [_first_disambiguation(credits)],
     }
     infos = [li for li in rel.get("label-info") or [] if isinstance(li, dict)]
     tags["label"] = _unique((li.get("label") or {}).get("name") for li in infos)

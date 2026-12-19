@@ -57,6 +57,11 @@ def _cue_album(c):
                                            '  TRACK 02 AUDIO\n    TITLE "Two"\n    INDEX 01 00:00:30\n')
 
 
+def _feat_artist(c):
+    """A song credited to "Some Artist feat. Guest", for "Move feat. to the title"."""
+    c.engine.update_tags(c.music / _files(c)[0], {"title": "With a Guest", "artist": "Some Artist feat. Guest"})
+
+
 def _same_song_twice(c):
     """An MP3 copy of the FLAC, with the same tags: Library health's "Same song twice"."""
     flac = next(f for f in _files(c) if f.endswith(".flac"))
@@ -100,6 +105,7 @@ STEPS = [
     ("remove duplicates", None, ("POST", "/api/actions/tagtools.dedupe/run", {"folder": F, "dry_run": False})),
     ("keep only essentials", None, ("POST", "/api/actions/tagtools.keep-only/run", {"folder": F, "dry_run": False})),
     ("tidy: feat.", None, ("POST", "/api/actions/tidy.feat/run", {"folder": F, "dry_run": False})),
+    ("tidy: feat. to the title", _feat_artist, ("POST", "/api/actions/tidy.feat-to-title/run", {"folder": F, "dry_run": False})),
     ("tidy: title case", None, ("POST", "/api/actions/tidy.title-case/run", {"folder": F, "dry_run": False})),
     ("tidy: clean titles", None, ("POST", "/api/actions/tidy.clean-titles/run", {"folder": F, "dry_run": False})),
     ("tidy: trim", None, ("POST", "/api/actions/tidy.trim/run", {"folder": F, "dry_run": False})),

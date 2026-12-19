@@ -40,7 +40,7 @@ def titles(c):
 def test_builtin_actions_preview_apply_undo(make):
     with make() as c:
         acts = {a["id"]: a for a in c.get("/api/plugins").json()["actions"]}
-        assert {"tidy.clean-titles", "tidy.feat", "tidy.title-case", "tidy.trim"} <= set(acts)
+        assert {"tidy.clean-titles", "tidy.feat", "tidy.feat-to-title", "tidy.title-case", "tidy.trim"} <= set(acts)
         prev = c.post("/api/actions/tidy.clean-titles/run", json={"folder": "Album"}).json()
         assert prev["changing"] == 1 and titles(c)[0] == "Night Drive (Official Video)"
         c.post("/api/actions/tidy.clean-titles/run", json={"folder": "Album", "dry_run": False})

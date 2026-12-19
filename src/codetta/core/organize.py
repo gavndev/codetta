@@ -60,7 +60,11 @@ SIDECAR_SUFFIXES = (".lrc",)  # follow their audio file when renamed
 PLACEHOLDERS = frozenset({"[unknown]", "[untitled]", "[no artist]", "unknown", "unknown artist", "unknown album",
                           "untitled", "no title", "<unknown>", "?"})
 # Other names for a tag, as people write them coming from other taggers.
-ALIASES = {"albumtype": "releasetype", "recordlabel": "label", "cataloguenumber": "catalognumber", "catno": "catalognumber"}
+ALIASES = {"albumtype": "releasetype", "recordlabel": "label", "cataloguenumber": "catalognumber", "catno": "catalognumber",
+           # MusicBrainz's disambiguation, under the names people know it by (beets: albumdisambig).
+           "albumversion": "musicbrainz_albumcomment", "albumcomment": "musicbrainz_albumcomment",
+           "albumdisambig": "musicbrainz_albumcomment",
+           "albumartistcomment": "musicbrainz_albumartistcomment", "albumartistdisambig": "musicbrainz_albumartistcomment"}
 
 _TOKEN = re.compile(r"\{([^{}]*)\}")
 _UNSAFE = re.compile(r'[<>:"/\\|?*\x00-\x1f\x7f]')

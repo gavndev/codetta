@@ -89,6 +89,9 @@ FIELDS: tuple[Field, ...] = (
     Field("originaldate", "Original date", "Release"),
     Field("releasecountry", "Release country", "Release"),
     Field("discsubtitle", "Disc subtitle", "Release"),
+    # MusicBrainz's disambiguation of the release ("Deluxe edition"), where beets keeps it and
+    # Navidrome reads it as the album version.
+    Field("musicbrainz_albumcomment", "Album version", "Release"),
     Field("compilation", "Compilation (1 = yes)", "Release"),
     # Explicit content, the way Navidrome (OpenSubsonic explicitStatus) and Apple Music read it:
     # 1 = explicit, 2 = clean, 0 = not rated.
@@ -270,6 +273,8 @@ _ASF_NAMES = {
     "musicbrainz_albumartistid": "MusicBrainz/Album Artist Id",
     "musicbrainz_releasegroupid": "MusicBrainz/Release Group Id",
     "musicbrainz_workid": "MusicBrainz/Work Id",
+    "musicbrainz_albumcomment": "MusicBrainz/Album Comment",
+    "musicbrainz_albumartistcomment": "MusicBrainz/Album Artist Comment",
 }
 _FROM_ASF = {v.lower(): k for k, v in _ASF_NAMES.items()}
 # Technical attributes written by encoders: never shown or edited as tags.
@@ -342,6 +347,8 @@ EasyID3.RegisterTXXXKey("work", "WORK")
 EasyID3.RegisterTXXXKey("showmovement", "SHOWMOVEMENT")
 EasyID3.RegisterTXXXKey("script", "SCRIPT")
 EasyID3.RegisterTXXXKey("itunesadvisory", "ITUNESADVISORY")
+EasyID3.RegisterTXXXKey("musicbrainz_albumcomment", "MusicBrainz Album Comment")
+EasyID3.RegisterTXXXKey("musicbrainz_albumartistcomment", "MusicBrainz Album Artist Comment")
 # ReplayGain as TXXX frames (what Picard, rsgain and foobar2000 write, and Navidrome reads),
 # rather than mutagen's own replaygain_* names, which use the old RVA2 frame few players read.
 for _rg in ("track_gain", "track_peak", "album_gain", "album_peak"):
@@ -525,6 +532,8 @@ for _key, _atom_name in {
     "musicbrainz_releasetrackid": "MusicBrainz Release Track Id",
     "musicbrainz_releasegroupid": "MusicBrainz Release Group Id",
     "musicbrainz_workid": "MusicBrainz Work Id",
+    "musicbrainz_albumcomment": "MusicBrainz Album Comment",
+    "musicbrainz_albumartistcomment": "MusicBrainz Album Artist Comment",
     "replaygain_track_gain": "REPLAYGAIN_TRACK_GAIN",
     "replaygain_track_peak": "REPLAYGAIN_TRACK_PEAK",
     "replaygain_album_gain": "REPLAYGAIN_ALBUM_GAIN",

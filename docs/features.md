@@ -677,6 +677,14 @@ work too. For example
 
 gives `Kōsei Mori/album/Northern Signal - Low Orbit Records LOR-014 (2021)/03 Harbour Lights.flac`.
 
+Two artists or albums with the same name stay apart with MusicBrainz's
+disambiguation, which Match on MusicBrainz writes: `{albumartistcomment}`
+("UK band") and `{albumversion}` ("Deluxe edition", also read as
+`{albumdisambig}`, beets' name). Both are empty for most music, so put them in
+`[ … ]`:
+
+    {albumartist}[ ({albumartistcomment})]/{album}[ ({albumversion})]/{disctrack} {title}
+
 **Functions** shape the text, with the names foobar2000 and Picard use.
 They're listed under the tag buttons; tap one to add an example. For example
 
@@ -734,7 +742,8 @@ Activity that **Undo** reverses. On phones they're in the **…** menu.
   keeps both.
 - **Actions**: one-tap tidy-ups. Built in: **Clean up titles** (removes
   "(Official Video)", "[Explicit]", "(Lyrics)"…), **Write features as
-  "feat."**, **Title Case**, **Trim spaces**, and the tag tools: **Change
+  "feat."**, **Move "feat." to the title** ("Song" by "Artist feat. Guest"
+  becomes "Song (feat. Guest)" by "Artist"), **Title Case**, **Trim spaces**, and the tag tools: **Change
   case** (UPPER, lower, Title or Sentence case), **Fix garbled text**
   ("BeyoncÃ©" → "Beyoncé", and Cyrillic, Japanese, Chinese or Korean from old
   Windows rips; correct names are never touched), **Split into separate

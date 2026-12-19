@@ -9,6 +9,9 @@ _NOISE = re.compile(
     r"\s*[\(\[]\s*(official\s+(music\s+)?(video|audio|lyric video|visualizer)|lyrics?|audio|hq|hd|"
     r"explicit|clean|free\s*(dl|download)|visualizer)\s*[\)\]]", re.IGNORECASE)
 _FEAT = re.compile(r"\b(?:ft|feat|featuring)\b\.?(?=\s)", re.IGNORECASE)  # "ft", "ft.", "Feat", "featuring" -> "feat."
+# "Artist feat. Guest", "Artist (ft. Guest & Other)": the main artist, then the guests.
+_FEAT_ARTIST = re.compile(r"^(.+)\s+[\(\[]?\s*(?:ft|feat|featuring)\b\.?\s+(.+?)\s*[\)\]]?\s*$", re.IGNORECASE)
+_HAS_FEAT = re.compile(r"\b(?:ft|feat|featuring)\b\.?\s", re.IGNORECASE)
 _SMALL = {"a", "an", "and", "as", "at", "but", "by", "for", "in", "nor", "of", "on", "or", "the", "to", "vs", "via"}
 _ALWAYS_LOWER = {"feat", "ft", "vs", "x"}  # "Song ft. Zayn", "A vs. B": lower case wherever they are
 
@@ -40,6 +43,25 @@ def _each(tags: dict, key: str, fn) -> dict | None:
     return {key: new} if new != old else None
 
 
+def _feat_to_title(tags: dict) -> dict | None:
+    """"Song" by "Artist feat. Guest" -> "Song (feat. Guest)" by "Artist". A song whose title
+    already names its guests, or that has no title, is left alone."""
+    titles, artists = tags.get("title") or [], tags.get("artist") or []
+    if len(titles) != 1 or not titles[0].strip() or _HAS_FEAT.search(titles[0] + " "):
+        return None
+    main, guests = [], []
+    for a in artists:
+        m = _FEAT_ARTIST.match(a)
+        if m and m.group(1).strip() and m.group(2).strip():
+            main.append(m.group(1).strip())
+            guests.append(m.group(2).strip())
+        else:
+            main.append(a)
+    if not guests:
+        return None
+    return {"artist": main, "title": [f"{titles[0].rstrip()} (feat. {' & '.join(guests)})"]}
+
+
 def setup(codetta) -> None:
     codetta.add_action(
         id="clean-titles", label="Clean up titles",
@@ -53,6 +75,13 @@ def setup(codetta) -> None:
         fields=["title", "artist"],
         run=lambda tags: {**(_each(tags, "title", lambda t: _FEAT.sub("feat.", t)) or {}),
                           **(_each(tags, "artist", lambda t: _FEAT.sub("feat.", t)) or {})} or None,
+    )
+    codetta.add_action(
+        id="feat-to-title", label="Move “feat.” to the title",
+        description="“Song” by “Artist feat. Guest” becomes “Song (feat. Guest)” by “Artist”, "
+                    "so the song files under its main artist.",
+        fields=["title", "artist"],
+        run=_feat_to_title,
     )
     codetta.add_action(
         id="title-case", label="Title Case",
