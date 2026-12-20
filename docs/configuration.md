@@ -99,6 +99,33 @@ Choices made in the app are saved in `connections.json` in the config folder.
 The provided compose file also runs the container with a read-only system
 filesystem and without the ability to gain extra privileges.
 
+## Multiple libraries
+
+Keep music in more than one place (two drives, a FLAC collection and an MP3 one, a NAS share)? Mount
+each one **inside** `/music`, and each becomes its own library:
+
+```yaml
+services:
+  codetta:
+    volumes:
+      - /mnt/flac:/music/FLAC
+      - /mnt/mp3:/music/MP3:ro
+```
+
+- **Each mount is a library.** A folder directly inside `/music` that's a separate mount (or a
+  symbolic link) shows as its own library at the top of the Library, with its own artists and albums.
+  Codetta never moves, renames or deletes the library folder itself.
+- **`{library}` in Organize.** Organize keeps each song inside the library it's already in. With
+  more than one library, patterns can also use `{library}` (the name of the song's library) to say
+  where it goes in the path, e.g. `{library}/{albumartist}/{album}/…`. A pattern that starts with a
+  library's name (`MP3/{albumartist}/…`) moves songs into that library.
+- **`:ro` mounts are never written to.** A library mounted read-only is only ever read: Organize,
+  Auto-match, the Inbox and the file tools leave it alone and say why. It still plays, shows in Home
+  and goes to music apps like any other.
+- **Overlapping libraries show songs twice.** If two libraries hold the same music (the same albums
+  in FLAC and in MP3, say), Codetta sees two copies, so those songs appear twice in Home, mixes and
+  search. Mount only one of them, or keep the copies in libraries that don't overlap.
+
 ## Remote access and HTTPS
 
 Codetta serves plain HTTP on port 8111. On your home network, or over
