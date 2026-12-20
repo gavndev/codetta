@@ -2,6 +2,10 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **Fix: a paused song could start again by itself.** After a dropped connection the player tries the song again a few seconds later; if you pressed pause meanwhile, that try played it anyway. It now stays paused, ready where it was.
+
 ## 0.23.1 (2026-12-20)
 
 Picard's tagger scripts, Actions that run on every match, hearts and stars where you like them, and a handful of fixes.

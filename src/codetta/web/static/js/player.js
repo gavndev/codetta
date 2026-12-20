@@ -39,7 +39,7 @@ export function canPlay(format) {
 
 const player = {
   handoff: null, // the device a waiting song was picked up from (the resume pill shows), or null
-  audio: null, spare: null, resumeAt: 0, path: null, folder: null, folderName: "", track: null, seeking: false, restored: false,
+  audio: null, spare: null, resumeAt: 0, wantPlay: null, reloading: 0, path: null, folder: null, folderName: "", track: null, seeking: false, restored: false,
   queue: [], order: [], pos: -1, // what plays (folder order), the play order (shuffled or not), where we are in it
   shuffle: (() => { try { return localStorage.getItem("codetta-shuffle") === "1"; } catch { return false; } })(),
   // Smart shuffle: your list in random order with songs that fit woven in (picked the way Autoplay picks).
@@ -316,6 +316,11 @@ function makeAudio() {
   // (Data still arriving counts as alive: a slow connection is left to finish, not started over.)
   for (const ev of ["play", "playing", "timeupdate", "progress"]) on(ev, () => { stall.moved = Date.now(); stall.at = a.currentTime; });
   on("play", watchStall);
+  // What you want: playing, or paused. A retry after a dropped connection or a stall plays again only if
+  // you still want it playing (one that came due after you pressed pause started the song by itself).
+  // A reload's own pause, as the song is swapped in again, isn't yours.
+  on("play", () => { if (a === player.audio) player.wantPlay = true; });
+  on("pause", () => { if (a === player.audio && Date.now() > player.reloading) player.wantPlay = false; });
   return a;
 }
 
@@ -678,10 +683,12 @@ const WAITS = [1, 2, 4, 8, 15, 30]; // seconds between tries while the server ca
 function reloadAt(t, at) {
   const a = player.audio;
   if (!a || player.track !== t) return;
+  player.reloading = Date.now() + 1500; // the pause the new src brings isn't yours
   a.dataset.path = t.path;
   a.src = streamUrl(t) + (at > 1 ? `#t=${Math.floor(at)}` : "");
   player.resumeAt = at > 1 ? at : 0;
   if (at > 1) a.addEventListener("loadedmetadata", () => { try { a.currentTime = at; } catch { /* from the top */ } }, { once: true });
+  if (player.wantPlay === false) { syncPlayer(); return; } // paused since it went wrong: ready where it was, not playing
   a.play().catch(() => { /* still not loading: the "error" event comes back here; not allowed: paused for a tap */ }).finally(syncPlayer);
 }
 
