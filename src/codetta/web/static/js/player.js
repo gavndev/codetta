@@ -578,6 +578,12 @@ function reportPlay() {
   }
 }
 
+/** Pause whatever is playing (or trying to: a browser with no sound device never gets past starting). */
+export function pausePlayback() {
+  player.audio?.pause();
+  syncPlayer();
+}
+
 /** Play / Shuffle on an album page: the whole list from the top, or shuffled from a random song
  * (Play turns shuffle off, Shuffle turns it on, like a music app). */
 export async function playAll(list, shuffle = false) {

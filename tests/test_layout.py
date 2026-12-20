@@ -490,10 +490,13 @@ def test_a_song_picked_up_from_another_device_waits_in_one_small_pill(page):
         ? orig(String(url)).then(async (r) => { const d = await r.json(); return new Response(JSON.stringify({ ...d, device: 'Narjo', changed: Date.now() / 1000 }), { headers: { 'Content-Type': 'application/json' } }); })
         : orig(url, opts);
     }""")
-    # Pause what's playing, so there is a queue saved to pick up. Only if it is still playing: where the
-    # browser can't play audio (WebKit on CI), the stall watchdog has paused it already, and a click would play.
-    if page.locator(".np-play").get_attribute("aria-label") == "Pause":
-        page.locator(".np-play").click()
+    # Pause what's playing, so there is a queue saved to pick up. Straight to the player, not its button:
+    # where the browser has no sound device (WebKit on CI) a song can sit "starting" forever, not paused
+    # yet not showing Pause, and a tap on Play would only start it again.
+    page.evaluate("""async () => {
+      const src = document.querySelector('script[type=module]').src.replace(/app\\.js.*/, 'js/player.js');
+      (await import(src)).pausePlayback();
+    }""")
     page.wait_for_timeout(1500)
     page.evaluate("""async () => {
       const src = document.querySelector('script[type=module]').src.replace(/app\\.js.*/, 'js/player.js');
