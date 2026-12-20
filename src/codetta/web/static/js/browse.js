@@ -88,7 +88,12 @@ let navTarget = null; // the folder we're currently heading to
  *  bottom, a new start with nothing to go back to. */
 export async function navigate(path, { fresh = false } = {}) {
   if (path === (navTarget ?? state.path) && state.folder) return;
-  const back = !fresh && state.folder ? pageHere() : null;
+  // Going up to a folder this one is in (its back link, or the trail) isn't "coming from" here: the
+  // folder's own back link then goes up again. Otherwise an artist with one album would bounce
+  // back and forth between the two (album ‹ artist, artist ‹ album) forever.
+  const inLibrary = (p) => !/^[\x00-\x1f]/.test(p); // not Home, a search or MusicBrainz (their keys start with a control character)
+  const upward = inLibrary(state.path) && inLibrary(path) && (path === "" ? state.path !== "" : state.path.startsWith(path + "/"));
+  const back = !fresh && !upward && state.folder ? pageHere() : null;
   if (!(await confirmDiscard())) return;
   navTarget = path;
   history.pushState({ path, back }, "", hashFor(path));

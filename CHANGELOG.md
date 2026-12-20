@@ -2,6 +2,10 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **Fix: back went round in circles.** Open an album straight away (from a link, or Home's "Show in Library") and its back link took you to the artist, whose back link took you to the album again, forever. Going up now keeps going up: album, artist, Library.
+
 ## 0.23.0 (2026-12-20)
 
 A big one: Navidrome's smart playlists, your Picard naming scripts, stars beside an album's popular songs, letters down the side of long lists, and songs that start sooner and never sit silent.

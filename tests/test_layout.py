@@ -537,3 +537,23 @@ def test_the_a_to_z_scrubber_stays_clear_of_the_player_and_jumps(page):
       const q = [...document.querySelectorAll('#folders .folder')].find((e) => e.querySelector('.folder-name').textContent.startsWith('Q'));
       const r = q.getBoundingClientRect(); return r.top >= b.top - 1 && r.bottom <= b.bottom + 1; }""")
     assert seen, "the first Q artist isn't on screen after tapping Q"
+
+
+def test_back_from_an_album_goes_up_and_never_loops(page):
+    """An album opened straight away (a link, Home's "Show in Library"): its back link goes up to the
+    artist, and the artist's goes up to the Library, not back down to the album and round again."""
+    if not page.layout.startswith("phone"):
+        pytest.skip("a phone shows the back link alone; a computer shows the whole trail")
+    page.evaluate("location.hash = '#/Northern%20Lights/Quiet%20Harbour%20(2019)'")
+    back = page.locator("#crumbs .crumb-back")
+    page.wait_for_function("decodeURIComponent(location.hash).endsWith('Quiet Harbour (2019)')")
+    back.wait_for(state="visible")
+    seen = []
+    for _ in range(3):
+        if not back.count() or not back.is_visible():
+            break
+        seen.append(back.inner_text())
+        back.click()
+        page.wait_for_timeout(500)
+    assert seen == ["Northern Lights", "Library"], seen
+    assert page.evaluate("location.hash") in ("#/", "")
