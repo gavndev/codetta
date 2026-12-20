@@ -3626,6 +3626,13 @@
   "{songs} in {where} will change.": "Cambiarán {songs} en {where}.",
   "Write to {songs}": "Escribir en {songs}",
   "The tagger scripts change nothing here.": "Los scripts de etiquetado no cambian nada aquí.",
-  "Picard's tagger scripts from Settings → Library, on these songs (you see every change first)": "Los scripts de etiquetado de Picard de Ajustes → Biblioteca, en estas canciones (ves cada cambio antes)"
+  "Picard's tagger scripts from Settings → Library, on these songs (you see every change first)": "Los scripts de etiquetado de Picard de Ajustes → Biblioteca, en estas canciones (ves cada cambio antes)",
+  "Beside the title": "Junto al título",
+  "On the right": "A la derecha",
+  "Hearts in song lists": "Corazones en las listas de canciones",
+  "Beside the title, or lined up on the right by the time.": "Junto al título, o alineados a la derecha junto a la duración.",
+  "Popular stars": "Estrellas de populares",
+  "On an album's page in Home: beside the title, or lined up on the right.": "En la página de un álbum en Inicio: junto al título, o alineadas a la derecha.",
+  "Quality badges in song lists": "Insignias de calidad en las listas de canciones"
  }
 }

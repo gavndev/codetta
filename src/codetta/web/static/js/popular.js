@@ -32,8 +32,7 @@ export function loadPopular() {
       if (albumNow() !== id) return;
       for (const row of els.tracks.querySelectorAll(".track-row[data-path]")) {
         if (!known.get(id).has(row.dataset.path) || row.querySelector(".pop-star")) continue;
-        const after = row.querySelector(".heart-btn.in-row");
-        if (after) after.after(star());
+        row.querySelector(".pop-slot")?.append(star()); // beside the title or on the right, as set
       }
     })
     .catch(() => { /* no stars this time */ })

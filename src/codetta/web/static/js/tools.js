@@ -27,7 +27,7 @@ import { albumBackdrop } from "./albumbg.js";
 import { pickImport, quickImportFolder } from "./files.js";
 import { scrubber } from "./scrubber.js";
 import { loadPopular, popularStar } from "./popular.js";
-import { qualityBadge, scrobbleItem, yoursLink, renderYoursBody, renderYoursFavourites, renderYoursGenre, renderYoursLibrary, reorderGrip, yoursHead, yoursView } from "./yours.js";
+import { badgesOn, markPlace, qualityBadge, scrobbleItem, yoursLink, renderYoursBody, renderYoursFavourites, renderYoursGenre, renderYoursLibrary, reorderGrip, yoursHead, yoursView } from "./yours.js";
 import { renderYoursStats } from "./stats.js";
 import { heartButton } from "./hearts.js";
 import { copySelected, pasteSelected } from "./selection.js";
@@ -744,7 +744,7 @@ export function renderTracks() {
   els.tracks.classList.toggle("in-home", !!f.yours); // every song's heart shows beside its title
   const col = (show, width) => (show ? [width] : []);
   const cols = (withAlbum) => ["44px", "40px", ...col(!oneAlbum, "48px"), "minmax(0, 2.2fr)", ...col(!sameArtist, "minmax(0, 1.4fr)"),
-    ...col(!oneAlbum && withAlbum, "minmax(0, 1.4fr)"), ...col(!oneFormat, "76px"), "60px", "56px"].join(" ");
+    ...col(!oneAlbum && withAlbum, "minmax(0, 1.4fr)"), ...col(!oneFormat, "76px"), `${60 + marksWidth()}px`, "56px"].join(" ");
   els.tracks.style.setProperty("--cols", cols(true));
   els.tracks.style.setProperty("--cols-mid", cols(false));
 
@@ -800,8 +800,39 @@ function rowBadge(t) {
   return badge;
 }
 
+/** How much wider the time column is for the marks set to sit on the right (their slots and the gaps). */
+function marksWidth() {
+  const y = state.folder?.yours;
+  if (!y) return 0;
+  const album = y.view === "album";
+  const slots = [album && badgesOn() && markPlace("badge") === "right" ? 76 : 0, markPlace("heart") === "right" ? 30 : 0,
+    album && markPlace("star") === "right" ? 18 : 0].filter(Boolean);
+  return slots.reduce((a, b) => a + b, 0) + slots.length * 8;
+}
+
+/** A song's heart, popular star and quality badge (Home only), each where Settings → Listening puts it:
+ *  beside the title, or on the right by the time, in a slot of its own width so they line up down the list.
+ *  The star's slot is drawn empty and filled when the album's popular songs are known. */
+function rowMarks(t, title) {
+  const out = { title: [], right: [] };
+  if (t.error || !state.folder?.yours) return out; // the Library's rows are for the files
+  const albumView = state.folder.yours.view === "album";
+  const parts = [
+    ["badge", albumView ? rowBadge(t) : null, albumView && badgesOn()],
+    ["heart", heartButton("song", t.path, title || t.name, { cls: "in-row" }), true],
+    ["star", h("span", { class: "pop-slot" }, popularStar(t.path)), albumView], // right of the heart: one of the album's most played
+  ];
+  for (const [kind, el, shown] of parts) {
+    if (!shown) continue;
+    if (markPlace(kind) === "right") out.right.push(h("span", { class: `mark-slot mark-${kind}` }, el));
+    else if (el) out.title.push(el);
+  }
+  return out;
+}
+
 function trackRow(t, { oneAlbum, albumArtist, disc }) {
   const title = first(t, "title");
+  const marks = rowMarks(t, title);
   const artist = (t.tags.artist || []).join(", ");
   const album = first(t, "album");
   const checkbox = h("input", {
@@ -836,17 +867,14 @@ function trackRow(t, { oneAlbum, albumArtist, disc }) {
       : h("span", { class: "art-none", title: "No cover" }, icon("note"))),
     h("div", { class: "col-title" },
       h("span", { class: "main", translate: "no" }, h("span", { class: "main-text" }, title || h("span", { class: "untitled" }, t.name)),
-        state.folder?.yours?.view === "album" ? rowBadge(t) : null, // right after the title
-        // Hearts beside songs are for Home, where you listen; the Library's rows are for the files
-        // (favourite from the player, an album's page, or Home).
-        t.error || !state.folder?.yours ? null : heartButton("song", t.path, title || t.name, { cls: "in-row" }),
-        t.error || !state.folder?.yours ? null : popularStar(t.path)), // right of the heart: one of the album's most played
+        marks.title),
       subLine(t, { artist, album, title, oneAlbum, albumArtist }),
       title ? h("span", { class: "fname", translate: "no", dir: "auto" }, t.name) : null), // the file itself, at a glance
     h("div", { class: "col-artist", translate: t.error ? null : "no" }, t.error ? t.error : artist ? artistButton(artist, t.tags.artist || []) : ""),
     h("div", { class: "col-album", translate: "no" }, album),
     h("div", { class: "col-fmt" }, t.format ? h("span", { class: "badge" }, fmtLabel(t.format)) : ""),
-    h("div", { class: "col-dur" }, fmtDuration(t.duration)),
+    h("div", { class: `col-dur${marks.right.length ? " has-marks" : ""}` }, marks.right.length ? h("span", { class: "row-marks" }, marks.right) : null,
+      h("span", { class: "dur-text" }, fmtDuration(t.duration))),
     h("div", { class: "col-play" }, reorderGrip(t) || (!t.error && canPlay(t.format) ? h("button", {
       class: "play-btn", type: "button", "aria-label": `Play ${title || t.name}`,
       onclick: (e) => { e.stopPropagation(); togglePlay(t); },

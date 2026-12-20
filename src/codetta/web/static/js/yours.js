@@ -109,6 +109,20 @@ export function setBadgesOn(on) {
   if (state.folder?.yours?.view === "album") { renderFolderHead(); renderTracks(); }
 }
 
+// ---- Where a song's heart, popular star and quality badge sit in Home (Settings → Listening) ----------
+// Beside the title (as Apple Music does: they read as part of the song's name), or on the right, lined up
+// down the list beside the time. Each on its own, so they can be mixed. (The column: jpjpjunior's idea, #41.)
+
+export const MARK_PLACES = [["title", "Beside the title"], ["right", "On the right"]];
+const MARK_KEYS = { heart: "codetta-mark-heart", star: "codetta-mark-star", badge: "codetta-mark-badge" };
+export function markPlace(kind) {
+  try { return localStorage.getItem(MARK_KEYS[kind]) === "right" ? "right" : "title"; } catch { return "title"; }
+}
+export function setMarkPlace(kind, place) {
+  try { place === "right" ? localStorage.setItem(MARK_KEYS[kind], "right") : localStorage.removeItem(MARK_KEYS[kind]); } catch { /* private mode */ }
+  if (state.folder?.yours) renderTracks();
+}
+
 /** "Hi-Res", "Lossless" or "MP3 320"; tapping it says exactly what the file is. */
 export function qualityBadge(q, { album = false } = {}) {
   if (!q || !badgesOn()) return null;

@@ -1916,8 +1916,8 @@ dialog.sheet.wide { width: min(760px, calc(100vw - 32px)); }
 .track-row .col-play { overflow: visible; } /* the button grows left over the time when pointed at */
 .tracks.multi-disc .track-row .col-num { overflow: visible; text-overflow: clip; }
 .num-disc { font-size: 12.5px; letter-spacing: -0.02em; }
-.col-dur { transition: opacity var(--dur-fast) ease; }
-.track-row:has(.play-btn:hover) .col-dur, .track-row:has(.play-btn:focus-visible) .col-dur { opacity: 0; }
+.track-row:has(.play-btn:hover) .dur-text, .track-row:has(.play-btn:focus-visible) .dur-text { opacity: 0; }
+.dur-text { transition: opacity var(--dur-fast) ease; }
 
 /* ---- Organize ------------------------------------------------------------------------------- */
 
@@ -3970,10 +3970,26 @@ button.yours-card { font: inherit; color: inherit; text-align: start; cursor: po
 .pop-star { display: inline-flex; align-items: center; flex: none; color: var(--accent); margin-left: 2px; vertical-align: middle; }
 .pop-star svg { width: 14px; height: 14px; fill: currentColor; stroke: currentColor; stroke-width: 1.2; }
 .heart-btn.in-row svg { width: 14px; height: 14px; }
+/* A popular star's place, drawn before the star is known: beside the title it takes no room. */
+.pop-slot { display: contents; }
+/* Marks set to sit on the right (Settings → Listening): fixed-width slots before the time, so a heart, star
+   or badge is in the same place on every row, whichever songs have one. */
+.track-row .col-dur.has-marks { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.row-marks { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+.mark-slot { display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.mark-slot.mark-badge { width: 76px; justify-content: flex-end; }
+.mark-slot.mark-badge .q-badge { margin-left: 0; }
+.mark-slot.mark-heart { width: 30px; }
+.mark-slot.mark-star { width: 18px; }
+.mark-slot .pop-star { margin-left: 0; }
+/* On the right edge, "Favourited!" opens to the heart's left, where there's room. */
+.mark-slot .heart-btn.in-row .heart-say { left: auto; right: calc(100% - 4px); transform: translate(6px, -50%) scale(0.4); transform-origin: right center; }
+.mark-slot .heart-btn.in-row.say .heart-say { transform: translate(0, -50%) scale(1); }
+@media (max-width: 760px) { .mark-slot.mark-badge { width: auto; } .row-marks { gap: 6px; } .mark-slot.mark-badge:has(> .q-badge.q-same), .mark-slot.mark-badge:empty { display: none; } }
 /* In Home every song shows its heart beside the title, favourite or not: it's where you listen, so
    it's where you'd reach for it. (The Library's rows have none: they're for the files.) */
-.tracks.in-home .track-row .col-title .heart-btn.in-row[aria-pressed="false"] { opacity: 0.55; }
-.tracks.in-home .track-row:hover .col-title .heart-btn.in-row[aria-pressed="false"], .tracks.in-home .track-row .col-title .heart-btn.in-row[aria-pressed="false"]:focus-visible { opacity: 1; }
+.tracks.in-home .track-row .heart-btn.in-row[aria-pressed="false"] { opacity: 0.55; }
+.tracks.in-home .track-row:hover .heart-btn.in-row[aria-pressed="false"], .tracks.in-home .track-row .heart-btn.in-row[aria-pressed="false"]:focus-visible { opacity: 1; }
 .yours-album-text h1 .heart-btn.in-title { vertical-align: middle; margin-left: 6px; }
 @media (max-width: 760px) { .heart-btn.in-row { width: 40px; height: 40px; margin: -12px -6px; } } /* a finger-sized target, same row height */
 /* The full player: the song's heart next to its title. */
