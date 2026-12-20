@@ -18,8 +18,9 @@ from codetta.core.people import ForPerson, PerPerson, current_person
 from codetta.core import mixcovers
 from codetta.core.albumfacts import album_facts
 from codetta.core import mixes as mixes_mod
+from codetta.core import smartplaylists as smart
 from codetta.core.quality import album_quality, quality
-from codetta.web.common import MAX_PATH_CHARS, VERSION, FavouriteIn, MixesIn, CustomMixIn, GenreRenameIn, QuietIn, HeartsIn, LastfmAppIn, ListenBrainzIn, PlayedIn, PlaylistChangeIn, QueueIn, MAX_PATHS_PER_REQUEST, PlaylistIn, StarIn
+from codetta.web.common import MAX_PATH_CHARS, VERSION, FavouriteIn, MixesIn, CustomMixIn, GenreRenameIn, QuietIn, HeartsIn, LastfmAppIn, ListenBrainzIn, PlayedIn, PlaylistChangeIn, QueueIn, MAX_PATHS_PER_REQUEST, PlaylistIn, SmartIn, StarIn
 
 LIST_SIZE = 100  # most played / recently played
 SONGS_MAX = 10_000  # Your music → Songs lists this many at most (search finds the rest)
@@ -600,12 +601,187 @@ def register(app, shared) -> None:
             memo["mix_songs_cat"], memo["mix_songs"] = cat, out
         return list(memo["mix_songs"])
 
+    # ---- Smart playlists (.nsp rules, core/smartplaylists.py) -------------------------------------------
+    # From two places: .nsp files in the library (everyone's, read as they are, like Navidrome does) and
+    # each person's own (an .nsp added in Settings, or brought in from Navidrome's database). Worked out
+    # for whoever is listening (their favourites, plays and ratings), at most once a minute, and shown
+    # with the mixes: on Home and in every music app.
+    nsp = {"at": 0.0, "files": [], "busy": False, "read": {}}
+
+    def look_for_nsp(force: bool = False) -> None:
+        """Look for .nsp files in the library, in the background (a big library takes a moment): now and
+        then, and straight away when the library is refreshed."""
+        if nsp["busy"] or (not force and time.time() - nsp["at"] < 600) or library.root is None:
+            return
+        nsp["busy"] = True
+
+        def run() -> None:
+            from codetta.core.playlistfiles import find_files
+            try:
+                nsp["files"] = find_files(library.root, ext=(".nsp",))
+            except OSError:
+                pass
+            finally:
+                nsp["at"], nsp["busy"] = time.time(), False
+                smart_cache.clear()
+        threading.Thread(target=run, name="smart-playlist-files", daemon=True).start()
+
+    def read_nsp(rel: str):
+        """A library .nsp file's rules (or why it can't be read), read again only when the file changes."""
+        try:
+            target = library.resolve(rel)
+            st = target.stat()
+        except (OSError, LibraryPathError):
+            return None
+        stamp = (st.st_mtime_ns, st.st_size)
+        hit = nsp["read"].get(rel)
+        if hit and hit[0] == stamp:
+            return hit[1]
+        try:
+            if st.st_size > smart.MAX_BYTES:
+                raise smart.SmartError("Too big to be a smart playlist.")
+            got = smart.parse(target.read_bytes(), rel.rsplit("/", 1)[-1][:-4])
+        except smart.SmartError as exc:
+            got = exc
+        except OSError:
+            return None
+        nsp["read"][rel] = (stamp, got)
+        return got
+
+    def own_smart() -> list[dict]:
+        return [d for d in (listening.pref("smart_playlists", []) or []) if isinstance(d, dict) and d.get("key")]
+
+    def smart_sources() -> list[dict]:
+        """Every smart playlist this person has: {id, key, here, rules (or None), error, source, ...}."""
+        look_for_nsp()
+        out = []
+        for rel in nsp["files"]:
+            got = read_nsp(rel)
+            if got is None:
+                continue
+            ok = isinstance(got, smart.Rules)
+            out.append({"id": smart.smart_id("file:" + rel), "key": "", "here": rel, "source": "library", "path": rel,
+                        "rules": got if ok else None, "error": "" if ok else str(got),
+                        "name": got.name if ok else rel.rsplit("/", 1)[-1][:-4]})
+        for d in own_smart():
+            try:
+                got, error = smart.parse(d.get("rules") or {}), ""
+            except smart.SmartError as exc:
+                got, error = None, str(exc)
+            out.append({"id": smart.smart_id("own:" + str(d["key"])), "key": str(d["key"]), "here": str(d.get("file") or ""),
+                        "source": "yours", "from": str(d.get("from") or "file"), "rules": got, "error": error,
+                        "name": got.name if got else str(d.get("file") or "Smart playlist")})
+        return out
+
+    smart_cache: dict = {}  # who -> (signature, when, mixes, counts)
+
+    def smart_mixes() -> tuple[list, dict]:
+        """This person's smart playlists as mixes (the empty ones left out), and each one's song count."""
+        try:
+            cat = shared.music_catalog.get()
+        except Exception:  # noqa: BLE001 - no catalogue yet
+            return [], {}
+        sources = [s for s in smart_sources() if s["rules"]]
+        if not sources:
+            return [], {}
+        marks = listening.marks()
+        now = time.time()
+        day = mixes_mod.day_key(now, clock(mix_settings()))
+        sig = (id(cat), id(marks), day, tuple((s["id"], repr(s["rules"].dump())) for s in sources))
+        who = current_person.get() or ""
+        hit = smart_cache.get(who)
+        if hit and hit[0] == sig and now - hit[1] < 60:
+            return list(hit[2]), hit[3]
+        lists: dict = {}
+        if any(s["rules"].uses_playlists() for s in sources):
+            for pl in listening.playlists():
+                lists[f"id:{pl.id}"] = set(pl.paths)
+                lists.setdefault(f"name:{pl.name.casefold()}", set(pl.paths))
+        done: dict[str, list[str]] = {}
+        busy: set[str] = set()
+        by_here = {s["here"].casefold(): s for s in sources if s["here"]}
+
+        def work_out(s: dict) -> list[str]:
+            if s["id"] in done:
+                return done[s["id"]]
+            if s["id"] in busy:  # two playlists that point at each other
+                return []
+            busy.add(s["id"])
+            try:
+                done[s["id"]] = smart.songs(s["rules"], lib, s["here"], seed=day)
+            finally:
+                busy.discard(s["id"])
+            return done[s["id"]]
+
+        def other(path: str, here: str) -> list[str] | None:
+            """inPlaylist {"path": …}: another smart playlist, by its file's path (from this one's folder)."""
+            import posixpath
+            want = posixpath.normpath(posixpath.join(posixpath.dirname(here), path.replace("\\", "/"))).casefold()
+            s = by_here.get(want) or next((x for x in sources if x["here"].casefold().rsplit("/", 1)[-1] == want.rsplit("/", 1)[-1]), None)
+            return work_out(s) if s else None
+
+        lib = smart.Library(cat, marks, lists, now, other)
+        out, counts = [], {}
+        for s in sources:
+            paths = work_out(s)
+            counts[s["id"]] = len(paths)
+            r = s["rules"]
+            note = r.comment or "A smart playlist: its rules pick the songs, and it keeps up as you listen."
+            out.append(mixes_mod.Mix(s["id"], "smart", r.name, note, paths, note=note))
+        smart_cache[who] = (sig, now, out, counts)
+        return [m for m in out if m.paths], counts
+
+    shared.share(rescan_smart=lambda: look_for_nsp(True))
+
+    def smart_out() -> dict:
+        _mixes, counts = smart_mixes()
+        return {"playlists": [{"id": s["id"], "key": s["key"], "name": s["name"], "comment": s["rules"].comment if s["rules"] else "",
+                               "source": s["source"], "path": s.get("path", ""), "from": s.get("from", ""), "file": s["here"] if s["source"] == "yours" else "",
+                               "error": s["error"], "count": counts.get(s["id"], 0)} for s in smart_sources()],
+                "looking": nsp["busy"]}
+
+    @app.get("/api/smart-playlists")
+    def list_smart_playlists() -> dict:
+        """Your smart playlists: the library's .nsp files and your own, with how many songs each has now."""
+        shared.require_library()
+        return smart_out()
+
+    @app.post("/api/smart-playlists")
+    def add_smart_playlist(body: SmartIn) -> dict:
+        """Add a smart playlist from an .nsp file's text (the page reads the file you pick)."""
+        shared.require_library()
+        stem = body.file.rsplit("/", 1)[-1].rsplit(".", 1)[0] if body.file else "Smart playlist"
+        try:
+            rules = smart.parse(body.text, stem or "Smart playlist")
+        except smart.SmartError as exc:
+            raise HTTPException(422, f"That isn't a smart playlist Codetta can read: {exc}") from None
+        own = own_smart()
+        if len(own) >= 200:
+            raise HTTPException(409, "That's 200 smart playlists already: remove one first.")
+        import secrets
+        own.append({"key": secrets.token_hex(6), "rules": rules.dump(), "from": "file", "file": body.file[:200]})
+        listening.set_pref("smart_playlists", own)
+        smart_cache.clear()
+        return smart_out()
+
+    @app.delete("/api/smart-playlists/{key}")
+    def remove_smart_playlist(key: str) -> dict:
+        """Remove one of your own smart playlists (the library's .nsp files are the library's: they stay)."""
+        own = own_smart()
+        kept = [d for d in own if str(d["key"]) != key]
+        if len(kept) == len(own):
+            raise HTTPException(404, "No such smart playlist")
+        listening.set_pref("smart_playlists", kept)
+        smart_cache.clear()
+        return smart_out()
+
     def current_mixes(build: bool = True) -> list:
         """This person's mixes today ([] when Mixes are off). Built once a day (and again if the
         settings change); New in Your Library follows the library as music arrives."""
         cfg = mix_settings()
+        smart_now = smart_mixes()[0] if build else []  # smart playlists show whether mixes are on or not
         if not cfg["on"]:
-            return []
+            return smart_now
         try:
             cat = shared.music_catalog.get()
         except Exception:  # noqa: BLE001 - no catalogue yet: no mixes yet
@@ -636,7 +812,7 @@ def register(app, shared) -> None:
         cat_songs = cat.songs
         for m in out:
             m.paths = [p for p in m.paths if make_id("s", p) in cat_songs]  # a song deleted since this morning
-        return [m for m in out if m.paths]
+        return [m for m in out if m.paths] + smart_now
 
     cover_store = mixcovers.CoverStore(settings.config_dir / "mix-covers")
 

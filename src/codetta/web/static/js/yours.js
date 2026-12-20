@@ -382,6 +382,16 @@ function mixShelf(mixes, canMake = false) {
     shelf);
 }
 
+/** Smart playlists (.nsp rules: Settings → Listening → Smart playlists), on a shelf of their own. */
+function smartShelf(lists) {
+  if (!lists?.length) return null;
+  return h("section", { class: "yours-sec yours-mixes yours-smart" },
+    h("div", { class: "yours-sec-head" }, h("h2", {}, "Smart playlists"), h("span", { class: "yours-sec-count" }, plural(lists.length, "playlist")),
+      h("span", { class: "spacer" }), h("button", { class: "link-btn", type: "button", onclick: () => import("./settings.js").then((m) => m.openSettings("listening", "set-smart")) }, "Manage")),
+    h("p", { class: "yours-sec-sub" }, "Their rules pick the songs, and they keep up as you listen. They're in your music apps too."),
+    shelfOf("mixes", lists, mixCard, mixRow));
+}
+
 /** A mix's own page: its covers, name (or this week's subject), what it is, Play and Shuffle. */
 function mixHead(f) {
   const m = f.yours.mix;
@@ -389,7 +399,7 @@ function mixHead(f) {
   return h("div", { class: "yours-album-head yours-mix-head" },
     h("span", { class: "yours-album-cover" }, mixCover(m.id, m.cover, 1000)),
     h("div", { class: "yours-album-text" },
-      m.subject ? h("p", { class: "yours-mix-kind" }, tr(m.name)) : null,
+      m.subject ? h("p", { class: "yours-mix-kind" }, tr(m.name)) : m.family === "smart" ? h("p", { class: "yours-mix-kind" }, "Smart playlist") : null,
       h("h1", { dir: "auto", translate: m.subject ? "no" : null }, m.subject || m.name),
       h("p", { class: "yours-mix-note" }, mixNote(m)),
       h("p", { class: "yours-album-meta" }, [plural(f.tracks.length, "song"), mins ? `${mins} min` : ""].filter(Boolean).join("\u00a0· ")),
@@ -965,7 +975,8 @@ export function renderYoursBody(f) {
         : tile("recent", "Recently played", "undo", "Nothing yet"),
       tile("stats", "Stats", "chart", "Your listening in numbers")),
     playedSection(y),
-    mixShelf(y.mixes, y.make_mix),
+    mixShelf((y.mixes || []).filter((m) => m.family !== "smart"), y.make_mix),
+    smartShelf((y.mixes || []).filter((m) => m.family === "smart")),
     section("albums", "Albums", y.albums || 0, y.recent_albums || [], y.updated_albums || y.recent_albums || [], NO_ALBUMS),
     section("songs", "Songs", y.songs || 0, y.recent_songs || [], y.updated_songs || y.recent_songs || [], NO_SONGS),
     genreSection(y.genres || 0, y.top_genres || []),

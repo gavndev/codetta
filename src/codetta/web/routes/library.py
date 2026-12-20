@@ -39,6 +39,7 @@ def register(app, shared) -> None:
         version = lib_index.version
         lib_index.folder_covers.forget()  # cover.jpg files dropped in meanwhile
         lib_index.request_rescan(force=True)
+        shared.later("rescan_smart")()  # .nsp files added or changed too
         start = time.monotonic()
         while time.monotonic() - start < 2 and not lib_index.status().scanning and lib_index.version == version:
             time.sleep(0.05)  # until the scan has begun (or finished already, on a small library)

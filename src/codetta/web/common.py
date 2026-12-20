@@ -190,6 +190,7 @@ LISTENER_ROUTES = frozenset({
     ("GET", "/api/wrapped"), ("POST", "/api/wrapped/playlist"), ("PUT", "/api/wrapped/hidden"),
     ("POST", "/api/playlists"), ("PUT", "/api/playlists/{pid}"), ("DELETE", "/api/playlists/{pid}"),
     ("POST", "/api/playlists/spotify"),
+    ("GET", "/api/smart-playlists"), ("POST", "/api/smart-playlists"), ("DELETE", "/api/smart-playlists/{key}"),
     ("GET", "/api/listenbrainz"), ("PUT", "/api/listenbrainz"), ("POST", "/api/listenbrainz/test"),
     ("GET", "/api/lastfm"), ("POST", "/api/lastfm/connect"), ("POST", "/api/lastfm/finish"), ("DELETE", "/api/lastfm"),
     ("GET", "/api/stats"), ("GET", "/api/stats/import"), ("POST", "/api/stats/import"), ("DELETE", "/api/stats/import"),
@@ -624,6 +625,11 @@ class HeartsIn(BaseModel):
 class PlaylistIn(BaseModel):
     name: str = Field("", max_length=200)
     paths: list[Annotated[str, Field(max_length=MAX_PATH_CHARS)]] = Field(default=[], max_length=MAX_PATHS_PER_REQUEST)
+
+
+class SmartIn(BaseModel):
+    text: str = Field(..., max_length=256 * 1024)  # an .nsp file's text (core/smartplaylists.MAX_BYTES)
+    file: str = Field("", max_length=255)  # the file's name, for the playlist's name when it has none
 
 
 class CueSplitIn(BaseModel):

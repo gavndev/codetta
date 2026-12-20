@@ -493,7 +493,9 @@ def register(app, shared) -> None:
     def app_mixes() -> list:
         """This person's mixes, if they want them in music apps."""
         cfg = shared.mix_settings()
-        return shared.mixes() if cfg["on"] and cfg["apps"] else []
+        if cfg["on"] and cfg["apps"]:
+            return shared.mixes()
+        return [m for m in shared.mixes() if m.family == "smart"]  # smart playlists are playlists: always there
 
     def mix_out(cat, m, marks, with_songs=False) -> dict:
         songs = [cat.songs[make_id("s", p)] for p in m.paths if make_id("s", p) in cat.songs]

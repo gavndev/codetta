@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import re
 import sqlite3
+import json
 import time
 from collections import Counter
 from dataclasses import dataclass, field
@@ -181,6 +182,18 @@ class NavidromeDB:
             out.append(NdPlaylist(str(pid), str(name or "Playlist"), str(text or ""), songs[:MAX_PLAYLIST]))
         return out
 
+    def smart_playlists(self, user: str) -> list[tuple[str, str, str, str]]:
+        """This person's smart playlists: (ID, name, comment, rules as JSON), worked out by Codetta
+        from the same rules (core/smartplaylists.py)."""
+        cols = self._columns("playlist")
+        if not cols or "rules" not in cols or "owner_id" not in cols:
+            return []
+        comment = "comment" if "comment" in cols else "''"
+        return [(str(pid), str(name or "Smart playlist"), str(text or ""), str(rules))
+                for pid, name, text, rules in self._rows(
+                    f"SELECT id, name, {comment}, rules FROM playlist WHERE owner_id = ? AND rules IS NOT NULL "  # noqa: S608
+                    "AND rules != '' AND rules != 'null' ORDER BY name", (user,))]
+
 
 class SongFinder:
     """Navidrome's songs -> paths in your library."""
@@ -216,8 +229,12 @@ class Plan:
     marks: list[tuple[str, str, int, float | None, float | None, int | None, str]] = field(default_factory=list)
     history: list[tuple[str, float]] = field(default_factory=list)
     playlists: list[tuple[str, str, str, list[str]]] = field(default_factory=list)  # (Navidrome ID, name, comment, paths)
+    smart: list[dict] = field(default_factory=list)  # smart playlists, as .nsp rules (core/smartplaylists.py)
     found: int = 0  # Navidrome's songs found in your library
     total: int = 0
+
+
+SMART_FROM = "navidrome"  # a smart playlist brought in from Navidrome (its "from", in the person's list)
 
 
 def plan(nd: NavidromeDB, user: str, finder: SongFinder, catalog, fps: dict[str, str]) -> Plan:
@@ -267,6 +284,15 @@ def plan(nd: NavidromeDB, user: str, finder: SongFinder, catalog, fps: dict[str,
     for pl in nd.playlists(user):
         paths = [path_of[s] for s in pl.songs if s in path_of]
         out.playlists.append((pl.id, pl.name, pl.comment, paths))
+    from codetta.core.smartplaylists import SmartError, parse
+    for nd_id, name, comment, rules in nd.smart_playlists(user):
+        try:
+            data = json.loads(rules)
+            if isinstance(data, dict):
+                data = {**data, "name": name, **({"comment": comment} if comment else {})}
+            out.smart.append({"key": f"nd-{nd_id}"[:40], "rules": parse(data, name).dump(), "from": SMART_FROM})
+        except (ValueError, SmartError):  # rules Codetta can't read: left out, not the whole import
+            continue
     return out
 
 
@@ -285,7 +311,9 @@ def apply(p: Plan, listening) -> dict:
         taken.add(title.casefold())
         made[nd_id] = pid
     listening.set_pref("navidrome_playlists", made)
-    return {**counts, "history": history, "playlists": len(made), "found": p.found, "total": p.total}
+    own = [d for d in (listening.pref("smart_playlists", []) or []) if isinstance(d, dict) and d.get("from") != SMART_FROM]
+    listening.set_pref("smart_playlists", own + p.smart)
+    return {**counts, "history": history, "playlists": len(made), "smart": len(p.smart), "found": p.found, "total": p.total}
 
 
 def remove(listening) -> dict:
@@ -299,11 +327,15 @@ def remove(listening) -> dict:
         except (TypeError, ValueError):
             continue
     listening.set_pref("navidrome_playlists", {})
-    return {**counts, "history": history, "playlists": gone}
+    smart = listening.pref("smart_playlists", []) or []
+    kept = [d for d in smart if isinstance(d, dict) and d.get("from") != SMART_FROM]
+    listening.set_pref("smart_playlists", kept)
+    return {**counts, "history": history, "playlists": gone, "smart": len(smart) - len(kept)}
 
 
 def summary(listening) -> dict:
     """What's in from Navidrome now."""
     return {**listening.imported(SOURCE), "history": listening.history_from(SOURCE),
             "playlists": sum(1 for pid in (listening.pref("navidrome_playlists", {}) or {}).values()
-                             if listening.playlist(int(pid)) is not None)}
+                             if listening.playlist(int(pid)) is not None),
+            "smart": sum(1 for d in (listening.pref("smart_playlists", []) or []) if isinstance(d, dict) and d.get("from") == SMART_FROM)}

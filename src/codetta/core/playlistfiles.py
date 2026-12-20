@@ -121,8 +121,9 @@ def resolve_entries(entries: list[str], file_rel: str, exists: Callable[[str], b
     return found, missing
 
 
-def find_files(root: Path, skip: Iterable[str] = ()) -> list[str]:
-    """Playlist files in the library (library-relative), skipping hidden folders and ``skip``."""
+def find_files(root: Path, skip: Iterable[str] = (), ext: tuple[str, ...] = PLAYLIST_EXT) -> list[str]:
+    """Playlist files in the library (library-relative), skipping hidden folders and ``skip``.
+    ``ext``: which kind (smart playlists are ``.nsp``)."""
     skip = tuple(s.strip("/") + "/" for s in skip if s)
     out: list[str] = []
     for dirpath, dirnames, filenames in os.walk(root):
@@ -133,7 +134,7 @@ def find_files(root: Path, skip: Iterable[str] = ()) -> list[str]:
             dirnames[:] = []
             continue
         for f in sorted(filenames):
-            if f.lower().endswith(PLAYLIST_EXT) and not f.startswith("."):
+            if f.lower().endswith(ext) and not f.startswith("."):
                 out.append(f"{rel}/{f}" if rel else f)
                 if len(out) >= MAX_FOUND:
                     return out

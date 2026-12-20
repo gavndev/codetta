@@ -132,7 +132,7 @@ def client(album_dir, tmp_path):  # noqa: F811
 def test_moving_from_navidrome(client, tmp_path, millis):
     c = client
     c.post("/api/yours/star", json={"paths": [TWO]})  # already a favourite here: it keeps its own date
-    assert c.get("/api/navidrome").json() == {"imported": {"favourites": 0, "ratings": 0, "plays": 0, "history": 0, "playlists": 0},
+    assert c.get("/api/navidrome").json() == {"imported": {"favourites": 0, "ratings": 0, "plays": 0, "history": 0, "playlists": 0, "smart": 0},
                                               "pending": None}
     assert c.post("/api/navidrome/import", json={"user": "u1"}).status_code == 409  # nothing uploaded
     up = c.put("/api/navidrome/db", content=make_navidrome(tmp_path / "navidrome.db", millis)).json()
@@ -142,14 +142,16 @@ def test_moving_from_navidrome(client, tmp_path, millis):
     assert c.post("/api/navidrome/import", json={"user": "nobody"}).status_code == 422
 
     r = c.post("/api/navidrome/import", json={"user": "u1"}).json()
-    assert r["result"] == {"favourites": 3, "ratings": 3, "plays": 30, "history": 2, "playlists": 1, "found": 3, "total": 4}
+    assert r["result"] == {"favourites": 3, "ratings": 3, "plays": 30, "history": 2, "playlists": 1, "smart": 1, "found": 3, "total": 4}
     assert r["pending"] is None  # the uploaded copy is gone
-    assert r["imported"] == {"favourites": 3, "ratings": 3, "plays": 30, "history": 2, "playlists": 1}
+    assert r["imported"] == {"favourites": 3, "ratings": 3, "plays": 30, "history": 2, "playlists": 1, "smart": 1}
     yours = c.get("/api/yours").json()
     assert yours["starred"] == 2 and yours["starred_albums"] == 1 and yours["starred_artists"] == 1
     road = next(p for p in yours["playlists"] if p["name"] == "Road trip")
     assert road["tracks"] == 2 and road["first"] == TWO  # in Navidrome's order, without the song that isn't here
-    assert not any(p["name"] == "Smart one" for p in yours["playlists"])  # Navidrome works those out itself
+    assert not any(p["name"] == "Smart one" for p in yours["playlists"])  # not a fixed list of songs: a smart playlist
+    smart = c.get("/api/smart-playlists").json()["playlists"]
+    assert [(p["name"], p["from"], p["count"]) for p in smart] == [("Smart one", "navidrome", 3)]  # its rules, worked out here
     assert c.get("/api/stats", params={"period": "week"}).json()["totals"]["plays"] == 2
 
     # Bringing it in again replaces the last import rather than adding it twice.
@@ -159,6 +161,7 @@ def test_moving_from_navidrome(client, tmp_path, millis):
 
     gone = c.delete("/api/navidrome").json()
     assert gone["removed"]["plays"] == 30 and gone["removed"]["playlists"] == 1 and gone["removed"]["history"] == 2
+    assert gone["removed"]["smart"] == 1 and c.get("/api/smart-playlists").json()["playlists"] == []
     yours = c.get("/api/yours").json()
     assert yours["starred"] == 1 and yours["starred_albums"] == 0 and yours["playlists"] == []  # your own favourite stays
     assert c.get("/api/stats", params={"period": "week"}).json()["totals"]["plays"] == 0
