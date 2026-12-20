@@ -18,6 +18,7 @@ from codetta.core.organize import (
     plan_moves,
     render,
     save_pattern,
+    sound_of,
 )
 from codetta.core.organize import (
     PRESETS as ORGANIZE_PRESETS,
@@ -58,7 +59,7 @@ def register(app, shared) -> None:
             try:
                 meta = engine.load_metadata(library.resolve(rel))
                 top = rel.split("/", 1)[0] if "/" in rel else ""
-                sources.append(Source(rel, meta.tags, meta.format or "", top if top in lib_roots else ""))
+                sources.append(Source(rel, meta.tags, meta.format or "", top if top in lib_roots else "", sound_of(meta)))
             except (MetadataError, LibraryPathError, OSError) as exc:
                 errors.append(Move(rel, rel, "error", str(exc)))
         moves = plan_moves(library.resolve, sources, pattern, library_roots=lib_roots)

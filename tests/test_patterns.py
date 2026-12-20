@@ -235,3 +235,111 @@ def test_fill_a_tag_turns_down_what_it_cant_do(tmp_path):
         assert post(tag="../x").status_code == 422
         assert post(folder="nowhere").status_code in (404, 422)
         assert post().json()["changing"] == 0  # the same as before: nothing to write
+
+
+# ---- Part 3: Picard's way of writing (discussion #31, #39) ---------------------------------------
+
+from codetta.core import patterns as _p  # noqa: E402
+from codetta.core.organize import Source as _Src, render as _render, check_pattern as _check  # noqa: E402
+
+
+def _ev(pattern, tags=None, all_values=None):
+    tags = tags or {}
+    return _p.evaluate(_p.parse(pattern), lambda e: next((tags[a][0] for a in e.split("|") if tags.get(a)), ""),
+                       None, lambda e: "; ".join(tags.get(e, [])) if all_values is None else all_values.get(e, ""))
+
+
+def test_picard_numbers_text_and_multi_values():
+    assert _ev("$if($gt({n},1),big,small)", {"n": ["2"]}) == "big"
+    assert _ev("$if($gt({n},1),big,small)", {"n": ["1"]}) == "small"
+    assert _ev("$if($lte(3,3),yes)") == "yes" and _ev("$gte(2,3)") == ""
+    assert _ev("$add(1,2,3)") == "6" and _ev("$sub(10,3)") == "7" and _ev("$mul(4,5)") == "20"
+    assert _ev("$div(7,2)") == "3" and _ev("$mod(7,2)") == "1" and _ev("[x$div(1,0)]") == ""
+    assert _ev("$len(hello)") == "5" and _ev("$pad(7,3,0)") == "007" and _ev("$truncate(hello world,5)") == "hello"
+    assert _ev("$if($in({a},Live),yes)", {"a": ["Live at Leeds"]}) == "yes"
+    assert _ev("$if($inmulti(%genre%,soundtrack),yes,no)", {"genre": ["Rock", "Soundtrack"]}) == "yes"
+    assert _ev("$lenmulti(%genre%)", {"genre": ["Rock", "Pop", "Jazz"]}) == "3"
+    assert _ev("$getmulti(%genre%,1)", {"genre": ["Rock", "Pop"]}) == "Pop"
+    assert _ev("$firstalphachar(1979)") == "#" and _ev("$firstalphachar(björk)") == "B"
+    assert _ev("$startswith({a},the )", {"a": ["The Who"]}) == "1" and _ev("$endswith({a},ep)", {"a": ["Best EP"]}) == "1"
+
+
+def test_set_get_noop_and_kept_values_come_first():
+    assert _ev("$set(y,$left({date},4))%y% / {y}", {"date": ["1999-01-01"]}) == "1999 / 1999"
+    assert _ev("$noop(anything, even $nope-looking text)ok") == "ok"
+    assert _ev("$set(a,1)$unset(a)[%a%]x") == "[]x"  # %tag% only: a Picard script, where [ ] is text
+    assert _ev("{none}$set(a,1)$unset(a)[%a%]x") == "x"  # with a {tag}: Codetta's [ ], gone when empty
+    assert _ev("$set(albumartist,Override)%albumartist%", {"albumartist": ["Real"]}) == "Override"
+    assert _ev("$get(missing)[$get(missing)]") == ""
+
+
+def test_picard_tags_escapes_and_line_breaks():
+    assert _ev("%genre%", {"genre": ["Rock", "Pop"]}) == "Rock; Pop"
+    assert _ev("{genre}", {"genre": ["Rock", "Pop"]}) == "Rock"  # Codetta's {tag} is still the first one
+    assert _ev("%album% \\(%year%\\)", {"album": ["A"], "year": ["2000"]}) == "A (2000)"
+    assert _ev("a\n  $if(1,\n    b)\nc") == "a      bc"  # line breaks go, as in Picard; Organize then tidies the spaces
+    with pytest.raises(PatternError):
+        _p.parse("trailing \\")
+
+
+def test_a_picard_script_keeps_its_brackets_and_braces_as_text():
+    # Picard has no [ optional ] or {tag}: in a script written its way they're just text.
+    assert _ev("%album% [FLAC]", {"album": ["A"]}) == "A [FLAC]"
+    assert _ev("%album% {%label%}", {"album": ["A"], "label": ["Apple"]}) == "A {Apple}"
+    # A Codetta pattern that also uses %tag% keeps Codetta's meaning of [ ].
+    assert _ev("{album}[ %label%]", {"album": ["A"]}) == "A"
+
+
+def test_regular_expressions_are_kept_small():
+    assert _ev("$rsearch({a},'\\((\\d{4})\\)')", {"a": ["Album (1999)"]}) == "1999"
+    assert _ev("$rsearch(%a%,^Queen[+])", {"a": ["Queen+Paul"]}) == "Queen+"  # Picard's way: [+] is regex
+    assert _ev("$rreplace({a},' +',' ')", {"a": ["a    b"]}) == "a b"
+    # A pattern shaped to take minutes on a long text is refused (nothing is found), quickly.
+    import time
+    start = time.monotonic()
+    assert _ev("$rsearch({a},'(a+)+$')", {"a": ["a" * 5000 + "!"]}) == ""
+    assert _ev("$rsearch({a},'(?:a*)*b')", {"a": ["a" * 5000]}) == ""
+    assert time.monotonic() - start < 1
+    assert _ev("$rsearch({a},'[unclosed')", {"a": ["x"]}) == ""
+
+
+def test_disc_folders_only_for_multi_disc_albums():
+    p = "{albumartist}/{album}/[$if($gt({totaldiscs},1),Disc {disc}/)]{track} {title}"
+    s = lambda disc: _Src("x/a.flac", {"albumartist": ["A"], "album": ["B"], "title": ["T"], "tracknumber": ["3"], "discnumber": [disc]}, "flac")
+    assert _render(p, s("1/1")) == "A/B/03 T.flac"
+    assert _render(p, s("2/2"), True) == "A/B/Disc 2/03 T.flac"
+    assert _render(p, s("2"), True) == "A/B/Disc 2/03 T.flac"  # no total in the tag: the album has more than one
+
+
+def test_picard_file_details_and_numbers_without_totals():
+    s = _Src("Music/Folder/a.flac", {"tracknumber": ["3/12"], "discnumber": ["1/2"], "title": ["T"]}, "flac", "",
+             {"bits": 24, "sample_rate": 96000, "bitrate": 2304000, "duration": 125})
+    out = _render("%_extension% %_bits_per_sample% %_sample_rate% %_bitrate% %_length% %_dirname% "
+                  "%tracknumber%-%totaltracks% %discnumber%-%totaldiscs% %title%", s)
+    assert out == "flac 24 96000 2304.0 2_05 Folder 3-12 1-2 T.flac"
+    assert _render("%title%%_bitrate_mode%", s) == "T.flac"  # one Codetta doesn't know is empty
+
+
+def test_a_whole_picard_naming_script_works_as_pasted():
+    script = """$set(thetracks,$if($gt(%totaldiscs%,1), %discnumber%-,)$num(%tracknumber%,2))
+$set(thedate,$left($if2(%originaldate%,%date%),4))
+$set(format,$if($eq(%_extension%,flac), [FLAC - %_bits_per_sample%bit - %_sample_rate%Hz],$if($eq(%_extension%,mp3), [MP3 - $left(%_bitrate%,$sub($len(%_bitrate%),2))])))
+$noop(Soundtracks first, then compilations, then the rest)
+$if($inmulti($lower(%genre%),soundtrack),
+  _Soundtracks/%album% \\(%thedate%\\)%format%/%thetracks% - %title%,
+  $if($eq(%albumartist%,Various Artists),
+    _Compilations/%album% \\(%thedate%\\)%format%/%thetracks% - %title% \\(%artist%\\),
+    $swapprefix(%albumartist%,The)/%thedate% - %album%%format%/%thetracks% - %title%
+  )
+)"""
+    _check(script)
+    flac = _Src("in/a.flac", {"albumartist": ["The Beatles"], "album": ["Abbey Road"], "title": ["Something"],
+                              "tracknumber": ["2/17"], "discnumber": ["1/1"], "originaldate": ["1969-09-26"]}, "flac", "",
+                {"bits": 24, "sample_rate": 96000})
+    assert _render(script, flac) == "Beatles, The/1969 - Abbey Road [FLAC - 24bit - 96000Hz]/02 - Something.flac"
+    va = _Src("in/b.mp3", {"albumartist": ["Various Artists"], "artist": ["Daft Punk"], "album": ["Hits"], "title": ["One More Time"],
+                           "tracknumber": ["5"], "discnumber": ["2/2"], "date": ["2001"]}, "mp3", "", {"bitrate": 320000})
+    assert _render(script, va, True) == "_Compilations/Hits (2001) [MP3 - 320]/2-05 - One More Time (Daft Punk).mp3"
+    ost = _Src("in/c.flac", {"albumartist": ["Hans Zimmer"], "album": ["Interstellar"], "title": ["S.T.A.Y."], "tracknumber": ["10"],
+                             "genre": ["Ambient", "Soundtrack"], "date": ["2014"]}, "flac", "", {"bits": 16, "sample_rate": 44100})
+    assert _render(script, ost) == "_Soundtracks/Interstellar (2014) [FLAC - 16bit - 44100Hz]/10 - S.T.A.Y.flac"

@@ -384,7 +384,7 @@ class OrganizeIn(BaseModel):
     paths: list[str] = Field(default=[], max_length=MAX_PATHS_PER_REQUEST)  # these files...
     folder: str | None = Field(default=None, max_length=MAX_PATH_CHARS)  # ...or the audio files in this folder
     recursive: bool = False  # ...and its subfolders
-    pattern: str | None = Field(default=None, max_length=400)  # None: the saved pattern
+    pattern: str | None = Field(default=None, max_length=10_000)  # None: the saved pattern (a whole Picard script fits)
 
 
 class MatchingIn(BaseModel):
@@ -578,7 +578,7 @@ class FormatIn(BaseModel):
     paths: list[str] = Field(default=[], max_length=MAX_PATHS_PER_REQUEST)  # these files...
     folder: str | None = Field(default=None, max_length=MAX_PATH_CHARS)  # ...or the audio files in this folder
     tag: str = Field(min_length=1, max_length=64)
-    pattern: str = Field(min_length=1, max_length=300)
+    pattern: str = Field(min_length=1, max_length=2000)
     dry_run: bool = True
 
 
@@ -758,7 +758,7 @@ class SlskdPickIn(BaseModel):
 
 
 class PatternIn(BaseModel):
-    pattern: str = Field(max_length=400)
+    pattern: str = Field(max_length=10_000)
 
 
 class ConnectionsIn(BaseModel):

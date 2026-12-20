@@ -547,9 +547,17 @@ export function patternField(value, presets, onChange = () => {}, functions = []
         : h("span", { class: "org-ex-error" }, ex.error));
     }, 120);
   };
-  const input = h("input", { type: "text", value, spellcheck: "false", autocomplete: "off",
+  // One line for a pattern, growing to fit a Picard script laid out on many (line breaks are left
+  // out of the names, as in Picard).
+  const input = h("textarea", { rows: "1", spellcheck: "false", autocomplete: "off", maxlength: "10000",
     autocapitalize: "off", "aria-label": "Pattern", class: "org-pattern" });
-  const changed = () => { onChange(input.value); showExample(); };
+  input.value = value;
+  const fit = () => {
+    input.style.height = "auto";
+    input.style.height = `${Math.min(input.scrollHeight + 2, 360)}px`;
+  };
+  requestAnimationFrame(fit);
+  const changed = () => { fit(); onChange(input.value); showExample(); };
   input.addEventListener("input", changed);
   const insert = (text) => {
     const [a, b] = [input.selectionStart ?? input.value.length, input.selectionEnd ?? input.value.length];

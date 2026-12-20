@@ -17,7 +17,7 @@ from codetta.core.tracklist import pair, parse
 from codetta.core.library import LibraryPathError, audio_files
 from codetta.core.matchtags import TRACK_KEYS, album_tags, changes_for, shared_album_tags
 from codetta.core import patterns as patlang
-from codetta.core.organize import ALIASES, Move, Source, apply_moves, multi_disc_albums, safe_name
+from codetta.core.organize import ALIASES, Move, Source, apply_moves, multi_disc_albums, safe_name, sound_of
 from codetta.core.organize import album_key as organize_album_key
 from codetta.core.plugins import ActionError, PluginManager
 from codetta.web.common import (
@@ -440,7 +440,7 @@ def register(app, shared) -> None:
         for rel in targets:
             try:
                 meta = engine.load_metadata(library.resolve(rel))
-                sources.append(Source(rel, meta.tags, meta.format or ""))
+                sources.append(Source(rel, meta.tags, meta.format or "", info=sound_of(meta)))
             except (MetadataError, LibraryPathError, OSError):
                 unreadable += 1
         multi = multi_disc_albums(sources)
@@ -455,7 +455,7 @@ def register(app, shared) -> None:
         for src in sources:
             old = src.tags.get(key) or []
             if per_value and len(old) > 1:
-                new = [v for v in (fill(Source(src.rel, {**src.tags, key: [one]}, src.format)) for one in old) if v]
+                new = [v for v in (fill(Source(src.rel, {**src.tags, key: [one]}, src.format, src.library, src.info)) for one in old) if v]
             else:
                 new = [v] if (v := fill(src)) else []
             if not new:

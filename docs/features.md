@@ -704,6 +704,27 @@ gives `B/Beatles, The/1969 - Abbey Road/07 Here Comes the Sun.flac`.
 | `$ascii(x)` | "Björk" → "Bjork", for devices that need plain letters |
 | `$num(x,n)` | a number with leading zeros: "7/17" → "07" |
 | `$replace(x,from,to)` | swaps text; more pairs can follow |
+| `$gt`, `$gte`, `$lt`, `$lte` | compare numbers: `[$if($gt({totaldiscs},1),Disc {disc}/)]` makes disc folders only for multi-disc albums |
+| `$add`, `$sub`, `$mul`, `$div`, `$mod`, `$len` | whole-number maths, and a text's length |
+| `$in(x,part)`, `$startswith`, `$endswith` | tests on text |
+| `$inmulti(%tag%,value)`, `$lenmulti`, `$getmulti` | a tag's separate values (see `%tag%` below) |
+| `$rsearch(x,regex)`, `$rreplace(x,regex,to)` | regular expressions (kept short and simple, so no pattern can slow the server) |
+| `$pad(x,n,char)`, `$truncate(x,n)`, `$firstalphachar(x)` | length and first letters |
+| `$set(name,value)`, `$get(name)`, `$unset(name)`, `$noop(…)` | keep a value to use later as `%name%`; `$noop` is a note to yourself |
+
+`{totaldiscs}` and `{totaltracks}` come from the disc and track numbers ("2/3"),
+or tags of their own.
+
+**Picard naming scripts work as you have them.** Paste a script from MusicBrainz
+Picard's file naming into the pattern box: `%tag%` is every value of a tag
+joined by "; " (`%tracknumber%` is just the number), `\(` is a bracket written
+as text, `$set` keeps values, and line breaks are left out, so a long script can
+stay laid out on many lines. A pattern written Picard's way (`%tag%` and no
+`{tag}`) is read the way Picard reads it, with its `[ ]` and `{ }` as plain
+text. Picard's file details work too: `%_extension%`, `%_bits_per_sample%`,
+`%_sample_rate%`, `%_bitrate%` (kbps, "320.0"), `%_channels%`, `%_length%`,
+`%_dirname%` and `%_filename%`. One Codetta can't know, like `%_bitrate_mode%`,
+is empty.
 
 Inside a function, `,` and `)` belong to the function, so put text that has
 them in quotes: `$if({live},'Live, 1999',Studio)`. `''` is an apostrophe. A `/`

@@ -4,6 +4,8 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 ## Unreleased
 
+- **Picard naming scripts, as you have them.** Paste your MusicBrainz Picard file-naming script into Organize and it works: `%tag%` with every value, `$set` and kept values, `\(` for a bracket, scripts laid out on many lines, Picard's file details (`%_bits_per_sample%`, `%_sample_rate%`, `%_bitrate%`, `%_extension%`…) and 27 more functions: `$gt`, `$lt`, `$add`, `$sub`, `$len`, `$in`, `$inmulti`, `$rsearch`, `$rreplace`, `$pad`, `$truncate` and the rest. `{totaldiscs}` and `{totaltracks}` are new too, so `[$if($gt({totaldiscs},1),Disc {disc}/)]` puts discs in folders only when an album has more than one. The pattern box grows to fit a long script. Every pattern you have names files exactly as before. Thanks to jpfieber, meltapple and Eric-sson for asking (#31, #39).
+
 - **Read-only libraries stay as they are.** A library folder mounted inside your music folder can't be moved, renamed or deleted by accident, and one mounted read-only (`:ro`) is never written to: Organize, Auto-match, the Inbox and the file tools leave it alone and say why. Organize also offers `{library}` when you have more than one. Thanks to [jpjpjunior](https://github.com/jpjpjunior) ([#36](https://github.com/gavndev/codetta/pull/36)).
 - **Faster with big libraries and music apps.** Fewer trips to the disk for covers and library folders, and music apps (Symfonium, Feishin and the rest) get compressed answers, quick replies to their quick questions, and one catalogue build even when they ask many things at once. Thanks to [jpjpjunior](https://github.com/jpjpjunior) ([#37](https://github.com/gavndev/codetta/pull/37), [#38](https://github.com/gavndev/codetta/pull/38)).
 

@@ -50,7 +50,7 @@ PRESETS: tuple[tuple[str, str], ...] = (
     ("Artist / Album / Artist - Title", "{albumartist|artist}/{album}/{disctrack} {artist} - {title}"),
 )
 DEFAULT_PATTERN = PRESETS[0][1]
-MAX_PATTERN = 300
+MAX_PATTERN = 10_000  # room for a whole Picard naming script
 MAX_COMPONENT_BYTES = 200  # most filesystems allow 255 bytes per name; leave room for " (2)"
 # Values used when a pattern's tag is empty, so a file never lands in "/".
 FALLBACKS = {"albumartist": "Unknown Artist", "artist": "Unknown Artist", "album": "Unknown Album"}
@@ -76,8 +76,6 @@ def check_pattern(pattern: str) -> str:
         raise PatternError("Choose a pattern first.")
     if len(pattern) > MAX_PATTERN:
         raise PatternError(f"The pattern is too long (max {MAX_PATTERN} characters).")
-    if "\\" in pattern:
-        raise PatternError("Use / to separate folders.")
     parts = patterns.parse(pattern)
     if not patterns.tags_in(patterns.split_folders(parts)[-1]):
         raise PatternError("The file name part (after the last /) needs at least one tag, like {title}.")
@@ -119,6 +117,12 @@ def _total(value: str) -> int | None:
     return int(m.group(1)) if m else None
 
 
+def sound_of(meta) -> dict:
+    """A file's sound, for Picard's %_bits_per_sample%, %_sample_rate%, %_bitrate%… (``TrackMetadata``)."""
+    return {"bits": meta.bits_per_sample, "sample_rate": meta.sample_rate, "bitrate": meta.bitrate,
+            "channels": meta.channels, "duration": meta.duration}
+
+
 @dataclass
 class Source:
     """One audio file and what the pattern needs to know about it."""
@@ -127,6 +131,7 @@ class Source:
     tags: dict[str, list[str]]
     format: str = ""
     library: str = ""
+    info: dict = field(default_factory=dict)  # the sound: bits, sample_rate, bitrate (bits a second), channels, duration
 
     def value(self, key: str, multi_disc: bool) -> str:
         key = key.strip().lower()
@@ -134,6 +139,14 @@ class Source:
         stem, ext = os.path.splitext(self.rel.rsplit("/", 1)[-1])
         if key == "library":
             return self.library
+        if key in ("totaldiscs", "disctotal"):
+            n = _total(_first(self.tags, "discnumber")) or _number(_first(self.tags, "totaldiscs") or _first(self.tags, "disctotal"))
+            return str(n) if n else ("2" if multi_disc else "1")  # unknown: at least 2 on a multi-disc album
+        if key in ("totaltracks", "tracktotal"):
+            n = _total(_first(self.tags, "tracknumber")) or _number(_first(self.tags, "totaltracks") or _first(self.tags, "tracktotal"))
+            return str(n) if n else ""
+        if key.startswith("_"):
+            return self._hidden(key, stem, ext)
         if key == "track":
             n = _number(_first(self.tags, "tracknumber"))
             return f"{n:02d}" if n is not None else ""
@@ -159,6 +172,42 @@ class Source:
         value = _first(self.tags, key)
         return "" if value.strip().casefold() in PLACEHOLDERS else value
 
+    def _hidden(self, key: str, stem: str, ext: str) -> str:
+        """Picard's file details: %_extension%, %_bits_per_sample%, %_sample_rate%, %_bitrate%…"""
+        i = self.info
+        if key == "_extension":
+            return ext.lstrip(".").lower()
+        if key == "_filename":
+            return stem
+        if key == "_dirname":
+            return self.rel.rsplit("/", 2)[-2] if self.rel.count("/") else ""
+        if key == "_bits_per_sample":
+            return str(i["bits"]) if i.get("bits") else ""
+        if key == "_sample_rate":
+            return str(i["sample_rate"]) if i.get("sample_rate") else ""
+        if key == "_bitrate":  # in kbps with one decimal, as Picard writes it ("320.0")
+            return f"{i['bitrate'] / 1000:.1f}" if i.get("bitrate") else ""
+        if key == "_channels":
+            return str(i["channels"]) if i.get("channels") else ""
+        if key == "_length":
+            d = int(i.get("duration") or 0)
+            return f"{d // 60}:{d % 60:02d}" if d else ""
+        return ""  # one Codetta doesn't know (%_bitrate_mode%): empty, as for a missing tag
+
+    def every(self, key: str, multi_disc: bool) -> str:
+        """A %tag% (Picard): every value joined by "; ", and track and disc numbers without their
+        totals ("3", not "3/12")."""
+        key = key.strip().lower()
+        key = ALIASES.get(key, key)
+        if key in ("tracknumber", "discnumber"):
+            n = _number(_first(self.tags, key))
+            return str(n) if n is not None else ""
+        if key.startswith("_") or key in ("totaldiscs", "disctotal", "totaltracks", "tracktotal", "library",
+                                          "track", "disc", "disctrack", "year", "originalyear", "ext", "format", "filename"):
+            return self.value(key, multi_disc)
+        values = [v.strip() for v in self.tags.get(key, []) if v.strip() and v.strip().casefold() not in PLACEHOLDERS]
+        return "; ".join(values)
+
     def placeable(self) -> bool:
         """Does it have an artist or an album to be filed under? (Not just placeholders.)"""
         return any(self.value(k, False) for k in ("albumartist", "artist", "album"))
@@ -181,9 +230,16 @@ def render(pattern: str, src: Source, multi_disc: bool = False) -> str:
         # A tag's own / or \ never makes a folder ("AC/DC"); a / written in the pattern does.
         return _token_value(src, expr, multi_disc).replace("/", "_").replace("\\", "_")
 
+    def lookup_all(expr: str) -> str:
+        for alt in expr.split("|"):
+            v = src.every(alt, multi_disc)
+            if v:
+                return v.replace("/", "_").replace("\\", "_")
+        return ""
+
     # No title: the file keeps its own name (in its new folder) instead of "03 03 - old name".
     keep_name = not _token_value(src, "title", multi_disc) and "title" in [
-        t.split("|")[0].strip().lower() for t in patterns.tags_in(patterns.split_folders(patterns.settle(parts, lookup))[-1])]
+        t.split("|")[0].strip().lower() for t in patterns.tags_in(patterns.split_folders(patterns.settle(parts, lookup, lookup_all))[-1])]
 
     def fallback(expr: str) -> str:
         first_key = expr.split("|")[0].strip().lower()
@@ -192,7 +248,7 @@ def render(pattern: str, src: Source, multi_disc: bool = False) -> str:
             v = src.value("filename", multi_disc)
         return v.replace("/", "_").replace("\\", "_")
 
-    expanded_parts = patterns.evaluate(parts, lookup, fallback).split("/")
+    expanded_parts = patterns.evaluate(parts, lookup, fallback, lookup_all).split("/")
     if keep_name:
         expanded_parts[-1] = src.value("filename", multi_disc)
     folders = [safe_name(p) for p in expanded_parts[:-1] if p.strip()]

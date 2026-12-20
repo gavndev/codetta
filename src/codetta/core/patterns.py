@@ -10,6 +10,11 @@ the template language people know from foobar2000 and MusicBrainz Picard, kept s
   values can hold tags, text and other functions. Inside one, ``,`` and ``)`` are part of the
   function, so ``'quoted text'`` is how to write them as text (``''`` is an apostrophe).
 
+Picard's own way of writing works too, so a Picard naming script can be pasted in: ``%tag%`` is
+every value of a tag joined by "; " (``%tracknumber%`` is just the number), ``\\(`` (or any
+character after a backslash) is that character as text, ``$set(name,value)`` keeps a value to use
+later as ``%name%``, and line breaks are left out, so a long script can be laid out on many lines.
+
 Outside a function everything else is plain text, exactly as before functions existed: a ``(``,
 ``,`` or ``'`` in a pattern like ``{album}[ ({year})]`` is just text. Functions only work on text:
 nothing here runs code or touches a file, and every result is capped in length, so no pattern can
@@ -22,6 +27,7 @@ import re
 import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import lru_cache
 
 MAX_DEPTH = 16  # functions and [ ] inside each other
 MAX_RESULT = 1000  # characters any one function may return
@@ -41,6 +47,7 @@ class Text:
 @dataclass(frozen=True)
 class Tag:
     expr: str  # "albumartist|artist"
+    every: bool = False  # %tag% (Picard): every value, joined by "; "
 
 
 @dataclass(frozen=True)
@@ -133,6 +140,88 @@ def _substr(text: str, start: str, end: str = "") -> str:
     return text[max(0, _int(start)):(_int(end) if end.strip() else None)]
 
 
+def _num_of(value: str) -> float | None:
+    m = re.match(r"^\s*(-?\d+(?:\.\d+)?)", value or "")
+    return float(m.group(1)) if m else None
+
+
+def _compare(op: Callable[[float, float], bool]) -> Callable[[str, str], str]:
+    def run(a: str, b: str) -> str:
+        x, y = _num_of(a), _num_of(b)
+        return _yes(x is not None and y is not None and op(x, y))
+    return run
+
+
+def _arith(op: Callable[[int, int], int]) -> Callable[..., str]:
+    def run(first: str, *rest: str) -> str:
+        total = _int(first)
+        for r in rest:
+            total = op(total, _int(r))
+            if abs(total) > 10 ** 12:
+                return ""
+        return str(total)
+    return run
+
+
+def _div(a: int, b: int) -> int:
+    if not b:
+        raise ValueError("division by zero")
+    return int(a / b)
+
+
+def _mod(a: int, b: int) -> int:
+    if not b:
+        raise ValueError("division by zero")
+    return a % b
+
+
+def _multi(text: str, sep: str = "; ") -> list[str]:
+    return [v.strip() for v in text.split(sep or "; ")] if text else []
+
+
+# A user's regular expression runs here, so it's kept small and simple: short, no repeat inside a
+# repeated group (the shape that can take minutes on a long text), and only on a capped text.
+_NESTED_REPEAT = re.compile(r"\((?:[^()\\]|\\.)*[+*}?](?:[^()\\]|\\.)*\)\s*[+*{]")
+_REGEX_TEXT = 500
+
+
+@lru_cache(maxsize=128)
+def _regex(pattern: str) -> re.Pattern | None:
+    if not pattern or len(pattern) > 200 or _NESTED_REPEAT.search(pattern):
+        return None
+    try:
+        return re.compile(pattern)
+    except re.error:
+        return None
+
+
+def _rsearch(text: str, pattern: str) -> str:
+    rx = _regex(pattern)
+    m = rx.search(text[:_REGEX_TEXT]) if rx else None
+    if not m:
+        return ""
+    return (m.group(1) or "") if rx.groups else m.group(0)
+
+
+def _rreplace(text: str, pattern: str, replacement: str = "") -> str:
+    rx = _regex(pattern)
+    if not rx:
+        return text
+    try:
+        return rx.sub(replacement.replace("\\", "\\\\"), text[:_REGEX_TEXT])
+    except (re.error, IndexError):
+        return text
+
+
+def _pad(text: str, length: str, char: str = " ") -> str:
+    return text.rjust(max(0, min(_int(length), 100)), (char or " ")[0])
+
+
+def _firstalphachar(text: str, nonalpha: str = "#") -> str:
+    first = _ascii(text.strip()[:1])[:1].upper()
+    return first if first.isalpha() else nonalpha
+
+
 @dataclass(frozen=True)
 class Function:
     run: Callable[..., str]
@@ -186,18 +275,57 @@ FUNCTIONS: dict[str, Function] = {
                     "$num({tracknumber},2)", "a number with leading zeros: “7/17” → “07”"),
     "replace": Function(_replace, 3, None, (),
                         "$replace({title},' feat.',' ft.')", "swaps one piece of text for another"),
+    # Picard's names, so its naming scripts work as they are.
+    "gt": Function(_compare(lambda a, b: a > b), 2, 2, (), "$if($gt({totaldiscs},1),Disc {disc}/)", "not empty when the first number is bigger"),
+    "gte": Function(_compare(lambda a, b: a >= b), 2, 2, (), "$if($gte({year},2000),2000s,Older)", "not empty when the first number is bigger or the same"),
+    "lt": Function(_compare(lambda a, b: a < b), 2, 2, (), "$if($lt({year},1970),Oldies,{year})", "not empty when the first number is smaller"),
+    "lte": Function(_compare(lambda a, b: a <= b), 2, 2, (), "$if($lte({totaltracks},4),EP,Album)", "not empty when the first number is smaller or the same"),
+    "add": Function(_arith(lambda a, b: a + b), 2, None, (), "$add({disc},100)", "the numbers added up"),
+    "sub": Function(_arith(lambda a, b: a - b), 2, None, (), "$sub($len({title}),2)", "the first number minus the others"),
+    "mul": Function(_arith(lambda a, b: a * b), 2, None, (), "$mul({disc},100)", "the numbers multiplied"),
+    "div": Function(_arith(_div), 2, None, (), "$div({track},10)", "the first number divided by the others (whole numbers)"),
+    "mod": Function(_arith(_mod), 2, None, (), "$mod({track},2)", "what's left after dividing"),
+    "len": Function(lambda text: str(len(text)), 1, 1, (), "$len({title})", "how many characters"),
+    "in": Function(lambda text, part: _yes(bool(part) and part in text), 2, 2, (), "$if($in({album},Live),Live/)", "not empty when the text contains the second"),
+    "inmulti": Function(lambda values, value, sep="; ": _yes(value.casefold() in [v.casefold() for v in _multi(values, sep)]), 2, 3, (),
+                        "$if($inmulti(%genre%,Soundtrack),_Soundtracks/)", "not empty when one of a tag's values (%tag%) is exactly the second"),
+    "lenmulti": Function(lambda values, sep="; ": str(len(_multi(values, sep))), 1, 2, (), "$lenmulti(%artists%)", "how many values a tag (%tag%) has"),
+    "getmulti": Function(lambda values, i, sep="; ": (_multi(values, sep) + [""] * (_int(i) + 1))[_int(i)], 2, 3, (1,),
+                         "$getmulti(%artists%,0)", "one of a tag's values (%tag%), counting from 0"),
+    "rsearch": Function(_rsearch, 2, 2, (), "$rsearch({album},'\\((\\d{4})\\)')", "what a regular expression finds (its first ( ) group)"),
+    "rreplace": Function(_rreplace, 3, 3, (), "$rreplace({title},' +',' ')", "replaces what a regular expression finds"),
+    "startswith": Function(lambda text, part: _yes(bool(part) and text.casefold().startswith(part.casefold())), 2, 2, (),
+                           "$if($startswith({album},The ),…)", "not empty when the text starts with the second"),
+    "endswith": Function(lambda text, part: _yes(bool(part) and text.casefold().endswith(part.casefold())), 2, 2, (),
+                         "$if($endswith({album},EP),EPs/)", "not empty when the text ends with the second"),
+    "pad": Function(_pad, 2, 3, (1,), "$pad({track},3,0)", "made at least n characters long, filled on the left"),
+    "truncate": Function(lambda text, n: text[:max(0, _int(n))].rstrip(), 2, 2, (1,), "$truncate({title},40)", "cut to n characters"),
+    "firstalphachar": Function(_firstalphachar, 1, 2, (), "$firstalphachar({albumartist},#)", "the first letter (Picard's $initial)"),
+    "delprefix": Function(_stripprefix, 1, None, (), "$delprefix({albumartist})", "Picard's name for $stripprefix"),
+    "title": Function(_caps, 1, 1, (), "$title({title})", "Picard's name for $caps"),
+    "set": Function(lambda name, value="": "", 1, 2, (), "$set(year,$left({date},4))", "keeps a value to use later as %name% (writes nothing)"),
+    "get": Function(lambda name: "", 1, 1, (), "$get(year)", "a value kept with $set"),
+    "unset": Function(lambda name: "", 1, 1, (), "$unset(year)", "forgets a value kept with $set"),
+    "noop": Function(lambda *xs: "", 0, None, (), "$noop(a note to yourself)", "nothing at all: for notes in a script"),
 }
+_SCOPED = frozenset({"set", "get", "unset", "noop"})  # worked out in _render: they read and change the kept values
 
 
 # ---- Reading a pattern --------------------------------------------------------------------------
 
 _CALL = re.compile(r"\$([A-Za-z_][A-Za-z0-9_]*)\(")
+_PICARD_TAG = re.compile(r"%([A-Za-z_][A-Za-z0-9_]{0,62})%")
+_CODETTA_TAG = re.compile(r"\{[^{}%$]+\}")
 
 
+@lru_cache(maxsize=64)
 def parse(pattern: str) -> tuple:
-    """The pattern's parts, or PatternError saying what's wrong with it."""
+    """The pattern's parts, or PatternError saying what's wrong with it (kept: Organize reads the
+    same pattern once for every file). A pattern written Picard's way (%tag% and no {tag}) is a
+    Picard script: its [ ] and { } are plain text, as they are in Picard."""
     pos = 0
     n = len(pattern)
+    picard = bool(_PICARD_TAG.search(pattern)) and not _CODETTA_TAG.search(pattern)
 
     def seq(stops: str, in_call: bool, depth: int) -> tuple:
         nonlocal pos
@@ -211,7 +339,10 @@ def parse(pattern: str) -> tuple:
 
         while pos < n and pattern[pos] not in stops:
             c = pattern[pos]
-            if c == "{":
+            if picard and c in "[]{}":
+                text.append(c)
+                pos += 1
+            elif c == "{":
                 end = pattern.find("}", pos)
                 if end < 0 or "{" in pattern[pos + 1:end]:
                     raise PatternError("Every { needs a } and every [ needs a ].")
@@ -235,6 +366,15 @@ def parse(pattern: str) -> tuple:
                     raise PatternError("Too many functions and [ ] inside each other.")
                 flush()
                 parts.append(call(m.group(1).lower(), m.end(), depth))
+            elif c == "\\":  # Picard's escape: the next character as text (\( \, \$ \%)
+                if pos + 1 >= n:
+                    raise PatternError("A \\ needs a character after it, like \\( for a bracket.")
+                text.append(pattern[pos + 1])
+                pos += 2
+            elif c == "%" and (m := _PICARD_TAG.match(pattern, pos)):
+                flush()
+                parts.append(Tag(m.group(1), every=True))
+                pos = m.end()
             elif c == "'" and in_call:
                 end = pattern.find("'", pos + 1)
                 if end < 0:
@@ -290,15 +430,22 @@ def tags_in(parts: tuple) -> list[str]:
     return out
 
 
-def settle(parts: tuple, lookup: Callable[[str], str]) -> tuple:
+def settle(parts: tuple, lookup: Callable[[str], str], lookup_all: Callable[[str], str] | None = None) -> tuple:
     """The parts with each [ ] either kept (its parts in its place) or gone, as they'd render, so
     a / inside a kept [ ] counts as a folder for ``split_folders``."""
+    ctx = _Ctx(lookup, lookup_all or lookup, None)
+    return _settle(parts, ctx)
+
+
+def _settle(parts: tuple, ctx: "_Ctx") -> tuple:
     out: list = []
     for p in parts:
         if isinstance(p, Optional):
-            if not _render(p.parts, lookup, None, False)[1]:
-                out += settle(p.parts, lookup)
+            if not _render(p.parts, ctx, False)[1]:
+                out += _settle(p.parts, ctx)
         else:
+            if isinstance(p, Call) and p.name in _SCOPED:
+                _render((p,), ctx, False)  # $set before a [ ] is seen by it
             out.append(p)
     return tuple(out)
 
@@ -321,16 +468,40 @@ def split_folders(parts: tuple) -> list[tuple]:
 
 # ---- Turning a pattern into text ----------------------------------------------------------------
 
+@dataclass
+class _Ctx:
+    lookup: Callable[[str], str]
+    lookup_all: Callable[[str], str]
+    fallback: Callable[[str], str] | None
+    kept: dict | None = None  # $set's values, by name
+
+    def __post_init__(self) -> None:
+        if self.kept is None:
+            self.kept = {}
+
+
 def evaluate(parts: tuple, lookup: Callable[[str], str],
-             fallback: Callable[[str], str] | None = None) -> str:
+             fallback: Callable[[str], str] | None = None, lookup_all: Callable[[str], str] | None = None) -> str:
     """The text the parts make. ``lookup(expr)`` gives a {tag}'s value ("" when it has none);
+    ``lookup_all(name)`` a %tag%'s (every value, Picard's way; ``lookup`` when not given);
     ``fallback(expr)`` fills a {tag} that's empty where it stands on its own (not inside [ ] or a
-    function, where empty has a meaning of its own)."""
-    return _render(parts, lookup, fallback, True)[0]
+    function, where empty has a meaning of its own). Line breaks are left out, as Picard does."""
+    text = _render(parts, _Ctx(lookup, lookup_all or lookup, fallback), True)[0]
+    return text.replace("\r", "").replace("\n", "")
 
 
-def _render(parts: tuple, lookup: Callable[[str], str], fallback: Callable[[str], str] | None,
-            top: bool) -> tuple[str, bool]:
+def _tag_value(p: Tag, ctx: _Ctx) -> str:
+    alts = [a.strip() for a in p.expr.split("|")]
+    if not any(a.lower() in ctx.kept for a in alts):
+        return ctx.lookup_all(p.expr) if p.every else ctx.lookup(p.expr)
+    for a in alts:  # a value kept with $set comes first, then the tag of that name
+        v = ctx.kept[a.lower()] if a.lower() in ctx.kept else (ctx.lookup_all(a) if p.every else ctx.lookup(a))
+        if v:
+            return v
+    return ""
+
+
+def _render(parts: tuple, ctx: _Ctx, top: bool) -> tuple[str, bool]:
     """The text, and whether something inside came out empty (a [ ] around it disappears)."""
     out: list[str] = []
     missing = False
@@ -338,20 +509,32 @@ def _render(parts: tuple, lookup: Callable[[str], str], fallback: Callable[[str]
         if isinstance(p, Text):
             out.append(p.text)
         elif isinstance(p, Tag):
-            v = lookup(p.expr)
+            v = _tag_value(p, ctx)
             if not v:
                 missing = True
-                if top and fallback is not None:
-                    v = fallback(p.expr)
+                if top and ctx.fallback is not None and not p.every:
+                    v = ctx.fallback(p.expr)
             out.append(v)
         elif isinstance(p, Optional):
-            v, empty = _render(p.parts, lookup, None, False)
+            v, empty = _render(p.parts, ctx, False)
             out.append("" if empty else v)
+        elif p.name in _SCOPED:
+            if p.name == "noop":
+                continue  # a note: nothing in it is even worked out
+            name = _render(p.args[0], ctx, False)[0].strip().lower() if p.args else ""
+            if p.name == "set" and name:
+                ctx.kept[name] = _render(p.args[1], ctx, False)[0][:MAX_RESULT] if len(p.args) > 1 else ""
+            elif p.name == "unset":
+                ctx.kept.pop(name, None)
+            elif p.name == "get":
+                v = ctx.kept.get(name, "")
+                missing = missing or not v
+                out.append(v)
         else:
-            args = [_render(a, lookup, None, False)[0] for a in p.args]
+            args = [_render(a, ctx, False)[0] for a in p.args]
             try:
                 v = FUNCTIONS[p.name].run(*args)[:MAX_RESULT]
-            except (ValueError, IndexError, TypeError):
+            except (ValueError, IndexError, TypeError, ZeroDivisionError):
                 v = ""
             if not v:
                 missing = True

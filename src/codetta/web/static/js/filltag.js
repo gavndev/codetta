@@ -35,7 +35,7 @@ export async function openFillTag(target, label) {
   const el = ft.el;
   el.tag = h("input", { type: "text", maxlength: "64", spellcheck: "false", autocomplete: "off", autocapitalize: "off",
     list: "ft-tags", placeholder: "albumartistsort", "aria-label": "Tag to fill", class: "ft-tag", translate: "no" });
-  el.pattern = h("input", { type: "text", maxlength: "300", spellcheck: "false", autocomplete: "off", autocapitalize: "off",
+  el.pattern = h("input", { type: "text", maxlength: "2000", spellcheck: "false", autocomplete: "off", autocapitalize: "off",
     placeholder: "$swapprefix({albumartist})", "aria-label": "Pattern", class: "org-pattern" });
   for (const x of [el.tag, el.pattern]) x.addEventListener("input", () => previewSoon());
   const insert = (text) => {
