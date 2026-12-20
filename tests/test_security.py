@@ -946,7 +946,7 @@ def test_library_managers_reach_the_library_and_nothing_of_the_owners(music, tmp
         ("DELETE", "/api/motion"), ("PUT", "/api/motion"),
         ("GET", "/api/catalog/search"), ("POST", "/api/covers/export"), ("GET", "/api/cue"),
         ("POST", "/api/cue/split"), ("GET", "/api/deleted"), ("POST", "/api/deleted/erase"),
-        ("POST", "/api/deleted/restore"), ("GET", "/api/editions"), ("POST", "/api/files/delete"),
+        ("POST", "/api/deleted/restore"), ("GET", "/api/editions"), ("POST", "/api/library/refresh"), ("POST", "/api/files/delete"),
         ("GET", "/api/files/download"), ("GET", "/api/files/info"), ("POST", "/api/files/move"),
         ("POST", "/api/files/rename"), ("POST", "/api/files/zip"), ("GET", "/api/files/zip/{token}"),
         ("POST", "/api/folder-covers"), ("POST", "/api/folders/new"), ("POST", "/api/folders/rename"),

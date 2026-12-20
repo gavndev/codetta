@@ -3,7 +3,7 @@
 // see (kept by the server in listening.sqlite3); nothing here changes your files.
 // Part of Codetta's page; app.js is the entry point (see the note at its top).
 
-import { $, ask, drawInBatches, fitCover, h, icon, lookingFor, ownShape, setKids } from "./dom.js";
+import { $, ask, dragScroll, drawInBatches, fitCover, h, icon, lookingFor, ownShape, setKids } from "./dom.js";
 import { openCoverView } from "./coverview.js";
 import { animate, animateLater } from "./motion.js";
 import { api } from "./api.js";
@@ -145,8 +145,8 @@ function albumTags(a) {
     f.media ? chip("disc", f.media, { translate: "no" }) : null,
     f.original ? chip("undo", tr("First released {year}").replace("{year}", f.original)) : null,
   ].filter(Boolean);
-  return chips.length ? h("div", { class: "album-tags", role: "list", "aria-label": "About this album" },
-    chips.map((c) => { c.setAttribute("role", "listitem"); return c; })) : null;
+  return chips.length ? dragScroll(h("div", { class: "album-tags", role: "list", "aria-label": "About this album" },
+    chips.map((c) => { c.setAttribute("role", "listitem"); return c; }))) : null;
 }
 
 const CREDIT_ROLES = [["composer", "Written by"], ["lyricist", "Lyrics by"], ["producer", "Produced by"], ["engineer", "Engineered by"],
@@ -181,7 +181,7 @@ function albumHead(f) {
   const a = f.yours.album;
   const mins = Math.round((a.duration || 0) / 60);
   const facts = a.facts || {};
-  const labels = facts.labels || [];
+  const labels = (facts.labels || []).filter((name) => !/^\[.*\]$/.test(name.trim())); // "[no label]" is MusicBrainz saying there's none
   return h("div", { class: "yours-album-head" },
     albumPageCover(a),
     h("div", { class: "yours-album-text" },
@@ -662,7 +662,7 @@ const songRow = (t, list) => h("button", { class: "yours-row yours-song", type: 
 function shelfOf(section, items, card, row, { cls = "", rows = 0 } = {}) {
   return yoursView(section) === "list"
     ? h("div", { class: "yours-rows" }, (rows ? items.slice(0, rows) : items).map(row))
-    : h("div", { class: ["yours-shelf", cls].filter(Boolean).join(" ") }, items.map(card));
+    : dragScroll(h("div", { class: ["yours-shelf", cls].filter(Boolean).join(" ") }, items.map(card)));
 }
 
 const genreRow = (g) => {
@@ -891,7 +891,7 @@ function section(kind, title, count, added, updated, empty) {
       count ? h("a", { class: "yours-all", href: hashFor(yoursKey(kind)) }, "See all") : null,
       count ? viewToggle(kind) : null),
     count ? orderToggle(kind) : null,
-    count ? h("div", { class: grid ? "yours-shelf" : "yours-rows" }, items.slice(0, grid ? 12 : 6).map(build))
+    count ? (grid ? dragScroll : (x) => x)(h("div", { class: grid ? "yours-shelf" : "yours-rows" }, items.slice(0, grid ? 12 : 6).map(build)))
       : h("p", { class: "hint yours-empty" }, empty));
 }
 

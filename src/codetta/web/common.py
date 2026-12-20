@@ -223,7 +223,7 @@ MANAGER_ROUTES = LISTENER_ROUTES | frozenset({
     ("GET", "/api/mb/search"), ("GET", "/api/mb/artist/{mbid}"), ("GET", "/api/mb/release-group/{mbid}"),
     ("POST", "/api/harmony"), ("GET", "/api/harmony/open"),
     # Files and folders
-    ("GET", "/api/files/info"), ("GET", "/api/files/download"), ("POST", "/api/files/rename"), ("POST", "/api/files/move"),
+    ("GET", "/api/files/info"), ("GET", "/api/files/download"), ("POST", "/api/library/refresh"), ("POST", "/api/files/rename"), ("POST", "/api/files/move"),
     ("POST", "/api/files/delete"), ("POST", "/api/files/zip"), ("GET", "/api/files/zip/{token}"),
     ("POST", "/api/folders/new"), ("POST", "/api/folders/rename"), ("GET", "/api/folders/zip"),
     ("PUT", "/api/import"), ("POST", "/api/import/done"), ("GET", "/api/cue"), ("POST", "/api/cue/split"),
@@ -339,6 +339,9 @@ class UpdateIn(BaseModel):
     paths: list[str] = Field(min_length=1, max_length=MAX_PATHS_PER_REQUEST)
     # Tag name -> new value(s). null, "" or [] removes the tag.
     changes: dict[str, TagValueIn] = Field(max_length=200)
+    # Pasting copied tags: tags this song's format can't store (an MP3 or WAV has no "encoder" tag) are
+    # left out and listed in ``skipped``, instead of failing the whole song.
+    skip_unsupported: bool = False
 
 
 class UpdateResult(BaseModel):
@@ -346,6 +349,7 @@ class UpdateResult(BaseModel):
     ok: bool
     error: str | None = None
     track: TrackOut | None = None
+    skipped: list[str] = []  # with skip_unsupported: tags this file's format can't store
 
 
 class PresetOut(BaseModel):

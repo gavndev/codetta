@@ -3,6 +3,7 @@
 
 import { $, ask, closeDialog, coverRatio, drawInBatches, fitCover, floatMenu, h, icon, openDialog, replay, setKids } from "./dom.js";
 import { api } from "./api.js";
+import { t as tr } from "./i18n.js";
 import { THUMB, TILE, changeLine, els, first, fmtDuration, fmtLabel, isListener, isSpecialPath, plural, runtime, state, toast, trackNo } from "./state.js";
 import {
   discInfo, fold, folderCache, hashFor, loadFolder, mbFindButton, navigate, renderSearchHead,
@@ -93,6 +94,8 @@ function folderTools(f) {
     f.tracks.length && !f.mb ? { icon: "trash", label: "Wipe all tags", group: "Danger", danger: true, run: () => wipeTags(target),
       title: "Remove every tag from these songs (asks twice; Activity can undo it)" } : null,
     state.path && !(f.search || f.yours) && !f.mb ? { icon: "rename", label: "Rename folder", group: "Folder", run: renameFolder, title: "Rename this folder" } : null,
+    !f.mb ? { icon: "refresh", label: "Refresh library", group: "Folder", run: () => refreshLibrary(),
+      title: "Show music added, moved or changed outside Codetta (a file manager, a sync)" } : null,
     !(f.search || f.yours) && !f.mb ? { icon: "plus", label: "New folder", group: "Folder", run: newFolderHere, title: "Make a new folder in here" } : null,
     state.path && !(f.search || f.yours) && !f.mb && !isSpecialPath(state.path) && (f.tracks.length || f.folders.length)
       ? { icon: "download", label: "Download as .zip", group: "Folder", run: () => downloadZip(state.path), title: "Download this folder as a .zip file" } : null,
@@ -818,7 +821,9 @@ function trackRow(t, { oneAlbum, albumArtist, disc }) {
     h("div", { class: "col-title" },
       h("span", { class: "main", translate: "no" }, h("span", { class: "main-text" }, title || h("span", { class: "untitled" }, t.name)),
         state.folder?.yours?.view === "album" ? rowBadge(t) : null, // right after the title
-        t.error ? null : heartButton("song", t.path, title || t.name, { cls: "in-row" })),
+        // Hearts beside songs are for Home, where you listen; the Library's rows are for the files
+        // (favourite from the player, an album's page, or Home).
+        t.error || !state.folder?.yours ? null : heartButton("song", t.path, title || t.name, { cls: "in-row" })),
       subLine(t, { artist, album, title, oneAlbum, albumArtist }),
       title ? h("span", { class: "fname", translate: "no", dir: "auto" }, t.name) : null), // the file itself, at a glance
     h("div", { class: "col-artist", translate: t.error ? null : "no" }, t.error ? t.error : artist ? artistButton(artist, t.tags.artist || []) : ""),
@@ -832,4 +837,27 @@ function trackRow(t, { oneAlbum, albumArtist, disc }) {
   );
   state.rows.set(t.path, { row, checkbox, track: t });
   return row;
+}
+
+
+/** Look at the music folder again: what a file manager or a sync changed shows everywhere. */
+export async function refreshLibrary(btn = null) {
+  const sub = $("#cc-refresh-sub");
+  const was = sub?.textContent;
+  if (sub) sub.textContent = tr("Looking at your music folder…");
+  if (btn) btn.disabled = true;
+  try {
+    const d = await api("POST", "/api/library/refresh");
+    folderCache.clear();
+    folderCovers.clear();
+    loadFolder(state.path, { keepScroll: true });
+    const news = [d.added ? tr("{n} new", { n: d.added }) : "", d.removed ? tr("{n} gone", { n: d.removed }) : ""].filter(Boolean).join(", ");
+    toast(!d.done ? "Still looking: a big library takes a moment, and shows up as it's found."
+      : news ? tr("Library refreshed: {what}", { what: news }) : d.changed ? "Library refreshed" : "Library refreshed: nothing new", "success");
+  } catch (err) {
+    toast(err.message, "error");
+  } finally {
+    if (sub) sub.textContent = was;
+    if (btn) btn.disabled = false;
+  }
 }

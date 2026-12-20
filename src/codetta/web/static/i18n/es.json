@@ -3547,6 +3547,17 @@
   "a value kept with $set": "un valor guardado con $set",
   "forgets a value kept with $set": "olvida un valor guardado con $set",
   "nothing at all: for notes in a script": "nada en absoluto: para notas en un script",
-  "A \\ needs a character after it, like \\( for a bracket.": "Una \\ necesita un carácter detrás, como \\( para un paréntesis."
+  "A \\ needs a character after it, like \\( for a bracket.": "Una \\ necesita un carácter detrás, como \\( para un paréntesis.",
+  " (not stored by that format: {tags})": " (no se guarda en ese formato: {tags})",
+  "Refresh library": "Actualizar biblioteca",
+  "Show music added or changed outside Codetta": "Muestra la música añadida o cambiada fuera de Codetta",
+  "Show music added, moved or changed outside Codetta (a file manager, a sync)": "Muestra la música añadida, movida o cambiada fuera de Codetta (un gestor de archivos, una sincronización)",
+  "Looking at your music folder…": "Revisando tu carpeta de música…",
+  "{n} new": "{n} nuevas",
+  "{n} gone": "{n} ya no están",
+  "Library refreshed: {what}": "Biblioteca actualizada: {what}",
+  "Library refreshed": "Biblioteca actualizada",
+  "Library refreshed: nothing new": "Biblioteca actualizada: nada nuevo",
+  "Still looking: a big library takes a moment, and shows up as it's found.": "Sigue revisando: una biblioteca grande tarda un poco y aparece a medida que se encuentra."
  }
 }

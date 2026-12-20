@@ -2,7 +2,7 @@
 // their pictures next to their names, and the artist menu. See core/artists.py and core/artistart.py.
 // Part of Codetta's page; app.js is the entry point (see the note at its top).
 
-import { h, icon, lookingFor, setKids } from "./dom.js";
+import { dragScroll, h, icon, lookingFor, setKids } from "./dom.js";
 import { api } from "./api.js";
 import { isListener, plural, toast } from "./state.js";
 import { currentLanguage } from "./i18n.js";
@@ -178,10 +178,10 @@ export function artistHead(f, counts) {
     const bio = d.bio ? wikiBio(d.bio, slot) : null;
     const similar = d.similar?.length ? h("div", { class: "artist-similar" },
       h("span", { class: "artist-similar-label" }, "Similar artists"),
-      h("div", { class: "artist-similar-list" }, d.similar.slice(0, 10).map((a) => h("button", {
+      dragScroll(h("div", { class: "artist-similar-list" }, d.similar.slice(0, 10).map((a) => h("button", {
         class: `artist-chip${a.folder ? " here" : ""}`, type: "button", onclick: () => goTo(a),
         title: a.folder ? "In your library" : "Songs they're on in your library",
-      }, artistAvatar(a, 24), h("span", { dir: "auto" }, a.name))))) : null;
+      }, artistAvatar(a, 24), h("span", { dir: "auto" }, a.name)))))) : null;
     const hint = !isListener() && d.identified !== false && !d.can?.bio && !d.can?.similar ? h("button", { class: "link-btn artist-hint", type: "button",
       onclick: () => openSettings("connections") }, icon("spark"), "Add a bio and similar artists (Settings → Connections)") : null;
     const list = similar?.querySelector(".artist-similar-list");

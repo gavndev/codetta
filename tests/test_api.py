@@ -584,3 +584,28 @@ def test_a_disc_folder_also_offers_the_album_folders_cover(client, music):
     (music / "Artist" / "Album" / "folder.png").write_bytes(PNG)
     images = client.get("/api/art/folder", params={"path": "Artist/Album/Disc 2/01.flac"}).json()["images"]
     assert [(i["name"], i["path"]) for i in images] == [("../folder.png", "Artist/Album/folder.png")]
+
+
+def test_pasting_tags_leaves_out_the_ones_a_format_cant_store(tmp_path):
+    """Copied from a FLAC (any tag name) onto a WAV or MP3 (a fixed set): "encoder" can't go there.
+    The rest is pasted and the left-out ones listed; a plain edit still refuses an unknown tag."""
+    import shutil
+
+    from fastapi.testclient import TestClient
+
+    from codetta.web.app import Settings, create_app
+    from tests.conftest import FIXTURES_DIR
+    music = tmp_path / "music" / "A"
+    music.mkdir(parents=True)
+    shutil.copy2(FIXTURES_DIR / "sample.wav", music / "02.wav")
+    shutil.copy2(FIXTURES_DIR / "sample.mp3", music / "03.mp3")
+    c = TestClient(create_app(Settings(music_dir=tmp_path / "music", config_dir=tmp_path / "config", auth=False)))
+    clip = {"title": "Why Always Me", "album": "GS1", "genre": ["Hip Hop", "Trap"], "encoder": "Lavf62"}
+    res = c.patch("/api/tracks", json={"paths": ["A/02.wav", "A/03.mp3"], "changes": clip, "skip_unsupported": True}).json()
+    assert all(r["ok"] and r["skipped"] == ["encoder"] for r in res), res
+    tags = c.get("/api/track", params={"path": "A/02.wav"}).json()["tags"]
+    assert tags["title"] == ["Why Always Me"] and tags["genre"] == ["Hip Hop", "Trap"] and "encoder" not in tags
+    plain = c.patch("/api/tracks", json={"paths": ["A/02.wav"], "changes": {"encoder": "x"}}).json()
+    assert plain[0]["ok"] is False and "encoder" in plain[0]["error"]
+    only = c.patch("/api/tracks", json={"paths": ["A/02.wav"], "changes": {"encoder": "x"}, "skip_unsupported": True}).json()
+    assert only[0]["ok"] is False and only[0]["skipped"] == ["encoder"]

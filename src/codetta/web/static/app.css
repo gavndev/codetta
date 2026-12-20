@@ -3944,16 +3944,11 @@ button.yours-card { font: inherit; color: inherit; text-align: start; cursor: po
 .heart-btn.in-row { width: 28px; height: 28px; margin: -6px 0; }
 .heart-btn.in-row svg { width: 14px; height: 14px; }
 /* In Home every song shows its heart beside the title, favourite or not: it's where you listen, so
-   it's where you'd reach for it. (The Library keeps them out of the way until you point at a row.) */
+   it's where you'd reach for it. (The Library's rows have none: they're for the files.) */
 .tracks.in-home .track-row .col-title .heart-btn.in-row[aria-pressed="false"] { opacity: 0.55; }
 .tracks.in-home .track-row:hover .col-title .heart-btn.in-row[aria-pressed="false"], .tracks.in-home .track-row .col-title .heart-btn.in-row[aria-pressed="false"]:focus-visible { opacity: 1; }
 .yours-album-text h1 .heart-btn.in-title { vertical-align: middle; margin-left: 6px; }
 @media (max-width: 760px) { .heart-btn.in-row { width: 40px; height: 40px; margin: -12px -6px; } } /* a finger-sized target, same row height */
-/* Computers: a song's empty heart shows when you point at its row (a favourite's always shows). */
-@media (hover: hover) {
-  .track-row .heart-btn.in-row[aria-pressed="false"]:not(.say):not(:focus-visible) { opacity: 0; }
-  .track-row:hover .heart-btn.in-row, .track-row:focus-within .heart-btn.in-row { opacity: 1; }
-}
 /* The full player: the song's heart next to its title. */
 .ps-title-row { display: flex; align-items: center; justify-content: center; gap: 2px; max-width: 100%; min-width: 0; }
 .ps-heart { display: inline-flex; flex: none; }
@@ -4582,6 +4577,12 @@ button.yours-album-cover:focus-visible { outline: 2px solid var(--accent); outli
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
 [dir="rtl"] .album-tags { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); }
 .album-tags::-webkit-scrollbar { display: none; }
+/* Rows you can drag sideways with a mouse (js/dom.js dragScroll). */
+@media (hover: hover) and (pointer: fine) {
+  .album-tags, .yours-shelf, .artist-similar-list, .missing-row { cursor: grab; }
+  .album-tags.dragging, .yours-shelf.dragging, .artist-similar-list.dragging, .missing-row.dragging { cursor: grabbing; user-select: none; scroll-snap-type: none; }
+  .dragging a, .dragging button { pointer-events: none; }
+}
 .album-tag { flex: none; display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; border-radius: 999px;
   background: var(--surface-2, color-mix(in oklab, var(--text) 8%, transparent)); border: 1px solid var(--border);
   color: var(--text); font-size: 13px; font-weight: 600; white-space: nowrap; text-decoration: none; }

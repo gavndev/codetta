@@ -318,3 +318,40 @@ export function drawInBatches(container, items, build, { head = [], first = 120,
 
 // iPhone Safari only shows :active (the pressed look) on a tap when the page listens for touches.
 document.addEventListener("touchstart", () => {}, { passive: true });
+
+/** A row that scrolls sideways (tags, shelves, similar artists) works the same everywhere: a finger
+ *  swipes it (the browser's own scrolling), and with a mouse you drag it, or turn the wheel. A drag
+ *  doesn't count as a click on what it started on; a plain click still does. Returns ``el``. */
+export function dragScroll(el) {
+  let start = null, moved = false;
+  el.addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "mouse" || e.button !== 0 || el.scrollWidth <= el.clientWidth) return;
+    start = { x: e.clientX, left: el.scrollLeft, id: e.pointerId };
+    moved = false;
+  });
+  el.addEventListener("pointermove", (e) => {
+    if (!start || e.pointerId !== start.id) return;
+    const dx = e.clientX - start.x;
+    if (!moved && Math.abs(dx) < 6) return; // a click wobbles a little: not a drag yet
+    if (!moved) { moved = true; el.setPointerCapture(e.pointerId); el.classList.add("dragging"); }
+    el.scrollLeft = start.left - dx;
+  });
+  const end = (e) => {
+    if (!start || e.pointerId !== start.id) return;
+    start = null;
+    el.classList.remove("dragging");
+  };
+  el.addEventListener("pointerup", end);
+  el.addEventListener("pointercancel", end);
+  // The click that ends a drag isn't one: the chip or card it started on doesn't open.
+  el.addEventListener("click", (e) => { if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; } }, true);
+  el.addEventListener("dragstart", (e) => { if (start) e.preventDefault(); }); // links and pictures don't get picked up
+  // A mouse wheel turns up and down: over a row with more to the side, it goes sideways.
+  el.addEventListener("wheel", (e) => {
+    if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) || el.scrollWidth <= el.clientWidth) return;
+    const before = el.scrollLeft;
+    el.scrollLeft += e.deltaY;
+    if (el.scrollLeft !== before) e.preventDefault(); // at either end, the page scrolls on as usual
+  }, { passive: false });
+  return el;
+}

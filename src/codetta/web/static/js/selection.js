@@ -4,6 +4,7 @@
 
 import { $, ask, closeDialog, h, icon, openDialog, sentences, setKids } from "./dom.js";
 import { api } from "./api.js";
+import { t as tr } from "./i18n.js";
 import { changeLine, first, isSpecialPath, plural, state, toast } from "./state.js";
 import { fieldLabel, saveClipboard } from "./editor.js";
 import { folderCache, loadFolder } from "./browse.js";
@@ -109,10 +110,14 @@ export async function pasteSelected(given) {
   });
   if (!ok) return;
   try {
-    const res = await api("PATCH", "/api/tracks", { paths, changes: clip.tags });
+    // A song whose format can't store some of the tags (an MP3 or WAV has no "encoder") gets the rest.
+    const res = await api("PATCH", "/api/tracks", { paths, changes: clip.tags, skip_unsupported: true });
     const failed = res.filter((r) => !r.ok).length;
     const pasted = res.length - failed;
-    toast(failed ? `Pasted onto ${pasted}, ${failed} couldn't be changed` : `Pasted onto ${plural(res.length, "song")}`, failed ? "error" : "success");
+    const left = [...new Set(res.filter((r) => r.ok).flatMap((r) => r.skipped || []))];
+    const leftNote = left.length ? tr(" (not stored by that format: {tags})", { tags: left.map((k) => fieldLabel(k)).join(", ") }) : "";
+    toast(failed ? `Pasted onto ${pasted}, ${failed} couldn't be changed${leftNote}` : `Pasted onto ${plural(res.length, "song")}${leftNote}`,
+      failed ? "error" : "success");
     refreshAfterWrite();
   } catch (err) { toast(err.message, "error"); }
 }

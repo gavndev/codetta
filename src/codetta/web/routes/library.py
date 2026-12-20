@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 import re
+import time
 
 from fastapi import HTTPException, Query
 from fastapi.responses import FileResponse
@@ -26,6 +27,26 @@ def register(app, shared) -> None:
     folder_out = shared.folder_out
     lib_index = shared.lib_index
     library = shared.library
+
+    @app.post("/api/library/refresh")
+    def refresh_library() -> dict:
+        """Look at the music folder again now: music added, moved or changed outside Codetta (a file
+        manager, a sync) shows up everywhere. Waits for the look (up to half a minute) and says
+        what changed; a bigger library carries on in the background."""
+        require_library()
+        before = lib_index.status().files
+        version = lib_index.version
+        lib_index.folder_covers.forget()  # cover.jpg files dropped in meanwhile
+        lib_index.request_rescan(force=True)
+        start = time.monotonic()
+        while time.monotonic() - start < 2 and not lib_index.status().scanning and lib_index.version == version:
+            time.sleep(0.05)  # until the scan has begun (or finished already, on a small library)
+        while time.monotonic() - start < 30 and lib_index.status().scanning:
+            time.sleep(0.1)
+        status = lib_index.status()
+        return {"files": status.files, "added": max(0, status.files - before), "removed": max(0, before - status.files),
+                "changed": lib_index.version != version, "done": not status.scanning}
+
     lrclib = shared.lrclib
     require_connection = shared.require_connection
     require_library = shared.require_library

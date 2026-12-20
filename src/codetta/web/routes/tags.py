@@ -18,6 +18,7 @@ from codetta.core.index import parse_query
 from codetta.core.library import LibraryPathError
 from codetta.core.rawtags import read_raw
 from codetta.core.undo import sha256
+from codetta.core.tagmap import is_tag_supported
 from codetta.web.common import (
     MAX_PATH_CHARS,
     MAX_PATHS_PER_REQUEST,
@@ -124,10 +125,19 @@ def register(app, shared) -> None:
         known_art = {p: (t.get("art"),) for p, (_, _, t) in lib_index.stored(paths).items()} if paths else {}
 
         def write(rel: str) -> UpdateResult:
+            skipped: list[str] = []
             try:
                 target = library.resolve(rel)
                 was: dict = {}
-                meta = engine.update_tags(target, body.changes, before=was, batch=wb)  # safe write: copy, check, swap
+                changes = body.changes
+                if body.skip_unsupported:
+                    fmt = engine.load_metadata(target).format or ""
+                    skipped = sorted(k for k in changes if not is_tag_supported(fmt, k))
+                    changes = {k: v for k, v in changes.items() if k not in skipped}
+                    if not changes:
+                        return UpdateResult(path=rel, ok=False, skipped=skipped,
+                                            error=f"A {fmt.upper()} file can't store any of these tags")
+                meta = engine.update_tags(target, changes, before=was, batch=wb)  # safe write: copy, check, swap
                 before[rel] = was["tags"]
                 if rel in known_art:
                     try:
@@ -137,8 +147,8 @@ def register(app, shared) -> None:
                     out = _to_track_out(rel, meta, mtime)
                     art = known_art[rel][0]
                     out.art = ArtInfo(**art) if art else None
-                    return UpdateResult(path=rel, ok=True, track=out)
-                return UpdateResult(path=rel, ok=True, track=to_out(rel, meta))
+                    return UpdateResult(path=rel, ok=True, track=out, skipped=skipped)
+                return UpdateResult(path=rel, ok=True, track=to_out(rel, meta), skipped=skipped)
             except (MetadataError, LibraryPathError, OSError) as exc:
                 return UpdateResult(path=rel, ok=False, error=library.message(exc))
 

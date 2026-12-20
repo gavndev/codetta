@@ -12,7 +12,7 @@ import {
 import { bang, BANGS, iconButton, renderBangSuggestions, setBang, syncRoll, takeBang } from "./search.js";
 import { cancelLiveSuggestions, hideSuggestPanel, moveSuggestion, pickSuggestion } from "./suggest.js";
 import {
-  downloadSelection, openActions, openReplace, openToolsMenu, renderFolders, renderTracks,
+  downloadSelection, openActions, openReplace, openToolsMenu, refreshLibrary, renderFolders, renderTracks,
 } from "./tools.js";
 import {
   closeEditor, fieldLabel, isDirty, loadClipboard, openEditor, pollLog, renderToolbar, saveEditor,
@@ -157,6 +157,7 @@ export function bindEvents() {
   $("#sel-edit").before(selMore);
   $("#manage-btn").addEventListener("click", openManage);
   $("#cc-theme").addEventListener("click", () => { $("#theme-btn").click(); syncAccountTiles(); });
+  $("#cc-refresh").addEventListener("click", (e) => refreshLibrary(e.currentTarget));
   $("#pw-toggle").addEventListener("click", () => setPasswordOpen($("#password-form").hidden));
   window.addEventListener("resize", () => { if ($("#account-dialog").open) placeAccount(); });
   const healthToggle = $("#health-toggle");

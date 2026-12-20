@@ -318,7 +318,11 @@ export function trackByPath(path) {
 /** Replace a track's data after a save (keeps the index valid). */
 export function replaceTrack(track) {
   const i = folderIndex().byPath.get(track.path);
-  if (i !== undefined) state.folder.tracks[i] = track;
+  if (i === undefined) return;
+  state.folder.tracks[i] = track;
+  // New track or disc numbers: the folder's order is worked out again (1, 2, 3, not 1, 3, 2).
+  discCache.delete(state.folder);
+  numberedCache.delete(state.folder);
 }
 
 /** Case- and accent-insensitive form for searching: "Beyoncé" -> "beyonce". */
