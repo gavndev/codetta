@@ -591,7 +591,10 @@ function folderSummary(f) {
   return parts.join("\u00a0· ") || "Empty";
 }
 
+let folderCoverGen = 0;
+
 export function renderFolders() {
+  const coverGen = ++folderCoverGen;
   els.foldersHead.hidden = true;
   scrubber(null);
   const album = state.folder?.yours?.view === "album" ? state.folder.yours.album : null;
@@ -621,15 +624,20 @@ export function renderFolders() {
       : plural(folders.length, title === "Albums" ? "album" : title === "Artists" ? "artist" : "folder");
     sectionHead(els.foldersHead, title, countLabel, folderToggle());
   }
-  drawInBatches(els.folders, folders, (sub) => list
-    ? h("a", { class: "folder", href: hashFor(sub.path), title: sub.name, "data-path": sub.path },
-      icon("folder"), h("span", { class: "folder-name", translate: "no" }, sub.name),
-      h("span", { class: "folder-meta" }, folderSummary(sub)), icon("chevron"))
-    : h("a", { class: "folder", href: hashFor(sub.path), title: sub.name, "data-path": sub.path },
-      h("span", { class: "folder-cover" }, folderCoverImg(sub.path) || icon("folder")),
-      h("span", { class: "folder-text" }, h("span", { class: "folder-name", translate: "no" }, sub.name),
-        h("span", { class: "folder-meta" }, folderSummary(sub)))));
-  if (!list) loadFolderCovers(folders.map((f) => f.path));
+  const coverSlots = list ? null : new Map();
+  drawInBatches(els.folders, folders, (sub) => {
+    if (list) {
+      return h("a", { class: "folder", href: hashFor(sub.path), title: sub.name, "data-path": sub.path },
+        icon("folder"), h("span", { class: "folder-name", translate: "no" }, sub.name),
+        h("span", { class: "folder-meta" }, folderSummary(sub)), icon("chevron"));
+    }
+    const slot = h("span", { class: "folder-cover" }, folderCoverImg(sub.path) || icon("folder"));
+    coverSlots.set(sub.path, slot);
+    return h("a", { class: "folder", href: hashFor(sub.path), title: sub.name, "data-path": sub.path },
+      slot, h("span", { class: "folder-text" }, h("span", { class: "folder-name", translate: "no" }, sub.name),
+        h("span", { class: "folder-meta" }, folderSummary(sub))));
+  });
+  if (!list) loadFolderCovers(folders.map((f) => f.path), coverGen, coverSlots);
   scrubber(f && !f.search && !q ? folders : null); // letters down the side of a long list (your artists)
 }
 
@@ -642,17 +650,19 @@ function folderCoverImg(folder) {
     onerror: (e) => e.currentTarget.replaceWith(icon("folder")) })), c.path) : null;
 }
 
-async function loadFolderCovers(paths) {
+async function loadFolderCovers(paths, gen, slots) {
   const todo = paths.filter((p) => !folderCovers.has(p) && !isSpecialPath(p));
   for (let i = 0; i < todo.length; i += 200) {
+    if (gen !== folderCoverGen) return;
     const chunk = todo.slice(i, i + 200);
     let found = {};
     try { found = (await api("POST", "/api/folder-covers", { paths: chunk })).covers; } catch { return; }
+    if (gen !== folderCoverGen) return;
     for (const p of chunk) {
       folderCovers.set(p, found[p] || null);
       const img = found[p] && folderCoverImg(p);
-      const slot = img && els.folders.querySelector(`.folder[data-path="${CSS.escape(p)}"] .folder-cover`);
-      if (slot) slot.replaceChildren(img);
+      const slot = img && slots.get(p);
+      if (slot?.isConnected) slot.replaceChildren(img);
     }
   }
 }
@@ -759,6 +769,7 @@ export function renderTracks() {
     }
     items.push({ t, disc });
   }
+  const editing = new Set(state.editor?.paths || []);
   const build = (it) => {
     if (it.discHead != null) {
       const subtitle = first(it.t, "discsubtitle");
@@ -767,11 +778,10 @@ export function renderTracks() {
         h("span", { class: "disc-name" }, `Disc ${it.discHead}`),
         subtitle ? h("span", { class: "disc-sub", dir: "auto" }, subtitle) : null);
     }
-    return trackRow(it.t, { oneAlbum, albumArtist, disc: it.disc });
+    return trackRow(it.t, { oneAlbum, albumArtist, disc: it.disc, editing });
   };
   drawInBatches(els.tracks, items, build, { head: [head], done: () => { updateRowStates(); syncPlayer(); } });
-  updateRowStates();
-  syncPlayer();
+  if (items.length > 120) syncPlayer(); // highlight the playing row in the first screenful right away
   loadPopular(); // an album's page in Home: stars beside its most played songs
 }
 
@@ -830,19 +840,20 @@ function rowMarks(t, title) {
   return out;
 }
 
-function trackRow(t, { oneAlbum, albumArtist, disc }) {
+function trackRow(t, { oneAlbum, albumArtist, disc, editing }) {
   const title = first(t, "title");
   const marks = rowMarks(t, title);
   const artist = (t.tags.artist || []).join(", ");
   const album = first(t, "album");
+  const selected = state.selected.has(t.path);
   const checkbox = h("input", {
     type: "checkbox",
     "aria-label": `Select ${title || t.name}`,
-    checked: state.selected.has(t.path),
+    checked: selected,
     onclick: (e) => { e.stopPropagation(); toggleSelect(t.path, e.target.checked, e.shiftKey); },
   });
   const row = h("div", {
-    class: `track-row${t.error ? " has-error" : ""}`,
+    class: `track-row${t.error ? " has-error" : ""}${selected ? " selected" : ""}${editing?.has(t.path) ? " editing" : ""}`,
     tabindex: "0",
     role: "row",
     dataset: { path: t.path },

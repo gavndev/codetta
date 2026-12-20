@@ -44,8 +44,26 @@ export function bindEvents() {
     e.preventDefault();
     navigate(path);
   });
-  document.addEventListener("pointerdown", (e) => prefetchFolder(folderLinkPath(e)), { passive: true });
-  document.addEventListener("pointerover", (e) => { if (e.pointerType === "mouse") prefetchFolder(folderLinkPath(e)); }, { passive: true });
+  document.addEventListener("pointerdown", (e) => prefetchFolder(folderLinkPath(e), { force: true }), { passive: true });
+  let hoverPrefetchTimer = 0;
+  let hoverPrefetchPath = null;
+  document.addEventListener("pointerover", (e) => {
+    if (e.pointerType !== "mouse") return;
+    const path = folderLinkPath(e);
+    if (path == null || path === hoverPrefetchPath) return;
+    clearTimeout(hoverPrefetchTimer);
+    hoverPrefetchPath = path;
+    hoverPrefetchTimer = setTimeout(() => { hoverPrefetchTimer = 0; prefetchFolder(path); }, 150);
+  }, { passive: true });
+  document.addEventListener("pointerout", (e) => {
+    if (e.pointerType !== "mouse" || !hoverPrefetchTimer) return;
+    const next = e.relatedTarget ? folderLinkPath({ target: e.relatedTarget }) : null;
+    if (next !== hoverPrefetchPath) {
+      clearTimeout(hoverPrefetchTimer);
+      hoverPrefetchTimer = 0;
+      hoverPrefetchPath = null;
+    }
+  }, { passive: true });
   window.addEventListener("beforeunload", (e) => { if (isDirty()) { e.preventDefault(); e.returnValue = ""; } });
 
   $("#theme-btn").addEventListener("click", () => {

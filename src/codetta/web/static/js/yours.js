@@ -12,12 +12,13 @@ import { SEARCH, YOURS, fold, folderCache, hashFor, loadFolder, navigate, visibl
 import { openToolsMenu, popMenu, renderFolderHead, renderFolders, renderTracks } from "./tools.js";
 import { playAll, togglePlay } from "./player.js";
 import { currentLanguage, t as tr } from "./i18n.js";
-import { heartButton, markSongs } from "./hearts.js";
+import { heartButton, markSongs, seedSongs } from "./hearts.js";
 import { albumBio, albumCredits, artistAvatar, artistButton, bioTop } from "./artists.js";
 import { openPlaylistImport } from "./playlistfiles.js";
 import { statsHead, statsQuery } from "./stats.js";
 import { appMode, onLayoutChange } from "./appmode.js";
 import { festiveHello } from "./festive.js";
+import { scrubber } from "./scrubber.js";
 import { openMixMaker } from "./mixmaker.js";
 import { wrappedCard } from "./wrapped.js";
 
@@ -47,6 +48,9 @@ export async function fetchYours(path) {
   const extra = view === "playlist" ? `&id=${id}` : view === "genre" ? `&genre=${encodeURIComponent(genre)}`
     : view === "album" || view === "mix" ? `&album=${encodeURIComponent(album)}` : "";
   const d = await api("GET", `/api/yours?view=${encodeURIComponent(view)}${extra}`);
+  if (Array.isArray(d.tracks) && Array.isArray(d.starred)) {
+    seedSongs(d.tracks.map((t) => t.path), d.starred);
+  }
   if (view === "mix") {
     return { path, name: d.name, breadcrumbs: [...crumbs(), { name: d.name, path, ui: true }], folders: [], tracks: d.tracks, skipped: 0,
       yours: { view, mix: d, plays: d.plays, starred: d.starred, total: d.total } };
@@ -101,10 +105,16 @@ function changed(d, { reload = true } = {}) {
 // ---- Audio quality badges (Settings → Listening; this browser remembers) ------------------------------
 
 const BADGES_KEY = "codetta-quality-badges";
+let cachedBadges = null;
+window.addEventListener("storage", (e) => { if (e.key === BADGES_KEY || e.key === null) cachedBadges = null; });
 export function badgesOn() {
-  try { return localStorage.getItem(BADGES_KEY) !== "off"; } catch { return true; }
+  if (cachedBadges === null) {
+    try { cachedBadges = localStorage.getItem(BADGES_KEY) !== "off"; } catch { cachedBadges = true; }
+  }
+  return cachedBadges;
 }
 export function setBadgesOn(on) {
+  cachedBadges = !!on;
   try { localStorage.setItem(BADGES_KEY, on ? "on" : "off"); } catch { /* private mode */ }
   if (state.folder?.yours?.view === "album") { renderFolderHead(); renderTracks(); }
 }
@@ -684,9 +694,13 @@ const songRow = (t, list) => h("button", { class: "yours-row yours-song", type: 
 
 /** One shelf drawn the chosen way: covers swiped sideways, or a list (``rows`` at most, when given). */
 function shelfOf(section, items, card, row, { cls = "", rows = 0 } = {}) {
-  return yoursView(section) === "list"
-    ? h("div", { class: "yours-rows" }, (rows ? items.slice(0, rows) : items).map(row))
-    : dragScroll(h("div", { class: ["yours-shelf", cls].filter(Boolean).join(" ") }, items.map(card)));
+  const list = yoursView(section) === "list";
+  const shown = list && rows ? items.slice(0, rows) : items;
+  const build = list ? row : card;
+  const box = h("div", { class: list ? "yours-rows" : ["yours-shelf", cls].filter(Boolean).join(" ") });
+  if (shown.length > 120) drawInBatches(box, shown, build);
+  else box.replaceChildren(...shown.map(build));
+  return list ? box : dragScroll(box);
 }
 
 const genreRow = (g) => {
@@ -951,6 +965,8 @@ export function renderYoursLibrary(f) {
     els.folders.classList.add("yours-grid");
     els.folders.classList.remove("yours-list");
     drawInBatches(els.folders, genres, genreCard);
+    const { by, reversed } = genreSort();
+    scrubber(!q && by === "az" && !reversed ? genres.map((g) => ({ path: yoursKey("genre", g.name), name: g.name })) : null);
     return;
   }
   if (y.view === "albums") {
@@ -960,6 +976,8 @@ export function renderYoursLibrary(f) {
     els.folders.classList.toggle("yours-grid", grid);
     els.folders.classList.toggle("yours-list", !grid);
     drawInBatches(els.folders, albums, grid ? albumCard : albumRow);
+    // Home Albums are ordered alphabetically by artist, so the A–Z scrubber jumps straight to an artist.
+    scrubber(!q ? albums.map((a) => ({ path: a.folder, name: a.artist || a.name })) : null);
     return;
   }
   const songs = visibleTracks();
