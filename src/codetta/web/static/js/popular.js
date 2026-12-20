@@ -32,8 +32,12 @@ export function loadPopular() {
       if (albumNow() !== id) return;
       for (const row of els.tracks.querySelectorAll(".track-row[data-path]")) {
         if (!known.get(id).has(row.dataset.path) || row.querySelector(".pop-star")) continue;
-        const after = row.querySelector(".heart-btn.in-row");
-        if (after) after.after(star());
+        const slot = row.querySelector(".badge-slot-pop");
+        if (slot) slot.append(star());
+        else {
+          const after = row.querySelector(".heart-btn.in-row");
+          if (after) after.after(star());
+        }
       }
     })
     .catch(() => { /* no stars this time */ })

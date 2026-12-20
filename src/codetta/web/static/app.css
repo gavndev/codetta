@@ -519,7 +519,14 @@ dialog.sheet.small { width: min(420px, calc(100vw - 32px)); }
 .track-row .col-num, .track-row .col-dur { color: var(--muted); text-align: right; }
 .track-row .col-num { font-variant-numeric: tabular-nums; font-weight: 600; } /* digits only: tabular keeps 01-99 aligned */
 /* One album: columns that would repeat the same value on every row are dropped. */
-.tracks.one-album .col-art, .tracks.one-album .col-album, .tracks.one-format .col-fmt, .tracks.same-artist .col-artist { display: none; }
+.tracks.one-album .col-art, .tracks.one-album .col-album, .tracks.one-format .col-fmt, .tracks.same-artist .col-artist,
+.tracks:not(.in-home) .col-badges { display: none; }
+/* Home views: popular star, quality badge, and heart sit in fixed-width aligned slots before Time. */
+.track-row .col-badges { display: flex; align-items: center; justify-content: flex-end; gap: 6px; overflow: visible; }
+.track-row .col-badges .badge-slot-pop { display: inline-flex; align-items: center; justify-content: center; width: 18px; flex: none; }
+.track-row .col-badges .badge-slot-q { display: inline-flex; align-items: center; justify-content: flex-end; min-width: 72px; flex: none; }
+.track-row .col-badges .q-badge { margin-left: 0; }
+.track-row .col-badges .pop-star { margin-left: 0; }
 .track-row .col-title { font-weight: 600; }
 .track-row .col-title .untitled { color: var(--muted); font-weight: 400; font-style: italic; }
 .track-row .col-artist, .track-row .col-album { color: var(--muted); }
@@ -3964,10 +3971,13 @@ button.yours-card { font: inherit; color: inherit; text-align: start; cursor: po
 .pop-star { display: inline-flex; align-items: center; flex: none; color: var(--accent); margin-left: 2px; vertical-align: middle; }
 .pop-star svg { width: 14px; height: 14px; fill: currentColor; stroke: currentColor; stroke-width: 1.2; }
 .heart-btn.in-row svg { width: 14px; height: 14px; }
-/* In Home every song shows its heart beside the title, favourite or not: it's where you listen, so
-   it's where you'd reach for it. (The Library's rows have none: they're for the files.) */
-.tracks.in-home .track-row .col-title .heart-btn.in-row[aria-pressed="false"] { opacity: 0.55; }
-.tracks.in-home .track-row:hover .col-title .heart-btn.in-row[aria-pressed="false"], .tracks.in-home .track-row .col-title .heart-btn.in-row[aria-pressed="false"]:focus-visible { opacity: 1; }
+/* In Home every song shows its heart in the aligned badges column, favourite or not: it's where you listen,
+   so it's where you'd reach for it. (The Library's rows have none: they're for the files.) */
+.tracks.in-home .track-row .heart-btn.in-row[aria-pressed="false"] { opacity: 0.55; }
+.tracks.in-home .track-row:hover .heart-btn.in-row[aria-pressed="false"], .tracks.in-home .track-row .heart-btn.in-row[aria-pressed="false"]:focus-visible { opacity: 1; }
+/* Pop "Favourited!" to the left of the heart in .col-badges so it never clips off the right edge. */
+.col-badges .heart-btn.in-row .heart-say { left: auto; right: calc(100% - 4px); transform: translate(6px, -50%) scale(0.4); transform-origin: right center; }
+.col-badges .heart-btn.in-row.say .heart-say { transform: translate(0, -50%) scale(1); }
 .yours-album-text h1 .heart-btn.in-title { vertical-align: middle; margin-left: 6px; }
 @media (max-width: 760px) { .heart-btn.in-row { width: 40px; height: 40px; margin: -12px -6px; } } /* a finger-sized target, same row height */
 /* The full player: the song's heart next to its title. */
@@ -4641,13 +4651,20 @@ a.album-tag:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
 @media (max-width: 760px) {
   /* Song rows on a phone: the title comes first. It may run to two lines instead of being cut to a few
      letters, a badge that only repeats the album's is left out, and the time and play button take less. */
-  .track-row .main .q-badge.q-same { display: none; }
+  .track-row .q-badge.q-same { display: none; }
+  .track-row .col-badges { gap: 4px; padding: 0 2px 0 4px; }
+  .track-row .col-badges .badge-slot-q { min-width: 0; }
+  .track-row .col-badges .badge-slot-q:has(> .q-badge.q-same),
+  .track-row .col-badges .badge-slot-q:empty,
+  .track-row .col-badges .badge-slot-pop:empty { display: none; }
   .track-row .col-title .main-text { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
     overflow: hidden; overflow-wrap: anywhere; line-height: 1.25; }
   .track-row .col-title .main:has(> .heart-btn) { align-items: center; }
   .track-row .col-dur { font-size: 13px; padding-right: 8px; }
   .tracks .track-row { grid-template-columns: 48px 52px minmax(0, 1fr) auto 48px; }
   .tracks:not(.selecting) .track-row { grid-template-columns: 62px minmax(0, 1fr) auto 48px; }
+  .tracks.in-home .track-row { grid-template-columns: 48px 52px minmax(0, 1fr) auto auto 48px; }
+  .tracks.in-home:not(.selecting) .track-row { grid-template-columns: 62px minmax(0, 1fr) auto auto 48px; }
   .tracks .play-btn { height: 40px; min-width: 40px; border-radius: 20px; right: 6px; }
   /* A long artist name gets a smaller size rather than breaking in the middle of a word. */
   .artist-head h1 { font-size: clamp(20px, 7.2vw, 30px); overflow-wrap: break-word; }
@@ -4656,14 +4673,14 @@ a.album-tag:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
 @media (min-width: 761px) { .folder-actions a.btn.show-in-lib { display: none; } } /* on a phone only: wider screens have it beside Play */
 @media (max-width: 760px) {
   /* An album's page on a phone. Play and Shuffle share one row, each half of it. Show in Library sits with
-     the tools under the description. The songs are a tracklist: number, title, time; a tap plays one. */
+     the tools under the description. The songs are a tracklist: number, title, badges, time; a tap plays one. */
   .yours-album-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
   .yours-album-actions .btn { min-height: 48px; justify-content: center; font-size: 16px; }
   .yours-album-actions .show-in-lib { display: none; }
   .folder-actions .show-in-lib { min-height: 44px; }
   .tracks.album-view .track-row .col-art, .tracks.album-view .track-row .col-play { display: none; }
-  .tracks.album-view .track-row, .tracks.album-view:not(.selecting) .track-row { grid-template-columns: 46px minmax(0, 1fr) auto; min-height: 56px; }
-  .tracks.album-view.selecting .track-row { grid-template-columns: 48px 46px minmax(0, 1fr) auto; }
+  .tracks.album-view .track-row, .tracks.album-view:not(.selecting) .track-row { grid-template-columns: 46px minmax(0, 1fr) auto auto; min-height: 56px; }
+  .tracks.album-view.selecting .track-row { grid-template-columns: 48px 46px minmax(0, 1fr) auto auto; }
   .tracks.album-view .track-row .col-num { display: block; text-align: left; padding-left: 2px; font-size: 15px; }
   .tracks.album-view .track-row .col-title .main-text { font-size: 16.5px; }
   .tracks.album-view .track-row .col-dur { padding-right: 2px; font-size: 13.5px; }

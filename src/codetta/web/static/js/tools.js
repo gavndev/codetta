@@ -27,7 +27,7 @@ import { albumBackdrop } from "./albumbg.js";
 import { pickImport, quickImportFolder } from "./files.js";
 import { scrubber } from "./scrubber.js";
 import { loadPopular, popularStar } from "./popular.js";
-import { qualityBadge, scrobbleItem, yoursLink, renderYoursBody, renderYoursFavourites, renderYoursGenre, renderYoursLibrary, reorderGrip, yoursHead, yoursView } from "./yours.js";
+import { badgesOn, qualityBadge, scrobbleItem, yoursLink, renderYoursBody, renderYoursFavourites, renderYoursGenre, renderYoursLibrary, reorderGrip, yoursHead, yoursView } from "./yours.js";
 import { renderYoursStats } from "./stats.js";
 import { heartButton } from "./hearts.js";
 import { copySelected, pasteSelected } from "./selection.js";
@@ -715,6 +715,7 @@ export function renderTracks() {
     h("div", { class: "col-artist" }, "Artist"),
     h("div", { class: "col-album" }, "Album"),
     h("div", { class: "col-fmt" }, "Format"),
+    h("div", { class: "col-badges", "aria-hidden": "true" }),
     h("div", { class: "col-dur" }, "Time"),
     h("div", { class: "col-play" }),
   );
@@ -726,7 +727,9 @@ export function renderTracks() {
   const readable = f.tracks.filter((t) => !t.error);
   const sameAll = (fn) => readable.length > 1 && readable.every((t) => fn(t) === fn(readable[0]));
   const artistOf = (t) => (t.tags.artist || []).join(", ");
+  const inHome = !!f.yours;
   const albumView = f.yours?.view === "album"; // an album's own page is one album, whatever its songs' tags say
+  const hasQualityBadges = albumView && badgesOn() && readable.some((t) => !!t.quality);
   const oneAlbum = albumView || (!f.search && sameAll((t) => first(t, "album")) && first(readable[0], "album") !== ""
     && sameAll((t) => t.art?.hash || ""));
   const albumArtist = albumView ? (f.yours.album?.artist || "")
@@ -738,10 +741,11 @@ export function renderTracks() {
   els.tracks.classList.toggle("one-format", oneFormat);
   els.tracks.classList.toggle("album-page", ["album", "mix"].includes(f.yours?.view)); // album and mix pages: no file names
   els.tracks.classList.toggle("album-view", albumView); // on a phone: number, title and time, and a tap plays
-  els.tracks.classList.toggle("in-home", !!f.yours); // every song's heart shows beside its title
+  els.tracks.classList.toggle("in-home", inHome); // every song's heart & badges align in their own column before Time
+  const badgesCol = !inHome ? null : hasQualityBadges ? "152px" : albumView ? "72px" : "44px";
   const col = (show, width) => (show ? [width] : []);
   const cols = (withAlbum) => ["44px", "40px", ...col(!oneAlbum, "48px"), "minmax(0, 2.2fr)", ...col(!sameArtist, "minmax(0, 1.4fr)"),
-    ...col(!oneAlbum && withAlbum, "minmax(0, 1.4fr)"), ...col(!oneFormat, "76px"), "60px", "56px"].join(" ");
+    ...col(!oneAlbum && withAlbum, "minmax(0, 1.4fr)"), ...col(!oneFormat, "76px"), ...col(inHome, badgesCol), "60px", "56px"].join(" ");
   els.tracks.style.setProperty("--cols", cols(true));
   els.tracks.style.setProperty("--cols-mid", cols(false));
 
@@ -764,7 +768,7 @@ export function renderTracks() {
         h("span", { class: "disc-name" }, `Disc ${it.discHead}`),
         subtitle ? h("span", { class: "disc-sub", dir: "auto" }, subtitle) : null);
     }
-    return trackRow(it.t, { oneAlbum, albumArtist, disc: it.disc });
+    return trackRow(it.t, { oneAlbum, albumArtist, disc: it.disc, inHome, albumView, hasQualityBadges });
   };
   drawInBatches(els.tracks, items, build, { head: [head], done: () => { updateRowStates(); syncPlayer(); } });
   updateRowStates();
@@ -797,7 +801,7 @@ function rowBadge(t) {
   return badge;
 }
 
-function trackRow(t, { oneAlbum, albumArtist, disc }) {
+function trackRow(t, { oneAlbum, albumArtist, disc, inHome, albumView, hasQualityBadges }) {
   const title = first(t, "title");
   const artist = (t.tags.artist || []).join(", ");
   const album = first(t, "album");
@@ -832,17 +836,19 @@ function trackRow(t, { oneAlbum, albumArtist, disc }) {
       ? h("img", { src: artUrlFor(t, THUMB), alt: "", loading: "lazy", decoding: "async", width: "40", height: "40" })
       : h("span", { class: "art-none", title: "No cover" }, icon("note"))),
     h("div", { class: "col-title" },
-      h("span", { class: "main", translate: "no" }, h("span", { class: "main-text" }, title || h("span", { class: "untitled" }, t.name)),
-        state.folder?.yours?.view === "album" ? rowBadge(t) : null, // right after the title
-        // Hearts beside songs are for Home, where you listen; the Library's rows are for the files
-        // (favourite from the player, an album's page, or Home).
-        t.error || !state.folder?.yours ? null : heartButton("song", t.path, title || t.name, { cls: "in-row" }),
-        t.error || !state.folder?.yours ? null : popularStar(t.path)), // right of the heart: one of the album's most played
+      h("span", { class: "main", translate: "no" }, h("span", { class: "main-text" }, title || h("span", { class: "untitled" }, t.name))),
       subLine(t, { artist, album, title, oneAlbum, albumArtist }),
       title ? h("span", { class: "fname", translate: "no", dir: "auto" }, t.name) : null), // the file itself, at a glance
     h("div", { class: "col-artist", translate: t.error ? null : "no" }, t.error ? t.error : artist ? artistButton(artist, t.tags.artist || []) : ""),
     h("div", { class: "col-album", translate: "no" }, album),
     h("div", { class: "col-fmt" }, t.format ? h("span", { class: "badge" }, fmtLabel(t.format)) : ""),
+    // Home views align popular star, audio quality badge, and heart in fixed slots before Time.
+    h("div", { class: "col-badges" },
+      !inHome || t.error ? null : [
+        albumView ? h("span", { class: "badge-slot-pop" }, popularStar(t.path)) : null,
+        hasQualityBadges ? h("span", { class: "badge-slot-q" }, rowBadge(t)) : null,
+        heartButton("song", t.path, title || t.name, { cls: "in-row" }),
+      ]),
     h("div", { class: "col-dur" }, fmtDuration(t.duration)),
     h("div", { class: "col-play" }, reorderGrip(t) || (!t.error && canPlay(t.format) ? h("button", {
       class: "play-btn", type: "button", "aria-label": `Play ${title || t.name}`,
