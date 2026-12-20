@@ -123,3 +123,125 @@ def test_every_function_a_module_calls_from_another_is_imported():
             if re.search(r"(?<![\w$.#])" + re.escape(name) + r"\s*\(", code):  # (#: inside a pattern like /#yours(…/)
                 missing.append(f"{f.name} calls {name} (from {', '.join(homes)}) without importing it")
     assert not missing, missing
+
+
+def test_aligned_track_badges_layout_and_popular_slot():
+    """Home track rows align popular star, quality badge, and heart in .col-badges before Time,
+    leaving .col-title clean and placing async popular stars into .badge-slot-pop."""
+    import shutil
+    import subprocess
+    import pytest
+
+    css = (STATIC / "app.css").read_text("utf-8")
+    assert ".tracks:not(.in-home) .col-badges { display: none; }" in css
+    assert ".col-badges .heart-btn.in-row .heart-say" in css
+
+    tools_src = (STATIC / "js" / "tools.js").read_text("utf-8")
+    assert 'hasQualityBadges ? "152px" : albumView ? "72px" : "44px"' in tools_src
+    assert 'class: "col-badges"' in tools_src
+    assert 'class: "badge-slot-pop"' in tools_src
+    assert 'class: "badge-slot-q"' in tools_src
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node not installed")
+
+    js_dir = (STATIC / "js").resolve().as_uri()
+    script = f"""
+class FakeNode {{}}
+globalThis.Node = FakeNode;
+const makeEl = (tag) => Object.assign(new FakeNode(), {{
+  tagName: tag.toUpperCase(),
+  children: [],
+  attrs: {{}},
+  dataset: {{}},
+  className: "",
+  style: {{ setProperty() {{}} }},
+  classList: {{ add() {{}}, remove() {{}}, toggle() {{}}, contains() {{ return false; }} }},
+  content: tag === "template" ? {{ get firstChild() {{ return makeEl("svg"); }} }} : undefined,
+  cloneNode() {{ return makeEl(tag); }},
+  append(...nodes) {{
+    for (const n of nodes.flat()) {{
+      if (n == null || n === false) continue;
+      this.children.push(typeof n === "object" ? n : {{ text: String(n) }});
+    }}
+  }},
+  appendChild(n) {{ this.append(n); return n; }},
+  setAttribute(k, v) {{
+    this.attrs[k] = String(v);
+    if (k === "class") this.className = String(v);
+  }},
+  setAttributeNS(_, k, v) {{ this.setAttribute(k, v); }},
+  querySelector(sel) {{
+    const cls = sel.startsWith(".") ? sel.slice(1).split(".") : null;
+    for (const c of this.children) {{
+      if (!c.tagName) continue;
+      const classes = (c.className || "").split(/\\s+/);
+      if (cls && cls.every((x) => classes.includes(x))) return c;
+      const deep = c.querySelector?.(sel);
+      if (deep) return deep;
+    }}
+    return null;
+  }},
+  querySelectorAll(sel) {{
+    const out = [];
+    const wantPath = sel.includes("[data-path]");
+    const walk = (node) => {{
+      for (const c of node.children || []) {{
+        if (!c.tagName) continue;
+        const classes = (c.className || "").split(/\\s+/);
+        if (classes.includes("track-row") && (!wantPath || c.dataset.path)) out.push(c);
+        walk(c);
+      }}
+    }};
+    walk(this);
+    return out;
+  }},
+}});
+class Storage {{ getItem() {{ return null; }} setItem() {{}} removeItem() {{}} }}
+globalThis.Storage = Storage;
+globalThis.localStorage = new Storage();
+globalThis.window = {{ addEventListener() {{}}, location: {{ hash: "", search: "" }}, matchMedia: () => ({{ matches: false, addEventListener() {{}} }}) }};
+globalThis.matchMedia = globalThis.window.matchMedia;
+globalThis.document = {{
+  documentElement: {{ lang: "en", dataset: {{}}, classList: {{ add() {{}}, remove() {{}}, toggle() {{}}, contains() {{ return false; }} }} }},
+  createElement: makeEl,
+  createElementNS: (_, tag) => makeEl(tag),
+  createTextNode: (t) => ({{ text: String(t) }}),
+  querySelector: () => null,
+  querySelectorAll: () => [],
+  getElementById: () => null,
+  addEventListener() {{}},
+}};
+globalThis.fetch = async (url) => ({{
+  ok: true,
+  status: 200,
+  headers: {{ get: () => "application/json" }},
+  json: async () => ({{ on: true, paths: ["Kylie/Tension/01.flac"] }}),
+  text: async () => JSON.stringify({{ on: true, paths: ["Kylie/Tension/01.flac"] }}),
+}});
+
+const {{ els, state }} = await import("{js_dir}/state.js");
+const {{ loadPopular, popularStar }} = await import("{js_dir}/popular.js");
+
+const tracksEl = makeEl("div");
+const row1 = makeEl("div"); row1.className = "track-row"; row1.dataset.path = "Kylie/Tension/01.flac";
+const slot1 = makeEl("span"); slot1.className = "badge-slot-pop";
+row1.append(slot1);
+const row2 = makeEl("div"); row2.className = "track-row"; row2.dataset.path = "Kylie/Tension/02.flac";
+const slot2 = makeEl("span"); slot2.className = "badge-slot-pop";
+row2.append(slot2);
+tracksEl.append(row1, row2);
+els.tracks = tracksEl;
+state.folder = {{ yours: {{ view: "album", album: {{ id: "a-tension" }} }} }};
+
+loadPopular();
+await new Promise((r) => setTimeout(r, 20));
+if (!slot1.querySelector(".pop-star")) throw new Error("expected .pop-star inside .badge-slot-pop for track 1");
+if (slot2.querySelector(".pop-star")) throw new Error("unexpected .pop-star on non-popular track 2");
+if (!popularStar("Kylie/Tension/01.flac")) throw new Error("expected cached popularStar for track 1");
+if (popularStar("Kylie/Tension/02.flac")) throw new Error("expected null popularStar for track 2");
+"""
+    res = subprocess.run([node, "--input-type=module", "-e", script], capture_output=True, text=True)
+    assert res.returncode == 0, res.stderr or res.stdout
+
