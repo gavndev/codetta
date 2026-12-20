@@ -350,3 +350,20 @@ def test_the_finder_asks_with_the_same_names_the_page_does(client):
     assert client.app.state.motion.look_through(albums, threading.Event(), pause=0) == 1
     got = client.get("/api/motion", params={"path": SONG}).json()  # a small cover: kept already, Apple isn't asked
     assert got["source"] == "apple"
+
+
+MP4 = b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom" + b"\x00" * 64
+
+
+def test_adding_your_own_animated_cover(client):
+    song = f"{ALBUM}/01 Song.flac"
+    d = client.post("/api/motion/file", params={"path": song}, content=MP4, headers={"Content-Type": "video/mp4"}).json()
+    assert d["source"] == "own" and d["src"]
+    assert client.get(d["src"]).status_code == 200
+    entry = client.get("/api/activity").json()[0]
+    assert entry["message"].startswith("Added an animated cover") and entry["can_undo"]
+    # Not a video: refused, nothing written.
+    bad = client.post("/api/motion/file", params={"path": song}, content=b"<html>not a video</html>", headers={"Content-Type": "video/mp4"})
+    assert bad.status_code == 422
+    assert client.post(f"/api/activity/{entry['id']}/undo").status_code == 200
+    assert client.get("/api/motion", params={"path": song}).json()["src"] is None

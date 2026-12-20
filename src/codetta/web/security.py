@@ -34,6 +34,7 @@ BODY_LIMITS = {
     "/api/playlists/spotify": 16 * MB,  # every playlist in a Spotify export, as artist/title/album
     "/api/navidrome/db": 4 * 1024 * MB,  # a copy of Navidrome's database, streamed to disk (routes/navidrome.py)
     "/api/backup/restore": 2 * 1024 * MB,  # a Codetta backup to restore (routes/backup.py)
+    "/api/motion/file": 100 * MB,  # your own animated cover for an album (routes/motion.py)
 }
 DEFAULT_LIMIT = 1 * MB  # JSON: tag edits, presets, sign-in...
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}

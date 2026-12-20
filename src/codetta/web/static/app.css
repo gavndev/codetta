@@ -5493,3 +5493,10 @@ body:has(.tabbar):not(:has(.selection-bar:not([hidden]))) .resume-pill { bottom:
 @media (prefers-reduced-motion: reduce) {
   .resume-dot::after, .resume-pill.resume-enter, .resume-pill.resume-leave, .now-playing.np-swap { animation: none; }
 }
+
+/* Under the cover shown full size (the Library): add an animated cover (js/tools.js motionAdder). */
+.cover-view-motion { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 10px; }
+.cover-view-motion .link-btn, .cover-view-motion .btn { color: #fff; }
+.cover-view-motion .btn { background: rgb(255 255 255 / 0.12); border-color: rgb(255 255 255 / 0.2); }
+.cover-view-add { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+.cover-view-add svg, .cover-view-motion .btn svg { width: 16px; height: 16px; }

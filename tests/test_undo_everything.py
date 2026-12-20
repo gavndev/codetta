@@ -104,6 +104,7 @@ STEPS = [
     ("join values", None, ("POST", "/api/actions/tagtools.join/run", {"folder": F, "dry_run": False})),
     ("remove duplicates", None, ("POST", "/api/actions/tagtools.dedupe/run", {"folder": F, "dry_run": False})),
     ("keep only essentials", None, ("POST", "/api/actions/tagtools.keep-only/run", {"folder": F, "dry_run": False})),
+    ("add an animated cover", None, ("VIDEO", None, None)),
     ("tidy: feat.", None, ("POST", "/api/actions/tidy.feat/run", {"folder": F, "dry_run": False})),
     ("tidy: feat. to the title", _feat_artist, ("POST", "/api/actions/tidy.feat-to-title/run", {"folder": F, "dry_run": False})),
     ("tidy: title case", None, ("POST", "/api/actions/tidy.title-case/run", {"folder": F, "dry_run": False})),
@@ -177,6 +178,11 @@ def test_undo_puts_every_file_back(client, name, stage, request_):
     method, url, body = request_
     if method == "ART":
         res = _put_art(client)
+    elif method == "VIDEO":  # a raw video body (an animated cover), not JSON
+        song = next(f for f in _files(client) if f.endswith(".flac"))
+        res = client.post("/api/motion/file", params={"path": song},
+                          content=b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom" + b"\x00" * 64,
+                          headers={"Content-Type": "video/mp4"})
     else:
         url = url(client) if callable(url) else url
         res = client.request(method, url, json=body(client) if callable(body) else body)

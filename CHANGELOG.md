@@ -4,6 +4,8 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 ## Unreleased
 
+- **Add an animated album cover.** Tap an album's cover in the Library and, under it, "+ Add an animated album cover": **Choose a video** puts your own (MP4, MOV or WebM) in the album folder as cover.mp4, and **Find on Apple Music** looks for Apple's now, with your own video as the fallback. Activity can undo it.
+
 - **The album's cover, suggested.** Open a song with no cover (one added later, say) and the editor puts in the cover the album's other songs share, the way it suggests their tags. It isn't written until you press Save; Revert says no thanks, and moving on just lets it go.
 
 - **Refresh library.** A new button (in your account sheet, and in a folder's menu) looks at your music folder straight away, so songs added, moved or changed outside Codetta (a file manager, a sync) show up without waiting, and says what it found.

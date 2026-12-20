@@ -4,17 +4,21 @@ Apple's away for an album it got wrong."""
 from __future__ import annotations
 
 import logging
+import os
 import threading
 import urllib.parse
 
-from fastapi import HTTPException, Query
+from fastapi import HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 
+from codetta.core.atomicwrite import atomic_write
 from codetta.core.loudness import find_ffmpeg
 from codetta.core.motioncovers import MAX_VIDEO_BYTES, VIDEO_TYPES, MotionCovers, download_save, ffmpeg_save
 from codetta.core.providers import http_get
 from codetta.web.common import MAX_PATH_CHARS, VERSION
+
+MAX_OWN_VIDEO = 100 * 1024 * 1024  # your own: a short loop, but a high-quality one can be big
 
 
 log = logging.getLogger("codetta.motion")
@@ -161,6 +165,47 @@ def register(app, shared) -> None:
         except OSError as exc:
             raise HTTPException(500, f"Could not save to the config folder: {exc}") from exc
         return describe(path, False)
+
+    def save_own(path: str, data: bytes) -> dict:
+        """The album's own animated cover, from a video someone chose: cover.mp4 (or .mov, .webm) in
+        the album folder, where Codetta finds yours. One Activity entry; Undo takes it out again."""
+        folder, _artist, album = album_of(path)
+        folder_rel = library.relative(folder)
+        if library.in_readonly_library(folder_rel):
+            raise HTTPException(409, "That library is read-only.")
+        if len(data) > MAX_OWN_VIDEO:
+            raise HTTPException(413, f"That video is too big (max {MAX_OWN_VIDEO // (1024 * 1024)} MB). An animated cover is a few seconds long.")
+        head = data[:12]
+        if head[:4] == b"\x1a\x45\xdf\xa3":
+            ext = ".webm"
+        elif head[4:8] == b"ftyp":
+            ext = ".mov" if head[8:12] == b"qt  " else ".mp4"
+        else:
+            raise HTTPException(422, "That isn't a video Codetta can show. Choose an MP4, MOV or WebM.")
+        target = folder / f"cover{ext}"
+        art_store = shared.art_store
+        undo: dict[str, dict] = {}
+        try:
+            old = motion.own(folder)
+            if old is not None and old != target:  # a cover.webm, say, would be found first: this one replaces it
+                undo[library.relative(old)] = {"before": art_store.save(old.read_bytes()), "after": None}
+                old.unlink()
+            before = art_store.save(target.read_bytes()) if target.is_file() else None
+            atomic_write(target, data)
+            os.chmod(target, 0o644)  # readable by your music server and file manager, like covers
+            undo[library.relative(target)] = {"before": before, "after": art_store.save(data)}
+        except OSError as exc:
+            raise HTTPException(500, f"Could not save the video in the album folder: {exc.strerror or exc}") from exc
+        name = album or folder.name
+        shared.activity.add("art", f"Added an animated cover: {name}", files=list(undo), undo={"type": "files", "files": undo},
+                            changes=[{"key": "animated cover", "old": "", "new": library.relative(target)}])
+        return describe(path, False)
+
+    @app.post("/api/motion/file")
+    async def upload_motion(request: Request, path: str = Query(..., max_length=MAX_PATH_CHARS, description="A song of the album")) -> dict:
+        """Add your own animated cover to the song's album: the request's body is the video."""
+        data = await request.body()
+        return await run_in_threadpool(save_own, path, data)
 
     @app.put("/api/motion")
     def allow_motion(path: str = Query(..., max_length=MAX_PATH_CHARS)) -> dict:

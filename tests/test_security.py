@@ -943,7 +943,7 @@ def test_library_managers_reach_the_library_and_nothing_of_the_owners(music, tmp
     assert MANAGER_ROUTES - LISTENER_ROUTES == {
         ("POST", "/api/actions/{action_id}/run"), ("GET", "/api/activity"), ("POST", "/api/activity/{entry_id}/undo"),
         ("DELETE", "/api/art"), ("PUT", "/api/art"), ("GET", "/api/art/file"), ("GET", "/api/art/folder"),
-        ("DELETE", "/api/motion"), ("PUT", "/api/motion"),
+        ("DELETE", "/api/motion"), ("PUT", "/api/motion"), ("POST", "/api/motion/file"),
         ("GET", "/api/catalog/search"), ("POST", "/api/covers/export"), ("GET", "/api/cue"),
         ("POST", "/api/cue/split"), ("GET", "/api/deleted"), ("POST", "/api/deleted/erase"),
         ("POST", "/api/deleted/restore"), ("GET", "/api/editions"), ("POST", "/api/library/refresh"), ("POST", "/api/files/delete"),

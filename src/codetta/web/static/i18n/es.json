@@ -3559,6 +3559,16 @@
   "Library refreshed": "Biblioteca actualizada",
   "Library refreshed: nothing new": "Biblioteca actualizada: nada nuevo",
   "Still looking: a big library takes a moment, and shows up as it's found.": "Sigue revisando: una biblioteca grande tarda un poco y aparece a medida que se encuentra.",
-  "The album's cover, from {songs} · not saved yet": "La portada del álbum, de {songs} · aún sin guardar"
+  "The album's cover, from {songs} · not saved yet": "La portada del álbum, de {songs} · aún sin guardar",
+  "Add an animated album cover": "Añadir una portada animada",
+  "Choose a video": "Elegir un vídeo",
+  "Find on Apple Music": "Buscar en Apple Music",
+  "Adding the video…": "Añadiendo el vídeo…",
+  "Looking on Apple Music…": "Buscando en Apple Music…",
+  "Added Apple Music's animated cover": "Se añadió la portada animada de Apple Music",
+  "Added the animated cover. Activity can undo it.": "Se añadió la portada animada. Actividad puede deshacerlo.",
+  "Couldn't add it ({status}).": "No se pudo añadir ({status}).",
+  "Apple Music has no animated cover for this album. Choose a video instead.": "Apple Music no tiene portada animada para este álbum. Elige un vídeo.",
+  "Apple Music's animated covers are off (Settings → Connections). Choose a video instead.": "Las portadas animadas de Apple Music están desactivadas (Ajustes → Conexiones). Elige un vídeo."
  }
 }

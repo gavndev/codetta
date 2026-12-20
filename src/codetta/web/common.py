@@ -212,7 +212,7 @@ MANAGER_ROUTES = LISTENER_ROUTES | frozenset({
     ("POST", "/api/actions/{action_id}/run"), ("POST", "/api/replaygain"),
     ("GET", "/api/presets"), ("POST", "/api/presets"), ("POST", "/api/presets/apply"), ("DELETE", "/api/presets/{name}"),
     ("PUT", "/api/art"), ("DELETE", "/api/art"), ("GET", "/api/art/file"), ("GET", "/api/art/folder"),
-    ("DELETE", "/api/motion"), ("PUT", "/api/motion"),
+    ("DELETE", "/api/motion"), ("PUT", "/api/motion"), ("POST", "/api/motion/file"),
     ("POST", "/api/folder-covers"), ("POST", "/api/covers/export"),
     ("PUT", "/api/genres/info"), ("POST", "/api/genres/rename"),
     # Matching
