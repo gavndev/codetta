@@ -119,7 +119,13 @@ export async function albumBackdrop(cover) {
   const p = cache.get(cover);
   if (!p) { clear(); return; }
   const root = document.documentElement;
-  const [base, c1 = base, c2 = c1, c3 = c2] = p.colours;
+  const [main, c1 = main, c2 = c1, c3 = c2] = p.colours;
+  // A middling colour (a grey-brown from a black and white cover) reads badly with dark and light
+  // text alike: the title still shows, but the grey of the smaller text and the accent colour fade
+  // into it. Such a colour is taken lighter (dark text) or deeper (light text) until both read.
+  const muted = p.dark ? [164, 169, 180] : [89, 96, 109]; // the themes' --muted: the faintest text that must still read
+  let base = main;
+  for (let i = 0; i < 24 && contrast(base, muted) < 4.5; i++) base = mix(base, p.dark ? [0, 0, 0] : [255, 255, 255], 0.12);
   const deep = p.dark ? mix(base, [0, 0, 0], 0.3) : mix(base, [0, 0, 0], 0.08);
   const box = ensureLayer();
   for (const [k, v] of [["--abg-base", base], ["--abg-deep", deep], ["--abg-1", c1], ["--abg-2", c2], ["--abg-3", c3]]) box.style.setProperty(k, css(v));
