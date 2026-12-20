@@ -179,7 +179,7 @@ LISTENER_ROUTES = frozenset({
     ("GET", "/api/search"), ("GET", "/api/search/ideas"), ("GET", "/api/search/suggest"),
     ("GET", "/api/artists"), ("GET", "/api/artists/info"), ("GET", "/api/albums/info"), ("GET", "/api/artists/picture"),
     ("GET", "/api/albums/like"), ("GET", "/api/albums/elsewhere"), ("GET", "/api/genres/info"),
-    ("GET", "/api/motion"), ("GET", "/api/motion/video"),
+    ("GET", "/api/motion"), ("GET", "/api/motion/video"), ("GET", "/api/popular"),
     # Their own listening
     ("GET", "/api/yours"), ("GET", "/api/yours/album-of"), ("GET", "/api/yours/scrobble"), ("PUT", "/api/yours/scrobble"), ("GET", "/api/yours/scrobble/history"), ("DELETE", "/api/yours/scrobble/history"), ("GET", "/api/yours/starred"), ("POST", "/api/yours/star"),
     ("POST", "/api/yours/favourite"), ("POST", "/api/yours/hearts"), ("POST", "/api/played"),

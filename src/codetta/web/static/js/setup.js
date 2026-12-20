@@ -320,6 +320,21 @@ async function renderSetupStep(step) {
       pick();
       finishStep(step);
     };
+  } else if (step === "popular") {
+    if (state.connections?.offline_locked) { finishStep(step); return; } // offline for good: nothing to ask
+    setKids(form, setupLogo(), stepCount(),
+      h("h1", {}, "Stars beside popular songs?"),
+      h("p", { class: "auth-sub" }, "On an album's page in Home, a small star can mark the songs most people play, the way music apps do. "
+        + "Codetta asks ListenBrainz's public listening counts (or Deezer's chart, if Deezer is on), once a month at most per album, and only for albums you open."),
+      h("p", { class: "auth-sub" }, "Only the songs' MusicBrainz IDs are sent (to Deezer: the album and artist names). Nothing about you or what you play."),
+      h("button", { class: "btn primary auth-submit", type: "submit" }, "Show popular songs"),
+      h("button", { class: "link-btn setup-skip", type: "button", onclick: () => finishStep(step) }, "Not now"),
+      h("p", { class: "auth-foot" }, "You can change this in Settings → Connections."));
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      try { state.connections = await api("PUT", "/api/connections", { enabled: { popular: true } }); } catch (err) { toast(err.message, "error"); return; }
+      finishStep(step);
+    };
   } else if (step === "autoplay") {
     await loadAudioMuse();
     await renderAutoplayStep(form, step);

@@ -101,7 +101,7 @@ from codetta.core.presets import (
     PresetNotFoundError,
     PresetStore,
 )
-from codetta.core.providers import LRCLib, http_get, http_get_json, http_post_json
+from codetta.core.providers import LRCLib, http_get, http_get_json, http_post_json, http_send_json
 from codetta.core.lidarr import Lidarr, LidarrStore
 from codetta.core.lidarr import http_request as lidarr_http_request
 from codetta.core.discogs import DiscogsToken
@@ -144,6 +144,7 @@ from codetta.web.routes import (
     library,
     lidarr as lidarr_routes,
     motion as motion_routes,
+    popular as popular_routes,
     navidrome as navidrome_routes,
     backup as backup_routes,
     mediaserver as mediaserver_routes,
@@ -173,7 +174,7 @@ from codetta.web.security import GuardMiddleware, SelectiveGZip
 
 # The order matters a little: an area can use what earlier areas share right away,
 # and reaches later ones through shared.later(...).
-ROUTES = (status, push_routes, library, musicbrainz, tags, organize, onboarding, inbox, care, soulseek, lidarr_routes, mediaserver_routes, replaygain_routes, discogs_routes, acoustid_routes, autoplay_routes, artists_routes, listening_routes, people_routes, playlists_routes, subsonic_routes, stats_routes, explore, health, tools,
+ROUTES = (status, popular_routes, push_routes, library, musicbrainz, tags, organize, onboarding, inbox, care, soulseek, lidarr_routes, mediaserver_routes, replaygain_routes, discogs_routes, acoustid_routes, autoplay_routes, artists_routes, listening_routes, people_routes, playlists_routes, subsonic_routes, stats_routes, explore, health, tools,
           files, cue_routes, support, activity, presets, motion_routes, navidrome_routes, backup_routes)
 # Also importable from here, as before the split.
 __all__ = ["ACTIVITY_VALUE_CHARS", "VERSION", "Settings", "_is_public_address", "_to_track_out", "app", "create_app"]
@@ -183,7 +184,7 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
                fetch_json=None, fetch_mb=None, fetch_art=None, post_acoustid=None, acoustid_api=None, run_fpcalc=None,
                slskd_request=None, fetch_catalog=None, lidarr_request=None, fetch_discogs=None,
                server_request=None, run_ffmpeg=None, audiomuse_request=None, listenbrainz_post=None, lastfm_post=None, fetch_wiki=None,
-               push_request=None) -> FastAPI:
+               push_request=None, post_json=None) -> FastAPI:
     """``fetch_*`` replace the network in tests: LRCLIB and MusicBrainz take
     (url) -> parsed JSON or None, the Cover Art Archive (url) -> bytes or None,
     AcoustID (form) -> parsed JSON, and ``acoustid_api`` (url, form) for linking a
@@ -924,6 +925,7 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
     # --- The API, one area per module in codetta/web/routes ----------------------------------
     shared = Shared(
         accounts=accounts, people=people, sessions=sessions, whois=whois, avatars=avatars, prefs=prefs, acoustid=acoustid, acoustid_account=acoustid_account, activity=activity, audiomuse_request=audiomuse_request,
+        post_json=post_json or (lambda url, body: http_send_json(url, user_agent, body, service="ListenBrainz")),
         listenbrainz_post=listenbrainz_post, lastfm_post=lastfm_post, art_cache=art_cache, art_info=art_info, art_store=art_store,
         catalog_fetch=catalog_fetch, connections=connections, discogs_fetch=fetch_discogs or discogs_fetch,
         discogs_token=discogs_token, download_art=download_art, editions=editions,

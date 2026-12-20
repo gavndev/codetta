@@ -182,6 +182,30 @@ def http_post_json(url: str, user_agent: str, form: dict[str, str], *, service: 
         raise ProviderError(f"{service.capitalize()} sent something that isn't JSON") from exc
 
 
+def http_send_json(url: str, user_agent: str, payload: object, *, service: str,
+                   max_bytes: int = MAX_RESPONSE_BYTES) -> object:
+    """POST a JSON body (ListenBrainz's lookups) and parse the JSON answer."""
+    if not url.startswith("https://"):
+        raise ProviderError("Providers must use https")
+    req = urllib.request.Request(url, data=json.dumps(payload).encode(), method="POST", headers={
+        "User-Agent": user_agent, "Accept": "application/json", "Content-Type": "application/json"})
+    try:
+        with _opener.open(req, timeout=TIMEOUT) as res:  # nosec B310: fixed https provider URL
+            data = res.read(max_bytes + 1)
+    except urllib.error.HTTPError as exc:
+        if exc.code in (429, 503):
+            raise ProviderError(f"{service.capitalize()} is busy right now. Try again in a moment.") from exc
+        raise ProviderError(f"{service.capitalize()} answered with an error ({exc.code})") from exc
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise ProviderError(f"Couldn't reach {service}. Is the server online?") from exc
+    if len(data) > max_bytes:
+        raise ProviderError(f"{service.capitalize()} sent an unexpectedly large answer")
+    try:
+        return json.loads(data)
+    except ValueError as exc:
+        raise ProviderError(f"{service.capitalize()} sent something that isn't JSON") from exc
+
+
 def http_get_json(url: str, user_agent: str, *, max_bytes: int = MAX_RESPONSE_BYTES,
                   service: str = "the lyrics service", allow_http: bool = False, timeout: float = TIMEOUT,
                   headers: dict | None = None) -> object:

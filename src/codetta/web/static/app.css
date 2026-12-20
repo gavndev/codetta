@@ -3948,6 +3948,9 @@ button.yours-card { font: inherit; color: inherit; text-align: start; cursor: po
 .track-row > .col-title:has(.heart-btn.say) { overflow: visible; } /* the pill may reach over the next column for a moment */
 .col-title .main-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .heart-btn.in-row { width: 28px; height: 28px; margin: -6px 0; }
+/* Popular songs (js/popular.js): a small star right of the heart, in the accent colour. */
+.pop-star { display: inline-flex; align-items: center; flex: none; color: var(--accent); margin-left: 2px; vertical-align: middle; }
+.pop-star svg { width: 14px; height: 14px; fill: currentColor; stroke: currentColor; stroke-width: 1.2; }
 .heart-btn.in-row svg { width: 14px; height: 14px; }
 /* In Home every song shows its heart beside the title, favourite or not: it's where you listen, so
    it's where you'd reach for it. (The Library's rows have none: they're for the files.) */

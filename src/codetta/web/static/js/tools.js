@@ -26,6 +26,7 @@ import { albumBio, albumCredits, artistButton, artistHead } from "./artists.js";
 import { albumBackdrop } from "./albumbg.js";
 import { pickImport, quickImportFolder } from "./files.js";
 import { scrubber } from "./scrubber.js";
+import { loadPopular, popularStar } from "./popular.js";
 import { qualityBadge, scrobbleItem, yoursLink, renderYoursBody, renderYoursFavourites, renderYoursGenre, renderYoursLibrary, reorderGrip, yoursHead, yoursView } from "./yours.js";
 import { renderYoursStats } from "./stats.js";
 import { heartButton } from "./hearts.js";
@@ -768,6 +769,7 @@ export function renderTracks() {
   drawInBatches(els.tracks, items, build, { head: [head], done: () => { updateRowStates(); syncPlayer(); } });
   updateRowStates();
   syncPlayer();
+  loadPopular(); // an album's page in Home: stars beside its most played songs
 }
 
 /** The line under a track's title: its artist (with their pictures on phones) and album. */
@@ -834,7 +836,8 @@ function trackRow(t, { oneAlbum, albumArtist, disc }) {
         state.folder?.yours?.view === "album" ? rowBadge(t) : null, // right after the title
         // Hearts beside songs are for Home, where you listen; the Library's rows are for the files
         // (favourite from the player, an album's page, or Home).
-        t.error || !state.folder?.yours ? null : heartButton("song", t.path, title || t.name, { cls: "in-row" })),
+        t.error || !state.folder?.yours ? null : heartButton("song", t.path, title || t.name, { cls: "in-row" }),
+        t.error || !state.folder?.yours ? null : popularStar(t.path)), // right of the heart: one of the album's most played
       subLine(t, { artist, album, title, oneAlbum, albumArtist }),
       title ? h("span", { class: "fname", translate: "no", dir: "auto" }, t.name) : null), // the file itself, at a glance
     h("div", { class: "col-artist", translate: t.error ? null : "no" }, t.error ? t.error : artist ? artistButton(artist, t.tags.artist || []) : ""),

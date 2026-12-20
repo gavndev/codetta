@@ -24,6 +24,9 @@ def register(app, shared) -> None:
         if "covers" in steps and (connections.offline or connections.locked_by("applemotion") is not None
                                   or connections.enabled("applemotion")):
             steps.remove("covers")  # nothing to ask: already on, or decided by the server's settings
+        if "popular" in steps and (connections.offline or connections.locked_by("popular") is not None
+                                   or connections.enabled("popular")):
+            steps.remove("popular")  # the same for Popular songs
         return {"steps": steps}
 
     @app.post("/api/onboarding/{step}")

@@ -137,6 +137,14 @@ CONNECTIONS: tuple[Connection, ...] = (
         ("ws.audioscrobbler.com",), "LASTFM",
     ),
     Connection(
+        "popular", "Popular songs",
+        "A star beside an album's most popular songs in Home, from ListenBrainz's public listening counts "
+        "(or Deezer's chart for songs without MusicBrainz IDs, when Deezer is on too). No account needed.",
+        "The MusicBrainz recording IDs of the songs on an album you open in Home, once a month at most "
+        "(to Deezer: the album and artist names instead).",
+        ("api.listenbrainz.org", "api.deezer.com"), "POPULAR",
+    ),
+    Connection(
         "wikipedia", "Wikipedia bios",
         "A short bio at the top of an artist's folder and of a genre in Home, from Wikipedia, in your "
         "language when there is one. Artist bios also need MusicBrainz, which points to the right Wikipedia page.",
