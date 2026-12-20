@@ -18,6 +18,7 @@ import { openPlaylistImport } from "./playlistfiles.js";
 import { statsHead, statsQuery } from "./stats.js";
 import { appMode, onLayoutChange } from "./appmode.js";
 import { festiveHello } from "./festive.js";
+import { scrubber } from "./scrubber.js";
 import { openMixMaker } from "./mixmaker.js";
 import { wrappedCard } from "./wrapped.js";
 
@@ -950,6 +951,8 @@ export function renderYoursLibrary(f) {
     els.folders.classList.add("yours-grid");
     els.folders.classList.remove("yours-list");
     drawInBatches(els.folders, genres, genreCard);
+    const { by, reversed } = genreSort();
+    scrubber(!q && by === "az" && !reversed ? genres.map((g) => ({ path: yoursKey("genre", g.name), name: g.name })) : null);
     return;
   }
   if (y.view === "albums") {
@@ -959,6 +962,8 @@ export function renderYoursLibrary(f) {
     els.folders.classList.toggle("yours-grid", grid);
     els.folders.classList.toggle("yours-list", !grid);
     drawInBatches(els.folders, albums, grid ? albumCard : albumRow);
+    // Home Albums are ordered alphabetically by artist, so the A–Z scrubber jumps straight to an artist.
+    scrubber(!q ? albums.map((a) => ({ path: a.folder, name: a.artist || a.name })) : null);
     return;
   }
   const songs = visibleTracks();
