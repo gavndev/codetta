@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import contextlib
+import json
 import os
 import re
 import tempfile
@@ -9,6 +10,7 @@ from pathlib import Path
 
 from fastapi import HTTPException
 
+from codetta.core.atomicwrite import atomic_write
 from codetta.core.library import is_special
 from codetta.core.engine import COVER_ART_KEYS, MetadataError
 from codetta.core.foldercovers import COVER_NAMES
@@ -24,6 +26,7 @@ from codetta.web.common import (
     MAX_PATHS_PER_REQUEST,
     REPLACE_FIELDS,
     ActionRunIn,
+    AutoActionsIn,
     FolderNewIn,
     CoverExportIn,
     FromNamesIn,
@@ -50,6 +53,51 @@ def register(app, shared) -> None:
     art_store = shared.art_store
 
     plugins = PluginManager(settings.config_dir)
+    auto_file = settings.config_dir / "auto-actions.json"
+
+    def auto_actions() -> list[str]:
+        """The Actions that run by themselves on every match (Settings → Library → After every match),
+        in the order they're listed; ones whose plugin is gone are skipped."""
+        try:
+            ids = json.loads(auto_file.read_text("utf-8")).get("actions") or []
+        except (OSError, ValueError, AttributeError):
+            return []
+        return [a for a in ids if isinstance(a, str) and a in plugins.actions]
+
+    def auto_changes(tags: dict[str, list[str]]) -> dict[str, tuple[list[str] | None, str]]:
+        """What the automatic Actions change in a song's tags (as a match leaves them): {tag: (values or
+        None, the Action's name)}. Each sees what the one before it changed."""
+        out: dict = {}
+        now = {k: list(v) for k, v in tags.items()}
+        for aid in auto_actions():
+            try:
+                changes = plugins.run_action(aid, now)
+            except ActionError:
+                continue  # a broken action never stops a match
+            for k, v in changes.items():
+                now[k] = v or []
+                out[k] = (v, plugins.actions[aid].label)
+        return out
+
+    shared.share(plugins=plugins, auto_changes=auto_changes)
+
+    @app.get("/api/auto-actions")
+    def get_auto_actions() -> dict:
+        """Which Actions run by themselves every time an album is matched (Match on MusicBrainz, the
+        Inbox, Auto-match), and which there are to choose from."""
+        with plugins.lock:
+            return {"chosen": auto_actions(),
+                    "actions": [{"id": a.id, "label": a.label, "description": a.description}
+                                for a in plugins.actions.values() if not a.options]}
+
+    @app.put("/api/auto-actions")
+    def set_auto_actions(body: AutoActionsIn) -> dict:
+        ids = [a for a in dict.fromkeys(body.actions) if a in plugins.actions and not plugins.actions[a].options]
+        try:
+            atomic_write(auto_file, json.dumps({"actions": ids}, indent=2))
+        except OSError as exc:
+            raise HTTPException(500, f"Could not save to the config folder: {exc}") from exc
+        return get_auto_actions()
 
     @app.get("/api/plugins")
     def list_plugins() -> dict:

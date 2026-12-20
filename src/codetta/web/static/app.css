@@ -5581,3 +5581,10 @@ body:has(.az-scrubber:not([hidden]):not(.az-off)) .browser { padding-right: max(
   line-height: 1.5; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); resize: vertical; }
 @media (max-width: 760px) { .tagger-script { font-size: 16px; } } /* iOS zooms into smaller text fields */
 .tagger-preview { max-height: 50vh; overflow: auto; }
+
+.mb-by { color: var(--muted); font-size: 12px; } /* a change an automatic Action made, in a match's review */
+.auto-actions { display: grid; gap: 2px; }
+.auto-action { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; padding: 8px 0; }
+.auto-action input { margin-top: 3px; flex: none; }
+.auto-action-text { display: grid; gap: 2px; }
+.auto-action-text .hint { margin: 0; }

@@ -532,6 +532,19 @@ def register(app, shared) -> None:
                         held[key] = {"old": old, "new": new}  # changed by hand since: kept unless asked
                         continue
                     changes[key] = {"old": old, "new": new}
+                # Settings → Library → After every match: Actions that run by themselves (Move "feat." to
+                # the title…), on the song as the match leaves it, in the same write and the same undo.
+                auto = getattr(shared, "auto_changes", None)
+                if auto:
+                    after = {**meta.tags, **{k: c["new"] for k, c in changes.items()}}
+                    for key, (new, label) in auto(after).items():
+                        if not is_tag_supported(meta.format or "", key):
+                            continue
+                        old = meta.tags.get(key, [])
+                        if (new or []) == old:
+                            changes.pop(key, None)  # the action put it back as it was
+                            continue
+                        changes[key] = {"old": old, "new": new or [], "by": label}
             held_total += len(held)
             target = library.resolve(rel)
             try:

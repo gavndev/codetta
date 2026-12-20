@@ -392,6 +392,10 @@ class OrganizeIn(BaseModel):
     pattern: str | None = Field(default=None, max_length=10_000)  # None: the saved pattern (a whole Picard script fits)
 
 
+class AutoActionsIn(BaseModel):
+    actions: list[str] = Field(default=[], max_length=50)
+
+
 class TaggerScriptIn(BaseModel):
     name: str = Field(default="", max_length=80)
     script: str = Field(max_length=10_000)

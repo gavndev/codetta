@@ -977,7 +977,8 @@ export function renderYoursLibrary(f) {
     els.folders.classList.toggle("yours-list", !grid);
     drawInBatches(els.folders, albums, grid ? albumCard : albumRow);
     // Home Albums are ordered alphabetically by artist, so the A–Z scrubber jumps straight to an artist.
-    scrubber(!q ? albums.map((a) => ({ path: a.folder, name: a.artist || a.name })) : null);
+    // (By the artist's sort name, as the albums are ordered: "The Beatles" sits under B.)
+    scrubber(!q ? albums.map((a) => ({ path: a.folder, name: a.sortname || a.artist || a.name })) : null);
     return;
   }
   const songs = visibleTracks();

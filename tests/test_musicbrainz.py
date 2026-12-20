@@ -747,3 +747,24 @@ def test_a_preference_this_version_doesnt_take_never_stops_codetta_starting(tmp_
     (tmp_path / "editions.json").write_text(json.dumps({"format": "8-track", "country": 44, "avoid_deluxe": False}))
     prefs = EditionStore(tmp_path / "editions.json").prefs  # raised, so the app couldn't be created
     assert prefs.avoid_deluxe is False and prefs.format == EditionStore(tmp_path / "x.json").prefs.format
+
+
+def test_actions_chosen_to_run_after_every_match_do_so_in_the_same_undo(make_client):
+    """Settings → Library → After every match (#31: "always require a manual trigger?"): an Action like
+    Move "feat." to the title runs by itself on every match, shows in the review, and one Undo takes back both."""
+    c = make_client()
+    assert c.get("/api/auto-actions").json()["chosen"] == []
+    assert "tidy.feat-to-title" in [a["id"] for a in c.get("/api/auto-actions").json()["actions"]]
+    c.put("/api/auto-actions", json={"actions": ["tidy.feat-to-title", "nope"]})
+    assert c.get("/api/auto-actions").json()["chosen"] == ["tidy.feat-to-title"]  # unknown ones are dropped
+    preview = c.post("/api/musicbrainz/preview", json={"folder": FOLDER, "release": REL}).json()
+    middle = next(f for f in preview["files"] if f["path"].endswith("02.mp3"))
+    assert middle["changes"]["title"]["new"] == ["Middle (feat. Guest)"] and middle["changes"]["title"]["by"]
+    assert middle["changes"].get("artist", {"new": ["Coda Tester"]})["new"] == ["Coda Tester"]  # (back to how it was: no change)
+    c.post("/api/musicbrainz/apply", json={"folder": FOLDER, "release": REL})
+    t = tags(c, "02.mp3")
+    assert t["title"] == ["Middle (feat. Guest)"] and t["artist"] == ["Coda Tester"]
+    assert tags(c, "01.flac")["title"] == ["Opening"]  # no guest: left as the match wrote it
+    entry = c.get("/api/activity").json()[0]
+    c.post(f"/api/activity/{entry['id']}/undo")
+    assert tags(c, "02.mp3")["title"] != ["Middle (feat. Guest)"] and "musicbrainz_albumid" not in tags(c, "02.mp3")

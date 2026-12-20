@@ -644,6 +644,23 @@ export async function taggerSettings() {
     list, h("div", { class: "set-actions" }, add, save));
 }
 
+/** Settings → Library → After every match: Actions that run by themselves whenever an album is matched
+ *  (Match on MusicBrainz, the Inbox, Auto-match), in the same write and the same undo as the match. */
+export async function autoActionSettings() {
+  let d;
+  try { d = await api("GET", "/api/auto-actions"); } catch (err) { return h("p", { class: "error-box" }, err.message); }
+  const chosen = new Set(d.chosen);
+  const save = async () => {
+    try { await api("PUT", "/api/auto-actions", { actions: d.actions.map((a) => a.id).filter((id) => chosen.has(id)) }); }
+    catch (err) { toast(err.message, "error"); }
+  };
+  return h("div", { class: "set-pad" },
+    h("p", { class: "hint set-lead" }, "Actions that run by themselves every time an album is matched: Match on MusicBrainz, the Inbox (Import and match too) and Auto-match. What they change shows in the match's review and is undone with it."),
+    h("div", { class: "auto-actions" }, d.actions.map((a) => h("label", { class: "check auto-action" },
+      h("input", { type: "checkbox", checked: chosen.has(a.id), onchange: (e) => { (e.target.checked ? chosen.add : chosen.delete).call(chosen, a.id); save(); } }),
+      h("span", { class: "auto-action-text" }, h("strong", {}, a.label), h("span", { class: "hint" }, a.description))))));
+}
+
 /** Run tagger scripts on a folder or songs: what changes first, then written (one undo). */
 export async function runTaggerScripts(target, label) {
   let d;

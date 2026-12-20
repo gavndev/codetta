@@ -57,6 +57,7 @@ def tagged_library(cat) -> dict:
         cover = cat.songs[next((s for s in a.songs if cat.songs[s].path == a.cover), a.songs[0])].track if a.cover else None
         albums.append({"id": a.id, "name": a.name, "artist": a.artist, "year": a.year, "folder": folder, "songs": len(a.songs),
                        "added": int(a.created), "updated": int(a.updated), "cover": {"path": a.cover, "hash": (cover.get("art") or {}).get("hash")} if a.cover else None,
+                       "sortname": _first(a.tags, "albumartistsort") or a.artist,  # the A–Z letters go by it, as the order does
                        "_sort": (sfold(_first(a.tags, "albumartistsort") or a.artist), a.year or 0, sfold(a.name))})
     albums.sort(key=lambda x: x.pop("_sort"))
     songs = []
