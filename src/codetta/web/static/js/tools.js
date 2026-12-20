@@ -24,6 +24,7 @@ import { openTracklist } from "./tracklist.js";
 import { openCoverExport } from "./coverexport.js";
 import { albumBio, albumCredits, artistButton, artistHead } from "./artists.js";
 import { albumBackdrop } from "./albumbg.js";
+import { pickImport, quickImportFolder } from "./files.js";
 import { qualityBadge, scrobbleItem, yoursLink, renderYoursBody, renderYoursFavourites, renderYoursGenre, renderYoursLibrary, reorderGrip, yoursHead, yoursView } from "./yours.js";
 import { renderYoursStats } from "./stats.js";
 import { heartButton } from "./hearts.js";

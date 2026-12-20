@@ -3580,6 +3580,7 @@
   "Add music to this folder as it is: no matching, nothing moved": "Añade música a esta carpeta tal cual: sin identificar, sin mover nada",
   "Add music to your inbox (or Imported), matched and placed like new music": "Añade música a tu bandeja de entrada (o Importado), identificada y colocada como música nueva",
   "From this computer or phone (or drop files anywhere)": "Desde este ordenador o móvil (o suelta archivos en cualquier sitio)",
-  "Into “{folder}” as it is, or to your inbox to be matched and placed?": "¿En “{folder}” tal cual, o a tu bandeja de entrada para identificarla y colocarla?"
+  "Into “{folder}” as it is, or to your inbox to be matched and placed?": "¿En “{folder}” tal cual, o a tu bandeja de entrada para identificarla y colocarla?",
+  "This song isn't coming through. Press play to try again.": "Esta canción no llega. Pulsa reproducir para intentarlo de nuevo."
  }
 }

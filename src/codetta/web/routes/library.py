@@ -5,9 +5,10 @@ from concurrent.futures import ThreadPoolExecutor
 import re
 import time
 
-from fastapi import HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi import HTTPException, Query, Request
+from fastapi.responses import FileResponse, Response, StreamingResponse
 
+from codetta.core.leanstream import lean
 from codetta.core.library import is_special, read_lrc
 from codetta.core.engine import MetadataError
 from codetta.core.library import LibraryPathError
@@ -96,17 +97,51 @@ def register(app, shared) -> None:
         return to_out(path, engine.load_metadata(library.resolve(path)))
 
     @app.get("/api/stream", responses={200: {"content": {"audio/*": {}}}, 206: {"description": "Part of the file"}})
-    def stream(path: str = Query(..., max_length=MAX_PATH_CHARS, description="File, relative to the music folder")):
-        """The audio file itself, for the in-browser player. Supports seeking
-        (HTTP range requests); nothing is converted or cached."""
+    def stream(request: Request, path: str = Query(..., max_length=MAX_PATH_CHARS, description="File, relative to the music folder")):
+        """The audio for the in-browser player. Supports seeking (HTTP range requests); nothing is
+        converted or cached. A FLAC or MP3 with a big picture inside comes without it
+        (core/leanstream.py), so the sound starts sooner: the player shows the cover from /api/art."""
         require_library()
         target = library.resolve(path)
         mime = STREAM_TYPES.get(target.suffix.lower())
         if mime is None or not target.is_file():
             raise HTTPException(404, "No such audio file")
-        # The type comes from Codetta's own list (always audio/*), never from the file.
-        return FileResponse(target, media_type=mime, content_disposition_type="inline",
-                            headers={"Cache-Control": "private, max-age=3600"})
+        headers = {"Cache-Control": "private, max-age=3600", "Accept-Ranges": "bytes"}
+        slim = lean(target)
+        if slim is None:
+            # The type comes from Codetta's own list (always audio/*), never from the file.
+            return FileResponse(target, media_type=mime, content_disposition_type="inline",
+                                headers={"Cache-Control": "private, max-age=3600"})
+        start, end, partial = 0, slim.size - 1, False
+        m = re.fullmatch(r"bytes=(\d*)-(\d*)", (request.headers.get("range") or "").strip())
+        if m and (m.group(1) or m.group(2)):
+            if m.group(1):
+                start = int(m.group(1))
+                end = min(int(m.group(2)), slim.size - 1) if m.group(2) else slim.size - 1
+            else:  # the last n bytes
+                start = max(0, slim.size - int(m.group(2)))
+            if start > end or start >= slim.size:
+                return Response(status_code=416, headers={"Content-Range": f"bytes */{slim.size}"})
+            partial = True
+
+        def body():
+            with target.open("rb") as f:
+                for source, offset, length in slim.ranges(start, end):
+                    if source == "head":
+                        yield slim.head[offset:offset + length]
+                        continue
+                    f.seek(offset)
+                    while length > 0:
+                        chunk = f.read(min(length, 256 * 1024))
+                        if not chunk:
+                            return
+                        length -= len(chunk)
+                        yield chunk
+
+        headers["Content-Length"] = str(end - start + 1)
+        if partial:
+            headers["Content-Range"] = f"bytes {start}-{end}/{slim.size}"
+        return StreamingResponse(body(), status_code=206 if partial else 200, media_type=mime, headers=headers)
 
     LRC_LINE = re.compile(r"^\s*\[\d{1,3}:\d{2}(?:[.:]\d{1,3})?\]")
 

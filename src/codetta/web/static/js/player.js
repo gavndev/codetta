@@ -311,7 +311,44 @@ function makeAudio() {
   on("timeupdate", sleepTick); // the sleep timer keeps time while the page is asleep too
   on("error", songFailed);
   on("playing", () => { trouble.tries = 0; trouble.skipped = 0; trouble.at = 0; }); // it's sounding: whatever went wrong is over
+  // Told to play but no sound coming (no error either: a dropped connection, a phone that let go of the
+  // download): the watchdog notices and starts it again where it was.
+  // (Data still arriving counts as alive: a slow connection is left to finish, not started over.)
+  for (const ev of ["play", "playing", "timeupdate", "progress"]) on(ev, () => { stall.moved = Date.now(); stall.at = a.currentTime; });
+  on("play", watchStall);
   return a;
+}
+
+// ---- A song that says it's playing but makes no sound ---------------------------------------------------
+// The browser sends no error when the download just stops (Wi-Fi to mobile data, a phone suspending the
+// app, a busy connection): the player would sit at 0:00 with its pause button showing, for good. While
+// it should be playing, the clock is watched; stuck for a while, the song is loaded again at its place
+// (as after an error). Three tries, then it waits, paused, for a tap.
+const stall = { timer: 0, moved: 0, at: 0, tries: 0, path: null };
+const STALL_START_MS = 7000, STALL_MID_MS = 12000;
+
+function watchStall() {
+  clearInterval(stall.timer);
+  stall.timer = setInterval(() => {
+    const a = player.audio, t = player.track;
+    if (!a || !t || a.paused || a.ended || player.seeking || document.hidden && a.currentTime > 0) {
+      if (!a || a.paused || a.ended) clearInterval(stall.timer);
+      return;
+    }
+    if (stall.path !== t.path) { stall.path = t.path; stall.tries = 0; }
+    if (a.currentTime !== stall.at) { stall.at = a.currentTime; stall.moved = Date.now(); stall.tries = 0; return; }
+    const limit = a.currentTime < 0.5 ? STALL_START_MS : STALL_MID_MS;
+    if (Date.now() - stall.moved < limit) return;
+    stall.moved = Date.now();
+    if (stall.tries >= 3) {
+      clearInterval(stall.timer);
+      a.pause();
+      toast("This song isn't coming through. Press play to try again.", "error");
+      return;
+    }
+    stall.tries += 1;
+    reloadAt(t, a.currentTime || player.resumeAt || 0);
+  }, 1000);
 }
 
 function playerAudio() {

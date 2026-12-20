@@ -12,6 +12,8 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 - **Refresh library.** A new button (in your account sheet, and in a folder's menu) looks at your music folder straight away, so songs added, moved or changed outside Codetta (a file manager, a sync) show up without waiting, and says what it found.
 - **Fix: pasting tags onto a WAV or MP3 did nothing.** Tags copied from a FLAC can include ones a WAV or MP3 can't hold (like "encoder"), and one of those stopped the whole paste. Codetta now pastes the rest and says which it left out.
+- **Songs start sooner.** A song with a big cover inside it (a FLAC or MP3 straight from a phone or a camera can carry 3 MB) used to make the player download the whole picture before the first note. The player now gets the song without it (it shows the cover from elsewhere anyway): on mobile data that's seconds sooner. Your files aren't touched.
+- **Fix: a song could sit at 0:00 with its pause button showing.** When a download stops without an error (Wi-Fi to mobile data, a phone suspending the app), the player now notices, starts the song again where it was, and after three tries says so instead of waiting forever.
 - **Fix: songs kept their old order after you renumbered them.** Change track or disc numbers and the list puts them in order straight away (1, 2, 3, not 1, 3, 2).
 - **Rows that scroll sideways work with a mouse.** An album's tags, Home's shelves and similar artists can be dragged, or scrolled with the wheel, on a computer too.
 - **Fix: an invisible heart next to every song in the Library**, there to be tapped by accident on a phone. Hearts beside songs are in Home now, where you listen; the player and album pages keep theirs.

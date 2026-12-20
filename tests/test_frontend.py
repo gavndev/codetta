@@ -96,3 +96,30 @@ def test_scripts_reach_static_files_by_relative_addresses():
     that asked for "/static/…" itself would step outside the stamp and could get an old copy after an update."""
     for js in [*sorted((STATIC / "js").glob("*.js")), STATIC / "app.js", STATIC / "theme.js"]:
         assert "/static/" not in js.read_text("utf-8"), js.name
+
+
+def test_every_function_a_module_calls_from_another_is_imported():
+    """A function from another module, called without being imported, only fails when that code runs:
+    once it took down every Library folder page. Text and comments are left out before looking."""
+    import re
+
+    root = Path(__file__).resolve().parent.parent / "src" / "codetta" / "web" / "static" / "js"
+    strip = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|`(?:\\.|[^`\\])*`', re.S)
+    exports: dict[str, list[str]] = {}
+    for f in root.glob("*.js"):
+        for m in re.finditer(r"export (?:async )?(?:function\*?|const|let|class) ([A-Za-z_$][\w$]*)", f.read_text()):
+            exports.setdefault(m.group(1), []).append(f.name)
+    missing = []
+    for f in sorted(root.glob("*.js")):
+        src = f.read_text()
+        imported = {n.strip().split(" as ")[-1].strip() for m in re.finditer(r"import \{([^}]*)\} from", src)
+                    for n in m.group(1).split(",") if n.strip()}
+        code = strip.sub(" ", src)
+        defined = set(re.findall(r"(?:function\*?|const|let|var|class)\s+([A-Za-z_$][\w$]*)", code))
+        defined |= {n.strip() for m in re.finditer(r"(?:const|let)\s*\{([^}]*)\}", code) for n in m.group(1).split(",")}
+        for name, homes in exports.items():
+            if f.name in homes or name in imported or name in defined:
+                continue
+            if re.search(r"(?<![\w$.#])" + re.escape(name) + r"\s*\(", code):  # (#: inside a pattern like /#yours(…/)
+                missing.append(f"{f.name} calls {name} (from {', '.join(homes)}) without importing it")
+    assert not missing, missing
