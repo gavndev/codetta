@@ -154,7 +154,8 @@ def test_a_scrobble_that_cant_go_yet_is_kept_and_sent_later(env):
     lfm.down = False
     c.post("/api/played", json={"path": SONG})
     assert wait_for(lambda: c.get("/api/lastfm").json()["pending"] == 0)
-    assert c.get("/api/lastfm").json()["sent"] == 2  # the kept one went with the next
+    # The kept one went with the next (counted just after it leaves the queue, so wait for it too).
+    assert wait_for(lambda: c.get("/api/lastfm").json()["sent"] == 2)
 
 
 def test_disconnecting_stops_scrobbling(env):
