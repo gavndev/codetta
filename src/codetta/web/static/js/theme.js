@@ -2,7 +2,7 @@
 // Part of Codetta's page; app.js is the entry point (see the note at its top).
 
 import { $, icon, reducedMotion } from "./dom.js";
-import { state } from "./state.js";
+import { THUMB, state } from "./state.js";
 import { artUrlFor } from "./editor.js";
 
 // ---- Theme -----------------------------------------------------------------------------------
@@ -143,7 +143,7 @@ export async function updateSpot() {
   if (!cover) { spotRgb = null; refitSpot(); return; }
   const key = cover.art.hash;
   if (!spotCache.has(key)) {
-    const rgb = await coverColour(artUrlFor(cover));
+    const rgb = await coverColour(artUrlFor(cover, THUMB)); // 32 pixels are read: the small copy does
     if (spotCache.size > 300) spotCache.clear();
     spotCache.set(key, rgb);
   }

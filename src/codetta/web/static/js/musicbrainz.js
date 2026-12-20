@@ -171,7 +171,7 @@ const mbYear = (date) => (date || "").slice(0, 4);
 /** The cover already in the files being matched (most downloads have one), as a last resort. */
 const ownCover = (p) => {
   const f = (p?.files || []).find((x) => x.has_art);
-  return f ? `/api/art?path=${encodeURIComponent(f.path)}` : null;
+  return f ? `/api/art?path=${encodeURIComponent(f.path)}&size=250` : null; // a thumbnail, not the original
 };
 
 export function mbMeta(c) {

@@ -177,7 +177,7 @@ function renderInbox() {
     }
     const rel = g.release;
     // The release's cover, or (still in the inbox) the one in the files themselves.
-    const own = g.status !== "filed" && g.paths?.length ? `/api/art?path=${encodeURIComponent(g.paths[0])}` : null;
+    const own = g.status !== "filed" && g.paths?.length ? `/api/art?path=${encodeURIComponent(g.paths[0])}&size=250` : null; // a thumbnail, not the original
     return h("div", { class: `inbox-item ${g.status}` },
       rel?.id && d.online ? mbThumb(rel.id, 250, own) : mbThumb(null, 250, own),
       h("div", { class: "inbox-main" },

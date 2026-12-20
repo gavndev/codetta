@@ -386,6 +386,25 @@ function songEnd(a) {
   return known - a.duration > 1 ? known : a.duration;
 }
 
+/** The full player's cover: as wide as a phone's screen at 3x, never the original (often 3,000 px and
+ *  several MB). It shows once it's whole. */
+const BIG = 1000;
+function bigCover(t) {
+  const img = ownShape(h("img", { src: artUrlFor(t, BIG), alt: "", decoding: "async" }));
+  if (!(img.complete && img.naturalWidth)) {
+    img.classList.add("waiting");
+    const show = () => img.classList.remove("waiting");
+    img.decode().then(show, show);
+  }
+  return img;
+}
+
+/** The next song's covers, fetched with its sound, so they're there the moment it starts. */
+function coversAhead(t) {
+  if (!t?.art) return;
+  for (const size of [THUMB, BIG]) { const img = new Image(); img.decoding = "async"; img.src = artUrlFor(t, size); }
+}
+
 const nextUp = () => (player.pos + 1 < player.order.length ? player.queue[player.order[player.pos + 1]] : null);
 
 function gaplessTick() {
@@ -399,6 +418,7 @@ function gaplessTick() {
     s.preload = "auto";
     s.src = streamUrl(next);
     s.load();
+    coversAhead(next);
     return;
   }
   if (left > 1.5) { if (gap.armed) { clearTimeout(gap.timer); gap.armed = null; } return; } // not the end (or you went back)
@@ -1392,7 +1412,12 @@ function renderPlayerSheet() {
   const playing = player.audio && !player.audio.paused;
   // The cover at its own shape. The shape stays while the same cover is redrawn, so it doesn't jump.
   if (!t.art) { e.cover.classList.remove("cover-shape"); e.cover.style.removeProperty("--ar"); }
-  setKids(e.cover, t.art ? ownShape(h("img", { src: artUrlFor(t), alt: "" })) : icon("note"));
+  // The same cover stays put (a pause redraws the sheet): only a new one is swapped in.
+  const shown = e.cover.querySelector("img")?.getAttribute("src");
+  if (!t.art || shown !== artUrlFor(t, BIG)) setKids(e.cover, t.art ? bigCover(t) : icon("note"));
+  // While the big one comes, the small one the mini player already has, filling the box: never an
+  // empty square, or a picture drawn top to bottom.
+  if (t.art) e.cover.style.setProperty("--ps-thumb", `url("${artUrlFor(t, THUMB)}")`); else e.cover.style.removeProperty("--ps-thumb");
   animate(e.cover, t.path, { main: true }); // the album's animated cover, if it has one
   e.cover.classList.toggle("has-art", !!t.art);
   e.cover.classList.toggle("playing", !!playing);
@@ -1433,7 +1458,7 @@ function renderPlayerSheet() {
     ps.washFor = t.path;
     d.style.removeProperty("--ps-wash");
     if (t.art) {
-      const url = artUrlFor(t);
+      const url = artUrlFor(t, THUMB); // 32 pixels are read from it: the small copy does
       coverColour(url).then((rgb) => rgb || coverTone(url)).then((rgb) => {
         if (ps.washFor !== t.path || !rgb) return;
         // A dark cover would give a black screen: lift its colour so the wash still shows it.

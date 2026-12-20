@@ -37,14 +37,15 @@ import { animate, animateLater, forgetMotion, motionKnown, setAppleMotion } from
 /** The album's cover at its own shape: square, taller (an obi, a cassette J-card) or wider (a long sleeve).
  *  A tap shows it full size. */
 function albumCover(t, title = "") {
-  const src = artUrlFor(t);
-  const img = h("img", { class: "album-cover", src, alt: "", decoding: "async" });
+  const src = artUrlFor(t); // the picture as it is in the file, for the full-size view
+  // On the page, a 600 px copy: a cover inside a song is often 3,000 px and several MB, which a
+  // phone would download (and draw top to bottom) just to show it at 100 px.
+  const img = h("img", { class: "album-cover", src: artUrlFor(t, 600), alt: "", decoding: "async" });
   img.style.setProperty("--ar", String(coverRatio(t.art)));
-  let size = t.art?.width && t.art?.height ? `${t.art.width} × ${t.art.height}` : "";
+  const size = t.art?.width && t.art?.height ? `${t.art.width} × ${t.art.height}` : "";
   if (!t.art?.width) {
     img.addEventListener("load", () => {
       img.style.setProperty("--ar", String(coverRatio({ width: img.naturalWidth, height: img.naturalHeight })));
-      size = `${img.naturalWidth} × ${img.naturalHeight}`;
     }, { once: true });
   }
   const btn = h("button", { class: "album-cover-btn", type: "button", "aria-label": "Show the cover full size", title: "Show full size",

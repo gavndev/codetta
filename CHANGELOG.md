@@ -4,6 +4,8 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 ## Unreleased
 
+- **Covers load faster, and never half-drawn.** The full player, an album's page in the Library and the Inbox asked for the cover exactly as it is inside the song, often 3,000 px and several MB (a 1.5 MB picture to fill a phone's screen), which a phone on mobile data drew from the top down as it arrived. They now get a copy made for the size they show it at (79 KB for that one), the full player shows the small cover it already has until the sharp one is whole, and the next song's cover is fetched with its sound. Tapping a cover still shows the original.
+- **The full player's cover steps back when you pause**, and comes forward when you play, in the Home Screen app too (it only did in a browser).
 - **Fix: back went round in circles.** Open an album straight away (from a link, or Home's "Show in Library") and its back link took you to the artist, whose back link took you to the album again, forever. Going up now keeps going up: album, artist, Library.
 
 ## 0.23.0 (2026-12-20)
