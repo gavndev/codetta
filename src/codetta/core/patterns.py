@@ -307,8 +307,22 @@ FUNCTIONS: dict[str, Function] = {
     "get": Function(lambda name: "", 1, 1, (), "$get(year)", "a value kept with $set"),
     "unset": Function(lambda name: "", 1, 1, (), "$unset(year)", "forgets a value kept with $set"),
     "noop": Function(lambda *xs: "", 0, None, (), "$noop(a note to yourself)", "nothing at all: for notes in a script"),
+    # Picard's tagger scripts (Settings → Library → Tagger scripts): they change tags, and these keep values
+    # for the next song too, as Picard's Persistent Variables plugin does (_a: the album, _s: the whole run).
+    "setmulti": Function(lambda name, value="", sep="; ": "", 1, 3, (), "$setmulti(genre,Rock; Pop)", "a tagger script: several values, split at \"; \""),
+    "delete": Function(lambda name: "", 1, 1, (), "$delete(comment)", "a tagger script: removes a tag"),
+    "copy": Function(lambda new, old: "", 2, 2, (), "$copy(albumartistsort,artistsort)", "a tagger script: a tag's values into another"),
+    "copymerge": Function(lambda new, old: "", 2, 2, (), "$copymerge(genre,mood)", "a tagger script: adds a tag's values to another's"),
+    "set_a": Function(lambda name, value="": "", 1, 2, (), "$set_a(_source,SLSK)", "keeps a value for the rest of the album"),
+    "get_a": Function(lambda name: "", 1, 1, (), "$get_a(_source)", "a value kept with $set_a"),
+    "unset_a": Function(lambda name: "", 1, 1, (), "$unset_a(_source)", "forgets a value kept with $set_a"),
+    "set_s": Function(lambda name, value="": "", 1, 2, (), "$set_s(_count,1)", "keeps a value for the rest of the run"),
+    "get_s": Function(lambda name: "", 1, 1, (), "$get_s(_count)", "a value kept with $set_s"),
+    "unset_s": Function(lambda name: "", 1, 1, (), "$unset_s(_count)", "forgets a value kept with $set_s"),
 }
-_SCOPED = frozenset({"set", "get", "unset", "noop"})  # worked out in _render: they read and change the kept values
+# Worked out in _render: they read and change the kept values.
+_SCOPED = frozenset({"set", "get", "unset", "noop", "setmulti", "delete", "copy", "copymerge",
+                     "set_a", "get_a", "unset_a", "set_s", "get_s", "unset_s"})
 
 
 # ---- Reading a pattern --------------------------------------------------------------------------
@@ -474,19 +488,31 @@ class _Ctx:
     lookup_all: Callable[[str], str]
     fallback: Callable[[str], str] | None
     kept: dict | None = None  # $set's values, by name
+    # A tagger script ($set changes tags): tags removed, tags holding several values, and the values kept
+    # for the album ($set_a) and for the whole run ($set_s).
+    tagger: bool = False
+    removed: set | None = None
+    multi: set | None = None
+    album: dict | None = None
+    session: dict | None = None
 
     def __post_init__(self) -> None:
-        if self.kept is None:
-            self.kept = {}
+        for name in ("kept", "album", "session"):
+            if getattr(self, name) is None:
+                setattr(self, name, {})
+        for name in ("removed", "multi"):
+            if getattr(self, name) is None:
+                setattr(self, name, set())
 
 
 def evaluate(parts: tuple, lookup: Callable[[str], str],
-             fallback: Callable[[str], str] | None = None, lookup_all: Callable[[str], str] | None = None) -> str:
+             fallback: Callable[[str], str] | None = None, lookup_all: Callable[[str], str] | None = None,
+             album: dict | None = None, session: dict | None = None) -> str:
     """The text the parts make. ``lookup(expr)`` gives a {tag}'s value ("" when it has none);
     ``lookup_all(name)`` a %tag%'s (every value, Picard's way; ``lookup`` when not given);
     ``fallback(expr)`` fills a {tag} that's empty where it stands on its own (not inside [ ] or a
     function, where empty has a meaning of its own). Line breaks are left out, as Picard does."""
-    text = _render(parts, _Ctx(lookup, lookup_all or lookup, fallback), True)[0]
+    text = _render(parts, _Ctx(lookup, lookup_all or lookup, fallback, album=album, session=session), True)[0]
     return text.replace("\r", "").replace("\n", "")
 
 
@@ -522,12 +548,37 @@ def _render(parts: tuple, ctx: _Ctx, top: bool) -> tuple[str, bool]:
             if p.name == "noop":
                 continue  # a note: nothing in it is even worked out
             name = _render(p.args[0], ctx, False)[0].strip().lower() if p.args else ""
-            if p.name == "set" and name:
-                ctx.kept[name] = _render(p.args[1], ctx, False)[0][:MAX_RESULT] if len(p.args) > 1 else ""
-            elif p.name == "unset":
-                ctx.kept.pop(name, None)
-            elif p.name == "get":
-                v = ctx.kept.get(name, "")
+            arg = lambda i: _render(p.args[i], ctx, False)[0][:MAX_RESULT] if len(p.args) > i else ""  # noqa: E731
+            store = ctx.album if p.name.endswith("_a") else ctx.session
+            if not name:
+                continue
+            if p.name in ("set", "setmulti"):
+                ctx.kept[name] = arg(1)
+                ctx.removed.discard(name)
+                (ctx.multi.add if p.name == "setmulti" else ctx.multi.discard)(name)
+                if p.name == "setmulti" and len(p.args) > 2:  # its own separator: written back as "; "
+                    ctx.kept[name] = "; ".join(x.strip() for x in ctx.kept[name].split(arg(2) or "; ") if x.strip())
+            elif p.name in ("unset", "delete"):
+                if ctx.tagger:  # a tagger script: the tag goes (and reads as empty from here on)
+                    ctx.kept[name] = ""
+                    ctx.removed.add(name)
+                else:
+                    ctx.kept.pop(name, None)
+            elif p.name in ("copy", "copymerge"):
+                old = _render(p.args[1], ctx, False)[0].strip().lower()
+                values = ctx.kept[old] if old in ctx.kept else ctx.lookup_all(old)
+                if p.name == "copymerge":
+                    mine = ctx.kept[name] if name in ctx.kept else ctx.lookup_all(name)
+                    values = "; ".join(dict.fromkeys(x.strip() for x in f"{mine}; {values}".split("; ") if x.strip()))
+                ctx.kept[name] = values[:MAX_RESULT]
+                ctx.removed.discard(name)
+                ctx.multi.add(name)
+            elif p.name in ("set_a", "set_s"):
+                store[name] = arg(1)
+            elif p.name in ("unset_a", "unset_s"):
+                store.pop(name, None)
+            elif p.name in ("get", "get_a", "get_s"):
+                v = ctx.kept.get(name, "") if p.name == "get" else store.get(name, "")
                 missing = missing or not v
                 out.append(v)
         else:
@@ -540,6 +591,52 @@ def _render(parts: tuple, ctx: _Ctx, top: bool) -> tuple[str, bool]:
                 missing = True
             out.append(v)
     return "".join(out), missing
+
+
+def run_tagger(scripts: list[str], tags: dict[str, list[str]], extra: Callable[[str], str] = lambda key: "",
+               album: dict | None = None, session: dict | None = None) -> tuple[dict[str, list[str] | None], dict[str, str]]:
+    """Picard's tagger scripts, one after another, on one song's ``tags``: what they change (a tag's new
+    values, or None when it goes) and the hidden variables they leave (``_name``, for naming scripts).
+    ``extra(key)`` gives the file's own details (%_bitrate%…); ``album`` and ``session`` hold what
+    $set_a and $set_s keep, and are shared by the caller between the songs of an album and of a run.
+    Nothing is written here."""
+    ctx = _Ctx(lambda e: "", lambda e: "", None, tagger=True, album=album, session=session)
+
+    def first(key: str) -> str:
+        key = key.strip().lower()
+        if key in ctx.kept:
+            return ctx.kept[key].split("; ")[0] if key in ctx.multi else ctx.kept[key]
+        if key.startswith("_"):
+            return extra(key)
+        values = tags.get(key) or []
+        return values[0] if values else ""
+
+    def every(key: str) -> str:
+        key = key.strip().lower()
+        if key in ctx.kept:
+            return ctx.kept[key]
+        if key.startswith("_"):
+            return extra(key)
+        return "; ".join(tags.get(key) or [])
+
+    ctx.lookup = lambda expr: next((v for a in expr.split("|") if (v := first(a))), "")
+    ctx.lookup_all = lambda expr: next((v for a in expr.split("|") if (v := every(a))), "")
+    for script in scripts:
+        _render(parse(script), ctx, True)
+    changes: dict[str, list[str] | None] = {}
+    hidden: dict[str, str] = {}
+    for name, value in ctx.kept.items():
+        if name.startswith("_"):
+            hidden[name] = value
+            continue
+        if name in ctx.removed or not value.strip():
+            if tags.get(name):
+                changes[name] = None
+            continue
+        new = [x.strip() for x in value.split("; ") if x.strip()] if name in ctx.multi else [value]
+        if new != (tags.get(name) or []):
+            changes[name] = new
+    return changes, hidden
 
 
 def function_list() -> list[dict]:

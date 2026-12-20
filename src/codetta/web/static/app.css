@@ -5554,3 +5554,14 @@ body:has(.tabbar):not(:has(.selection-bar:not([hidden]))) .resume-pill { bottom:
 .az-bubble[hidden] { display: none; }
 /* Room for it: the list's right edge doesn't run under the letters. */
 body:has(.az-scrubber:not([hidden]):not(.az-off)) .browser { padding-right: max(36px, env(safe-area-inset-right)); }
+
+/* Settings → Library → Tagger scripts: one block per script, in the order they run. */
+.tagger-list { display: grid; gap: 12px; margin: 4px 0 12px; }
+.tagger-item { display: grid; gap: 6px; }
+.tagger-row { display: flex; align-items: center; gap: 8px; }
+.tagger-row input[type="text"] { flex: 1; min-width: 0; }
+.tagger-on { display: inline-flex; align-items: center; min-height: 44px; }
+.tagger-script { width: 100%; box-sizing: border-box; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px;
+  line-height: 1.5; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); resize: vertical; }
+@media (max-width: 760px) { .tagger-script { font-size: 16px; } } /* iOS zooms into smaller text fields */
+.tagger-preview { max-height: 50vh; overflow: auto; }

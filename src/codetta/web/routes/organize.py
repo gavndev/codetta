@@ -14,7 +14,11 @@ from codetta.core.organize import (
     Source,
     apply_moves,
     check_pattern,
+    enabled_scripts,
     load_pattern,
+    load_tagger_scripts,
+    save_tagger_scripts,
+    with_tagger_scripts,
     plan_moves,
     render,
     save_pattern,
@@ -23,7 +27,7 @@ from codetta.core.organize import (
 from codetta.core.organize import (
     PRESETS as ORGANIZE_PRESETS,
 )
-from codetta.web.common import MAX_ORGANIZE, OrganizeIn, PatternIn, _name, _unique
+from codetta.web.common import MAX_ORGANIZE, OrganizeIn, PatternIn, TaggerRunIn, TaggerScriptsIn, _name, _unique
 
 
 def register(app, shared) -> None:
@@ -37,6 +41,7 @@ def register(app, shared) -> None:
     settings = shared.settings
 
     pattern_file = settings.config_dir / "organize.json"
+    scripts_file = settings.config_dir / "tagger-scripts.json"
 
     def organize_plan(body: OrganizeIn) -> tuple[str, list[Move]]:
         require_library()
@@ -62,7 +67,7 @@ def register(app, shared) -> None:
                 sources.append(Source(rel, meta.tags, meta.format or "", top if top in lib_roots else "", sound_of(meta)))
             except (MetadataError, LibraryPathError, OSError) as exc:
                 errors.append(Move(rel, rel, "error", str(exc)))
-        moves = plan_moves(library.resolve, sources, pattern, library_roots=lib_roots)
+        moves = plan_moves(library.resolve, sources, pattern, library_roots=lib_roots, scripts=enabled_scripts(scripts_file))
         for m in moves:
             if m.status == "move" and (library.in_readonly_library(m.src, ro_roots) or library.in_readonly_library(m.dst, ro_roots)):
                 m.status, m.reason = "error", "That library is read-only, so it stays where it is"
@@ -102,6 +107,71 @@ def register(app, shared) -> None:
             "catalognumber": ["LOR-014"],
         }, "flac", sample_lib)
         return {"ok": True, "single": render(body.pattern, sample, False), "multi": render(body.pattern, sample, True)}
+
+    @app.get("/api/tagger-scripts")
+    def tagger_scripts() -> dict:
+        """Picard's tagger scripts, pasted in as they are: run on each song before the naming pattern (so
+        their %_hidden% values and $set_a/$get_a work in it), and by Run tagger scripts on the files."""
+        return {"scripts": load_tagger_scripts(scripts_file)}
+
+    @app.put("/api/tagger-scripts")
+    def save_tagger(body: TaggerScriptsIn) -> dict:
+        try:
+            return {"scripts": save_tagger_scripts(scripts_file, [x.model_dump() for x in body.scripts])}
+        except PatternError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except OSError as exc:
+            raise HTTPException(500, f"Could not save to the config folder: {exc}") from exc
+
+    @app.post("/api/tagger-scripts/run")
+    def run_tagger_scripts(body: TaggerRunIn) -> dict:
+        """What the tagger scripts that are on change in each song's tags; with ``dry_run`` false, write it
+        (the safe write, one Activity entry, one undo)."""
+        require_library()
+        scripts = enabled_scripts(scripts_file)
+        if not scripts:
+            raise HTTPException(422, "Turn on a tagger script first (Settings → Library → Tagger scripts).")
+        if body.folder is not None:
+            try:
+                rels = audio_files(library, body.folder, body.recursive, MAX_ORGANIZE)
+            except TooManyFilesError as exc:
+                raise HTTPException(422, str(exc)) from exc
+        else:
+            rels = _unique(body.paths)
+        ro = {f["name"] for f in library.own_folders() if not f["writable"]}
+        sources, errors = [], []
+        for rel in rels:
+            try:
+                meta = engine.load_metadata(library.resolve(rel))
+                sources.append(Source(rel, meta.tags, meta.format or "", "", sound_of(meta)))
+            except (MetadataError, LibraryPathError, OSError) as exc:
+                errors.append({"path": rel, "error": library.message(exc)})
+        planned = []
+        for before, after in zip(sources, with_tagger_scripts(sources, scripts), strict=True):
+            changes = {k: after.tags.get(k) for k in set(before.tags) | set(after.tags) if before.tags.get(k) != after.tags.get(k)}
+            if changes:
+                planned.append((before.rel, changes, before.tags))
+        if body.dry_run:
+            return {"changes": [{"path": rel, "changes": c} for rel, c, _ in planned], "errors": errors, "files": len(rels)}
+        undo, done = {}, []
+        with engine.batch() as wb:
+            for rel, changes, old in planned:
+                if library.in_readonly_library(rel, ro):
+                    errors.append({"path": rel, "error": "That library is read-only."})
+                    continue
+                try:
+                    meta = engine.update_tags(library.resolve(rel), changes, batch=wb)  # safe write: copy, check, swap
+                except (MetadataError, LibraryPathError, OSError) as exc:
+                    errors.append({"path": rel, "error": library.message(exc)})
+                    continue
+                undo[rel] = {"before": {k: old.get(k, []) for k in changes}, "after": {k: meta.tags.get(k, []) for k in changes}}
+                done.append(rel)
+        if done or errors:
+            activity.add("edit", f"Ran tagger scripts on {len(done)} song{'s' if len(done) != 1 else ''}", ok=not errors,
+                         files=done, errors=errors, undo={"type": "tags", "files": undo} if undo else None,
+                         changes=[{"key": "tagger scripts", "old": "", "new": ", ".join(it["name"] for it in load_tagger_scripts(scripts_file) if it["on"])}])
+        lib_index.mark_dirty(done)
+        return {"changed": len(done), "errors": errors, "files": len(rels)}
 
     @app.post("/api/organize/preview")
     def organize_preview(body: OrganizeIn) -> dict:

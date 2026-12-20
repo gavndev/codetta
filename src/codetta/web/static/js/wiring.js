@@ -23,7 +23,7 @@ import { openFromNames } from "./fromnames.js";
 import { openFillTag } from "./filltag.js";
 import { openTracklist } from "./tracklist.js";
 import { doApply, openApply, openManage, refillApply, runPreview, syncApplyUi } from "./presets.js";
-import { setHealthEnabled } from "./library.js";
+import { runTaggerScripts, setHealthEnabled } from "./library.js";
 import { setupSettings } from "./settings.js";
 import { openAddTo, setupYours } from "./yours.js";
 import { compareSelected, copySelected, matchSelected, pasteSelected, setupSelectionTools, syncSelectionTools } from "./selection.js";
@@ -150,6 +150,7 @@ export function bindEvents() {
     { icon: "wand", label: "Actions", run: () => $("#sel-actions").click() },
     { icon: "tag", label: "Tags from file names", run: () => openFromNames({ paths: [...state.selected] }, plural(state.selected.size, "selected song")) },
     { icon: "tag", label: "Fill a tag", run: () => openFillTag({ paths: [...state.selected] }, plural(state.selected.size, "selected song")) },
+    { icon: "code", label: "Run tagger scripts", run: () => runTaggerScripts({ paths: [...state.selected] }, plural(state.selected.size, "selected song")) },
     { icon: "paste", label: "Paste a tracklist", run: () => openTracklist({ paths: [...state.selected] }, plural(state.selected.size, "selected song")) },
     { icon: "download", label: state.selected.size > 1 ? `Download ${state.selected.size} as .zip` : "Download", run: () => $("#sel-download").click() },
   ].filter(Boolean)), { cls: "sel-more phone-only" });

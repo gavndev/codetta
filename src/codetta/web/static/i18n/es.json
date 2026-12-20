@@ -3614,6 +3614,18 @@
   "Show popular songs": "Mostrar canciones populares",
   "A star beside an album's most popular songs in Home, from ListenBrainz's public listening counts (or Deezer's chart for songs without MusicBrainz IDs, when Deezer is on too). No account needed.": "Una estrella junto a las canciones más populares de un álbum en Inicio, a partir de las escuchas públicas de ListenBrainz (o la lista de Deezer para canciones sin ID de MusicBrainz, si Deezer también está activado). No hace falta cuenta.",
   "The MusicBrainz recording IDs of the songs on an album you open in Home, once a month at most (to Deezer: the album and artist names instead).": "Los ID de grabación de MusicBrainz de las canciones de un álbum que abres en Inicio, como mucho una vez al mes (a Deezer: los nombres del álbum y del artista).",
-  "Fill in this folder's tags from a Tag Preset, or make and edit presets": "Rellenar las etiquetas de esta carpeta con una plantilla, o crear y editar plantillas"
+  "Fill in this folder's tags from a Tag Preset, or make and edit presets": "Rellenar las etiquetas de esta carpeta con una plantilla, o crear y editar plantillas",
+  "Tagger scripts": "Scripts de etiquetado",
+  "Picard's tagger scripts, pasted as they are. The ones that are on run on each song before your naming pattern, so their %_name% values and $set_a/$get_a work in it. To write what they change into the files, use Run tagger scripts in a folder's ⋯ menu (you see every change first).": "Los scripts de etiquetado de Picard, pegados tal cual. Los que están activos se ejecutan en cada canción antes de tu patrón de nombres, así que sus valores %_nombre% y $set_a/$get_a funcionan en él. Para escribir en los archivos lo que cambian, usa Ejecutar scripts de etiquetado en el menú ⋯ de una carpeta (ves cada cambio antes).",
+  "Run tagger scripts": "Ejecutar scripts de etiquetado",
+  "Add a script": "Añadir un script",
+  "None yet.": "Ninguno todavía.",
+  "Remove this script": "Quitar este script",
+  "Script name": "Nombre del script",
+  "Script": "Script",
+  "{songs} in {where} will change.": "Cambiarán {songs} en {where}.",
+  "Write to {songs}": "Escribir en {songs}",
+  "The tagger scripts change nothing here.": "Los scripts de etiquetado no cambian nada aquí.",
+  "Picard's tagger scripts from Settings → Library, on these songs (you see every change first)": "Los scripts de etiquetado de Picard de Ajustes → Biblioteca, en estas canciones (ves cada cambio antes)"
  }
 }

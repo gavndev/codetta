@@ -609,6 +609,64 @@ export async function patternSettings() {
     h("div", { class: "set-actions" }, reset, save));
 }
 
+// ---- Tagger scripts (Picard's, issue #40) -------------------------------------------------------------
+
+/** Settings → Library → Tagger scripts: pasted as they are, each on or off, in the order they run. */
+export async function taggerSettings() {
+  let scripts;
+  try { scripts = (await api("GET", "/api/tagger-scripts")).scripts; } catch (err) { return h("p", { class: "error-box" }, err.message); }
+  const list = h("div", { class: "tagger-list" });
+  const save = h("button", { class: "btn primary", type: "button", disabled: true }, "Save");
+  const dirty = () => { save.disabled = false; };
+  const draw = () => setKids(list, scripts.length ? scripts.map((it, i) => {
+    const name = h("input", { type: "text", value: it.name, placeholder: `Script ${i + 1}`, "aria-label": "Script name", maxlength: "80",
+      oninput: (e) => { it.name = e.target.value; dirty(); } });
+    const on = h("input", { type: "checkbox", role: "switch", checked: it.on, "aria-label": `Run ${it.name || `script ${i + 1}`}`,
+      onchange: (e) => { it.on = e.target.checked; dirty(); } });
+    const text = h("textarea", { class: "tagger-script", rows: "4", spellcheck: "false", autocapitalize: "off", "aria-label": "Script",
+      placeholder: "$set(source,$if2(%source%,SLSK))", oninput: (e) => { it.script = e.target.value; dirty(); } }, it.script);
+    return h("div", { class: "tagger-item" },
+      h("div", { class: "tagger-row" }, name, h("label", { class: "tagger-on", title: "On" }, on),
+        h("button", { class: "icon-btn", type: "button", "aria-label": "Remove this script", title: "Remove",
+          onclick: () => { scripts.splice(i, 1); draw(); dirty(); } }, icon("trash"))),
+      text);
+  }) : h("p", { class: "hint" }, "None yet."));
+  draw();
+  const add = h("button", { class: "btn", type: "button", onclick: () => { scripts.push({ name: "", script: "", on: true }); draw(); list.lastChild.querySelector("textarea")?.focus(); } },
+    icon("plus"), "Add a script");
+  save.addEventListener("click", async () => {
+    save.disabled = true;
+    try { scripts = (await api("PUT", "/api/tagger-scripts", { scripts })).scripts; draw(); toast("Saved", "success"); }
+    catch (err) { toast(err.message, "error"); save.disabled = false; }
+  });
+  return h("div", { class: "set-pad" },
+    h("p", { class: "hint set-lead" }, "Picard's tagger scripts, pasted as they are. The ones that are on run on each song before your naming pattern, so their %_name% values and $set_a/$get_a work in it. To write what they change into the files, use Run tagger scripts in a folder's ⋯ menu (you see every change first)."),
+    list, h("div", { class: "set-actions" }, add, save));
+}
+
+/** Run tagger scripts on a folder or songs: what changes first, then written (one undo). */
+export async function runTaggerScripts(target, label) {
+  let d;
+  try { d = await api("POST", "/api/tagger-scripts/run", { ...target, dry_run: true }); } catch (err) { toast(err.message, "error"); return; }
+  if (!d.changes.length) { toast(d.errors.length ? d.errors[0].error : "The tagger scripts change nothing here."); return; }
+  const show = (v) => (v === null ? "(removed)" : v.join("; "));
+  const details = h("div", { class: "tagger-preview" }, d.changes.slice(0, 30).map((c) => h("div", { class: "preview-item" },
+    h("div", { class: "name", translate: "no" }, c.path.split("/").pop()),
+    h("div", { class: "changes" }, Object.entries(c.changes).flatMap(([k, v], i) => [i ? ", " : "", h("b", {}, k), ` → ${show(v)}`])))),
+  d.changes.length > 30 ? h("p", { class: "hint" }, `…and ${d.changes.length - 30} more`) : null);
+  const ok = await ask({ title: "Run tagger scripts", message: tr("{songs} in {where} will change.", { songs: plural(d.changes.length, "song"), where: label }),
+    details, confirmLabel: tr("Write to {songs}", { songs: plural(d.changes.length, "song") }) });
+  if (!ok) return;
+  try {
+    const r = await api("POST", "/api/tagger-scripts/run", { ...target, dry_run: false });
+    toast(r.errors.length ? `Changed ${plural(r.changed, "song")}; ${r.errors.length} couldn't be: ${r.errors[0].error}`
+      : `Changed ${plural(r.changed, "song")}. Activity can undo it.`, r.errors.length ? "error" : "success");
+    refreshActivity();
+    folderCache.clear();
+    await loadFolder(state.path, { keepScroll: true });
+  } catch (err) { toast(err.message, "error"); }
+}
+
 function orgPreview(delay = 300) {
   clearTimeout(org.timer);
   const go = $("#org-go");

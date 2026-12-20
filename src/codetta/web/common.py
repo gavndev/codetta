@@ -229,7 +229,7 @@ MANAGER_ROUTES = LISTENER_ROUTES | frozenset({
     ("POST", "/api/folders/new"), ("POST", "/api/folders/rename"), ("GET", "/api/folders/zip"),
     ("PUT", "/api/import"), ("POST", "/api/import/done"), ("GET", "/api/cue"), ("POST", "/api/cue/split"),
     ("GET", "/api/organize/settings"), ("POST", "/api/organize/preview"), ("POST", "/api/organize/example"),
-    ("POST", "/api/organize/apply"),
+    ("POST", "/api/organize/apply"), ("GET", "/api/tagger-scripts"), ("POST", "/api/tagger-scripts/run"),
     ("GET", "/api/deleted"), ("POST", "/api/deleted/restore"), ("POST", "/api/deleted/erase"),
     # Library health, Auto-match, the Inbox and Soulseek requests
     ("GET", "/api/library-health"), ("GET", "/api/library-health/summary"), ("POST", "/api/library-health/fix"),
@@ -390,6 +390,23 @@ class OrganizeIn(BaseModel):
     folder: str | None = Field(default=None, max_length=MAX_PATH_CHARS)  # ...or the audio files in this folder
     recursive: bool = False  # ...and its subfolders
     pattern: str | None = Field(default=None, max_length=10_000)  # None: the saved pattern (a whole Picard script fits)
+
+
+class TaggerScriptIn(BaseModel):
+    name: str = Field(default="", max_length=80)
+    script: str = Field(max_length=10_000)
+    on: bool = True
+
+
+class TaggerScriptsIn(BaseModel):
+    scripts: list[TaggerScriptIn] = Field(default=[], max_length=20)
+
+
+class TaggerRunIn(BaseModel):
+    paths: list[str] = Field(default=[], max_length=MAX_PATHS_PER_REQUEST)  # these files...
+    folder: str | None = Field(default=None, max_length=MAX_PATH_CHARS)  # ...or the audio files in this folder
+    recursive: bool = False
+    dry_run: bool = True
 
 
 class MatchingIn(BaseModel):

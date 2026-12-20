@@ -34,7 +34,7 @@ import shutil
 import threading
 import unicodedata
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from codetta.core import patterns
@@ -132,6 +132,8 @@ class Source:
     format: str = ""
     library: str = ""
     info: dict = field(default_factory=dict)  # the sound: bits, sample_rate, bitrate (bits a second), channels, duration
+    hidden: dict = field(default_factory=dict)  # %_name% values left by tagger scripts
+    kept: tuple | None = None  # what tagger scripts' $set_a and $set_s keep: (this album's, the run's)
 
     def value(self, key: str, multi_disc: bool) -> str:
         key = key.strip().lower()
@@ -173,7 +175,10 @@ class Source:
         return "" if value.strip().casefold() in PLACEHOLDERS else value
 
     def _hidden(self, key: str, stem: str, ext: str) -> str:
-        """Picard's file details: %_extension%, %_bits_per_sample%, %_sample_rate%, %_bitrate%…"""
+        """Picard's file details: %_extension%, %_bits_per_sample%, %_sample_rate%, %_bitrate%… and the
+        hidden variables tagger scripts set (%_category%)."""
+        if key in self.hidden:
+            return self.hidden[key]
         i = self.info
         if key == "_extension":
             return ext.lstrip(".").lower()
@@ -248,7 +253,8 @@ def render(pattern: str, src: Source, multi_disc: bool = False) -> str:
             v = src.value("filename", multi_disc)
         return v.replace("/", "_").replace("\\", "_")
 
-    expanded_parts = patterns.evaluate(parts, lookup, fallback, lookup_all).split("/")
+    album, run = src.kept or (None, None)
+    expanded_parts = patterns.evaluate(parts, lookup, fallback, lookup_all, album=album, session=run).split("/")
     if keep_name:
         expanded_parts[-1] = src.value("filename", multi_disc)
     folders = [safe_name(p) for p in expanded_parts[:-1] if p.strip()]
@@ -289,6 +295,60 @@ def save_pattern(file: Path, pattern: str) -> None:
     pattern = check_pattern(pattern)
     atomic_write(file, json.dumps({"pattern": pattern}, indent=2))
 
+
+
+# ---- Tagger scripts (Picard's): Settings → Library, run before naming and by "Run tagger scripts" ----
+
+MAX_SCRIPTS = 20
+MAX_SCRIPT = 10_000
+
+
+def load_tagger_scripts(file: Path) -> list[dict]:
+    """[{"name", "script", "on"}] as saved, skipping any that no longer parse."""
+    import json
+
+    try:
+        items = json.loads(file.read_text("utf-8")).get("scripts") or []
+    except (OSError, ValueError, AttributeError):
+        return []
+    out = []
+    for it in items[:MAX_SCRIPTS]:
+        if isinstance(it, dict) and isinstance(it.get("script"), str) and it["script"].strip():
+            try:
+                patterns.parse(it["script"])
+            except PatternError:
+                continue
+            out.append({"name": str(it.get("name") or "Script")[:80], "script": it["script"][:MAX_SCRIPT], "on": it.get("on", True) is not False})
+    return out
+
+
+def save_tagger_scripts(file: Path, scripts: list[dict]) -> list[dict]:
+    """Check each script (a mistake is named, nothing saved) and keep them, in order."""
+    import json
+
+    from codetta.core.atomicwrite import atomic_write
+
+    if len(scripts) > MAX_SCRIPTS:
+        raise PatternError(f"At most {MAX_SCRIPTS} tagger scripts.")
+    out = []
+    for i, it in enumerate(scripts, 1):
+        name = (str(it.get("name") or "").strip() or f"Script {i}")[:80]
+        script = str(it.get("script") or "")
+        if not script.strip():
+            continue
+        if len(script) > MAX_SCRIPT:
+            raise PatternError(f"“{name}” is too long (at most {MAX_SCRIPT:,} characters).")
+        try:
+            patterns.parse(script)
+        except PatternError as exc:
+            raise PatternError(f"“{name}”: {exc}") from None
+        out.append({"name": name, "script": script, "on": it.get("on", True) is not False})
+    atomic_write(file, json.dumps({"scripts": out}, indent=2, ensure_ascii=False))
+    return out
+
+
+def enabled_scripts(file: Path) -> list[str]:
+    return [it["script"] for it in load_tagger_scripts(file) if it["on"]]
 
 
 Root = Path | Callable[[str], Path]  # the music folder, or a resolver that also knows "@inbox/..."
@@ -365,14 +425,36 @@ def _has_audio(folder: Path, limit: int = 2000) -> bool:
     return False
 
 
+def with_tagger_scripts(sources: list[Source], scripts: list[str]) -> list[Source]:
+    """Each song as tagger scripts leave it, in memory (Picard runs them before its naming script): their
+    tag changes, their %_hidden% values, and what $set_a keeps (shared by an album's songs) and $set_s
+    (by the whole run). Nothing is written to the files here."""
+    if not scripts:
+        return sources
+    run: dict = {}
+    albums: dict[tuple[str, str], dict] = {}
+    out = []
+    for s in sources:
+        album = albums.setdefault(album_key(s), {})
+        stem, ext = os.path.splitext(s.rel.rsplit("/", 1)[-1])
+        changes, hidden = patterns.run_tagger(scripts, s.tags, lambda k, s=s, stem=stem, ext=ext: s._hidden(k, stem, ext),
+                                              album=album, session=run)
+        tags = {k: v for k, v in s.tags.items() if changes.get(k, v) is not None}
+        tags.update({k: v for k, v in changes.items() if v is not None})
+        out.append(replace(s, tags=tags, hidden=hidden, kept=(album, run)))
+    return out
+
+
 def plan_moves(root: Root, sources: list[Source], pattern: str,
-               library_roots: Iterable[str] = ()) -> list[Move]:
+               library_roots: Iterable[str] = (), scripts: list[str] = ()) -> list[Move]:
     """Where each file would go. Reads nothing but names; writes nothing.
 
     When ``library_roots`` lists mounted/linked sub-libraries inside the music folder (e.g.
     ``Library One``), files already inside one of them stay inside that library unless ``pattern``
-    uses ``{library}`` or explicitly starts with a library name."""
+    uses ``{library}`` or explicitly starts with a library name. ``scripts``: tagger scripts, run on
+    each song first, as Picard does."""
     pattern = check_pattern(pattern)
+    sources = with_tagger_scripts(sources, list(scripts))
     roots = set(library_roots)
     roots_cf = {r.casefold() for r in roots}
     pattern_has_library = any(
@@ -397,7 +479,7 @@ def plan_moves(root: Root, sources: list[Source], pattern: str,
             top = s.rel.split("/", 1)[0]
             if top in roots:
                 src_lib = top
-        s_eff = s if s.library == src_lib else Source(s.rel, s.tags, s.format, src_lib)
+        s_eff = s if s.library == src_lib else replace(s, library=src_lib)
         try:
             dst = render(pattern, s_eff, album_key(s_eff) in multi)
         except PatternError as exc:
