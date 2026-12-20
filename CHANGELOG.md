@@ -2,7 +2,9 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.23.0 (2026-12-20)
+
+A big one: Navidrome's smart playlists, your Picard naming scripts, stars beside an album's popular songs, letters down the side of long lists, and songs that start sooner and never sit silent.
 
 - **Quick import.** Drop music onto a folder in the Library and choose **Quick import into “GS1”** to put it right there, as it is (no matching, nothing moved), or **Import and match** for the inbox as before. Both are also in a folder's menu, and **Import music** is in your account sheet on every screen. Activity can undo either.
 
