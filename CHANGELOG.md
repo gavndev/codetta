@@ -4,6 +4,8 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 ## Unreleased
 
+- **The album's cover, suggested.** Open a song with no cover (one added later, say) and the editor puts in the cover the album's other songs share, the way it suggests their tags. It isn't written until you press Save; Revert says no thanks, and moving on just lets it go.
+
 - **Refresh library.** A new button (in your account sheet, and in a folder's menu) looks at your music folder straight away, so songs added, moved or changed outside Codetta (a file manager, a sync) show up without waiting, and says what it found.
 - **Fix: pasting tags onto a WAV or MP3 did nothing.** Tags copied from a FLAC can include ones a WAV or MP3 can't hold (like "encoder"), and one of those stopped the whole paste. Codetta now pastes the rest and says which it left out.
 - **Fix: songs kept their old order after you renumbered them.** Change track or disc numbers and the list puts them in order straight away (1, 2, 3, not 1, 3, 2).

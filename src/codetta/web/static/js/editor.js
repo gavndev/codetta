@@ -23,7 +23,10 @@ function editorTracks() {
 }
 
 export function isDirty() {
-  return pendingCount(state.editor) > 0;
+  const ed = state.editor;
+  // Only the album's cover, staged for you and not touched: leaving just lets it go, without asking.
+  if (ed && !ed.changes.size && ed.art?.suggested) return false;
+  return pendingCount(ed) > 0;
 }
 
 export async function confirmDiscard() {
@@ -920,6 +923,39 @@ function clearPendingArt(ed) {
   if (ed) ed.art = null;
 }
 
+/** The album's cover, for songs that have none: the one embedded in most of the folder's other songs
+ *  (at least half of those with a cover). Null when there isn't one clear cover. */
+function albumCover(tracks) {
+  const mine = new Set(tracks.map((t) => t.path));
+  const others = (state.folder?.tracks || []).filter((t) => !t.error && !mine.has(t.path) && t.art?.hash && !t.art.file);
+  const counts = new Map();
+  for (const t of others) {
+    const c = counts.get(t.art.hash) || { n: 0, track: t };
+    c.n++;
+    counts.set(t.art.hash, c);
+  }
+  const best = [...counts.values()].sort((a, b) => b.n - a.n)[0];
+  return best && best.n * 2 >= others.length ? best : null;
+}
+
+/** Like the folder's tag suggestions: songs without a cover get the album's, staged (Save writes
+ *  it, Revert says no thanks and it isn't offered again for these songs). */
+async function suggestAlbumCover(ed, best) {
+  ed.coverOffered = true;
+  let blob;
+  try {
+    const res = await fetch(artUrlFor(best.track));
+    if (!res.ok) return;
+    blob = await res.blob();
+  } catch { return; }
+  if (state.editor !== ed || ed.art) return; // moved on, or chose something meanwhile
+  await stageArt(new File([blob], "cover", { type: blob.type || "image/jpeg" }));
+  if (state.editor === ed && ed.art?.action === "set") {
+    ed.art.suggested = best.n;
+    renderEditor();
+  }
+}
+
 function artEl(tracks) {
   const ed = state.editor;
   const single = tracks.length === 1;
@@ -927,6 +963,10 @@ function artEl(tracks) {
   const mixed = hashes.size > 1;
   const shared = !mixed ? tracks[0].art : null;
   const pending = ed.art;
+  if (!pending && (!shared || mixed) && !ed.coverOffered && !ed.coverDeclined) {
+    const best = albumCover(tracks);
+    if (best) suggestAlbumCover(ed, best);
+  }
 
   const fileInput = h("input", {
     type: "file", accept: "image/*,.heic,.heif", hidden: true, "aria-hidden": "true", tabindex: "-1",
@@ -972,7 +1012,9 @@ function artEl(tracks) {
     showImage(pending.url);
     square.classList.add("pending");
     square.append(h("span", { class: "art-badge" }, "Not saved"));
-    meta.textContent = `${pending.width} × ${pending.height} · not saved yet`;
+    meta.textContent = pending.suggested
+      ? tr("The album's cover, from {songs} · not saved yet", { songs: plural(pending.suggested, "song") })
+      : `${pending.width} × ${pending.height} · not saved yet`;
     actions.append(btn("Replace", pick), btn("Revert", revertArt));
   } else if (pending?.action === "remove") {
     placeholder(single ? "Will be removed" : `Will be removed from ${tracks.length} songs`);
@@ -1113,7 +1155,9 @@ function stageRemoveArt() {
 }
 
 function revertArt() {
-  clearPendingArt(state.editor);
+  const ed = state.editor;
+  if (ed?.art?.suggested) ed.coverDeclined = true; // the album's cover, turned down: not offered again here
+  clearPendingArt(ed);
   renderEditor();
 }
 

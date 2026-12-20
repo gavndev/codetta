@@ -3558,6 +3558,7 @@
   "Library refreshed: {what}": "Biblioteca actualizada: {what}",
   "Library refreshed": "Biblioteca actualizada",
   "Library refreshed: nothing new": "Biblioteca actualizada: nada nuevo",
-  "Still looking: a big library takes a moment, and shows up as it's found.": "Sigue revisando: una biblioteca grande tarda un poco y aparece a medida que se encuentra."
+  "Still looking: a big library takes a moment, and shows up as it's found.": "Sigue revisando: una biblioteca grande tarda un poco y aparece a medida que se encuentra.",
+  "The album's cover, from {songs} · not saved yet": "La portada del álbum, de {songs} · aún sin guardar"
  }
 }
