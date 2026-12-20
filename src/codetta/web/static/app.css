@@ -3111,6 +3111,11 @@ dialog:focus { outline: none; }
   backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); pointer-events: none; }
 .drop-veil > div { display: grid; justify-items: center; gap: 8px; padding: 28px 32px; border: 2px dashed var(--spot); border-radius: 18px;
   background: var(--surface-raised); text-align: center; max-width: 340px; }
+.drop-veil.two { grid-template-columns: repeat(2, minmax(0, 340px)); justify-content: center; gap: 20px; padding: 20px; }
+.drop-veil.two > div { width: 100%; min-height: 220px; align-content: center; border-color: var(--border-strong); transition: border-color 0.15s, transform 0.15s, background 0.15s; }
+.drop-veil.two > div.over { border-color: var(--spot); background: color-mix(in oklab, var(--spot) 10%, var(--surface-raised)); transform: scale(1.02); }
+@media (max-width: 760px) { .drop-veil.two { grid-template-columns: minmax(0, 340px); } }
+@media (prefers-reduced-motion: reduce) { .drop-veil.two > div { transition: none; } .drop-veil.two > div.over { transform: none; } }
 .drop-veil svg { width: 34px; height: 34px; fill: none; stroke: var(--spot); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .drop-veil span { color: var(--muted); font-size: 13.5px; }
 

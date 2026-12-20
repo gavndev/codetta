@@ -1,7 +1,7 @@
 // Wiring: connecting the page's buttons, keys and gestures to what they do.
 // Part of Codetta's page; app.js is the entry point (see the note at its top).
 
-import { $, closeDialog, h } from "./dom.js";
+import { $, ask, closeDialog, h } from "./dom.js";
 import { browserLanguage, chosenLanguage, currentLanguage, LANGUAGES, setLanguage, t as tr } from "./i18n.js";
 import { els, plural, state, toast } from "./state.js";
 import { getTheme, setTheme, THEME_LABEL, THEMES } from "./theme.js";
@@ -28,7 +28,7 @@ import { setupSettings } from "./settings.js";
 import { openAddTo, setupYours } from "./yours.js";
 import { compareSelected, copySelected, matchSelected, pasteSelected, setupSelectionTools, syncSelectionTools } from "./selection.js";
 import { placeAccount, setPasswordOpen, syncAccountTiles } from "./account.js";
-import { openReport, openTrash, setupContextMenu, setupDropImport } from "./files.js";
+import { openReport, openTrash, pickImport, quickImportFolder, setupContextMenu, setupDropImport } from "./files.js";
 import { applyFestive } from "./festive.js";
 
 // ---- Wiring -------------------------------------------------------------------------------------------------------
@@ -158,6 +158,15 @@ export function bindEvents() {
   $("#manage-btn").addEventListener("click", openManage);
   $("#cc-theme").addEventListener("click", () => { $("#theme-btn").click(); syncAccountTiles(); });
   $("#cc-refresh").addEventListener("click", (e) => refreshLibrary(e.currentTarget));
+  // Import from the account sheet: into the open Library folder as it is, or matched like new music.
+  $("#cc-import").addEventListener("click", async () => {
+    closeDialog($("#account-dialog"));
+    const here = quickImportFolder();
+    if (!here) { pickImport(); return; }
+    const quick = await ask({ title: "Import music", message: tr("Into “{folder}” as it is, or to your inbox to be matched and placed?", { folder: here.split("/").pop() }),
+      confirmLabel: "Quick import here", cancelLabel: "Import and match" });
+    pickImport({ quick });
+  });
   $("#pw-toggle").addEventListener("click", () => setPasswordOpen($("#password-form").hidden));
   window.addEventListener("resize", () => { if ($("#account-dialog").open) placeAccount(); });
   const healthToggle = $("#health-toggle");

@@ -200,6 +200,7 @@ export function syncAccountTiles() {
   if (!$("#cc-settings-icon").firstChild) $("#cc-settings-icon").append(icon("gear"));
   if (!$("#cc-news-icon").firstChild) $("#cc-news-icon").append(icon("spark"));
   if (!$("#cc-refresh-icon").firstChild) $("#cc-refresh-icon").append(icon("refresh"));
+  if (!$("#cc-import-icon").firstChild) $("#cc-import-icon").append(icon("upload"));
   if (!$("#cc-update-icon").firstChild) $("#cc-update-icon").append(icon("download"));
   $("#advanced-toggle").checked = state.advanced;
 }

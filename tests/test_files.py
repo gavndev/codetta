@@ -188,6 +188,28 @@ def test_import_into_the_library_is_organized_and_undoable(setup):
     assert entry["can_undo"] and "Imported 2 files" in entry["message"]
 
 
+def test_a_quick_import_goes_straight_into_the_open_folder(setup):
+    """Quick import: into the folder you're in, as it is. No inbox, no matching, nothing moved after."""
+    c, music, config = setup
+    (music / "Downloads").mkdir()
+    c.put("/api/inbox/settings", json={"folder": "Downloads"})  # even with an inbox
+    (music / "Gavin Squared" / "GS1").mkdir(parents=True)
+    data = (FIXTURES_DIR / "sample.flac").read_bytes()  # tagged for another album: stays where it's put
+    r = c.put("/api/import", params={"batch": "test-0003", "path": "why always me v2.flac", "to": "Gavin Squared/GS1"}, content=data).json()
+    assert r["path"] == "Gavin Squared/GS1/why always me v2.flac"
+    done = c.post("/api/import/done", json={"batch": "test-0003", "paths": [r["path"]], "to": "Gavin Squared/GS1"}).json()
+    assert done["where"] == "here" and (music / "Gavin Squared" / "GS1" / "why always me v2.flac").is_file()
+    entry = next(e for e in c.get("/api/activity").json() if e["kind"] == "import")
+    assert "into GS1" in entry["message"] and entry["can_undo"]
+    # Nothing overwritten: the same name again gets a name of its own.
+    again = c.put("/api/import", params={"batch": "test-0004", "path": "why always me v2.flac", "to": "Gavin Squared/GS1"}, content=data).json()
+    assert again["path"] != r["path"] and again["path"].startswith("Gavin Squared/GS1/")
+    # Not into the library's top, Codetta's own folders, or somewhere that isn't there.
+    for bad, code in (("", 422), ("@deleted", 404), ("Nope", 404), ("../x", 404)):
+        assert c.put("/api/import", params={"batch": "test-0005", "path": "x.flac", "to": bad}, content=data).status_code in (code, 400), bad
+    undo_latest(c)
+
+
 def test_import_lands_in_the_inbox_when_there_is_one(setup):
     c, music, config = setup
     (music / "Downloads").mkdir()

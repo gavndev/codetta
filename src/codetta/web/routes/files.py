@@ -248,10 +248,24 @@ def register(app, shared) -> None:
 
     # --- Import: music added from your computer or phone ----------------------------------------
 
-    def import_root(batch: str) -> str:
-        """Where an import lands: the inbox (matched and filed like new music) or "Imported"."""
+    def import_root(batch: str, to: str | None = None) -> str:
+        """Where an import lands: the inbox (matched and filed like new music) or "Imported"; or, for a
+        quick import, the folder ``to`` itself (as they are: no matching, nothing moved after)."""
         if not importer.BATCH_RE.match(batch):
             raise HTTPException(422, "That import isn't valid.")
+        if to is not None:
+            folder = to.strip().strip("/")
+            if not folder:
+                raise HTTPException(422, "Open the folder to put the music in first (an artist's or an album's).")
+            try:
+                ok = not is_special(folder) and library.resolve(folder).is_dir()
+            except LibraryPathError:
+                ok = False
+            if not ok:
+                raise HTTPException(404, "That folder isn't there any more.")
+            if library.in_readonly_library(folder):
+                raise HTTPException(409, "That library is read-only.")
+            return folder
         base = inbox.settings.folder
         try:
             usable = bool(base) and library.resolve(base).is_dir()
@@ -261,10 +275,11 @@ def register(app, shared) -> None:
 
     @app.put("/api/import")
     async def import_file(request: Request, batch: str = Query(..., max_length=40),
-                          path: str = Query(..., max_length=MAX_PATH_CHARS, description="The file's name, or its path inside the folder you picked")) -> dict:
+                          path: str = Query(..., max_length=MAX_PATH_CHARS, description="The file's name, or its path inside the folder you picked"),
+                          to: str | None = Query(None, max_length=MAX_PATH_CHARS, description="Quick import: straight into this library folder")) -> dict:
         """Add one file (the request body), streamed to disk. Names are cleaned and nothing is overwritten."""
         require_library()
-        root = import_root(batch)
+        root = import_root(batch, to)
         try:
             parts = importer.clean_parts(path)
             target = await importer.receive_stream(library.resolve(root), parts, request.stream())
@@ -279,7 +294,7 @@ def register(app, shared) -> None:
         """The import is complete: log it (undo sends it to Recently deleted), then hand the music to
         the inbox, or organize it in the library."""
         require_library()
-        root = import_root(body.batch)
+        root = import_root(body.batch, body.to)
         rels = []
         for p in _unique(body.paths):
             try:
@@ -291,9 +306,13 @@ def register(app, shared) -> None:
             raise HTTPException(422, "Nothing from this import arrived.")
         stamp = time.strftime("%Y%m%d-%H%M%S")
         audio = [r for r in rels if importer.is_audio(r)]
-        activity.add("import", f"Imported {len(rels)} file{'s' if len(rels) != 1 else ''}", files=rels,
+        what = f"Imported {len(rels)} file{'s' if len(rels) != 1 else ''}" + (f" into {root.rsplit('/', 1)[-1]}" if body.to is not None else "")
+        activity.add("import", what, files=rels,
                      changes=[{"key": "location", "old": "", "new": root}],
                      undo={"type": "moves", "moves": [[f"{DELETED}/{stamp}/{r}", r] for r in rels]})
+        if body.to is not None:  # a quick import: where it was dropped, as it is
+            lib_index.mark_dirty(rels)
+            return {"files": len(rels), "audio": len(audio), "where": "here", "folder": root}
         if root.startswith(inbox.settings.folder + "/") and inbox.settings.folder:
             inbox.sync(library)
             inbox_start()

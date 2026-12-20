@@ -3569,6 +3569,17 @@
   "Added the animated cover. Activity can undo it.": "Se añadió la portada animada. Actividad puede deshacerlo.",
   "Couldn't add it ({status}).": "No se pudo añadir ({status}).",
   "Apple Music has no animated cover for this album. Choose a video instead.": "Apple Music no tiene portada animada para este álbum. Elige un vídeo.",
-  "Apple Music's animated covers are off (Settings → Connections). Choose a video instead.": "Las portadas animadas de Apple Music están desactivadas (Ajustes → Conexiones). Elige un vídeo."
+  "Apple Music's animated covers are off (Settings → Connections). Choose a video instead.": "Las portadas animadas de Apple Music están desactivadas (Ajustes → Conexiones). Elige un vídeo.",
+  "Quick import into “{folder}”": "Importación rápida en “{folder}”",
+  "As they are: no matching, nothing moved.": "Tal cual: sin identificar, sin mover nada.",
+  "Import and match": "Importar e identificar",
+  "To your inbox (or Imported), matched and placed like new music.": "A tu bandeja de entrada (o Importado), identificada y colocada como música nueva.",
+  "Drop onto Quick import or Import and match.": "Suelta sobre Importación rápida o Importar e identificar.",
+  "Added {files} to “{folder}”, as they are.": "Se añadieron {files} a “{folder}”, tal cual.",
+  "Quick import here": "Importación rápida aquí",
+  "Add music to this folder as it is: no matching, nothing moved": "Añade música a esta carpeta tal cual: sin identificar, sin mover nada",
+  "Add music to your inbox (or Imported), matched and placed like new music": "Añade música a tu bandeja de entrada (o Importado), identificada y colocada como música nueva",
+  "From this computer or phone (or drop files anywhere)": "Desde este ordenador o móvil (o suelta archivos en cualquier sitio)",
+  "Into “{folder}” as it is, or to your inbox to be matched and placed?": "¿En “{folder}” tal cual, o a tu bandeja de entrada para identificarla y colocarla?"
  }
 }

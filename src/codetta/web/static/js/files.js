@@ -3,6 +3,7 @@
 
 import { $, ask, closeDialog, floatMenu, h, icon, replay, setKids } from "./dom.js";
 import { api } from "./api.js";
+import { t as tr } from "./i18n.js";
 import { els, first, fmtDuration, isListener, isSpecialPath, plural, state, toast } from "./state.js";
 import { YOURS, folderCache, isSearch, loadFolder, navigate, renderSelectionBar, toggleSelect, trackByPath } from "./browse.js";
 import { setBang } from "./search.js";
@@ -503,11 +504,19 @@ export function setupContextMenu() {
 const AUDIO_EXT = /\.(flac|mp3|m4a|m4b|aac|ogg|oga|opus|wav|aif|aiff|dsf|dff|wv|tta|mp2|wma|spx|ape|mpc|mp\+)$/i;
 const MAX_IMPORT_BYTES = 2 * 1024 ** 3; // the server's limit per file (MAX_IMPORT_BYTES in core/importer.py)
 
-export function pickImport() {
+/** The Library folder a quick import would go into: the one open, if it's a real folder of the library. */
+export function quickImportFolder() {
+  const f = state.folder;
+  return f && !f.search && !f.yours && !f.mb && f.path && !isSpecialPath(f.path) ? f.path : null;
+}
+
+/** ``quick``: straight into the open folder, as they are (no matching, nothing moved after). */
+export function pickImport({ quick = false } = {}) {
+  const to = quick ? quickImportFolder() : null;
   const files = h("input", { type: "file", multiple: true, hidden: true });
   const folder = h("input", { type: "file", multiple: true, hidden: true, webkitdirectory: true });
   const take = (input, useFolders) => () => {
-    importFiles([...input.files].map((f) => ({ file: f, path: useFolders && f.webkitRelativePath ? f.webkitRelativePath : f.name })));
+    importFiles([...input.files].map((f) => ({ file: f, path: useFolders && f.webkitRelativePath ? f.webkitRelativePath : f.name })), { to });
     input.remove();
   };
   files.addEventListener("change", take(files, false));
@@ -519,7 +528,7 @@ export function pickImport() {
     confirmLabel: "Choose a folder", cancelLabel: "Choose files" }).then((wantFolder) => (wantFolder ? folder : files).click());
 }
 
-async function importFiles(list) {
+async function importFiles(list, { to = null } = {}) {
   list = list.filter((x) => x.file && !x.path.split("/").some((p) => p.startsWith(".")));
   const huge = list.filter((x) => x.file.size > MAX_IMPORT_BYTES);
   if (huge.length) {
@@ -543,7 +552,8 @@ async function importFiles(list) {
     bar.firstChild.textContent = `Importing ${i + 1} of ${list.length}: ${x.path.split("/").pop()}`;
     bar.lastChild.firstChild.style.width = `${Math.round((i / list.length) * 100)}%`;
     try {
-      const res = await fetch(`/api/import?batch=${encodeURIComponent(batch)}&path=${encodeURIComponent(x.path)}`, { method: "PUT", body: x.file });
+      const where = to ? `&to=${encodeURIComponent(to)}` : "";
+      const res = await fetch(`/api/import?batch=${encodeURIComponent(batch)}&path=${encodeURIComponent(x.path)}${where}`, { method: "PUT", body: x.file });
       if (res.status === 401) { showAuth("login", "Your session ended. Sign in again, then import again."); break; }
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.detail || `Couldn't import ${x.path}`);
@@ -558,9 +568,11 @@ async function importFiles(list) {
   bar.remove();
   if (!done.length) return;
   try {
-    const r = await api("POST", "/api/import/done", { batch, paths: done });
+    const r = await api("POST", "/api/import/done", to ? { batch, paths: done, to } : { batch, paths: done });
     const extra = failed ? ` ${plural(failed, "file")} couldn't be imported.` : "";
-    if (r.where === "inbox") {
+    if (r.where === "here") {
+      toast(tr("Added {files} to “{folder}”, as they are.", { files: plural(r.files, "file"), folder: r.folder.split("/").pop() }) + extra, failed ? "error" : "success");
+    } else if (r.where === "inbox") {
       toast((r.files === 1 ? "Imported 1 file into your inbox: Codetta is matching it." : `Imported ${plural(r.files, "file")} into your inbox: Codetta is matching them.`) + extra, failed ? "error" : "success");
       if ($("#inbox-dialog").open) loadInbox();
     } else {
@@ -597,19 +609,46 @@ async function droppedFiles(dt) {
 export function setupDropImport() {
   let depth = 0;
   const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
-  const veil = h("div", { class: "drop-veil", hidden: true }, h("div", {}, icon("upload"), h("strong", {}, "Drop to import"),
-    h("span", {}, "Music goes to your inbox (or Imported) and is matched and placed like new music.")));
+  const zone = (mode, ico, title, sub) => h("div", { class: "drop-zone", "data-mode": mode }, icon(ico), h("strong", {}, title), h("span", {}, sub));
+  const veil = h("div", { class: "drop-veil", hidden: true });
   document.body.append(veil);
-  document.addEventListener("dragenter", (e) => { if (!hasFiles(e) || !appStarted || isListener()) return; depth += 1; veil.hidden = false; });
+  let here = null; // the open Library folder, when a quick import can go into it
+  const show = () => {
+    here = quickImportFolder();
+    setKids(veil, here
+      ? [zone("quick", "upload", tr("Quick import into “{folder}”", { folder: here.split("/").pop() }), "As they are: no matching, nothing moved."),
+        zone("match", "inbox", "Import and match", "To your inbox (or Imported), matched and placed like new music.")]
+      : zone("match", "upload", "Drop to import", "Music goes to your inbox (or Imported) and is matched and placed like new music."));
+    veil.classList.toggle("two", !!here);
+    veil.hidden = false;
+  };
+  // The veil lets the drop through to the page: which zone it's over goes by where the pointer is.
+  const zoneAt = (x, y) => [...veil.querySelectorAll(".drop-zone")].find((z) => {
+    const r = z.getBoundingClientRect();
+    return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  });
+  document.addEventListener("dragenter", (e) => {
+    if (!hasFiles(e) || !appStarted || isListener()) return;
+    depth += 1;
+    if (veil.hidden) show();
+  });
   document.addEventListener("dragleave", (e) => { if (!hasFiles(e)) return; depth = Math.max(0, depth - 1); if (!depth) veil.hidden = true; });
-  document.addEventListener("dragover", (e) => { if (hasFiles(e)) e.preventDefault(); });
+  document.addEventListener("dragover", (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    const z = zoneAt(e.clientX, e.clientY);
+    for (const el of veil.querySelectorAll(".drop-zone")) el.classList.toggle("over", el === z);
+  });
   document.addEventListener("drop", async (e) => {
     if (!hasFiles(e)) return;
     e.preventDefault();
     depth = 0;
+    const z = zoneAt(e.clientX, e.clientY);
     veil.hidden = true;
     if (!appStarted || isListener()) return;
-    importFiles(await droppedFiles(e.dataTransfer));
+    // Two zones and dropped between them: nothing happens (better than the wrong one).
+    if (here && !z) { toast("Drop onto Quick import or Import and match."); return; }
+    importFiles(await droppedFiles(e.dataTransfer), { to: z?.dataset.mode === "quick" ? here : null });
   });
 }
 

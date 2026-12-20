@@ -4,6 +4,8 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 ## Unreleased
 
+- **Quick import.** Drop music onto a folder in the Library and choose **Quick import into “GS1”** to put it right there, as it is (no matching, nothing moved), or **Import and match** for the inbox as before. Both are also in a folder's menu, and **Import music** is in your account sheet on every screen. Activity can undo either.
+
 - **Add an animated album cover.** Tap an album's cover in the Library and, under it, "+ Add an animated album cover": **Choose a video** puts your own (MP4, MOV or WebM) in the album folder as cover.mp4, and **Find on Apple Music** looks for Apple's now, with your own video as the fallback. Activity can undo it.
 
 - **The album's cover, suggested.** Open a song with no cover (one added later, say) and the editor puts in the cover the album's other songs share, the way it suggests their tags. It isn't written until you press Save; Revert says no thanks, and moving on just lets it go.

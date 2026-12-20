@@ -128,7 +128,9 @@ def test_symlinked_folder_outside_library_is_followed_only_as_documented(env):
     # Playlist files: .m3u8 files Codetta writes into one chosen library folder (names cleaned,
     # see test_playlist_names_cant_leave_their_folder), and reading .m3u files to import them.
     # /api/art/file only reads a picture saved in an album folder (cover.jpg) to offer it as art.
-    assert {p for p in routes if "file" in p} == {"/api/art/file",
+    # /api/motion/file writes one file of a fixed name (cover.mp4, .mov or .webm) into a song's own
+    # album folder, after checking it really is a video: never a link, never a name from the request.
+    assert {p for p in routes if "file" in p} == {"/api/art/file", "/api/motion/file",
                                                   "/api/files/move", "/api/files/rename", "/api/files/delete", "/api/files/info",
                                                   "/api/files/download", "/api/files/zip", "/api/files/zip/{token}",
                                                   "/api/playlist-files", "/api/playlist-files/import", "/api/playlist-files/settings"}

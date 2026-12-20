@@ -105,6 +105,7 @@ STEPS = [
     ("remove duplicates", None, ("POST", "/api/actions/tagtools.dedupe/run", {"folder": F, "dry_run": False})),
     ("keep only essentials", None, ("POST", "/api/actions/tagtools.keep-only/run", {"folder": F, "dry_run": False})),
     ("add an animated cover", None, ("VIDEO", None, None)),
+    ("quick import into a folder", None, ("QUICKIMPORT", None, None)),
     ("tidy: feat.", None, ("POST", "/api/actions/tidy.feat/run", {"folder": F, "dry_run": False})),
     ("tidy: feat. to the title", _feat_artist, ("POST", "/api/actions/tidy.feat-to-title/run", {"folder": F, "dry_run": False})),
     ("tidy: title case", None, ("POST", "/api/actions/tidy.title-case/run", {"folder": F, "dry_run": False})),
@@ -178,6 +179,11 @@ def test_undo_puts_every_file_back(client, name, stage, request_):
     method, url, body = request_
     if method == "ART":
         res = _put_art(client)
+    elif method == "QUICKIMPORT":  # a file dropped straight into the open folder
+        up = client.put("/api/import", params={"batch": "undo-0001", "path": "dropped.flac", "to": F},
+                        content=(FIXTURES_DIR / "sample.flac").read_bytes())
+        assert up.status_code == 200, up.text
+        res = client.post("/api/import/done", json={"batch": "undo-0001", "paths": [up.json()["path"]], "to": F})
     elif method == "VIDEO":  # a raw video body (an animated cover), not JSON
         song = next(f for f in _files(client) if f.endswith(".flac"))
         res = client.post("/api/motion/file", params={"path": song},

@@ -698,6 +698,7 @@ class LibraryCareFolderIn(BaseModel):
 class ImportDoneIn(BaseModel):
     batch: str = Field(max_length=40)
     paths: list[Annotated[str, Field(max_length=MAX_PATH_CHARS)]] = Field(max_length=10_000)
+    to: str | None = Field(None, max_length=MAX_PATH_CHARS)  # a quick import: the folder it went into
 
 
 class EditionPrefsIn(BaseModel):
