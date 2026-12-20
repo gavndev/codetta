@@ -937,6 +937,10 @@ input::placeholder, textarea::placeholder { color: var(--faint); }
 .add-tag { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: 6px; align-items: center; }
 
 .hint { color: var(--muted); font-size: 12px; margin: -4px 0 12px; }
+.apply-desc-row { display: flex; align-items: baseline; gap: 12px; }
+.apply-desc-row #apply-desc { flex: 1; min-width: 0; }
+.apply-desc-row .link-btn { flex: none; font-size: 13px; }
+@media (max-width: 760px) { .apply-desc-row { align-items: center; } .apply-desc-row .link-btn { min-height: 44px; } }
 .hint code, .chip {
   font-family: var(--mono);
   font-size: 12px;
@@ -1507,6 +1511,8 @@ dialog.sheet.closing::backdrop { animation: fade-out 150ms ease forwards; }
   .topbar-actions { display: contents; }
   .topbar-actions > .icon-btn:first-of-type { margin-left: auto; }
   .topbar-actions > .icon-btn { margin-left: -6px; }
+  /* iOS-sized glyphs, so the top-bar icons read as one group rather than small icons with air between. */
+  .topbar-actions > .icon-btn > svg { width: 22px; height: 22px; stroke-width: 1.7; }
   .search-wrap { order: 2; flex: 1 1 100%; gap: 0; }
   .search { flex: 1; width: auto; height: 42px; border-radius: 10px; padding: 0 12px; }
   .search-wrap.active .search { width: auto; }
@@ -2698,7 +2704,13 @@ dialog.cc.closing::backdrop { animation: fade-out 180ms ease forwards; }
 }
 @media (prefers-reduced-motion: reduce) { .icon-expand-label { transition: none; } }
 .btn.icon-expand.phone-only { display: none; }
-@media (max-width: 760px) { .btn.icon-expand.phone-only { display: inline-flex; } }
+@media (max-width: 760px) {
+  .btn.icon-expand.phone-only { display: inline-flex; }
+  /* Selecting, like Photos: only Select all and Done stay up top (the bar at the bottom has the rest),
+     so the row never runs off the screen however many tools the folder has. */
+  .folder-actions:has(> .sel-btn[aria-pressed="true"]) { justify-content: flex-end; }
+  .folder-actions:has(> .sel-btn[aria-pressed="true"]) > :not(.sel-btn) { display: none; }
+}
 
 /* ---- The full player: cover, controls, Up next, lyrics ------------------------------------------- */
 
@@ -2931,7 +2943,7 @@ html.desk .rpanel .ps-qhead:not(.selecting) .ps-qtitle { visibility: hidden; } /
 /* ---- Phones: 44px touch targets everywhere (Apple's minimum) ------------------------ */
 @media (max-width: 760px) {
   .icon-btn { width: 44px; height: 44px; }
-  .topbar-actions > .icon-btn { margin-left: -8px; }      /* same visual spacing as before */
+  .topbar-actions > .icon-btn { margin-left: -10px; }     /* touching targets: the icons read as one group */
   .brand { min-width: 44px; min-height: 44px; justify-content: center; padding: 0; }
   input[type="text"], input:not([type]), input[type="password"], input[type="search"], select { height: 44px; }
   .search { height: 44px; }
@@ -4283,7 +4295,7 @@ html.app-mode .tabbar button.only-app { display: grid; }
 html.app-mode .tabbar svg.only-app, html.app-mode .tabbar span.only-app { display: block; }
 html.app-mode #tab-yours { order: -1; }
 html.app-mode:not([data-role="listener"]) #inbox-btn { display: inline-flex; margin-left: auto; }
-html.app-mode:not([data-role="listener"]) .topbar-actions > #tagfilter-btn { margin-left: 0; }
+html.app-mode:not([data-role="listener"]) .topbar-actions > #tagfilter-btn { margin-left: -10px; }
 html.app-mode.at-home .crumbs { display: none; } /* home is where you start: nothing to go back to */
 /* One search, not two: the bar stays put away until Search (in the bar at the bottom) brings it out,
    and while there are results on the page. The pages get its row. */

@@ -164,9 +164,9 @@ export function selectButtons(f) {
   if (!f.tracks.length) return [];
   return [
     state.selectMode ? iconButton("selectall", allVisibleSelected() ? "Deselect all" : "Select all", toggleSelectAllVisible,
-      { cls: "phone-only" }) : null,
+      { cls: "phone-only sel-btn" }) : null,
     iconButton("select", state.selectMode ? "Done" : "Select", () => setSelectMode(!state.selectMode),
-      { cls: `phone-only${state.selectMode ? " primary" : ""}`, pressed: state.selectMode }),
+      { cls: `phone-only sel-btn${state.selectMode ? " primary" : ""}`, pressed: state.selectMode }),
   ];
 }
 

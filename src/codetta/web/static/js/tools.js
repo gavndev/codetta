@@ -510,8 +510,8 @@ export function renderFolderHead() {
       // Phones (and folders without a cover): first in the action row, on the left.
       canMatch ? mbFindButton(coverTrack ? "in-actions phone-only" : "in-actions") : null,
       canSoulseek ? skFindButton(coverTrack ? "in-actions phone-only" : "in-actions") : null,
-      owner && (f.tracks.length || f.folders.length) ? iconButton("preset", "Use preset", () => openApply("folder"),
-        { title: "Fill in this folder's tags from a Tag Preset (you see every change first)", cls: "tool-labelled" }) : null,
+      owner && (f.tracks.length || f.folders.length) ? iconButton("preset", "Presets", () => openApply("folder"),
+        { title: "Fill in this folder's tags from a Tag Preset, or make and edit presets", cls: "tool-labelled" }) : null,
       // Computers: the most-used tools as labelled buttons, the rest in a "More" menu. Phones: one "…" menu.
       ...folderTools(f).filter((t) => t.primary).map((t) => iconButton(t.icon, t.label, t.run, { title: t.title, cls: "tool-desktop tool-labelled" })),
       folderTools(f).some((t) => !t.primary) ? iconButton("more", "More", (e) => openToolsMenu(e.currentTarget, [...folderTools(f).filter((t) => !t.primary), ...motionTools(f)]),

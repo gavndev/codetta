@@ -22,7 +22,7 @@ import { activity, renderActivity } from "./activity.js";
 import { openFromNames } from "./fromnames.js";
 import { openFillTag } from "./filltag.js";
 import { openTracklist } from "./tracklist.js";
-import { doApply, openApply, openManage, runPreview, syncApplyUi } from "./presets.js";
+import { doApply, openApply, openManage, refillApply, runPreview, syncApplyUi } from "./presets.js";
 import { setHealthEnabled } from "./library.js";
 import { setupSettings } from "./settings.js";
 import { openAddTo, setupYours } from "./yours.js";
@@ -155,7 +155,9 @@ export function bindEvents() {
   ].filter(Boolean)), { cls: "sel-more phone-only" });
   selMore.id = "sel-more";
   $("#sel-edit").before(selMore);
-  $("#manage-btn").addEventListener("click", openManage);
+  // Presets have one door: Use preset, with Manage presets inside it (and Settings → Tag presets).
+  $("#apply-manage").addEventListener("click", openManage);
+  els.manageDialog.addEventListener("close", refillApply);
   $("#cc-theme").addEventListener("click", () => { $("#theme-btn").click(); syncAccountTiles(); });
   $("#cc-refresh").addEventListener("click", (e) => refreshLibrary(e.currentTarget));
   // Import from the account sheet: into the open Library folder as it is, or matched like new music.

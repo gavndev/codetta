@@ -39,10 +39,7 @@ export async function openApply(target) {
     return;
   }
   const d = els.applyDialog;
-  const select = $("#apply-preset");
-  const previous = select.value;
-  select.replaceChildren(...state.presets.map((lo) => h("option", { value: lo.name }, lo.name)));
-  if (state.presets.some((lo) => lo.name === previous)) select.value = previous;
+  fillPresetPicker();
 
   const n = state.selected.size;
   const selRadio = $('input[name="target"][value="selection"]', d);
@@ -53,6 +50,23 @@ export async function openApply(target) {
   $("#apply-recursive").checked = false;
   syncApplyUi();
   openDialog(d);
+  runPreview();
+}
+
+function fillPresetPicker() {
+  const select = $("#apply-preset");
+  const previous = select.value;
+  select.replaceChildren(...state.presets.map((lo) => h("option", { value: lo.name }, lo.name)));
+  if (state.presets.some((lo) => lo.name === previous)) select.value = previous;
+}
+
+/** Back from Manage presets (opened from Use preset): the picker shows what's there now. */
+export async function refillApply() {
+  if (!els.applyDialog.open) return;
+  try { await refreshPresets(); } catch { return; }
+  if (!state.presets.length) { closeDialog(els.applyDialog); return; }
+  fillPresetPicker();
+  syncApplyUi();
   runPreview();
 }
 
