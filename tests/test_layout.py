@@ -59,6 +59,10 @@ def server(tmp_path_factory):
         shutil.copy2(FIXTURES_DIR / "sample.flac", dest)
         engine.update_tags(dest, {"title": f"Song {n}", "tracknumber": str(n), "artist": "Northern Lights",
                                   "albumartist": "Northern Lights", "album": "Quiet Harbour", "date": "2019"})
+    for n in range(45):  # enough artists at the top for the A–Z scrubber
+        artist = root / "music" / f"{'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[n % 26]}rtist {n:02d}"
+        artist.mkdir()
+        shutil.copy2(FIXTURES_DIR / "sample.flac", artist / "01.flac")
     app = create_app(Settings(music_dir=root / "music", config_dir=root / "config", auth=False))
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -509,3 +513,24 @@ def test_a_song_picked_up_from_another_device_waits_in_one_small_pill(page):
     page.wait_for_timeout(400)
     assert pill.is_hidden()
     check_player(page)
+
+
+def test_the_a_to_z_scrubber_stays_clear_of_the_player_and_jumps(page):
+    page.evaluate("location.hash = '#/'")
+    bar = page.locator(".az-scrubber")
+    bar.wait_for(state="visible")
+    page.wait_for_timeout(400)
+    for letter in ("#", "A", "M", "Z"):
+        assert covered(bar.locator(f"button[data-letter='{letter}']")) == "", letter
+    assert not overlap(rect(bar), rect(player(page))), (rect(bar), rect(player(page)))
+    if page.layout == "phone-app":
+        assert not overlap(rect(bar), rect(page.locator(".tabbar")))
+    # The list doesn't run under it.
+    row = page.locator("#folders .folder").first
+    assert rect(row)["right"] <= rect(bar)["left"] + 0.5, (rect(row), rect(bar))
+    bar.locator("button[data-letter='Q']").click()
+    page.wait_for_timeout(300)
+    seen = page.locator("#browser").evaluate("""(el) => { const b = el.getBoundingClientRect();
+      const q = [...document.querySelectorAll('#folders .folder')].find((e) => e.querySelector('.folder-name').textContent.startsWith('Q'));
+      const r = q.getBoundingClientRect(); return r.top >= b.top - 1 && r.bottom <= b.bottom + 1; }""")
+    assert seen, "the first Q artist isn't on screen after tapping Q"
