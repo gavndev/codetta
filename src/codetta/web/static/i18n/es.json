@@ -3635,6 +3635,7 @@
   "On an album's page in Home: beside the title, or lined up on the right.": "En la página de un álbum en Inicio: junto al título, o alineadas a la derecha.",
   "Quality badges in song lists": "Insignias de calidad en las listas de canciones",
   "After every match": "Después de cada coincidencia",
-  "Actions that run by themselves every time an album is matched: Match on MusicBrainz, the Inbox (Import and match too) and Auto-match. What they change shows in the match's review and is undone with it.": "Acciones que se ejecutan solas cada vez que se busca la coincidencia de un álbum: Buscar en MusicBrainz, la Bandeja de entrada (también Importar y buscar) y la búsqueda automática. Lo que cambian aparece en la revisión y se deshace con ella."
+  "Actions that run by themselves every time an album is matched: Match on MusicBrainz, the Inbox (Import and match too) and Auto-match. What they change shows in the match's review and is undone with it.": "Acciones que se ejecutan solas cada vez que se busca la coincidencia de un álbum: Buscar en MusicBrainz, la Bandeja de entrada (también Importar y buscar) y la búsqueda automática. Lo que cambian aparece en la revisión y se deshace con ella.",
+  "Save to all {n}": "Guardar en las {n}"
  }
 }
