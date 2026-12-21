@@ -4,6 +4,7 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 ## Unreleased
 
+- **Fix: tapping outside a choice did one of the choices.** Closing "Import music" by tapping beside it opened the file picker (as if you'd picked Import and match), and the same happened with "Choose a folder or files" and the folder info sheet's Copy location. A tap outside, or Escape, now just closes them.
 - **Fix: the editor's "Save to folder" button counted the wrong thing.** Its number was how many fields you'd changed, so one changed field read "Save to folder (1)", and then the confirm said it would save to twelve songs. The button now says how many songs it reaches, the same as the confirm: "Save to all 12".
 - **Fix: a paused song could start again by itself.** After a dropped connection the player tries the song again a few seconds later; if you pressed pause meanwhile, that try played it anyway. It now stays paused, ready where it was.
 
