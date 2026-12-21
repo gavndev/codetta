@@ -124,6 +124,15 @@ def test_a_big_library_is_quick():
     assert time.perf_counter() - start < 3
 
 
+def test_a_big_smart_playlist_keeps_every_song():
+    """Issue #46: one with no limit of its own held 5,000 at most; Navidrome has no cap. Music apps get all of it."""
+    rows = [(f"X/{i // 12}/{i}.flac", 1000, NOW, track(f"X/{i // 12}/{i}.flac", f"T{i}", f"Art{i % 300}", f"Al{i // 12}", 1960 + i % 60, i % 12 + 1))
+            for i in range(12_000)]
+    lib = Library(Catalog(rows), {"s": {}}, now=NOW)
+    assert len(songs(parse('{"all": [{"gt": {"year": 1900}}]}'), lib)) == 12_000
+    assert len(songs(parse('{"all": [{"gt": {"year": 1900}}], "limit": 50}'), lib)) == 50  # its own limit still counts
+
+
 # ---- Through the API: library files, your own, Home and music apps -----------------------------------------
 
 import hashlib  # noqa: E402

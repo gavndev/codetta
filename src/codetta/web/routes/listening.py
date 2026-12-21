@@ -1077,9 +1077,11 @@ def register(app, shared) -> None:
                 raise HTTPException(404, "That mix isn't there today")
             cat = shared.music_catalog.get()
             from codetta.core.subsonic import make_id
-            tracks = [song_out(cat.songs[make_id("s", p)]) for p in m.paths if make_id("s", p) in cat.songs]
+            have = [i for p in m.paths if (i := make_id("s", p)) in cat.songs]
+            # A smart playlist can hold tens of thousands: the page gets the first SONGS_MAX (music apps get them all).
+            tracks = [song_out(cat.songs[i]) for i in have[:SONGS_MAX]]
             return {**mix_summary(m, cat), "tracks": tracks,
-                    "total": len(tracks), "plays": {t["path"]: songs[t["path"]].plays for t in tracks if t["path"] in songs},
+                    "total": len(have), "plays": {t["path"]: songs[t["path"]].plays for t in tracks if t["path"] in songs},
                     "starred": [t["path"] for t in tracks if t["path"] in songs and songs[t["path"]].starred]}
         if view in ("", "albums", "songs", "genres", "genre"):
             lib = library_now()

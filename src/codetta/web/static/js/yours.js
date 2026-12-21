@@ -426,7 +426,9 @@ function mixHead(f) {
       m.subject ? h("p", { class: "yours-mix-kind" }, tr(m.name)) : m.family === "smart" ? h("p", { class: "yours-mix-kind" }, "Smart playlist") : null,
       h("h1", { dir: "auto", translate: m.subject ? "no" : null }, m.subject || m.name),
       h("p", { class: "yours-mix-note" }, mixNote(m)),
-      h("p", { class: "yours-album-meta" }, [plural(f.tracks.length, "song"), mins ? `${mins} min` : ""].filter(Boolean).join("\u00a0· ")),
+      h("p", { class: "yours-album-meta" }, f.yours.total > f.tracks.length // a smart playlist of tens of thousands: the page has the first part
+        ? tr("The first {shown} of {songs}", { shown: f.tracks.length.toLocaleString(), songs: plural(f.yours.total, "song") })
+        : [plural(f.tracks.length, "song"), mins ? `${mins} min` : ""].filter(Boolean).join("\u00a0· ")),
       h("div", { class: "yours-album-actions" },
         h("button", { class: "btn primary", type: "button", disabled: !f.tracks.length, onclick: () => playAll(f.tracks) }, icon("play"), "Play"),
         h("button", { class: "btn", type: "button", disabled: f.tracks.length < 2, onclick: () => playAll(f.tracks, true) }, icon("shuffle"), "Shuffle"),
