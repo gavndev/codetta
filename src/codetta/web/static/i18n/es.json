@@ -3637,6 +3637,10 @@
   "After every match": "Después de cada coincidencia",
   "Actions that run by themselves every time an album is matched: Match on MusicBrainz, the Inbox (Import and match too) and Auto-match. What they change shows in the match's review and is undone with it.": "Acciones que se ejecutan solas cada vez que se busca la coincidencia de un álbum: Buscar en MusicBrainz, la Bandeja de entrada (también Importar y buscar) y la búsqueda automática. Lo que cambian aparece en la revisión y se deshace con ella.",
   "Save to all {n}": "Guardar en las {n}",
-  "The first {shown} of {songs}": "Las primeras {shown} de {songs}"
+  "The first {shown} of {songs}": "Las primeras {shown} de {songs}",
+  "Your tagger scripts also change 1 song's tags: that's written too.": "Tus scripts de etiquetado también cambian las etiquetas de 1 canción: eso también se escribe.",
+  "Your tagger scripts also change the tags of {songs}: that's written too.": "Tus scripts de etiquetado también cambian las etiquetas de {songs}: eso también se escribe.",
+  "Update tags": "Actualizar etiquetas",
+  "Updated the tags of {songs}. Undo is in Activity.": "Se actualizaron las etiquetas de {songs}. Puedes deshacerlo en Actividad."
  }
 }
