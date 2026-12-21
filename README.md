@@ -325,4 +325,6 @@ Codetta stands on [mutagen](https://github.com/quodlibet/mutagen), [FastAPI](htt
 the [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk) typeface and
 [MusicBrainz Picard](https://picard.musicbrainz.org/docs/mappings/)'s tag mappings.
 
+Made by [Gavin Griggs](https://gavingriggs.me).
+
 <sub>The header, screenshots and clips show real releases for illustration: the covers belong to their artists and labels, and the audio files are silent stand-ins.</sub>
