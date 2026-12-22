@@ -268,6 +268,26 @@ def test_an_album_you_dont_track_plays_but_leaves_no_trace(env):
     assert sam.get("/api/yours", params={"view": "most"}).json()["tracks"]  # tracked again once it's back on
 
 
+def test_nobody_sees_what_someone_else_is_playing(env):
+    """What someone plays is theirs: "now playing" answers with the asker's own songs only, from music apps
+    and from Codetta's own player."""
+    owner, sam = env["owner"], env["sam"]
+    owners = owner.put("/api/subsonic", json={"enabled": True}).json()
+    pw = sam.get("/api/me/music-apps").json()["password"]
+    song_id = rest(owner, "search3", "sam", pw, query="opening")["searchResult3"]["song"][0]["id"]
+
+    def now(user, password):
+        return [(e["username"], e["playerName"]) for e in rest(owner, "getNowPlaying", user, password)["nowPlaying"].get("entry", [])]
+
+    assert rest(owner, "scrobble", "sam", pw, id=song_id, submission="false")["status"] == "ok"
+    assert sam.put("/api/queue", json={"paths": [SONG], "current": 0, "device": "Codetta on Mac", "playing": True}).status_code == 200
+    assert sorted(now("sam", pw)) == [("sam", "Codetta on Mac"), ("sam", "test")]
+    assert now(owners["username"], owners["password"]) == []
+    assert rest(owner, "scrobble", owners["username"], owners["password"], id=song_id, submission="false")["status"] == "ok"
+    assert now(owners["username"], owners["password"]) == [(owners["username"], "test")]
+    assert len(now("sam", pw)) == 2
+
+
 def test_wiping_an_albums_past_plays(env):
     """"Past plays → Wipe" on an album: its plays leave the history and the counts (the song's, the
     album's, its share of the artist's); a star stays, and only this person's are touched."""

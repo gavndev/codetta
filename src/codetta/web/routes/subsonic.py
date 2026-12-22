@@ -798,9 +798,9 @@ def register(app, shared) -> None:
         if m == "getNowPlaying":
             now = time.time()
             entries = []
-            names = [owner_name() or "codetta"] + [p.username for p in people.list()]
-            playing = [(name, one) for name, st in zip(names, listening.hub.all(), strict=False) for one in st.playing_now()]
-            for name, (client, path, since) in playing:
+            # Only this person's own: what someone plays is theirs to know (Settings → People says so).
+            name = username() or "codetta"
+            for client, path, since in listening.playing_now():
                 song = cat.songs.get(make_id("s", path))
                 if song is None:
                     continue
