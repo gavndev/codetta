@@ -147,8 +147,10 @@ class Listening:
 
     # --- Stars, ratings, plays ----------------------------------------------------------------
 
-    def star(self, kind: str, keys: Iterable[str], on: bool = True, fps: dict[str, str] | None = None) -> None:
-        now = time.time() if on else None
+    def star(self, kind: str, keys: Iterable[str], on: bool = True, fps: dict[str, str] | None = None,
+             at: float | None = None) -> None:
+        """``at``: when it became a favourite, if that was elsewhere and earlier (core/favsync.py)."""
+        now = (at or time.time()) if on else None
         with self._transaction():  # one write to disk for the lot (a whole album hearted at once), and all or none
             for key in keys:
                 self.db.execute("INSERT INTO marks (kind, key, starred, fp) VALUES (?, ?, ?, ?) "

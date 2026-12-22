@@ -225,6 +225,7 @@ def register(app, shared) -> None:
         listening_hub.forget(pid)
         scrobbler_hub.forget(pid)
         lastfm_hub.forget(pid)
+        app.state.favourite_sync.forget(pid)
 
     def scrobble_problem(error: str | None) -> None:
         if error is None:

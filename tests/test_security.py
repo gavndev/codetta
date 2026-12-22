@@ -907,6 +907,8 @@ def test_listeners_reach_only_what_they_may(music, tmp_path):
         ("GET", "/api/stats"), ("GET", "/api/stats/import"), ("POST", "/api/stats/import"), ("DELETE", "/api/stats/import"),
         ("GET", "/api/navidrome"), ("PUT", "/api/navidrome/db"), ("DELETE", "/api/navidrome/db"),
         ("POST", "/api/navidrome/import"), ("DELETE", "/api/navidrome"),
+        ("GET", "/api/navidrome/sync"), ("PUT", "/api/navidrome/sync"), ("DELETE", "/api/navidrome/sync"),
+        ("POST", "/api/navidrome/sync/now"), ("POST", "/api/navidrome/sync/answer"),
         ("GET", "/api/me/music-apps"), ("POST", "/api/me/music-apps/password"),
     }
     with make_client(music, tmp_path) as owner:

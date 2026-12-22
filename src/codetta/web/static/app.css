@@ -4265,8 +4265,8 @@ dialog.player-sheet.ps-app {
   .side-art.open { grid-template-rows: 1fr; margin-top: 0; opacity: 1; }
   .side-art-inner { position: relative; min-height: 0; overflow: hidden; }
   /* As big as the sidebar is wide, or as the height left under its places allows (a short window: the
-     places, Settings and the player bar take ~550px), and none at all where even a small one won't fit. */
-  .side-art-cover { display: grid; place-items: center; width: clamp(96px, calc(100dvh - 550px), 100%); margin: 0 auto; aspect-ratio: 1; padding: 0; border: 0; border-radius: 10px; overflow: hidden;
+     places, Settings and the player bar take ~590px), and none at all where even a small one won't fit. */
+  .side-art-cover { display: grid; place-items: center; width: clamp(96px, calc(100dvh - 588px), 100%); margin: 0 auto; aspect-ratio: 1; padding: 0; border: 0; border-radius: 10px; overflow: hidden;
     background: var(--hover); color: var(--faint); cursor: pointer; }
   .side-art-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .side-art-cover > svg { width: 30%; height: 30%; fill: none; stroke: currentColor; stroke-width: 1.5; }
@@ -4276,7 +4276,7 @@ dialog.player-sheet.ps-app {
   .side-art:hover .side-art-collapse, .side-art-collapse:focus-visible { opacity: 1; }
   .side-art-collapse svg { width: 15px; height: 15px; transform: rotate(90deg); fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
   @media (hover: none) { html.desk .np-expand, .side-art-collapse { opacity: 0.9; } }
-  @media (max-height: 645px) { html.desk .np-expand, .side-art { display: none; } html.desk.side-art-open .np-art { display: grid; } }
+  @media (max-height: 683px) { html.desk .np-expand, .side-art { display: none; } html.desk.side-art-open .np-art { display: grid; } }
   @media (prefers-reduced-motion: reduce) { .side-art, .np-expand, .side-art-collapse { transition: none; } }
   html.desk .np-info { flex: 0 1 auto; }
   html.desk .np-more { display: inline-flex; }
@@ -5667,3 +5667,13 @@ body:has(.az-scrubber:not([hidden]):not(.az-off)) .browser { padding-right: max(
   .activity-all { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { .al-chevron svg { transition: none; } }
+
+/* Favourites in sync with Navidrome (js/favsync.js). */
+.fs-form { display: grid; gap: 12px; max-width: 420px; }
+.fs-error { color: var(--danger); font-weight: 600; }
+.fs-held { padding: 12px 14px; border-radius: 10px; background: var(--hover); display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.fs-held .set-inline { flex-wrap: wrap; }
+.fs-held .btn { max-width: 100%; }
+.fs-missing { margin: 6px 0 0; padding-inline-start: 18px; overflow-wrap: anywhere; font-size: 13.5px; }
+.fs-more summary { min-height: 36px; display: flex; align-items: center; cursor: pointer; color: var(--muted); }
+@media (max-width: 760px) { .fs-more summary { min-height: 44px; } }

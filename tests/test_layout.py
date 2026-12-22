@@ -686,3 +686,48 @@ def test_the_activity_page(page):
     assert page.evaluate("document.activeElement.className") == "al-search" and page.locator(".al-entry").count() >= 1
     box.fill("zzz nothing")
     page.locator(".al .empty").wait_for()
+
+
+@pytest.mark.parametrize("page", ["phone", "desktop"], indirect=True)
+def test_favourites_in_sync_in_settings(page):
+    """The card: linking, what a sync did, what's only on one side, and the question when many went at once."""
+    linked = {"on": True, "username": "gav", "server": True, "url": "http://navidrome:4533", "running": False, "last": time.time(), "error": "",
+              "together": 212, "result": {"here": 3, "there": 12, "gone_here": 0, "gone_there": 1}, "held": None, "unmatched": 2, "examples": ["Rain · Band", "Snow · Band"]}
+    answers = {"GET": {"on": False, "username": "", "server": False, "url": "", "running": False, "last": 0, "error": "", "together": 0, "result": {}, "held": None, "unmatched": 0, "examples": []}}
+    sent = []
+
+    def answer(route):
+        req = route.request
+        if req.method != "GET":
+            sent.append((req.method, req.url.rsplit("/api/", 1)[1], req.post_data_json))
+            answers["GET"] = linked | ({"held": {"side": "here", "count": 140}} if req.method == "PUT" else {})
+        route.fulfill(json=answers["GET"])
+    page.route("**/api/navidrome/sync**", answer)
+    page.locator("#account-btn").click()
+    page.locator("#settings-dialog[open], dialog[open]").first.wait_for()
+    tab = page.locator('[data-goto="listening"], [data-section-link="listening"], button:has-text("Listening")')
+    tab.locator("visible=true").first.click()
+    card = page.locator("#set-favsync")
+    card.locator("form").wait_for()
+    card.scroll_into_view_if_needed()
+    fields = card.locator("input")
+    assert fields.count() == 3
+    if page.layout == "phone":
+        assert fields.first.evaluate("(e) => parseFloat(getComputedStyle(e).fontSize)") >= 16
+    for i, text in enumerate(("http://navidrome:4533", "gav", "pw")):
+        fields.nth(i).fill(text)
+    card.locator("button", has_text="Start syncing").click()
+    card.locator(".fs-held").wait_for()
+    assert sent[0] == ("PUT", "navidrome/sync", {"url": "http://navidrome:4533", "username": "gav", "password": "pw"})
+    assert "140 of your favourites are gone from Navidrome" in card.inner_text()
+    edge = card.evaluate("(c) => { const r = c.getBoundingClientRect().right; return [...c.querySelectorAll('p, button')].filter((e) => e.getBoundingClientRect().right > r).map((e) => e.textContent); }")
+    assert edge == []
+    if os.environ.get("LAYOUT_SHOTS"):
+        card.screenshot(path=os.path.join(os.environ["LAYOUT_SHOTS"], f"favsync-{page.layout}.png"))
+    card.locator("button", has_text="No, put them back").click()
+    page.wait_for_timeout(500)
+    text = card.inner_text()
+    assert sent[1] == ("POST", "navidrome/sync/answer", {"remove": False}) and card.locator(".fs-held").count() == 0
+    assert "212 favourites in both" in text and "3 added here, 12 added in Navidrome, 1 removed in Navidrome" in text
+    card.locator("summary").click()
+    assert "Snow · Band" in card.inner_text() and card.evaluate("(e) => e.scrollWidth <= e.clientWidth + 1")

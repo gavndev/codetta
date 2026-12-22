@@ -146,6 +146,7 @@ from codetta.web.routes import (
     motion as motion_routes,
     popular as popular_routes,
     navidrome as navidrome_routes,
+    favsync as favsync_routes,
     backup as backup_routes,
     mediaserver as mediaserver_routes,
     push as push_routes,
@@ -175,7 +176,7 @@ from codetta.web.security import GuardMiddleware, SelectiveGZip
 # The order matters a little: an area can use what earlier areas share right away,
 # and reaches later ones through shared.later(...).
 ROUTES = (status, popular_routes, push_routes, library, musicbrainz, tags, organize, onboarding, inbox, care, soulseek, lidarr_routes, mediaserver_routes, replaygain_routes, discogs_routes, acoustid_routes, autoplay_routes, artists_routes, listening_routes, people_routes, playlists_routes, subsonic_routes, stats_routes, explore, health, tools,
-          files, cue_routes, support, activity, presets, motion_routes, navidrome_routes, backup_routes)
+          files, cue_routes, support, activity, presets, motion_routes, navidrome_routes, favsync_routes, backup_routes)
 # Also importable from here, as before the split.
 __all__ = ["ACTIVITY_VALUE_CHARS", "VERSION", "Settings", "_is_public_address", "_to_track_out", "app", "create_app"]
 
@@ -365,7 +366,9 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
             threading.Thread(target=lidarr.check, name="codetta-lidarr-check", daemon=True).start()
         if media_server.active:
             threading.Thread(target=media_server.check, name="codetta-mediaserver-check", daemon=True).start()
+        app.state.favourite_sync.start()  # favourites kept the same in Navidrome, for whoever linked it
         yield
+        app.state.favourite_sync.stop()
         lidarr.stop()
         media_server.stop()
         app.state.care_stop()

@@ -124,6 +124,7 @@ Everything Codetta does. First the whole list, a line each; tap one to read more
 **Works with**
 
 - [Navidrome, Jellyfin, Emby, Plex and Lyrion](#works-with-your-music-server): they rescan after every change
+- [Favourites in sync with Navidrome](#favourites-in-sync-with-navidrome), both ways
 - [Moving from Navidrome](#moving-from-navidrome): favourites, ratings, plays and playlists
 - [Lidarr](#works-with-lidarr), without the two getting in each other's way
 - [Soulseek](#soulseek-through-slskd) through your own slskd
@@ -1159,6 +1160,29 @@ server), Jellyfin, Emby, Plex or Lyrion, and Codetta asks the server for a quick
 a few seconds after it changes files, so edits show up in your player straight
 away, network shares included. Jellyfin, Emby and Plex scan only their music
 libraries. See [Using Codetta with your music server](media-servers.md).
+
+## Favourites in sync with Navidrome
+
+Using Navidrome and Codetta side by side? **Settings → Listening → Favourites in sync** keeps your
+favourite songs, albums and artists the same in both. Heart a song in Symfonium on Navidrome and it's a
+favourite in Codetta within five minutes; heart one in Codetta and it's in Navidrome in seconds.
+
+Add Navidrome's address (the one you open it at) and your username and password there. Everyone in
+your household links their own account; the address is the owner's to set.
+
+- **The first sync only adds**, on both sides. Nothing is taken away.
+- **After that, both ways.** Remove a favourite in either and it goes from the other too.
+- **A song Navidrome no longer has** keeps its heart in Codetta: a rescan or a new database isn't you
+  changing your mind. So does one you move or rename.
+- **A lot at once?** If more than half of them (and at least 20) disappear from one side, Codetta changes nothing and
+  asks you first.
+- Songs are matched by where they are, their MusicBrainz ID, or title, artist and album. What's only in one of
+  the two libraries is listed, and left alone.
+
+Ratings, plays and playlists aren't part of it: [Moving from Navidrome](#moving-from-navidrome) brings
+those over once. Your sign-in is kept in `navidrome-sync.json` in the config folder, readable by Codetta
+only, and is never shown again. Other Subsonic servers should work as well, but it's only tested with
+Navidrome.
 
 ## Moving from Navidrome
 

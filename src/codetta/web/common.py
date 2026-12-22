@@ -196,6 +196,8 @@ LISTENER_ROUTES = frozenset({
     ("GET", "/api/stats"), ("GET", "/api/stats/import"), ("POST", "/api/stats/import"), ("DELETE", "/api/stats/import"),
     ("GET", "/api/navidrome"), ("PUT", "/api/navidrome/db"), ("DELETE", "/api/navidrome/db"),
     ("POST", "/api/navidrome/import"), ("DELETE", "/api/navidrome"),
+    ("GET", "/api/navidrome/sync"), ("PUT", "/api/navidrome/sync"), ("DELETE", "/api/navidrome/sync"),
+    ("POST", "/api/navidrome/sync/now"), ("POST", "/api/navidrome/sync/answer"),
     # Their own account
     ("GET", "/api/account/avatar"), ("PUT", "/api/account/avatar"), ("DELETE", "/api/account/avatar"),
     ("GET", "/api/account/prefs"), ("PUT", "/api/account/prefs"),

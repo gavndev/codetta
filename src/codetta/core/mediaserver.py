@@ -62,6 +62,10 @@ class ServerError(Exception):
     """The server couldn't be reached or said no; the message is for people."""
 
 
+class NotThere(ServerError):
+    """The server doesn't have the song, album or artist asked about."""
+
+
 Request = Callable[[str, str, dict, bytes | None], tuple[int, bytes]]  # (method, url, headers, body) -> (status, body)
 
 
@@ -152,7 +156,7 @@ class SubsonicClient:
             if code == 50:
                 raise ServerError("This user isn't allowed to start scans. Use an admin user (Navidrome only lets "
                                   "admins scan).")
-            raise ServerError(f"The server said: {err.get('message') or 'error ' + str(code)}")
+            raise (NotThere if code == 70 else ServerError)(f"The server said: {err.get('message') or 'error ' + str(code)}")
         return r
 
     def info(self) -> Info:

@@ -24,6 +24,7 @@ import { inboxSettings } from "./inbox.js";
 import { playlistFileSettings } from "./playlistfiles.js";
 import { smartSettings } from "./smartlists.js";
 import { navidromeSettings } from "./navidrome.js";
+import { favsyncSettings } from "./favsync.js";
 import { backupSettings } from "./backup.js";
 import { myMusicApps, peopleSettings } from "./people.js";
 import { bellChanged, pushSettings } from "./push.js";
@@ -185,6 +186,7 @@ function drawListening() {
   return Promise.all([fill("#set-mixes", mixSettings),
     isPerson() ? null : fill("#set-playlist-files", playlistFileSettings), // the owner's playlists, as files
     fill("#set-smart", smartSettings), // everyone's own, and the library's .nsp files
+    fill("#set-favsync", favsyncSettings), // everyone's own account there
     fill("#set-navidrome", navidromeSettings)]); // everyone's own, from Navidrome
 }
 
