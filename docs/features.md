@@ -710,6 +710,11 @@ gives `B/Beatles, The/1969 - Abbey Road/07 Here Comes the Sun.flac`.
 | `$inmulti(%tag%,value)`, `$lenmulti`, `$getmulti` | a tag's separate values (see `%tag%` below) |
 | `$rsearch(x,regex)`, `$rreplace(x,regex,to)` | regular expressions (kept short and simple, so no pattern can slow the server) |
 | `$pad(x,n,char)`, `$truncate(x,n)`, `$firstalphachar(x)` | length and first letters |
+| `$datetime(format)`, `$dateformat(date,format,order)`, `$year`, `$month`, `$day` | now, or a date written another way, in [strftime's codes](https://strftime.org) with `\%` for each `%`: `$dateformat(%date%,\%d.\%m.\%Y)` |
+| `$ne`, `$eq_any`, `$eq_all`, `$ne_any`, `$ne_all`, `$is_multi`, `$max(type,…)`, `$min(type,…)` | more tests and comparisons (`$gt` and the others take a type too: `int`, `float`, `text`, `nocase`) |
+| `$join(%tag%,text)`, `$slice`, `$sortmulti`, `$reversemulti`, `$unique`, `$replacemulti`, `$cleanmulti(name)` | a tag's separate values, joined, cut, sorted or tidied |
+| `$map(%tag%,…)`, `$foreach(%tag%,…)`, `$while(test,…)` | once for each value: `%_loop_value%` and `%_loop_count%` |
+| `$find`, `$firstwords`, `$initials`, `$reverse`, `$strip` | more ways with text |
 | `$set(name,value)`, `$get(name)`, `$unset(name)`, `$noop(…)` | keep a value to use later as `%name%`; `$noop` is a note to yourself |
 
 `{totaldiscs}` and `{totaltracks}` come from the disc and track numbers ("2/3"),

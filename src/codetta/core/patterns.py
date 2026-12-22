@@ -23,6 +23,7 @@ make the server work hard. What a tag holds is up to the caller (``evaluate``'s 
 
 from __future__ import annotations
 
+import datetime as dt
 import re
 import unicodedata
 from collections.abc import Callable
@@ -31,6 +32,8 @@ from functools import lru_cache
 
 MAX_DEPTH = 16  # functions and [ ] inside each other
 MAX_RESULT = 1000  # characters any one function may return
+MAX_LOOP = 1000  # turns one $while takes, as in Picard
+MAX_STEPS = 5000  # turns every loop on one song takes together (loops inside loops too)
 
 
 class PatternError(ValueError):
@@ -145,8 +148,27 @@ def _num_of(value: str) -> float | None:
     return float(m.group(1)) if m else None
 
 
-def _compare(op: Callable[[float, float], bool]) -> Callable[[str, str], str]:
-    def run(a: str, b: str) -> str:
+def _typed(values: list[str], kind: str) -> list:
+    """The values as Picard's comparison types see them: "int", "float", "text", "nocase", or "auto" (the
+    first of int, float and text that fits them all). ValueError when one isn't of that type."""
+    kind = kind.strip().lower()
+    if kind in ("int", "float"):
+        return [(int if kind == "int" else float)(v) for v in values]
+    if kind == "nocase":
+        return [v.casefold() for v in values]
+    if kind != "text":  # "auto", nothing, or a type there isn't
+        for t in (int, float):
+            try:
+                return [t(v) for v in values]
+            except ValueError:
+                continue
+    return list(values)
+
+
+def _compare(op: Callable[[float, float], bool]) -> Callable[..., str]:
+    def run(a: str, b: str, kind: str = "") -> str:
+        if kind.strip():
+            return _yes(op(*_typed([a, b], kind)))
         x, y = _num_of(a), _num_of(b)
         return _yes(x is not None and y is not None and op(x, y))
     return run
@@ -195,11 +217,13 @@ def _regex(pattern: str) -> re.Pattern | None:
         return None
 
 
-def _rsearch(text: str, pattern: str) -> str:
+def _rsearch(text: str, pattern: str, group: str = "") -> str:
     rx = _regex(pattern)
     m = rx.search(text[:_REGEX_TEXT]) if rx else None
     if not m:
         return ""
+    if group.strip():
+        return m.group(int(group) if group.strip().isdigit() else group.strip()) or ""
     return (m.group(1) or "") if rx.groups else m.group(0)
 
 
@@ -211,6 +235,66 @@ def _rreplace(text: str, pattern: str, replacement: str = "") -> str:
         return rx.sub(replacement.replace("\\", "\\\\"), text[:_REGEX_TEXT])
     except (re.error, IndexError):
         return text
+
+
+# ---- The rest of Picard's, as its documentation has them ----
+
+def _split(values: str, sep: str = "; ") -> list[str]:
+    return [v for v in values.split(sep or "; ") if v.strip()]
+
+
+def _best(pick: Callable) -> Callable[..., str]:
+    def run(kind: str, *values: str) -> str:
+        every = [v for text in values for v in (text.split("; ") if text else [""])]
+        keys = _typed(every, kind)
+        return every[keys.index(pick(keys))]
+    return run
+
+
+def _cut(text: str, length: str) -> int:
+    """A length as $truncate and $firstwords read it: a negative one counts back from the end."""
+    n = _int(length)
+    return max(0, len(text) + n if n < 0 else n)
+
+
+def _firstwords(text: str, length: str) -> str:
+    n = _cut(text, length)
+    if n >= len(text) or text[n] == " ":
+        return text[:n]
+    return text[:n].rsplit(" ", 1)[0] if " " in text[:n] else ""
+
+
+def _slice(values: str, start: str = "", end: str = "", sep: str = "; ") -> str:
+    return (sep or "; ").join(_split(values, sep)[_int(start) if start.strip() else None:_int(end) if end.strip() else None])
+
+
+def _unique(values: str, case: str = "", sep: str = "; ") -> str:
+    # The last of those that differ only by case is the one kept, as in Picard.
+    return (sep or "; ").join(sorted({(v if case else v.lower()): v for v in _split(values, sep)}.values()))
+
+
+_DATE_CODES = re.compile(r"%(?:[-#]?[A-Za-z]|%)")
+
+
+def _strftime(when: dt.date, fmt: str) -> str:
+    """The date written in Python's strftime codes. Only plain ones: a length in one (%999999Y) or a % left
+    hanging makes the format invalid, so nothing."""
+    if "%" in _DATE_CODES.sub("", fmt):
+        return ""
+    return when.strftime(fmt)
+
+
+def _date_part(date: str, order: str, want: str) -> str:
+    """The "y", "m" or "d" of a date written as numbers with anything between them."""
+    order = order.strip().lower()
+    parts = re.split(r"\D+", date.strip())
+    i = (order if order in ("ymd", "dmy", "mdy") else "ymd").index(want)
+    return parts[i] if i < len(parts) else ""
+
+
+def _dateformat(date: str, fmt: str = "", order: str = "") -> str:
+    y, m, d = (int(_date_part(date, order, x)) for x in "ymd")
+    return _strftime(dt.date(y, m, d), fmt or "%Y-%m-%d")
 
 
 def _pad(text: str, length: str, char: str = " ") -> str:
@@ -276,10 +360,10 @@ FUNCTIONS: dict[str, Function] = {
     "replace": Function(_replace, 3, None, (),
                         "$replace({title},' feat.',' ft.')", "swaps one piece of text for another"),
     # Picard's names, so its naming scripts work as they are.
-    "gt": Function(_compare(lambda a, b: a > b), 2, 2, (), "$if($gt({totaldiscs},1),Disc {disc}/)", "not empty when the first number is bigger"),
-    "gte": Function(_compare(lambda a, b: a >= b), 2, 2, (), "$if($gte({year},2000),2000s,Older)", "not empty when the first number is bigger or the same"),
-    "lt": Function(_compare(lambda a, b: a < b), 2, 2, (), "$if($lt({year},1970),Oldies,{year})", "not empty when the first number is smaller"),
-    "lte": Function(_compare(lambda a, b: a <= b), 2, 2, (), "$if($lte({totaltracks},4),EP,Album)", "not empty when the first number is smaller or the same"),
+    "gt": Function(_compare(lambda a, b: a > b), 2, 3, (), "$if($gt({totaldiscs},1),Disc {disc}/)", "not empty when the first number is bigger"),
+    "gte": Function(_compare(lambda a, b: a >= b), 2, 3, (), "$if($gte({year},2000),2000s,Older)", "not empty when the first number is bigger or the same"),
+    "lt": Function(_compare(lambda a, b: a < b), 2, 3, (), "$if($lt({year},1970),Oldies,{year})", "not empty when the first number is smaller"),
+    "lte": Function(_compare(lambda a, b: a <= b), 2, 3, (), "$if($lte({totaltracks},4),EP,Album)", "not empty when the first number is smaller or the same"),
     "add": Function(_arith(lambda a, b: a + b), 2, None, (), "$add({disc},100)", "the numbers added up"),
     "sub": Function(_arith(lambda a, b: a - b), 2, None, (), "$sub($len({title}),2)", "the first number minus the others"),
     "mul": Function(_arith(lambda a, b: a * b), 2, None, (), "$mul({disc},100)", "the numbers multiplied"),
@@ -292,17 +376,48 @@ FUNCTIONS: dict[str, Function] = {
     "lenmulti": Function(lambda values, sep="; ": str(len(_multi(values, sep))), 1, 2, (), "$lenmulti(%artists%)", "how many values a tag (%tag%) has"),
     "getmulti": Function(lambda values, i, sep="; ": (_multi(values, sep) + [""] * (_int(i) + 1))[_int(i)], 2, 3, (1,),
                          "$getmulti(%artists%,0)", "one of a tag's values (%tag%), counting from 0"),
-    "rsearch": Function(_rsearch, 2, 2, (), "$rsearch({album},'\\((\\d{4})\\)')", "what a regular expression finds (its first ( ) group)"),
+    "rsearch": Function(_rsearch, 2, 3, (), "$rsearch({album},'\\((\\d{4})\\)')", "what a regular expression finds (its first ( ) group)"),
     "rreplace": Function(_rreplace, 3, 3, (), "$rreplace({title},' +',' ')", "replaces what a regular expression finds"),
     "startswith": Function(lambda text, part: _yes(bool(part) and text.casefold().startswith(part.casefold())), 2, 2, (),
                            "$if($startswith({album},The ),…)", "not empty when the text starts with the second"),
     "endswith": Function(lambda text, part: _yes(bool(part) and text.casefold().endswith(part.casefold())), 2, 2, (),
                          "$if($endswith({album},EP),EPs/)", "not empty when the text ends with the second"),
     "pad": Function(_pad, 2, 3, (1,), "$pad({track},3,0)", "made at least n characters long, filled on the left"),
-    "truncate": Function(lambda text, n: text[:max(0, _int(n))].rstrip(), 2, 2, (1,), "$truncate({title},40)", "cut to n characters"),
+    "truncate": Function(lambda text, n: text[:_cut(text, n)].rstrip(), 2, 2, (1,), "$truncate({title},40)", "cut to n characters"),
     "firstalphachar": Function(_firstalphachar, 1, 2, (), "$firstalphachar({albumartist},#)", "the first letter (Picard's $initial)"),
     "delprefix": Function(_stripprefix, 1, None, (), "$delprefix({albumartist})", "Picard's name for $stripprefix"),
     "title": Function(_caps, 1, 1, (), "$title({title})", "Picard's name for $caps"),
+    "ne": Function(lambda a, b: _yes(a != b), 2, 2, (), "$if($ne(%album%,%title%),%album%)", "not empty when the two differ (capitals count)"),
+    "eq_any": Function(lambda x, *xs: _yes(x in xs), 2, None, (), "$if($eq_any(%releasetype%,single,ep),Singles/)", "not empty when the first is the same as any of the others"),
+    "eq_all": Function(lambda x, *xs: _yes(all(x == a for a in xs)), 2, None, (), "$eq_all(%artist%,%albumartist%,%composer%)", "not empty when the first is the same as all the others"),
+    "ne_any": Function(lambda x, *xs: _yes(any(x != a for a in xs)), 2, None, (), "$ne_any(%artist%,%albumartist%,%composer%)", "not empty when the first differs from any of the others"),
+    "ne_all": Function(lambda x, *xs: _yes(all(x != a for a in xs)), 2, None, (), "$if($ne_all(%releasetype%,single,ep),Albums/)", "not empty when the first differs from all the others"),
+    "is_multi": Function(lambda values: _yes(len(_split(values)) > 1), 1, 1, (), "$if($is_multi(%artists%),Various)", "not empty when a tag (%tag%) has more than one value"),
+    "is_audio": Function(lambda: "1", 0, 0, (), "$if($is_audio(),Music/)", "never empty here: Codetta only has songs"),
+    "is_video": Function(lambda: "", 0, 0, (), "$if($is_video(),Videos/)", "always empty here: Codetta only has songs"),
+    "find": Function(lambda text, part: str(i) if (i := text.find(part)) >= 0 else "", 2, 2, (), "$find(%title%,feat.)", "where the second starts in the first, counting from 0 (empty when it isn't there)"),
+    "firstwords": Function(_firstwords, 2, 2, (1,), "$firstwords(%title%,40)", "the whole words that fit in n characters"),
+    "initials": Function(lambda text: "".join(w[0] for w in text.split() if w[0].isalpha()), 1, 1, (), "$initials(%artist%)", "the first letter of each word"),
+    "reverse": Function(lambda text: text[::-1], 1, 1, (), "$reverse(%title%)", "the text backwards"),
+    "strip": Function(lambda text: " ".join(text.split()), 1, 1, (), "$strip(%title%)", "one space wherever there are several, and none at either end"),
+    "join": Function(lambda values, text, sep="; ": text.join(_split(values, sep)), 2, 3, (), "$join(%artists%, & )", "a tag's values (%tag%) with your own text between them"),
+    "slice": Function(_slice, 2, 4, (), "$slice(%artists%,1)", "some of a tag's values (%tag%), from one place up to another, counting from 0"),
+    "sortmulti": Function(lambda values, sep="; ": (sep or "; ").join(sorted(_split(values, sep))), 1, 2, (), "$sortmulti(%genre%)", "a tag's values (%tag%) from A to Z"),
+    "reversemulti": Function(lambda values, sep="; ": (sep or "; ").join(reversed(_split(values, sep))), 1, 2, (), "$reversemulti(%genre%)", "a tag's values (%tag%) the other way round"),
+    "unique": Function(_unique, 1, 3, (), "$unique(%genre%)", "a tag's values (%tag%) from A to Z, each once"),
+    "replacemulti": Function(lambda values, old, new="", sep="; ": (sep or "; ").join(_split((sep or "; ").join(new if v == old else v for v in _split(values, sep)), sep)),
+                             3, 4, (), "$replacemulti(%genre%,Idm,IDM)", "one of a tag's values (%tag%) swapped for another"),
+    "max": Function(_best(max), 2, None, (), "$max(int,%discnumber%,1)", "the biggest of the values, compared as int, float, text, nocase or auto"),
+    "min": Function(_best(min), 2, None, (), "$min(text,%date%,%originaldate%)", "the smallest of the values, compared as int, float, text, nocase or auto"),
+    "datetime": Function(lambda fmt="": _strftime(dt.datetime.now(), fmt or "%Y-%m-%d %H:%M:%S"), 0, 1, (), "$datetime(\\%Y-\\%m-\\%d)", "the date and time now, in strftime's codes"),
+    "dateformat": Function(_dateformat, 1, 3, (), "$dateformat(%date%,\\%d.\\%m.\\%Y)", "a date written another way, in strftime's codes"),
+    "year": Function(lambda date, order="": _date_part(date, order, "y"), 1, 2, (), "$year(%date%)", "the year in a date"),
+    "month": Function(lambda date, order="": _date_part(date, order, "m"), 1, 2, (), "$month(%date%)", "the month in a date"),
+    "day": Function(lambda date, order="": _date_part(date, order, "d"), 1, 2, (), "$day(%date%)", "the day in a date"),
+    "map": Function(lambda values, code, sep="": "", 2, 3, (), "$map(%artists%,$upper(%_loop_value%))", "each of a tag's values (%tag%) changed the same way: %_loop_value% is the value, %_loop_count% its number"),
+    "foreach": Function(lambda values, code, sep="": "", 2, 3, (), "$foreach(%artists%,$set(artist_%_loop_count%,%_loop_value%))", "does something for each of a tag's values (%tag%)"),
+    "while": Function(lambda test, code: "", 2, 2, (), "$while($lt(%_loop_count%,2),$set(x,%x%!))", "does something again and again while the first isn't empty"),
+    "cleanmulti": Function(lambda name: "", 1, 1, (), "$cleanmulti(genre)", "removes a tag's empty values"),
     "set": Function(lambda name, value="": "", 1, 2, (), "$set(year,$left({date},4))", "keeps a value to use later as %name% (writes nothing)"),
     "get": Function(lambda name: "", 1, 1, (), "$get(year)", "a value kept with $set"),
     "unset": Function(lambda name: "", 1, 1, (), "$unset(year)", "forgets a value kept with $set"),
@@ -321,8 +436,11 @@ FUNCTIONS: dict[str, Function] = {
     "unset_s": Function(lambda name: "", 1, 1, (), "$unset_s(_count)", "forgets a value kept with $set_s"),
 }
 # Worked out in _render: they read and change the kept values.
+_LOOPS = frozenset({"map", "foreach", "while"})
+# Picard's that need what Codetta doesn't keep (who played what, a release being matched).
+_NOT_HERE = frozenset({"performer", "countryname", "is_complete", "matchedtracks"})
 _SCOPED = frozenset({"set", "get", "unset", "noop", "setmulti", "delete", "copy", "copymerge",
-                     "set_a", "get_a", "unset_a", "set_s", "get_s", "unset_s"})
+                     "set_a", "get_a", "unset_a", "set_s", "get_s", "unset_s", "cleanmulti"})
 
 
 # ---- Reading a pattern --------------------------------------------------------------------------
@@ -405,6 +523,8 @@ def parse(pattern: str) -> tuple:
         nonlocal pos
         pos = start
         fn = FUNCTIONS.get(name)
+        if name in _NOT_HERE:
+            raise PatternError(f"Picard's ${name} isn't in Codetta.")
         if fn is None:
             raise PatternError(f"There's no function called ${name}.")
         args: list[tuple] = []
@@ -495,6 +615,7 @@ class _Ctx:
     multi: set | None = None
     album: dict | None = None
     session: dict | None = None
+    steps: int = 0  # turns its loops have taken (MAX_STEPS)
 
     def __post_init__(self) -> None:
         for name in ("kept", "album", "session"):
@@ -527,6 +648,37 @@ def _tag_value(p: Tag, ctx: _Ctx) -> str:
     return ""
 
 
+def _loop(p: Call, ctx: _Ctx) -> str:
+    """$map, $foreach and $while: their code is worked out again each turn, with %_loop_value% and
+    %_loop_count% set. $map gives the text its code makes; the other two write nothing, as in Picard."""
+    out: list[str] = []
+    sep = "; "
+    if p.name == "while":
+        values = [None] * MAX_LOOP
+    else:
+        sep = (_render(p.args[2], ctx, False)[0] if len(p.args) > 2 else "") or "; "
+        values = _split(_render(p.args[0], ctx, False)[0], sep)
+    outer = {k: ctx.kept.get(k) for k in ("_loop_value", "_loop_count")}  # a loop inside a loop
+    if p.name == "while":
+        ctx.kept.pop("_loop_value", None)
+    for i, value in enumerate(values, 1):
+        ctx.steps += 1
+        if ctx.steps > MAX_STEPS or sum(map(len, out)) > MAX_RESULT:
+            break
+        ctx.kept["_loop_count"] = str(i)
+        if value is not None:
+            ctx.kept["_loop_value"] = value
+        elif not _render(p.args[0], ctx, False)[0]:
+            break
+        out.append(_render(p.args[1], ctx, False)[0])
+    for k, v in outer.items():
+        if v is None:
+            ctx.kept.pop(k, None)
+        else:
+            ctx.kept[k] = v
+    return sep.join(x for x in out if x.strip())[:MAX_RESULT] if p.name == "map" else ""
+
+
 def _render(parts: tuple, ctx: _Ctx, top: bool) -> tuple[str, bool]:
     """The text, and whether something inside came out empty (a [ ] around it disappears)."""
     out: list[str] = []
@@ -544,6 +696,10 @@ def _render(parts: tuple, ctx: _Ctx, top: bool) -> tuple[str, bool]:
         elif isinstance(p, Optional):
             v, empty = _render(p.parts, ctx, False)
             out.append("" if empty else v)
+        elif p.name in _LOOPS:
+            v = _loop(p, ctx)
+            missing = missing or (p.name == "map" and not v)
+            out.append(v)
         elif p.name in _SCOPED:
             if p.name == "noop":
                 continue  # a note: nothing in it is even worked out
@@ -573,6 +729,11 @@ def _render(parts: tuple, ctx: _Ctx, top: bool) -> tuple[str, bool]:
                 ctx.kept[name] = values[:MAX_RESULT]
                 ctx.removed.discard(name)
                 ctx.multi.add(name)
+            elif p.name == "cleanmulti":
+                had = ctx.kept[name] if name in ctx.kept else ctx.lookup_all(name)
+                if had:
+                    ctx.kept[name] = "; ".join(_split(had))
+                    ctx.multi.add(name)
             elif p.name in ("set_a", "set_s"):
                 store[name] = arg(1)
             elif p.name in ("unset_a", "unset_s"):

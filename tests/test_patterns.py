@@ -343,3 +343,71 @@ $if($inmulti($lower(%genre%),soundtrack),
     ost = _Src("in/c.flac", {"albumartist": ["Hans Zimmer"], "album": ["Interstellar"], "title": ["S.T.A.Y."], "tracknumber": ["10"],
                              "genre": ["Ambient", "Soundtrack"], "date": ["2014"]}, "flac", "", {"bits": 16, "sample_rate": 44100})
     assert _render(script, ost) == "_Soundtracks/Interstellar (2014) [FLAC - 16bit - 44100Hz]/10 - S.T.A.Y.flac"
+
+
+# Picard's own examples, from its documentation (picard-docs.musicbrainz.org, v2.13).
+@pytest.mark.parametrize("script, want", [
+    ("$find(abcdef,cd)", "2"), ("$find(abcdef,g)", ""), ("$find(abcdef,B)", ""), ("$find(,a)", ""),
+    ("$firstwords(Once upon a time,)", ""), ("$firstwords(Once upon a time,3)", ""), ("$firstwords(Once upon a time,7)", "Once"),
+    ("$firstwords(Once upon a time,-3)", "Once upon a"), ("$firstwords(Once upon a time,-30)", ""),
+    ("$truncate(Once upon a time,3)", "Onc"), ("$truncate(Once upon a time,-3)", "Once upon a t"), ("$truncate(Once upon a time,-30)", ""),
+    ("$initials(This is a 123 test)", "Tiat"), ("$reverse(abcde)", "edcba"), ("$strip(  This  text has been stripped.  )", "This text has been stripped."),
+    ("$join(First:A; Second:B,)", "First:ASecond:B"), ("$join(First:A; Second:B, >> )", "First:A >> Second:B"), ("$join(First:A; Second:B, >> ,:)", "First >> A; Second >> B"),
+    ("$slice(A; B; C; D; E,1,)", "B; C; D; E"), ("$slice(A; B; C; D; E,1,3)", "B; C"), ("$slice(A; B; C; D; E,-2)", "D; E"),
+    ("$sortmulti(B; D; E; A; C)", "A; B; C; D; E"), ("$sortmulti(B:AB; D:C; E:D; A:A; C:X,:)", "A; C:AB; D:B:C; E:D; A:X"), ("$sortmulti(,)", ""),
+    ("$reversemulti(A; B; C; D; E)", "E; D; C; B; A"),
+    ("$unique(a; A; B; b; cd; Cd; cD; CD; a; A; b)", "A; CD; b"), ("$setmulti(foo,a; A; B; b; cd; Cd; cD; CD; a; A; b)$unique(%foo%,1)", "A; B; CD; Cd; a; b; cD; cd"),
+    ("$setmulti(foo,Electronic; Idm; Techno)$replacemulti(%foo%,Idm,IDM)", "Electronic; IDM; Techno"), ("$replacemulti(Four; Five; Six,Five,)", "Four; Six"),
+    ("$setmulti(test,One; ; Two; Three)$cleanmulti(test)%test%", "One; Two; Three"),
+    ("$ne(a,A)", "1"), ("$ne(a,a)", ""), ("$ne(,a)", "1"), ("$eq_all(A,A,B,C)", ""), ("$eq_all(A,A,A,A)", "1"), ("$eq_all(A,a,A,A)", ""),
+    ("$eq_any(A,a,A,A)", "1"), ("$eq_any(A,a,b,c)", ""), ("$ne_all(A,A,B,C)", ""), ("$ne_all(A,a,a,a)", "1"), ("$ne_any(A,A,B,C)", "1"), ("$ne_any(A,A,A,A)", ""),
+    ("$is_multi(a; b; c)", "1"), ("$is_multi(a)", ""), ("$is_audio()", "1"), ("$is_video()", ""),
+    ("$gt(6.6,6.5)", "1"), ("$gt(6,4,int)", "1"), ("$gt(6.1,4,int)", ""), ("$gt(a,6,int)", ""), ("$gt(b,a,text)", "1"), ("$gt(B,a,text)", ""), ("$gt(B,a,nocase)", "1"),
+    ("$max(text,abc,abcd,ac)", "ac"), ("$max(text,a,B)", "a"), ("$max(text,2020-01-01,2020-01-02,2020-02)", "2020-02"), ("$max(int,1,2)", "2"), ("$max(auto,9,10)", "10"),
+    ("$min(text,,a)", ""), ("$min(text,a,B)", "B"), ("$min(text,2020-01-01,2020-01-02,2020-02)", "2020-01-01"), ("$max(int,a,2)", ""),
+    ("$year(07.21.2020,mdy)", "2020"), ("$month(07.21.2020,mdy)", "07"), ("$day(07.21.2020,mdy)", "21"), ("$day(2020-07-2)", "2"), ("$day(2020-07-21,dym)", "21"),
+    ("$day(,)", ""), ("$day(-07-2020,dmy)", ""), ("$month(-21-2020,mdy)", ""), ("$year(07-21,mdy)", ""), ("$year(21-July-2020,dmy)", ""),
+    (r"$dateformat(2021 07 21)", "2021-07-21"), (r"$dateformat(07.21.2021,\%d \%m \%Y,mdy)", "21 07 2021"), (r"$dateformat(2021 13 45,\%Y)", ""),
+    ("$map(First:A; Second:B,$upper(%_loop_count%=%_loop_value%))", "1=FIRST:A; 2=SECOND:B"),
+    ("$set(return,Echo...)$while($lt(%_loop_count%,2),$set(return,%return% echo...))%return%", "Echo... echo..."),
+    ("$foreach(a; b,$set(artist_%_loop_count%,%_loop_value%))%artist_1%%artist_2%", "ab"),
+])
+def test_picards_documented_examples(script, want):
+    assert _ev(script) == want
+
+
+def test_the_date_and_time_now():
+    """#53: a tagger script that stamps every song of an album with when it was tagged."""
+    import re
+    from datetime import datetime
+    line = r"$set_a(_now,$if2($get_a(_now),$datetime(\%y\%m\%d\%H\%M\%S)))"
+    before = datetime.now().replace(microsecond=0)
+    album = {}
+    _p.run_tagger([line], {}, album=album)
+    assert before <= datetime.strptime(album["_now"], "%y%m%d%H%M%S") <= datetime.now()
+    album["_now"] = "kept"
+    assert _p.run_tagger([line + "$set(comment,$get_a(_now))"], {}, album=album)[0] == {"comment": ["kept"]}  # one moment for the whole album
+    assert re.fullmatch(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d", _ev("$datetime()"))
+    assert _ev(r"$datetime(\%B \%d\, \%Y)") == datetime.now().strftime("%B %d, %Y")
+    # Lengths inside a code, and one left hanging, could ask for gigabytes or differ by system: nothing.
+    assert _ev(r"$datetime(\%999999999Y)") == "" and _ev(r"$datetime(\%Y\%)") == "" and _ev(r"$dateformat(2020-01-01,\%5d)") == ""
+
+
+def test_loops_never_run_away():
+    import time
+    start = time.monotonic()
+    assert _ev("$while(1,$noop(x))done") == "done"
+    many = "$while(1," * 6 + "$set(x,%x%a)" + ")" * 6
+    assert _ev(many + "done") == "done"
+    values = "; ".join("ab" * 5 for _ in range(80))
+    assert len(_ev(f"$map({values},$map({values},$map({values},%_loop_value%)))")) <= _p.MAX_RESULT
+    assert time.monotonic() - start < 3
+    # A loop inside a loop has its own counter, and gives the outer one back; nothing is left behind.
+    assert _ev("$map(a; b,%_loop_count%$map(x; y,%_loop_count%)%_loop_value%)") == "11; 2a; 21; 2b"
+    changes, hidden = _p.run_tagger(["$foreach(genre; comment,$delete(%_loop_value%))"], {"genre": ["Rock"], "comment": ["x"], "title": ["T"]})
+    assert changes == {"genre": None, "comment": None} and hidden == {}
+
+
+def test_picards_functions_that_arent_here_say_so():
+    with pytest.raises(_p.PatternError, match=r"Picard's \$performer isn't in Codetta"):
+        _p.parse("$performer(guitar)")

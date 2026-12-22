@@ -2,6 +2,10 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **Fix: tagger scripts with `$datetime` were turned down** ([#53](https://github.com/gavndev/codetta/issues/53)). Codetta now knows it, and nearly every other Picard function it was missing: 30 in all, among them `$dateformat`, `$year`, `$join`, `$slice`, `$sortmulti`, `$unique`, `$map`, `$foreach`, `$while`, `$ne`, `$eq_any` and `$max`, in tagger scripts, naming patterns and Fill a tag alike. The few that need what Codetta doesn't keep (`$performer`, `$countryname`, `$is_complete`, `$matchedtracks`) say so by name.
+
 ## 0.23.4 (2026-12-22)
 
 What you play stays yours, and what you're playing shows on your dashboard.
