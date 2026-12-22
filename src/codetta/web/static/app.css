@@ -5600,3 +5600,9 @@ body:has(.az-scrubber:not([hidden]):not(.az-off)) .browser { padding-right: max(
   .smart-text, .smart-name { font-size: 16px; } /* an iPhone doesn't zoom in on them */
   .smart-row-buttons .btn { min-height: 44px; }
 }
+
+/* ---- How Home's Albums and Songs are sorted (js/yours.js listSortChip) ---- */
+.sort-chip { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 11px; border: 0; border-radius: 15px;
+  background: var(--hover); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.sort-chip .sort-dir { color: var(--muted); font-weight: 700; }
+@media (max-width: 760px) { .sort-chip { height: 36px; position: relative; } .sort-chip::after { content: ""; position: absolute; inset: -4px 0; } } /* a 44px target */

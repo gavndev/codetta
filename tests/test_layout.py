@@ -579,3 +579,37 @@ def test_a_tap_outside_a_dialog_is_neither_of_its_buttons(page):
     page.locator("#confirm-dialog[open]").wait_for()
     page.locator("#confirm-cancel").click()
     assert page.evaluate("window.__asked") is False  # the button itself still answers
+
+
+@pytest.mark.parametrize("page", ["phone", "phone-app", "desktop"], indirect=True)
+def test_albums_and_songs_can_be_sorted(page):
+    """A chip beside the title says how the page is sorted; its menu picks another way and turns it round,
+    the page remembers, and it plays in the order shown. Songs and Albums each keep their own."""
+    titles = lambda: page.evaluate("[...document.querySelectorAll('#tracks .track-row:not(.head), #folders .yours-song')].slice(0, 60).map((r) => r.dataset.path).filter((p) => p.includes('Quiet Harbour'))")  # noqa: E731
+    chip = page.locator(".sort-chip")
+
+    def pick(label):
+        chip.click()
+        page.locator(".sort-menu .tools-item", has_text=label).click()
+        page.wait_for_timeout(700)
+    page.evaluate("location.hash = '#yours/songs'")
+    chip.wait_for()
+    page.wait_for_timeout(500)
+    assert chip.inner_text().split() == ["Artist", "↓"] and page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    pick("Title")
+    assert [p.rsplit(" ", 1)[1] for p in titles()[:3]] == ["1.flac", "10.flac", "11.flac"]
+    pick("Z to A")
+    assert chip.inner_text().split() == ["Title", "↑"] and titles()[0].endswith("Song 9.flac")
+    page.reload()
+    chip.wait_for()
+    page.wait_for_timeout(700)
+    assert chip.inner_text().split() == ["Title", "↑"] and titles()[0].endswith("Song 9.flac")
+    page.evaluate("location.hash = '#yours/albums'")
+    page.locator('[data-name="Quiet Harbour"]').first.wait_for()
+    page.wait_for_timeout(400)
+    assert chip.inner_text().split() == ["Artist", "↓"]  # Albums has its own
+    if os.environ.get("LAYOUT_SHOTS"):
+        chip.click()
+        page.wait_for_timeout(300)
+        page.screenshot(path=os.path.join(os.environ["LAYOUT_SHOTS"], f"sort-{page.layout}.png"))
+        page.keyboard.press("Escape")

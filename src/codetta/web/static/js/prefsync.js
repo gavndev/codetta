@@ -10,7 +10,7 @@ export const SYNCED = new Set([
   "codetta-advanced", "codetta-album-bg", "codetta-mark-heart", "codetta-mark-star", "codetta-mark-badge", "codetta-motion", "codetta-autoplay", "codetta-autoplay-mode",
   "codetta-smart-shuffle", "codetta-quality-badges", "codetta-festive", "codetta-festive-snow",
   "codetta-stats-period", "codetta-yours-played",
-  "codetta-missing-off", "codetta-missing-show", "codetta-acoustid-notice",
+  "codetta-missing-off", "codetta-missing-show", "codetta-acoustid-notice", "codetta-sort-albums", "codetta-sort-songs",
 ]);
 
 const pending = new Map(); // name -> value or null, waiting to be sent

@@ -47,7 +47,8 @@ export async function fetchYours(path) {
       yours: { view, stats: d } };
   }
   const extra = view === "playlist" ? `&id=${id}` : view === "genre" ? `&genre=${encodeURIComponent(genre)}`
-    : view === "album" || view === "mix" ? `&album=${encodeURIComponent(album)}` : "";
+    : view === "album" || view === "mix" ? `&album=${encodeURIComponent(album)}`
+    : view === "albums" || view === "songs" ? `&sort=${listSort(view).by}&turned=${listSort(view).turned}` : ""; // sorted by the server: Songs can have more than the page shows
   const d = await api("GET", `/api/yours?view=${encodeURIComponent(view)}${extra}`);
   if (Array.isArray(d.tracks) && Array.isArray(d.starred)) {
     seedSongs(d.tracks.map((t) => t.path), d.starred);
@@ -488,7 +489,7 @@ export function yoursHead(f) {
       : !n ? NO_SONGS
       : y.total > n ? `The first ${n.toLocaleString()} of ${y.total.toLocaleString()} songs. Search to find the others.` : plural(n, "song");
     return h("div", { class: "yours-head" },
-      h("div", { class: "yours-title-row" }, h("h1", {}, f.name), n ? viewToggle(y.view) : null),
+      h("div", { class: "yours-title-row" }, h("h1", {}, f.name), n ? listSortChip(y.view) : null, n ? viewToggle(y.view) : null),
       h("p", {}, line));
   }
   if (y.view === "starred") {
@@ -789,6 +790,54 @@ async function renameGenre(name, button, spelledOtherWays = false) {
   }
 }
 
+// ---- Sorting Albums and Songs: by artist (the default), title, date added, release date or plays -------
+// The server sorts (routes/listening.py sort_albums, sort_songs); each page remembers its own choice.
+
+const LIST_SORTS = {
+  artist: { label: "Artist", order: "A to Z", turned: "Z to A", icon: "user" },
+  title: { label: "Title", order: "A to Z", turned: "Z to A", icon: "note" },
+  added: { label: "Date added", order: "Newest first", turned: "Oldest first", icon: "plus" },
+  released: { label: "Release date", order: "Newest first", turned: "Oldest first", icon: "disc" },
+  played: { label: "Most played", order: "Most played first", turned: "Least played first", icon: "plays" },
+};
+const listSortKey = (view) => `codetta-sort-${view}`; // "added", or "added:turned"
+
+/** How ``view`` ("albums" or "songs") is sorted: { by, turned }. */
+function listSort(view) {
+  let saved = "";
+  try { saved = localStorage.getItem(listSortKey(view)) || ""; } catch { /* private mode */ }
+  const [by, way] = saved.split(":");
+  return { by: LIST_SORTS[by] ? by : "artist", turned: LIST_SORTS[by] ? way === "turned" : false };
+}
+
+async function setListSort(view, by, turned) {
+  try {
+    if (by === "artist" && !turned) localStorage.removeItem(listSortKey(view));
+    else localStorage.setItem(listSortKey(view), turned ? `${by}:turned` : by);
+  } catch { /* private mode */ }
+  folderCache.delete(state.path); // the list as it was
+  await loadFolder(state.path, { keepScroll: true });
+  els.browser.scrollTop = 0; // another order: from its top
+}
+
+/** One small chip that says how the page is sorted ("Date added ↓"); its menu picks another, or turns it round. */
+function listSortChip(view) {
+  const { by, turned } = listSort(view), now = LIST_SORTS[by];
+  const item = (label, on, run, mark, role = "menuitemradio") => h("button", { class: `tools-item${on ? " on" : ""}`, type: "button", role,
+    "aria-checked": role === "menuitem" ? null : String(on), onclick: () => { menu.remove(); run(); } }, icon(mark), h("span", { class: "sort-label" }, label), on ? icon("check") : null);
+  let menu;
+  const open = (e) => {
+    menu = h("div", { class: "tools-menu sort-menu", role: "menu" }, h("div", { class: "tools-head", role: "presentation" }, "Sort by"),
+      Object.entries(LIST_SORTS).map(([k, o]) => item(o.label, k === by, () => { if (k !== by) setListSort(view, k, false); }, o.icon)),
+      h("div", { class: "ctx-sep", role: "separator" }),
+      item(now.order, !turned, () => { if (turned) setListSort(view, by, false); }, "chevron"),
+      item(now.turned, turned, () => { if (!turned) setListSort(view, by, true); }, "swap"));
+    popMenu(e.currentTarget, menu);
+  };
+  return h("button", { class: "sort-chip", type: "button", "aria-haspopup": "menu", title: tr(turned ? now.turned : now.order), onclick: open },
+    h("span", {}, now.label), h("span", { class: "sort-dir", "aria-hidden": "true" }, turned ? "↑" : "↓"));
+}
+
 // ---- Sorting genres: Most songs (the default), A to Z or Most played, and the other way round ----------
 
 const GENRE_SORT_KEY = "codetta-genre-sort";
@@ -983,7 +1032,8 @@ export function renderYoursLibrary(f) {
     drawInBatches(els.folders, albums, grid ? albumCard : albumRow);
     // Home Albums are ordered alphabetically by artist, so the A–Z scrubber jumps straight to an artist.
     // (By the artist's sort name, as the albums are ordered: "The Beatles" sits under B.)
-    scrubber(!q ? albums.map((a) => ({ path: a.folder, name: a.sortname || a.artist || a.name })) : null);
+    const { by, turned } = listSort("albums");
+    scrubber(!q && by === "artist" && !turned ? albums.map((a) => ({ path: a.folder, name: a.sortname || a.artist || a.name })) : null);
     return;
   }
   const songs = visibleTracks();

@@ -9,6 +9,7 @@ import json
 import threading
 import time
 from collections import Counter
+from typing import Literal
 
 from fastapi import HTTPException, Query, Response
 
@@ -78,6 +79,54 @@ def tagged_library(cat) -> dict:
         "updated_songs": [song_out(s) for s in heapq.nlargest(PREVIEW, songs, key=lambda s: s.mtime)],
         **_genres(albums, songs),
     }
+
+
+def _in_order(items: list, key, reverse: bool) -> list:
+    """``items`` by ``key``, and those without one (None) last, whichever way round. Equals keep their order."""
+    keyed = [(key(x), x) for x in items]
+    have = sorted((kx for kx in keyed if kx[0] is not None), key=lambda kx: kx[0], reverse=reverse)
+    return [x for _k, x in have] + [x for k, x in keyed if k is None]
+
+
+def _released(date: str, year: int | None) -> str | None:
+    """A release date to sort by: the whole date when it's the year shown, else just that year."""
+    return None if not year else date if date.startswith(str(year)) else str(year)
+
+
+def sort_albums(albums: list[dict], by: str, turned: bool, cat, plays: dict[str, int]) -> list[dict]:
+    """Home's albums sorted: newest, latest released and most played come first, names from A, or
+    ``turned`` the other way round."""
+    from codetta.core.subsonic import sfold
+
+    if by == "artist":
+        return albums[::-1] if turned else albums
+    if by == "title":
+        return _in_order(albums, lambda a: sfold(a["name"]), turned)
+    if by == "added":
+        return _in_order(albums, lambda a: a["added"], not turned)
+    if by == "released":
+        return _in_order(albums, lambda a: _released(_first(cat.albums[a["id"]].tags, "date"), a["year"]), not turned)
+    return _in_order(albums, lambda a: sum(plays.get(cat.songs[s].path, 0) for s in cat.albums[a["id"]].songs), not turned)
+
+
+def sort_songs(songs: list, by: str, turned: bool, cat, plays: dict[str, int]) -> list:
+    """Home's songs the same way. By date added, an album's songs that came the same day stay together and
+    in its own order, instead of its last track first."""
+    from codetta.core.subsonic import sfold
+
+    if by == "artist":
+        return songs[::-1] if turned else songs
+    if by == "title":
+        return _in_order(songs, lambda s: sfold(_first(s.track.get("tags") or {}, "title")), turned)
+    if by == "added":
+        came: dict[tuple, float] = {}
+        for s in songs:
+            k = (s.album_id, int(s.added // 86400))
+            came[k] = max(came.get(k, 0.0), s.added)
+        return _in_order(songs, lambda s: (came[(s.album_id, int(s.added // 86400))], s.album_id), not turned)
+    if by == "released":
+        return _in_order(songs, lambda s: _released(_first(s.track.get("tags") or {}, "date"), a.year if (a := cat.albums.get(s.album_id)) else None), not turned)
+    return _in_order(songs, lambda s: plays.get(s.path, 0), not turned)
 
 
 def _genres(albums: list[dict], songs: list) -> dict:
@@ -1132,12 +1181,17 @@ def register(app, shared) -> None:
 
     @app.get("/api/yours")
     def yours(view: str = Query("", max_length=20), id: int = Query(0, ge=0),
-              genre: str = Query("", max_length=300), album: str = Query("", max_length=2000)) -> dict:
+              genre: str = Query("", max_length=300), album: str = Query("", max_length=2000),
+              sort: Literal["artist", "title", "added", "released", "played"] = "artist", turned: bool = False) -> dict:
         """Your music: the overview (counts and playlists), or one list as tracks: "starred",
         "most" (played), "recent" (played), "playlist" (``id``), "genres", one "genre" (``genre``),
-        or one "album" (``album``, its ID): its songs in order, with audio quality badges."""
+        or one "album" (``album``, its ID): its songs in order, with audio quality badges.
+        "albums" and "songs" come sorted by ``sort`` (``turned``: the other way round)."""
         shared.require_library()
         songs = listening.marks().get("s", {})
+
+        def counts() -> dict[str, int]:
+            return {p: m.plays for p, m in songs.items() if m.plays}
 
         def genres_with_plays(lib: dict, covers: int = 4) -> list[dict]:
             """Every genre with how often its songs were played (for sorting by Most played)."""
@@ -1175,7 +1229,7 @@ def register(app, shared) -> None:
                         "mixes": mixes_for_page(), "make_mix": make_mix_room(),
                         "wrapped": wrapped_teaser()}
             if view == "albums":
-                return {"name": "Albums", "albums": lib["albums"], "tracks": []}
+                return {"name": "Albums", "albums": sort_albums(lib["albums"], sort, turned, shared.music_catalog.get(), counts()) if lib["albums"] else [], "tracks": []}
             if view == "genres":
                 return {"name": "Genres", "genres": genres_with_plays(lib), "tracks": []}
             if view == "genre":
@@ -1190,7 +1244,7 @@ def register(app, shared) -> None:
                         "albums": lib["genre_albums"][key], "tracks": [song_out(s) for s in shown],
                         "total": len(found), "plays": {s.path: songs[s.path].plays for s in shown if s.path in songs},
                         "starred": [s.path for s in shown if s.path in songs and songs[s.path].starred]}
-            shown = lib["songs"][:SONGS_MAX]
+            shown = sort_songs(lib["songs"], sort, turned, shared.music_catalog.get(), counts())[:SONGS_MAX] if lib["songs"] else []
             return {"name": "Songs", "tracks": [song_out(s) for s in shown], "total": len(lib["songs"]),
                     "plays": {s.path: songs[s.path].plays for s in shown if s.path in songs},
                     "starred": [s.path for s in shown if s.path in songs and songs[s.path].starred]}

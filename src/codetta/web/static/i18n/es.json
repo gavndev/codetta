@@ -3690,6 +3690,10 @@
   "does something for each of a tag's values (%tag%)": "hace algo con cada valor de una etiqueta (%tag%)",
   "does something again and again while the first isn't empty": "hace algo una y otra vez mientras el primero no esté vacío",
   "removes a tag's empty values": "quita los valores vacíos de una etiqueta",
-  "Picard's ${name} isn't in Codetta.": "${name}, de Picard, no está en Codetta."
+  "Picard's ${name} isn't in Codetta.": "${name}, de Picard, no está en Codetta.",
+  "Date added": "Fecha de incorporación",
+  "Release date": "Fecha de lanzamiento",
+  "Newest first": "Más recientes primero",
+  "Oldest first": "Más antiguos primero"
  }
 }

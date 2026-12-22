@@ -385,3 +385,59 @@ def test_one_genre_spelled_several_ways_is_one_genre():
     assert rename_in(["Hip Hop; Hip-Hop; Rap"], "Hip-Hop", "Hip-Hop") == ["Hip-Hop; Rap"]  # both spellings: once
     assert rename_in(["Rhythm & Blues"], "R&B", "Soul") == ["Soul"]
     assert rename_in(["Rock"], "Hip-Hop", "Hip-Hop") is None
+
+
+def test_albums_and_songs_sorted_every_way(tmp_path):
+    """Home's Albums and Songs, sorted by the server: names from A, the newest and most played first, either
+    way round; what has no date comes last both ways, and an album's songs stay in its order."""
+    import os
+    engine = MetadataEngine()
+    # name: (artist, title words, date, days ago it arrived)
+    for album, (artist, date, ago) in {"Zebra": ("Abba", "2001-05-01", 1), "Apple": ("Beck", "2001-02-01", 3), "Mango": ("Cher", "", 2)}.items():
+        d = tmp_path / "music" / artist / album
+        d.mkdir(parents=True)
+        for n in (1, 2):
+            f = d / f"0{n}.flac"
+            shutil.copy2(FIXTURES_DIR / "sample.flac", f)
+            engine.update_tags(f, {"title": f"{album} {n}", "artist": artist, "albumartist": artist, "album": album, "tracknumber": str(n), "date": date})
+            at = time.time() - ago * 86400 + n
+            os.utime(f, (at, at))
+    with TestClient(create_app(Settings(music_dir=tmp_path / "music", config_dir=tmp_path / "config"))) as c:
+        c.post("/api/auth/setup", json={"username": "owner", "password": PASSWORD})
+        wait_for_index(c, 6)
+        for _ in range(3):
+            c.post("/api/played", json={"path": "Beck/Apple/02.flac"})
+        c.post("/api/played", json={"path": "Cher/Mango/01.flac"})
+
+        def got(view, **kw):
+            d = c.get("/api/yours", params={"view": view, **kw}).json()
+            return [a["name"] for a in d["albums"]] if view == "albums" else [t["tags"]["title"][0] for t in d["tracks"]]
+        assert got("albums") == got("albums", sort="artist") == ["Zebra", "Apple", "Mango"]
+        assert got("albums", sort="artist", turned=True) == ["Mango", "Apple", "Zebra"]
+        assert got("albums", sort="title") == ["Apple", "Mango", "Zebra"] and got("albums", sort="title", turned=True) == ["Zebra", "Mango", "Apple"]
+        assert got("albums", sort="released") == ["Zebra", "Apple", "Mango"]  # May before February when the newest come first; no date last
+        assert got("albums", sort="released", turned=True) == ["Apple", "Zebra", "Mango"]
+        assert got("albums", sort="played") == ["Apple", "Mango", "Zebra"]
+        added = got("albums", sort="added")
+        assert got("albums", sort="added", turned=True) == added[::-1] and sorted(added) == ["Apple", "Mango", "Zebra"]
+        songs = got("songs", sort="added")
+        assert [s.split()[0] for s in songs[::2]] == added and all(songs[i].endswith(" 1") and songs[i + 1].endswith(" 2") for i in (0, 2, 4))
+        assert got("songs", sort="title") == ["Apple 1", "Apple 2", "Mango 1", "Mango 2", "Zebra 1", "Zebra 2"]
+        assert got("songs", sort="played")[:2] == ["Apple 2", "Mango 1"] and got("songs", sort="released")[:2] == ["Zebra 1", "Zebra 2"]
+        assert c.get("/api/yours", params={"view": "albums", "sort": "nonsense"}).status_code == 422
+
+
+def test_songs_are_sorted_before_a_big_library_is_cut(tmp_path, monkeypatch):
+    from codetta.web.routes import listening as routes
+    monkeypatch.setattr(routes, "SONGS_MAX", 1)
+    engine = MetadataEngine()
+    d = tmp_path / "music" / "Abba" / "One"
+    d.mkdir(parents=True)
+    for n, title in ((1, "Middle"), (2, "Zulu"), (3, "Alpha")):
+        shutil.copy2(FIXTURES_DIR / "sample.flac", d / f"0{n}.flac")
+        engine.update_tags(d / f"0{n}.flac", {"title": title, "artist": "Abba", "albumartist": "Abba", "album": "One", "tracknumber": str(n)})
+    with TestClient(create_app(Settings(music_dir=tmp_path / "music", config_dir=tmp_path / "config"))) as c:
+        c.post("/api/auth/setup", json={"username": "owner", "password": PASSWORD})
+        wait_for_index(c, 3)
+        d = c.get("/api/yours", params={"view": "songs", "sort": "title", "turned": True}).json()
+        assert [t["tags"]["title"][0] for t in d["tracks"]] == ["Zulu"] and d["total"] == 3
