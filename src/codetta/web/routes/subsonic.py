@@ -799,14 +799,14 @@ def register(app, shared) -> None:
             now = time.time()
             entries = []
             names = [owner_name() or "codetta"] + [p.username for p in people.list()]
-            playing = [(name, kv) for name, st in zip(names, listening.hub.all(), strict=False) for kv in list(st.now_playing.items())]
-            for name, (client, (path, since)) in playing:
+            playing = [(name, one) for name, st in zip(names, listening.hub.all(), strict=False) for one in st.playing_now()]
+            for name, (client, path, since) in playing:
                 song = cat.songs.get(make_id("s", path))
-                if song is None or now - since > 20 * 60:
+                if song is None:
                     continue
                 entries.append({**cat.song_out(song, marks), "username": name,
                                 "minutesAgo": int((now - since) / 60), "playerId": 1, "playerName": client})
-            return {"nowPlaying": {"entry": entries}}
+            return {"nowPlaying": {"entry": entries} if entries else {}}  # no empty list: Homepage's widget reads one as playing
         if m == "getPlaylists":
             return {"playlists": {"playlist": [playlist_out(cat, pl, marks) for pl in listening.playlists()]
                                   + [mix_out(cat, mx, marks) for mx in app_mixes()]}}

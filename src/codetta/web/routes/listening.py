@@ -438,6 +438,9 @@ def register(app, shared) -> None:
         current = paths.index(playing) if playing in paths else 0
         listening.save_queue(paths, current if paths else None, int(body.position * 1000) if playing in paths else 0,
                              body.device.strip() or "Codetta")
+        if body.playing is not None:
+            shown = body.playing and playing in paths and album_of(playing) not in album_rules("untracked_albums")
+            listening.playing_here(body.device.strip() or "Codetta", playing if shown else None)
         q = listening.queue()
         return {"changed": q[3] if q else 0}
 

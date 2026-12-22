@@ -650,3 +650,40 @@ def test_a_music_app_gets_artist_jpg_from_a_deeper_folder(tmp_path):
         assert red > 200 and blue < 60  # the artist, not the album
         web = c.get("/api/artists/picture", params={"name": "The Beatles"})
         assert web.status_code == 200 and web.content == (album.parent / "artist.jpg").read_bytes()
+
+
+def test_now_playing_includes_codettas_own_player(client, monkeypatch):
+    """What Codetta's player plays shows as now playing beside music apps, until it's paused or goes quiet
+    (a closed tab). Nothing playing: no "entry" at all, which is how Homepage's widget tells."""
+    from codetta.core import listening as core
+
+    pw = turn_on(client)
+    _, _, songs = first_song_ids(client, pw)
+    a, b = songs[:2]
+    first, second = read_id(a)[1], read_id(b)[1]
+    assert j(client, "getNowPlaying", pw)["nowPlaying"] == {}
+
+    def save(current, **more):
+        body = {"paths": [first, second], "current": current, "device": "Codetta on Mac", **more}
+        assert client.put("/api/queue", json=body).status_code == 200
+
+    def now():
+        return [(e["id"], e["playerName"], e["minutesAgo"]) for e in j(client, "getNowPlaying", pw)["nowPlaying"].get("entry", [])]
+
+    clock = [time.time()]
+    monkeypatch.setattr(core.time, "time", lambda: clock[0])
+    save(0)  # a page from before the update doesn't say: nothing shown
+    assert now() == []
+    save(0, playing=True)
+    assert now() == [(a, "Codetta on Mac", 0)]
+    for _ in range(4):  # it says so again as it plays, and has been playing since it started
+        clock[0] += 60
+        save(0, playing=True)
+    assert now() == [(a, "Codetta on Mac", 4)]
+    save(1, playing=True)  # the next song takes its place
+    assert now() == [(b, "Codetta on Mac", 0)]
+    save(1, playing=False)
+    assert j(client, "getNowPlaying", pw)["nowPlaying"] == {}
+    save(1, playing=True)
+    clock[0] += 120  # the tab was closed
+    assert now() == []

@@ -803,7 +803,8 @@ function saveQueue(now = false) {
     const start = Math.max(0, player.pos - 100); // up to a thousand songs, from a little before the one playing
     const order = player.order.slice(start, start + 1000);
     api("PUT", "/api/queue", { paths: order.map((qi) => player.queue[qi].path), current: player.pos - start,
-      position: Math.floor(player.audio?.currentTime || 0), device: deviceName() })
+      position: Math.floor(player.audio?.currentTime || 0), device: deviceName(),
+      playing: !!player.audio && !player.audio.paused })
       .then((d) => {
         try {
           localStorage.setItem(SAVED_KEY, String(d.changed));

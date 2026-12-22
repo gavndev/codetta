@@ -59,6 +59,8 @@ CREATE TABLE IF NOT EXISTS imported_marks (
 """
 MAX_PLAYLIST = 10_000
 MAX_QUEUE = 5_000
+APP_FOR = 20 * 60  # seconds a song a music app started counts as playing (apps say when it starts, never when it stops)
+HERE_FOR = 90  # and one in Codetta's own player, after it last said so
 
 
 @dataclass
@@ -97,6 +99,7 @@ class Listening:
         self._snapshot: tuple[int, dict] | None = None
         self._prefs: dict[str, str | None] = {}
         self.now_playing: dict[str, tuple[str, float]] = {}  # client -> (path, since)
+        self.here_playing: dict[str, tuple[str, float, float]] = {}  # Codetta's own player: device -> (path, since, last heard)
 
     def close(self) -> None:
         with self._lock:
@@ -122,6 +125,25 @@ class Listening:
             self.version += 1
             if marks:
                 self._marks_version += 1
+
+    # --- Now playing in Codetta's own player ----------------------------------------------------
+
+    def playing_here(self, device: str, path: str | None) -> None:
+        """Codetta's player on ``device`` is playing ``path`` (None: it stopped). It says so again every 20
+        seconds or so while it plays; a closed tab just goes quiet, and is forgotten after ``HERE_FOR``."""
+        now = time.time()
+        with self._lock:
+            was = self.here_playing.pop(device, None)
+            self.here_playing = {d: v for d, v in self.here_playing.items() if now - v[2] <= HERE_FOR}
+            if path is not None:
+                self.here_playing[device] = (path, was[1] if was and was[0] == path else now, now)
+
+    def playing_now(self) -> list[tuple[str, str, float]]:
+        """What's playing, in music apps and in Codetta itself: (client, path, since)."""
+        now = time.time()
+        with self._lock:
+            return [*((c, p, since) for c, (p, since) in self.now_playing.items() if now - since <= APP_FOR),
+                    *((d, p, since) for d, (p, since, heard) in self.here_playing.items() if now - heard <= HERE_FOR)]
 
     # --- Stars, ratings, plays ----------------------------------------------------------------
 

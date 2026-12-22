@@ -475,6 +475,7 @@ class QueueIn(BaseModel):
     current: int = Field(0, ge=0, le=MAX_PATHS_PER_REQUEST)  # which of them is playing
     position: float = Field(0, ge=0, le=86_400)  # seconds into it
     device: str = Field("", max_length=60)  # "Codetta on iPhone"
+    playing: bool | None = None  # sounding right now, for "now playing" in dashboards; None: it didn't say
 
 
 class AudioMuseSettingsIn(BaseModel):

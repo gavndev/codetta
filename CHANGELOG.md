@@ -2,6 +2,10 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **What's playing, on your dashboard.** Songs playing in Codetta's own player now count as "now playing" too, not only those in music apps, so [Homepage](https://gethomepage.dev)'s Navidrome widget, pointed at Codetta, shows both. When nothing plays it says so, instead of staying blank ([#49](https://github.com/gavndev/codetta/issues/49)).
+
 ## 0.23.3 (2026-12-22)
 
 Your own artist pictures, found wherever you keep them.
