@@ -2,7 +2,9 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.24.0 (2026-12-22)
+
+Your favourites kept the same in Navidrome and Codetta, and a page for everything Codetta changed.
 
 - **Your favourites, the same in Navidrome and Codetta** ([#50](https://github.com/gavndev/codetta/issues/50)). Using both? Link your Navidrome account in Settings → Listening → Favourites in sync, and favourite songs, albums and artists follow each other both ways, whichever app you hearted them in. The first sync only adds, on both sides. After that, taking one away in either takes it away in the other. If a lot of them go at once, Codetta asks before it changes anything. Everyone in the household links their own account.
 
