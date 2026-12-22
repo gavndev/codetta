@@ -617,3 +617,36 @@ def test_subsonic_defers_catalog_and_keeps_song_base_lazy(client, monkeypatch):
     a2 = cat.search("")
     assert a1 is a2
     assert all(s._text is None and s._base is None for s in cat.songs.values())
+
+
+def test_a_music_app_gets_artist_jpg_from_a_deeper_folder(tmp_path):
+    """Discussion #51: with every connection off, a music app got an album cover for the artist
+    unless artist.jpg was in a top-level folder with their exact name."""
+    import io
+    import shutil
+
+    from PIL import Image
+
+    from codetta.core.engine import MetadataEngine
+    from tests.conftest import FIXTURES_DIR
+    album = tmp_path / "music" / "FLAC" / "Beatles, The" / "Help!"
+    album.mkdir(parents=True)
+    shutil.copy(FIXTURES_DIR / "sample.flac", album / "01.flac")
+    MetadataEngine().update_tags(album / "01.flac", {"artist": "The Beatles", "albumartist": "The Beatles", "album": "Help!", "title": "Opening"})
+    Image.new("RGB", (300, 300), (0, 0, 255)).save(album / "cover.jpg")
+    Image.new("RGB", (300, 300), (255, 0, 0)).save(album.parent / "artist.jpg")
+    app = create_app(Settings(music_dir=tmp_path / "music", config_dir=tmp_path / "config"))
+    with TestClient(app) as c:
+        c.post("/api/auth/setup", json={"username": "owner", "password": PASSWORD})
+        for _ in range(200):
+            if c.get("/api/search", params={"q": "opening"}).json().get("tracks"):
+                break
+            time.sleep(0.05)
+        pw = turn_on(c)
+        artist = j(c, "getArtists", pw)["artists"]["index"][0]["artist"][0]
+        assert artist["name"] == "The Beatles" and artist["coverArt"] == artist["id"]
+        r, _ = call(c, "getCoverArt", pw, id=artist["coverArt"], size=100)
+        red, _green, blue = Image.open(io.BytesIO(r.content)).convert("RGB").getpixel((50, 50))
+        assert red > 200 and blue < 60  # the artist, not the album
+        web = c.get("/api/artists/picture", params={"name": "The Beatles"})
+        assert web.status_code == 200 and web.content == (album.parent / "artist.jpg").read_bytes()

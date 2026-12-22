@@ -2,6 +2,10 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **Your own artist pictures are found in more places** ([#51](https://github.com/gavndev/codetta/discussions/51)). An `artist.jpg` only counted in a top-level folder with the artist's exact name; otherwise, with Deezer off, music apps like Symfonium showed an album cover instead. Codetta now also looks in the folder that holds the artist's albums, however deep it is and whatever it's called (`FLAC/Radiohead`, `R/Radiohead`, `Beatles, The`), and inside their album folders. No connection needed.
+
 ## 0.23.2 (2026-12-22)
 
 Make and edit smart playlists right in Codetta, tagger scripts that change the tags too, big smart playlists kept whole, and a few fixes.
