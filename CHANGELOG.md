@@ -2,10 +2,12 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.23.4 (2026-12-22)
 
-- **What's playing, on your dashboard.** Songs playing in Codetta's own player now count as "now playing" too, not only those in music apps, so [Homepage](https://gethomepage.dev)'s Navidrome widget, pointed at Codetta, shows both. When nothing plays it says so, instead of staying blank ([#49](https://github.com/gavndev/codetta/issues/49)).
+What you play stays yours, and what you're playing shows on your dashboard.
+
 - **Fix: a music app could see what other people on your Codetta are playing.** Apps that show "now playing" got everyone's songs, with their names, though what each person plays is meant to be theirs alone. Each person now sees only their own.
+- **What's playing, on your dashboard.** Songs playing in Codetta's own player now count as "now playing" too, not only those in music apps, so [Homepage](https://gethomepage.dev)'s Navidrome widget, pointed at Codetta, shows both. When nothing plays it says so, instead of staying blank ([#49](https://github.com/gavndev/codetta/issues/49)).
 
 ## 0.23.3 (2026-12-22)
 
