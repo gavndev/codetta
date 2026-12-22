@@ -2,7 +2,9 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.23.2 (2026-12-22)
+
+Make and edit smart playlists right in Codetta, tagger scripts that change the tags too, big smart playlists kept whole, and a few fixes.
 
 - **Make and edit smart playlists in Codetta** ([#47](https://github.com/gavndev/codetta/issues/47)). No more writing an .nsp file elsewhere first: Import → New smart playlist (or New in Settings → Listening → Smart playlists) opens an editor with a name and the rules, starting from an example, and it says how many songs they pick as you type, or what's wrong. Edit is on a smart playlist's page and in Settings, to change its rules or rename it. A smart playlist that's an .nsp file in your music folder gets Edit a copy, so a file Navidrome also reads is never rewritten.
 - **Fix: tagger scripts named the folder but didn't change the tags** ([#48](https://github.com/gavndev/codetta/issues/48)). A script that, say, keeps only the first album artist put the song in a "1nonly" folder while the file still said "1nonly & SXMPRA", which is what Plex and other players read. Now, as in Picard, what your tagger scripts change is written to the songs: when they're matched (Match, the Inbox, Auto-match, shown in the review as the tagger scripts') and when they're organized (the preview says how many songs it retags). It's all one change in Activity, undone together.
