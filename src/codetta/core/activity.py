@@ -22,6 +22,10 @@ MAX_FILES_PER_ENTRY = 50  # keep entries readable for huge batch edits
 
 log = logging.getLogger("codetta")
 
+# The Activity page's filters: what each kind of entry is about. An undo goes with what it undid.
+GROUPS = {"edit": "tags", "musicbrainz": "tags", "preset": "tags", "loadout": "tags", "art": "covers",
+          "organize": "files", "delete": "files", "erase": "files", "replace": "files", "import": "imports"}
+
 
 class ActivityLog:
     def __init__(self, file: Path | None = None, keep: int = 1000) -> None:
@@ -92,6 +96,42 @@ class ActivityLog:
             undone = self._undone_ids()
             entries = [self._public(e, undone) for e in self._entries if e["id"] > after_id]
         return list(reversed(entries))[:limit]
+
+    def page(self, group: str = "", q: str = "", limit: int = 50) -> dict[str, Any]:
+        """The Activity page: the newest ``limit`` entries of a group ("tags", "covers", "files", "imports",
+        or "problems": anything that failed, wholly or in part) with every word of ``q`` in them, how many
+        there are, and how many each group has for the same words."""
+        with self._lock:
+            undone = self._undone_ids()
+            entries = list(reversed(self._entries))
+        kinds = {e["id"]: e["kind"] for e in entries}
+        undoes = {e["id"]: e.get("undoes") for e in entries}
+
+        def groups(e: dict[str, Any]) -> list[str]:
+            at, seen = e["id"], set()
+            while undoes.get(at) is not None and at not in seen:
+                seen.add(at)
+                at = undoes[at]
+            out = [GROUPS.get(kinds.get(at, ""), "tags")] if kinds.get(at) != "undo" else []
+            return [*out, "problems"] if e.get("errors") or not e.get("ok", True) else out
+
+        words = q.casefold().split()
+        counts = dict.fromkeys(("tags", "covers", "files", "imports", "problems"), 0)
+        found = []
+        total = 0
+        for e in entries:
+            if words:
+                text = " ".join([e.get("message", ""), *e.get("files", []),
+                                 *(str(c.get(k) or "") for c in e.get("changes", []) for k in ("key", "old", "new"))]).casefold()
+                if not all(w in text for w in words):
+                    continue
+            total += 1
+            mine = groups(e)
+            for g in mine:
+                counts[g] += 1
+            if not group or group in mine:
+                found.append(e)
+        return {"entries": [self._public(e, undone) for e in found[:limit]], "found": len(found), "all": total, "counts": counts}
 
     def get(self, entry_id: int) -> dict[str, Any] | None:
         """The full entry, including its undo record."""

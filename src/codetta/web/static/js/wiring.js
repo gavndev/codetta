@@ -15,7 +15,7 @@ import {
   downloadSelection, openActions, openReplace, openToolsMenu, refreshLibrary, renderFolders, renderTracks,
 } from "./tools.js";
 import {
-  closeEditor, fieldLabel, isDirty, loadClipboard, openEditor, pollLog, renderToolbar, saveEditor,
+  closeEditor, confirmDiscard, fieldLabel, isDirty, loadClipboard, openEditor, pollLog, renderToolbar, saveEditor,
   saveToFolder, setAdvanced, stopLogPolling, syncLogTile,
 } from "./editor.js";
 import { activity, renderActivity } from "./activity.js";
@@ -30,6 +30,7 @@ import { compareSelected, copySelected, matchSelected, pasteSelected, setupSelec
 import { placeAccount, setPasswordOpen, syncAccountTiles } from "./account.js";
 import { openReport, openTrash, pickImport, quickImportFolder, setupContextMenu, setupDropImport } from "./files.js";
 import { applyFestive } from "./festive.js";
+import { activityKey } from "./activitypage.js";
 
 // ---- Wiring -------------------------------------------------------------------------------------------------------
 
@@ -123,6 +124,12 @@ export function bindEvents() {
     try { localStorage.setItem("codetta-activity-open", activity.open ? "1" : "0"); } catch { /* ignore */ }
     renderActivity();
   });
+  $("#activity-all").addEventListener("click", async () => { // the page needs the editor's place on a phone
+    if (!(await confirmDiscard())) return;
+    closeEditor(true);
+    navigate(activityKey());
+  });
+  $("#cc-activity").addEventListener("click", () => { closeDialog($("#account-dialog")); navigate(activityKey()); });
   els.editorSave.addEventListener("click", () => saveEditor());
   els.editorSaveFolder.addEventListener("click", saveToFolder);
   $("#tagfilter-btn").addEventListener("click", openTagFilter);

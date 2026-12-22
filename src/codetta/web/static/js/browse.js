@@ -37,6 +37,7 @@ export const isSearch = () => isSearchKey(state.path);
 export const searchQuery = (key = state.path) => (isSearchKey(key) ? key.slice(1) : "");
 
 export function pathFromHash(hash = location.hash) {
+  if (/^#activity\/?$/.test(hash)) return `${YOURS}activity`;
   const y = /^#yours(?:\/(starred|most|recent|stats|albums|songs|genres|playlist\/(\d+)|genre\/([^/]+)|album\/([A-Za-z0-9_-]+)|mix\/([a-z0-9-]+)))?\/?$/.exec(hash);
   if (y) {
     if (y[2]) return `${YOURS}playlist:${y[2]}`;
@@ -66,6 +67,7 @@ export function pathFromHash(hash = location.hash) {
 export function hashFor(path) {
   if (isYoursKey(path)) {
     const v = path.slice(1);
+    if (v === "activity") return "#activity";
     if (v.startsWith("genre:")) return `#yours/genre/${encodeURIComponent(v.slice(6))}`;
     return v ? `#yours/${v.replace(":", "/")}` : "#yours";
   }
@@ -113,7 +115,7 @@ export async function onHistoryChange() {
 }
 
 export function folderLinkPath(event) {
-  const a = event.target.closest?.('a[href^="#/"], a[href^="#?"], a[href^="#mb"], a[href^="#yours"]');
+  const a = event.target.closest?.('a[href^="#/"], a[href^="#?"], a[href^="#mb"], a[href^="#yours"], a[href="#activity"]');
   if (!a || !a.closest("#app")) return null;
   return pathFromHash(a.getAttribute("href"));
 }

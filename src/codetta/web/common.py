@@ -243,7 +243,7 @@ MANAGER_ROUTES = LISTENER_ROUTES | frozenset({
     ("GET", "/api/slskd/jobs/{job_id}/candidates/{index}/folder"), ("POST", "/api/slskd/jobs/{job_id}/import"),
     ("POST", "/api/slskd/jobs/{job_id}/next"), ("POST", "/api/slskd/jobs/{job_id}/pick"),
     # Undo
-    ("GET", "/api/activity"), ("POST", "/api/activity/{entry_id}/undo"),
+    ("GET", "/api/activity"), ("GET", "/api/activity/page"), ("POST", "/api/activity/{entry_id}/undo"),
 })
 
 TagValueIn = str | list[str] | None

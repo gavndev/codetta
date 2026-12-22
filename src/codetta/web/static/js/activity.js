@@ -48,6 +48,7 @@ export function renderActivity(newIds = new Set()) {
   const toggle = $("#activity-toggle");
   toggle.setAttribute("aria-expanded", String(activity.open));
   list.hidden = !activity.open;
+  $("#activity-all").hidden = !activity.open;
   $("#activity").classList.toggle("open", activity.open);
 
   const latest = activity.entries[0];
@@ -87,7 +88,8 @@ async function reloadActivity() {
   await refreshActivity();
 }
 
-async function undoEntry(e) {
+/** Undo (or redo) an entry, asking first when it touched several files; then everything on screen is read again. */
+export async function undoEntry(e) {
   const verb = e.kind === "undo" && !e.redo ? "Redo" : "Undo";
   if (e.file_count > 1 && !(await ask({
     title: `${verb} this change?`,

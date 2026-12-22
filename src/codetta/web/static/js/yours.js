@@ -16,6 +16,7 @@ import { heartButton, markSongs, seedSongs } from "./hearts.js";
 import { albumBio, albumCredits, artistAvatar, artistButton, bioTop } from "./artists.js";
 import { openPlaylistImport } from "./playlistfiles.js";
 import { statsHead, statsQuery } from "./stats.js";
+import { activityHead, activityQuery } from "./activitypage.js";
 import { appMode, onLayoutChange } from "./appmode.js";
 import { festiveHello } from "./festive.js";
 import { scrubber } from "./scrubber.js";
@@ -40,6 +41,11 @@ export async function fetchYours(path) {
     const d = await api("GET", "/api/yours");
     yours.summary = d;
     return { path, name: "Home", breadcrumbs: crumbs(), folders: [], tracks: [], skipped: 0, yours: { view: "", ...d } };
+  }
+  if (view === "activity") { // not music: it's listed beside Home, not in it
+    const log = await api("GET", activityQuery());
+    return { path, name: "Activity", breadcrumbs: [{ name: "Library", path: "" }, { name: "Activity", path, ui: true }], folders: [], tracks: [], skipped: 0,
+      yours: { view, log } };
   }
   if (view === "stats") {
     const d = await api("GET", statsQuery());
@@ -442,6 +448,7 @@ function mixHead(f) {
 export function yoursHead(f) {
   const y = f.yours;
   if (y.view === "mix") return mixHead(f);
+  if (y.view === "activity") return activityHead();
   if (y.view === "stats") return statsHead(f);
   if (y.view === "album") return albumHead(f);
   if (!y.view && appMode()) {
@@ -1147,7 +1154,7 @@ export async function openAddTo(anchor, given = null) {
 export function syncTabbar() {
   const bar = $("#tabbar");
   if (!bar) return;
-  const at = state.path.startsWith(YOURS) ? "yours" : "library";
+  const at = state.path.startsWith(YOURS) && state.path !== yoursKey("activity") ? "yours" : "library";
   document.documentElement.classList.toggle("at-home", state.path === YOURS); // the listening layout's home has no way "back"
   document.dispatchEvent(new CustomEvent("codetta:navigated")); // the desktop sidebar marks where you are
   for (const b of bar.querySelectorAll("[data-tab]")) {
@@ -1177,7 +1184,7 @@ function syncSearchTab() {
   }
   const out = searching || wrap.classList.contains("active");
   $("#tab-search").classList.toggle("active", out);
-  const at = state.path.startsWith(YOURS) ? "yours" : "library";
+  const at = state.path.startsWith(YOURS) && state.path !== yoursKey("activity") ? "yours" : "library";
   for (const b of bar.querySelectorAll("[data-tab]")) b.classList.toggle("active", !out && b.dataset.tab === at);
 }
 

@@ -34,6 +34,7 @@ const PLACES = [
 /** Which place the open page belongs to: Your music's own pages, else the Library. */
 function placeOf(path) {
   if (!path.startsWith(YOURS)) return "";
+  if (path === yoursKey("activity")) return path;
   const hit = PLACES.find(([, , to]) => to() === path);
   return hit ? hit[2]() : YOURS;
 }
@@ -60,7 +61,8 @@ function drawSide() {
     h("nav", { class: "side-nav", "aria-label": "Places" },
       PLACES.map(place),
       h("button", { class: "side-link owner-only", type: "button", onclick: () => $("#inbox-btn").click() }, icon("inbox"), h("span", {}, "Inbox"),
-        inboxCount && !inboxCount.hidden ? h("em", { class: "side-count" }, inboxCount.textContent) : null)),
+        inboxCount && !inboxCount.hidden ? h("em", { class: "side-count" }, inboxCount.textContent) : null),
+      h("a", { class: "side-link owner-only", href: hashFor(yoursKey("activity")), "aria-current": at === yoursKey("activity") ? "page" : null }, icon("history"), h("span", {}, "Activity"))),
     rows.length ? h("h2", { class: "side-head" }, "Mixes & playlists") : null,
     rows.length ? h("div", { class: "side-lists" }, rows) : null,
     h("div", { class: "side-foot" },

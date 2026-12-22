@@ -3,12 +3,13 @@ from __future__ import annotations
 
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from typing import Literal
 
 from fastapi import HTTPException, Query
 
 from codetta.core.library import is_special
 from codetta.core.engine import MetadataError
-from codetta.core.library import LibraryPathError
+from codetta.core.library import DELETED, LibraryPathError
 from codetta.core.undo import undo_change
 
 
@@ -132,5 +133,36 @@ def register(app, shared) -> None:
     def get_activity(limit: int = Query(50, ge=1, le=500), after_id: int = Query(0, ge=0)) -> list[dict]:
         """Recent changes, newest first. Pass ``after_id`` to get only newer ones."""
         return activity.recent(limit=limit, after_id=after_id)
+
+    def whereabouts(files: list[str]) -> tuple[str, bool]:
+        """The folder an entry is about (the one its files share), and whether it can be opened now."""
+        plain = []
+        for f in files:
+            parts = f.split("/")
+            if parts[0] == DELETED:
+                parts = parts[2:]  # "@deleted/<when>/…": where it was
+            elif is_special(f):
+                return "", False
+            plain.append(parts[:-1])
+        if not plain:
+            return "", False
+        shared_parts = plain[0]
+        for p in plain[1:]:
+            n = next((i for i, (a, b) in enumerate(zip(shared_parts, p, strict=False)) if a != b), min(len(shared_parts), len(p)))
+            shared_parts = shared_parts[:n]
+        folder = "/".join(shared_parts)
+        try:
+            return folder, bool(folder) and library.resolve(folder).is_dir()
+        except (LibraryPathError, OSError, ValueError):
+            return folder, False
+
+    @app.get("/api/activity/page")
+    def activity_page(group: Literal["", "tags", "covers", "files", "imports", "problems"] = "",
+                      q: str = Query("", max_length=200), limit: int = Query(50, ge=1, le=1000)) -> dict:
+        """The Activity page: filtered and searched, each entry with the folder it's about."""
+        out = activity.page(group, q, limit)
+        for e in out["entries"]:
+            e["folder"], e["here"] = whereabouts(e["files"])
+        return out
 
     shared.share(apply_per_file=apply_per_file, undo=undo)

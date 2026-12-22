@@ -72,6 +72,7 @@ Everything Codetta does. First the whole list, a line each; tap one to read more
 - [Keep the best copy](#library-health) of songs and albums you have twice
 - [ReplayGain](#batch-tools): even out the volume, without touching the audio
 - [Undo anything](#undo-anything), even whole albums, and redo it
+- [Activity](#and-the-rest): every change Codetta made, day by day, with search and Undo
 - [Recently deleted](#and-the-rest): deleted files wait 30 days
 - [Every save checked before it replaces a file](#how-codetta-keeps-your-files-safe)
 
@@ -360,6 +361,9 @@ once. Tokens and webhook addresses stay on your server and are never shown again
   ("beyonce" finds "Beyoncé") and right-to-left names display correctly.
 - **Light and dark themes** that follow your device, with smooth, subtle
   animations (off when your system asks for reduced motion).
+- **Activity.** Every change Codetta makes to your files, in the sidebar (on a phone, in the account
+  menu). Open one to see the values before and after and the files it touched, and undo it there.
+  Filter by tags, covers, files, imports or problems, or search. It keeps the last 1,000 changes.
 - **Recently deleted.** Deleted files are kept for 30 days in your account
   menu, where you can restore them.
 - **Report a problem** (in Settings → About) gathers your version, setup and

@@ -2,6 +2,10 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **Activity has a page of its own.** Every change Codetta makes to your files, day by day, is now in the sidebar (on a phone, in the account menu and the Library's ⋯ menu): the cover, what happened, and where. Open one to see each value before and after and the files it touched. Every change that can be undone has its Undo right there. Filter by tags, covers, files, imports or problems, or search for a song, a tag or a value. The tag editor keeps its short list, with a way to the whole page.
+
 ## 0.23.5 (2026-12-22)
 
 Sort your albums and songs, nearly every Picard script function, and playlists with a Play button.

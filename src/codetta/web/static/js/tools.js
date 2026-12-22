@@ -29,6 +29,7 @@ import { scrubber } from "./scrubber.js";
 import { loadPopular, popularStar } from "./popular.js";
 import { badgesOn, markPlace, qualityBadge, scrobbleItem, yoursLink, renderYoursBody, renderYoursFavourites, renderYoursGenre, renderYoursLibrary, reorderGrip, yoursHead, yoursView } from "./yours.js";
 import { renderYoursStats } from "./stats.js";
+import { activityKey, renderActivityPage } from "./activitypage.js";
 import { heartButton } from "./hearts.js";
 import { copySelected, pasteSelected } from "./selection.js";
 import { openCoverView } from "./coverview.js";
@@ -103,6 +104,8 @@ function folderTools(f) {
     f.tracks.length && !f.mb ? { icon: "trash", label: "Wipe all tags", group: "Danger", danger: true, run: () => wipeTags(target),
       title: "Remove every tag from these songs (asks twice; Activity can undo it)" } : null,
     state.path && !(f.search || f.yours) && !f.mb ? { icon: "rename", label: "Rename folder", group: "Folder", run: renameFolder, title: "Rename this folder" } : null,
+    !state.path && !f.mb ? { icon: "history", label: "Activity", group: "Folder", run: () => navigate(activityKey()),
+      title: "Every change Codetta made, with Undo" } : null,
     quickImportFolder() ? { icon: "upload", label: "Quick import here", group: "Folder", run: () => pickImport({ quick: true }),
       title: "Add music to this folder as it is: no matching, nothing moved" } : null,
     !f.mb ? { icon: "inbox", label: "Import and match", group: "Folder", run: () => pickImport(),
@@ -603,9 +606,10 @@ export function renderFolders() {
   if (state.folder?.mb) { renderMbBody(state.folder); return; }
   const yv = state.folder?.yours?.view;
   const overview = !!state.folder?.yours && !yv;
-  els.folders.classList.toggle("yours-host", overview || yv === "genre" || yv === "starred" || yv === "stats");
+  els.folders.classList.toggle("yours-host", overview || yv === "genre" || yv === "starred" || yv === "stats" || yv === "activity");
   if (overview) { els.folders.classList.remove("as-list"); renderYoursBody(state.folder); return; }
   if (yv === "genre") { els.folders.classList.remove("as-list", "yours-lib", "yours-grid", "yours-list"); renderYoursGenre(state.folder); return; }
+  if (yv === "activity") { els.folders.classList.remove("as-list", "yours-lib", "yours-grid", "yours-list"); renderActivityPage(state.folder); return; }
   if (yv === "stats") { els.folders.classList.remove("as-list", "yours-lib", "yours-grid", "yours-list"); renderYoursStats(state.folder); return; }
   if (yv === "starred") { els.folders.classList.remove("as-list", "yours-lib", "yours-grid", "yours-list"); renderYoursFavourites(state.folder); return; }
   const shelf = yv === "albums" || yv === "genres" || (yv === "songs" && yoursView("songs") === "grid");

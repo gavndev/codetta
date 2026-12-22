@@ -651,3 +651,38 @@ def test_a_playlists_page_can_be_played(page):
         assert paths[2] in queued and set(queued) <= set(paths)  # this playlist, and only it (the first is playing, not waiting)
     finally:
         page.evaluate("(id) => fetch(`/api/playlists/${id}`, { method: 'DELETE' })", pid)
+
+
+@pytest.mark.parametrize("page", ["phone", "tablet", "desktop"], indirect=True)
+def test_the_activity_page(page):
+    """Activity: from the sidebar or the account menu; a change unfolds, is undone there, and searches keep the box."""
+    path = page.evaluate("document.querySelectorAll('.track-row[data-path]')[4].dataset.path")
+    page.evaluate("""(p) => fetch('/api/tracks', { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ paths: [p], changes: { mood: ['Sleepy ' + Date.now()] } }) }).then((r) => r.ok)""", path)
+    if page.layout == "desktop":
+        page.locator(".side-link", has_text="Activity").click()
+        page.locator('.side-link[aria-current="page"]', has_text="Activity").wait_for()
+    else:
+        page.evaluate("location.hash = '#/'")  # (signed in, it's in the account menu too)
+        page.locator("#folder-head h1", has_text="Library").wait_for()
+        page.locator(".folder-actions .tool-more:visible, .folder-actions .tool-desktop[aria-label='More']:visible").first.click()
+        page.locator(".tools-menu button", has_text="Activity").click()
+    page.locator(".al-entry").first.wait_for()
+    page.wait_for_timeout(500)
+    assert page.url.endswith("#activity")
+    first = page.locator(".al-entry").first
+    assert first.locator(".al-where").inner_text() == "Northern Lights / Quiet Harbour (2019)"
+    first.locator(".al-main").click()
+    assert "Sleepy" in first.locator(".al-details").inner_text()
+    assert page.evaluate("document.getElementById('browser').scrollWidth <= document.getElementById('browser').clientWidth + 1")
+    undo = first.locator(".al-undo").bounding_box()
+    assert undo["x"] + undo["width"] <= page.viewport_size["width"] and undo["height"] >= (44 if page.layout == "phone" else 28)
+    first.locator(".al-undo").click()
+    page.locator(".al-entry:first-child .al-undo[aria-label^='Redo']").first.wait_for()
+    box = page.locator(".al-search")
+    box.click()
+    box.type("sleepy", delay=60)
+    page.wait_for_timeout(700)
+    assert page.evaluate("document.activeElement.className") == "al-search" and page.locator(".al-entry").count() >= 1
+    box.fill("zzz nothing")
+    page.locator(".al .empty").wait_for()
