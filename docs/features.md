@@ -2,7 +2,140 @@
 
 # Features
 
-Everything Codetta does, in detail.
+Everything Codetta does. First the whole list, a line each; tap one to read more about it below.
+
+## Every feature at a glance
+
+**Find your music**
+
+- [Search as you type](#search-your-whole-library): artists, albums, songs, genres, playlists and mixes, typos and accents forgiven
+- [Search by any tag](#search-your-whole-library), and combine them: `genre: rap year: 2024`
+- [Search elsewhere from the same box](#bangs-search-somewhere-else-from-the-same-box): MusicBrainz, Deezer, iTunes, Discogs and Soulseek
+- [Filter a folder by any tag](#and-the-rest)
+- A–Z letters down the side of long lists
+- [Quick on big libraries](#and-the-rest), with a search index that keeps itself up to date
+- Refresh library: see files added or changed outside Codetta straight away
+
+**Fix your tags**
+
+- [Edit one song or hundreds](#and-the-rest), with suggestions from the rest of the album
+- [Save to folder](#fix-a-whole-album-in-one-go): fix a whole album in one go
+- [Tag Presets](#turn-loose-downloads-into-proper-releases): turn loose downloads into proper releases
+- [Copy and paste tags](#and-the-rest) between songs and albums
+- [Find & replace](#batch-tools), with regular expressions if you like
+- [Fill a tag](#batch-tools) from the others with a pattern
+- [Actions](#batch-tools): clean up titles, tidy "feat.", Title Case, change case, trim spaces, fix garbled text, split, join and de-duplicate values
+- [Tags from file names](#batch-tools), and [paste a tracklist](#batch-tools) from anywhere
+- [Compare songs, and Match album](#tracks-that-wont-group-with-their-album), for a track that won't group with its album
+- [Sort names and classical tags](#sorting-and-classical-music): work, movement and more
+- [Raw tags](#advanced-mode): every field exactly as the file stores it
+- [Wipe all tags](#batch-tools), or keep only the essentials
+- [Any language, any script](#and-the-rest), saved exactly as typed
+
+**Match your albums**
+
+- [MusicBrainz](#match-albums-on-musicbrainz): every edition, with each change shown before it's written
+- [Discogs, Deezer and iTunes](#match-albums-on-musicbrainz) for what MusicBrainz doesn't have
+- [Identify by sound](#match-albums-on-musicbrainz) with AcoustID, whatever the file is called
+- [Choose your editions](#match-albums-on-musicbrainz): original year, format, country, standard over deluxe
+- [Credits, release details, sort names, IDs and genres](#match-albums-on-musicbrainz), each as you choose
+- [Keep matched albums up to date](#match-albums-on-musicbrainz) when MusicBrainz improves
+- [Auto-match](#auto-match-your-library): your whole library, in the background
+- [Add to MusicBrainz with Harmony](#not-on-musicbrainz-yet-open-it-in-harmony) when an album isn't there yet
+- [Your own MusicBrainz mirror](#match-albums-on-musicbrainz), if you run one
+
+**Covers and lyrics**
+
+- [Add, replace or remove covers](#and-the-rest), from your phone's photos too, HEIC included
+- [Covers from the Cover Art Archive](#match-albums-on-musicbrainz), and a [choice when there are several](#covers-of-every-shape)
+- [Covers at their own shape](#covers-of-every-shape), never cropped to a square
+- [Save covers as files](#batch-tools), and make songs smaller
+- [Animated covers](#animated-covers), from Apple Music or your own video
+- [Find lyrics](#lyrics) on LRCLIB, plain or synced
+- [Lyrics that follow the song](#listen), line by line and word by word
+
+**Organize your files**
+
+- [Name files and folders from their tags](#organize-your-files) with a pattern, previewed first
+- [Over 80 functions](#organize-your-files) from foobar2000 and MusicBrainz Picard
+- [Picard's naming scripts](#organize-your-files) and tagger scripts, pasted in as they are
+- [Import inbox](#import-inbox): new music matched and filed by itself, or after a quick look
+- [Import from your computer or phone](#import-inbox), or Quick import straight into a folder
+- [Rename, move and delete](#right-click-or-long-press-menu) files and folders
+- [Split an album kept as one file](#albums-in-one-file-with-a-cue-sheet) by its cue sheet, without losing quality
+- [Download songs, albums and folders](#batch-tools) as a .zip
+- Several libraries side by side, read-only ones included
+
+**Keep it healthy**
+
+- [Library health](#library-health): split albums, missing songs and covers, duplicates, wrong numbers, unreadable files
+- [Keep the best copy](#library-health) of songs and albums you have twice
+- [ReplayGain](#batch-tools): even out the volume, without touching the audio
+- [Undo anything](#undo-anything), even whole albums, and redo it
+- [Recently deleted](#and-the-rest): deleted files wait 30 days
+- [Every save checked before it replaces a file](#how-codetta-keeps-your-files-safe)
+
+**Listen**
+
+- [A player of its own](#listen), without gaps on a computer
+- [Up next](#listen): see it, reorder it, add to it
+- [Shuffle, and smart shuffle](autoplay.md), which weaves in songs that fit
+- [Autoplay](autoplay.md): similar songs when your queue ends
+- [Pick up where you left off](#listen) on another device
+- [Sleep timer](#listen)
+- [A lost connection doesn't stop the music](#listen)
+- Album pages and the player in the cover's colours
+- [Audio quality badges](#album-pages-and-audio-quality-badges): Hi-Res, Lossless or the bitrate
+
+**Your music**
+
+- [Home](#home-favourites-plays-genres-and-playlists): favourites, most played, recently played and recently added
+- [Sort albums and songs](#sort-your-albums-and-songs) by artist, title, date added, release date or plays
+- [Playlists](#home-favourites-plays-genres-and-playlists), reordered by hand
+- [Smart playlists](#smart-playlists) that follow your rules
+- [Import playlists](#home-favourites-plays-genres-and-playlists) from Spotify and other players
+- [Save playlists as files](#home-favourites-plays-genres-and-playlists) for your other players
+- [Mixes](#mixes) for morning to night, On Repeat, Discovery, Essentials, genres, artists and more
+- [Make a mix](#make-a-mix) from decades, genres, artists and tempo
+- [Genres](#home-favourites-plays-genres-and-playlists), however they're spelled, and rename one everywhere
+- [Album pages](#album-pages-and-audio-quality-badges) with label, edition, release type and song credits
+- [Artist pages](#artist-pages) with bios and similar artists
+- Popular songs marked with a star
+- [Stats](#stats): top artists, songs, albums and genres, streaks and when you listen
+- [Scrobble to ListenBrainz and Last.fm](#scrobbling-listenbrainz-and-lastfm), album by album if you like
+- [Bring in your history](#stats) from ListenBrainz and Last.fm
+
+**Everywhere you listen**
+
+- [Music apps](music-apps.md): Symfonium, Narjo, Feishin, Arpeggi and other Subsonic apps, with [every endpoint listed](opensubsonic.md)
+- [Smaller files on mobile data](music-apps.md#smaller-files-on-mobile-data), and offline downloads in your app
+- [Install it on your phone](#made-for-your-phone-too), with a layout made for listening
+- [A desktop layout](#on-a-desktop) like a music app's, and a [portable version](desktop.md) for your computer
+- [Alexa](alexa.md): play your library on an Echo
+- What's playing, on your Homepage dashboard
+
+**For everyone at home**
+
+- [Accounts for your household](#sharing-with-your-household), each with their own favourites, playlists, plays and mixes
+- [Library managers](#sharing-with-your-household) for someone you trust with the music
+- [Single sign-on](configuration.md#single-sign-on-openid-connect): Authentik, Authelia, Keycloak, Pocket ID and others
+
+**Works with**
+
+- [Navidrome, Jellyfin, Emby, Plex and Lyrion](#works-with-your-music-server): they rescan after every change
+- [Moving from Navidrome](#moving-from-navidrome): favourites, ratings, plays and playlists
+- [Lidarr](#works-with-lidarr), without the two getting in each other's way
+- [Soulseek](#soulseek-through-slskd) through your own slskd
+- [Notifications](#notifications) in the page, or on your phone with ntfy, Gotify or a webhook
+
+**Yours**
+
+- [Offline unless you say so](#and-the-rest): no tracking, and every online service says what it sends
+- [Every setting in one place](#settings), with a search
+- [Backup and restore](#backup-and-restore) in one file
+- [Light and dark themes](#and-the-rest)
+- [English and Spanish](#in-your-language)
+- [21 kinds of audio file](#supported-formats), from MP3 and FLAC to DSD
 
 ## Search your whole library
 
@@ -205,9 +338,6 @@ Choose which kinds go to your phone (inbox, Soulseek, problems, new versions), a
 a test**. Tapping a notification opens Codetta. If the service stops answering, the bell says so
 once. Tokens and webhook addresses stay on your server and are never shown again.
 
-To clear a folder completely, **More → Wipe all tags** removes every tag from its
-tracks (the audio and the cover stay). It asks twice, and Activity can undo it.
-
 ## And the rest
 
 - **Edit one track or many.** Select several tracks and change only the fields
@@ -405,6 +535,22 @@ Opened from the Home Screen, that pill is Home, Library and Search, and the
 search bar is put away to give the pages its row: tap **Search** and it comes
 out with the keyboard up. It stays while there are results, and goes back when
 you cancel, open a result, or tap Search again with nothing typed.
+
+## Sort your albums and songs
+
+Home's **Albums** and **Songs** have a chip beside the title that says how they're sorted. Tap it for
+**Artist**, **Title**, **Date added**, **Release date** or **Most played**, and to turn the order round.
+It works as a grid or a list, each page remembers its own, and playing from the list follows the order
+you see. By date added, an album's songs stay together in their own order. What has no date comes last.
+
+## Smart playlists
+
+A smart playlist has rules instead of songs, and keeps up by itself: favourites you haven't played in a
+month, everything from the 90s rated four and up, the newest hundred. Make one from **Import → New smart
+playlist** (or Settings → Listening → Smart playlists): the rules are in the format Navidrome uses, there
+are examples to start from, and it says how many songs they pick as you type. Navidrome's own `.nsp`
+files in your music folder work too. Each person's go by their own listening, and they show in Home and
+in music apps.
 
 ## Album pages and audio quality badges
 
@@ -800,6 +946,8 @@ Activity that **Undo** reverses. On phones they're in the **…** menu.
   `{skip}` leaves a part out), or take the one Codetta suggests for your files.
   Tags that already have a value are kept unless you untick that, and files
   that don't fit are listed and left alone.
+- **Wipe all tags** (More): removes every tag from a folder's tracks; the audio and
+  the cover stay. It asks twice, and Activity can undo it.
 - **Rename folder**: every file moves with it, nothing is overwritten.
 - **Download as .zip**: the whole folder (subfolders, covers and lyrics files
   included) as one .zip, to back up an album or share it. Codetta builds the
@@ -1154,7 +1302,7 @@ Your library matters, so Codetta is careful with it:
   Delete, always with a preview first. Nothing is ever overwritten, and
   deleted files wait in **Recently deleted** for 30 days. Erasing them for
   good asks you to type how many files you're erasing.
-- **It's tested.** Over 1,200 automated tests cover every format, including
+- **It's tested.** Over 2,700 automated tests cover every format, including
   corrupt, truncated and mislabelled files, every script and emoji, read-only
   folders, interrupted writes, simultaneous saves and attack attempts.
 

@@ -258,7 +258,7 @@ playlists along. [More →](docs/features.md#sharing-with-your-household)
 - **Your phone:** big touch targets, a full-screen editor and player, notifications through ntfy, Gotify or a webhook.
 - **Optional:** Soulseek through your own slskd. [More →](docs/features.md#soulseek-through-slskd)
 
-[**See every feature →**](docs/features.md)
+[**See every feature →**](docs/features.md#every-feature-at-a-glance)
 
 ## How Codetta compares
 
