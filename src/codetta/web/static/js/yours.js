@@ -20,6 +20,7 @@ import { appMode, onLayoutChange } from "./appmode.js";
 import { festiveHello } from "./festive.js";
 import { scrubber } from "./scrubber.js";
 import { openMixMaker } from "./mixmaker.js";
+import { openSmartEditor } from "./smartlists.js";
 import { wrappedCard } from "./wrapped.js";
 
 export const yoursKey = (view = "", id = "") => YOURS + (["playlist", "genre", "album", "mix"].includes(view) ? `${view}:${id}` : view);
@@ -432,7 +433,9 @@ function mixHead(f) {
       h("div", { class: "yours-album-actions" },
         h("button", { class: "btn primary", type: "button", disabled: !f.tracks.length, onclick: () => playAll(f.tracks) }, icon("play"), "Play"),
         h("button", { class: "btn", type: "button", disabled: f.tracks.length < 2, onclick: () => playAll(f.tracks, true) }, icon("shuffle"), "Shuffle"),
-        m.family === "custom" && m.recipe ? h("button", { class: "btn", type: "button", onclick: () => openMixMaker(m.recipe) }, icon("pencil"), "Edit") : null)));
+        m.family === "custom" && m.recipe ? h("button", { class: "btn", type: "button", onclick: () => openMixMaker(m.recipe) }, icon("pencil"), "Edit") : null,
+        m.family === "smart" ? h("button", { class: "btn", type: "button", onclick: async () => { if (await openSmartEditor({ id: m.id })) loadFolder(state.path); } },
+          icon("pencil"), "Edit") : null)));
 }
 
 export function yoursHead(f) {

@@ -206,3 +206,27 @@ def test_your_own_come_and_go_and_reach_music_apps(client):
     assert "O songs" not in smart_list(c)
     assert c.delete("/api/smart-playlists/nope").status_code == 404
     assert c.delete("/api/smart-playlists/" + mine["key"]).status_code == 404
+
+
+def test_the_editor_makes_checks_edits_and_copies(client):
+    """Issue #47: make a smart playlist from rules typed in, see how many songs it picks as you go, edit
+    and rename your own; a library .nsp file (which another server may read) is only ever copied."""
+    c = client
+    bad = c.post("/api/smart-playlists/check", json={"text": '{"all": [{"frobnicate": {}}]}'}).json()
+    assert not bad["ok"] and "frobnicate" in bad["error"]
+    good = c.post("/api/smart-playlists/check", json={"text": '{"all": [{"contains": {"title": ""}}]}', "name": "Everything"}).json()
+    assert good["ok"] and good["count"] == 3 and good["name"] == "Everything"
+    assert c.post("/api/smart-playlists", json={"text": '{"all": [{"frobnicate": {}}]}', "name": "x"}).status_code == 422
+    made = c.post("/api/smart-playlists", json={"text": '{"name": "In the text", "all": [{"contains": {"title": ""}}]}', "name": "Everything"}).json()
+    mine = next(p for p in made["playlists"] if p["name"] == "Everything")  # the name field wins over one in the text
+    assert mine["source"] == "yours" and mine["count"] == 3
+    text = c.get(f"/api/smart-playlists/{mine['id']}/text").json()
+    assert text["editable"] and '"name"' not in text["text"] and '"contains"' in text["text"]
+    edited = c.put(f"/api/smart-playlists/{mine['key']}", json={"text": '{"all": [{"is": {"loved": true}}]}', "name": "Loved, renamed"}).json()
+    again = next(p for p in edited["playlists"] if p["id"] == mine["id"])
+    assert again["name"] == "Loved, renamed" and again["count"] == 0
+    assert c.put(f"/api/smart-playlists/{mine['key']}", json={"text": "not json", "name": "x"}).status_code == 422
+    lib = smart_list(c)["Loved songs"]
+    copy = c.get(f"/api/smart-playlists/{lib['id']}/text").json()
+    assert not copy["editable"] and '"loved"' in copy["text"]
+    assert c.put("/api/smart-playlists/nope", json={"text": "{}", "name": "x"}).status_code == 404
