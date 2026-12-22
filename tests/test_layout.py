@@ -613,3 +613,41 @@ def test_albums_and_songs_can_be_sorted(page):
         page.wait_for_timeout(300)
         page.screenshot(path=os.path.join(os.environ["LAYOUT_SHOTS"], f"sort-{page.layout}.png"))
         page.keyboard.press("Escape")
+
+
+@pytest.mark.parametrize("page", ["phone"], indirect=True)
+def test_settings_ask_again_when_an_answer_never_comes(page):
+    """A request caught by the server restarting may never be answered, nor fail: settings ask once more."""
+    asked = []
+
+    def first_never(route):
+        asked.append(1)
+        if len(asked) > 1:
+            route.continue_()
+    page.route("**/api/mixes/settings", first_never)
+    page.evaluate("""async () => { const src = document.querySelector('script[type=module]').src.replace(/app\\.js.*/, 'js/settings.js'); (await import(src)).openSettings('listening'); }""")
+    page.wait_for_timeout(1500)
+    assert page.locator("#set-mixes .loading").count() == 1 and len(asked) == 1
+    page.locator("#set-mixes .set-row").first.wait_for(timeout=9000)
+    assert len(asked) == 2 and page.locator("#set-mixes .loading").count() == 0
+
+
+@pytest.mark.parametrize("page", ["phone", "desktop"], indirect=True)
+def test_a_playlists_page_can_be_played(page):
+    """Play and Shuffle come first on a playlist's page, and its buttons never run off a phone's screen."""
+    paths = [f"{ALBUM}/{n:02d} Song {n}.flac" for n in (4, 5, 6)]
+    pid = page.evaluate("""async (paths) => { const r = await fetch('/api/playlists', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Road trip', paths }) }); return (await r.json()).id; }""", paths)
+    try:
+        page.evaluate(f"location.hash = '#yours/playlist/{pid}'")
+        play = page.locator(".yours-head button", has_text="Play")
+        play.wait_for()
+        page.wait_for_timeout(500)
+        assert covered(play) == "" and page.locator(".yours-head button", has_text="Shuffle").is_enabled()
+        assert page.evaluate("[...document.querySelectorAll('.yours-tools .btn')].every((b) => b.getBoundingClientRect().right <= innerWidth)")
+        play.click()
+        page.wait_for_timeout(300)
+        queued = page.evaluate("""() => { const src = document.querySelector('script[type=module]').src.replace(/app\\.js.*/, 'js/player.js');
+          return import(src).then((m) => Array.from({ length: 50 }, (_, i) => m.queueSong(i)).filter(Boolean).map((t) => t.path)); }""")
+        assert paths[2] in queued and set(queued) <= set(paths)  # this playlist, and only it (the first is playing, not waiting)
+    finally:
+        page.evaluate("(id) => fetch(`/api/playlists/${id}`, { method: 'DELETE' })", pid)

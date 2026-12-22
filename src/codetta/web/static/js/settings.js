@@ -106,11 +106,18 @@ function drawGeneral() {
 
 /** Draw one part of a section. If the server can't be reached (offline, a tab left on an old address),
  *  it says so with a Try again button, never an endless "Loading…". */
+/** ``build()``, or an error once it has taken ``ms``. A request caught by the server restarting (an update)
+ *  can wait on its dead connection for good on a phone, and never fail. */
+const within = (ms, build) => new Promise((done, fail) => {
+  const late = setTimeout(() => fail(Object.assign(new Error("The Codetta server is taking too long to answer. Try again in a moment."), { late: true })), ms);
+  Promise.resolve().then(build).then(done, fail).finally(() => clearTimeout(late));
+});
+
 async function fill(sel, build) {
   const box = $(sel);
   setKids(box, h("p", { class: "loading set-pad" }, "Loading…"));
   try {
-    setKids(box, await build());
+    setKids(box, await within(6000, build).catch((err) => { if (!err.late) throw err; return within(20000, build); })); // once more by itself
   } catch (err) {
     setKids(box, h("div", { class: "set-pad set-failed" },
       h("p", {}, err?.message || "Couldn't load this."),

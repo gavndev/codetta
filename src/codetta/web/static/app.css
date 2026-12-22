@@ -3753,7 +3753,7 @@ dialog.confirm.wipe-final-step .sheet-head h2 { width: 100%; }
 .folders.yours-host { display: block; border-top: 0; }
 .yours-head h1 { font-size: 44px; }
 .yours-head p { color: var(--muted); margin-top: 6px; }
-.yours-tools { display: flex; gap: 8px; margin-top: 12px; }
+.yours-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .yours-tools .btn { display: inline-flex; align-items: center; gap: 6px; }
 .yours-tools .btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .yours-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin: 8px 0 28px; }

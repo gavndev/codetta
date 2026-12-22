@@ -5,6 +5,8 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 ## Unreleased
 
 - **Sort your albums and songs.** Home's Albums and Songs pages have a new chip beside the title: sort by artist, title, date added, release date or most played, either way round, as a grid or a list. Each page remembers its own, and playing from the list follows the order you see.
+- **Play and Shuffle on a playlist's page**, first in its row of buttons, as albums have them.
+- **Fix: Settings could say "Loading…" forever.** Opening Settings just as the server restarted (an update, say) could leave parts of it waiting for good, mostly on a phone. They now ask again by themselves after a few seconds, and offer Try again if that fails too.
 - **Fix: tagger scripts with `$datetime` were turned down** ([#53](https://github.com/gavndev/codetta/issues/53)). Codetta now knows it, and nearly every other Picard function it was missing: 30 in all, among them `$dateformat`, `$year`, `$join`, `$slice`, `$sortmulti`, `$unique`, `$map`, `$foreach`, `$while`, `$ne`, `$eq_any` and `$max`, in tagger scripts, naming patterns and Fill a tag alike. The few that need what Codetta doesn't keep (`$performer`, `$countryname`, `$is_complete`, `$matchedtracks`) say so by name.
 
 ## 0.23.4 (2026-12-22)

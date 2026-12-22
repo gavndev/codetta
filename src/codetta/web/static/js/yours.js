@@ -502,6 +502,8 @@ export function yoursHead(f) {
   if (y.view === "playlist") {
     if (ro.id !== y.id) ro.on = false; // another playlist: reordering starts off
     const filtered = !!state.filter || state.tagFilters.length > 0;
+    tools.push(h("button", { class: "btn primary", type: "button", disabled: !n, onclick: () => playAll(f.tracks) }, icon("play"), "Play"),
+      h("button", { class: "btn", type: "button", disabled: n < 2, onclick: () => playAll(f.tracks, true) }, icon("shuffle"), "Shuffle"));
     tools.push(h("button", { class: `btn${ro.on ? " primary" : ""}`, type: "button", disabled: n < 2 || (filtered && !ro.on),
       title: filtered ? "Clear the search box and tag filter to reorder" : "Drag songs into a new order",
       onclick: () => { ro.on = !ro.on; ro.id = y.id; renderFolderHead(); renderTracks(); } }, icon("grip"), ro.on ? "Done" : "Reorder"));
