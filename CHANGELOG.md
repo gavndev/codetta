@@ -2,7 +2,9 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.23.5 (2026-12-22)
+
+Sort your albums and songs, nearly every Picard script function, and playlists with a Play button.
 
 - **Sort your albums and songs.** Home's Albums and Songs pages have a new chip beside the title: sort by artist, title, date added, release date or most played, either way round, as a grid or a list. Each page remembers its own, and playing from the list follows the order you see.
 - **Play and Shuffle on a playlist's page**, first in its row of buttons, as albums have them.
