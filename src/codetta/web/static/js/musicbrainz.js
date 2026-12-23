@@ -34,7 +34,34 @@ const mb = {
   openFiles: new Set(),
   token: 0,
   timer: null,
+  asking: new Set(), // tickets of the requests under way, to stop them by
+  stopped: false, // the person pressed Stop
 };
+
+/** Ask the server, in a way mbStop() can end. */
+async function mbAsk(url, body) {
+  const ticket = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  mb.asking.add(ticket);
+  try { return await api("POST", url, { ...body, ticket }); } finally { mb.asking.delete(ticket); }
+}
+
+/** Forget what's being asked. The server is told too: MusicBrainz is asked one thing at a time, so a
+ *  request left waiting for a slow answer would hold up the next one. */
+function mbStop() {
+  clearTimeout(mb.timer);
+  mb.token++;
+  mb.busy = false;
+  if (!mb.asking.size) return;
+  api("POST", "/api/musicbrainz/stop", { tickets: [...mb.asking].slice(-20) }).catch(() => {}); // it ends by itself then
+  mb.asking.clear();
+}
+
+function mbStopPressed() {
+  mbStop();
+  mb.stopped = true;
+  renderMbSearch();
+  $("#mb-body .mb-sound .btn")?.focus();
+}
 
 function mbTarget() {
   const n = state.selected.size;
@@ -54,8 +81,10 @@ const sourceName = () => (mb.source === "auto" && !connectionOn("musicbrainz") ?
 /** Open the match dialog for any set of files; ``release`` jumps straight to its review.
  *  ``refresh``: the files' own release fetched again, showing only what changed on MusicBrainz since. */
 export function openMusicBrainzFor(target, { release = null, recordings = {}, onWritten = null, onClose = null, source = "auto", refresh = false } = {}) {
+  mbStop();
+  $("#mb-dialog").addEventListener("close", mbStop); // the same listener is only ever added once
   Object.assign(mb, {
-    target, source, query: { album: "", artist: "", link: "" }, results: null, error: null,
+    stopped: false, target, source, query: { album: "", artist: "", link: "" }, results: null, error: null,
     release: null, proposal: null, pairs: {}, fields: null, mode: "overwrite", cover: refresh ? "none" : "missing",
     openGroups: new Set(), openFiles: new Set(), recordings: recordings || {}, sound: null, onWritten,
     refresh, replaceHand: false,
@@ -78,17 +107,20 @@ export function folderMatched() {
 }
 
 async function mbSearch(extra) {
-  const token = ++mb.token;
+  mbStop();
+  const token = mb.token;
+  const typed = JSON.stringify(mb.query);
+  mb.stopped = false;
   mb.busy = true;
   mb.error = null;
   mb.needsAcoustID = false;
   mb.release = null;
   renderMbSearch();
   try {
-    const res = await api("POST", "/api/musicbrainz/search", { ...mb.target.body, ...extra, source: mb.source || "auto" });
+    const res = await mbAsk("/api/musicbrainz/search", { ...mb.target.body, ...extra, source: mb.source || "auto" });
     if (token !== mb.token) return;
     mb.results = res;
-    if (!extra.release) Object.assign(mb.query, { album: res.query.album, artist: res.query.artist });
+    if (!extra.release && typed === JSON.stringify(mb.query)) Object.assign(mb.query, { album: res.query.album, artist: res.query.artist });
     // A pasted link names exactly one release: go straight to the review.
     if (extra.release && res.candidates.length === 1) { mbPick(res.candidates[0].id); return; }
   } catch (err) {
@@ -101,13 +133,15 @@ async function mbSearch(extra) {
 
 /** Identify by sound: fingerprint the files on the server, ask AcoustID what they are. */
 async function mbIdentify() {
-  const token = ++mb.token;
+  mbStop();
+  const token = mb.token;
+  mb.stopped = false;
   mb.busy = "sound";
   mb.error = null;
   mb.needsAcoustID = false;
   renderMbSearch();
   try {
-    const res = await api("POST", "/api/musicbrainz/identify", mb.target.body);
+    const res = await mbAsk("/api/musicbrainz/identify", mb.target.body);
     if (token !== mb.token) return;
     mb.results = res;
     mb.recordings = res.recordings;
@@ -198,9 +232,11 @@ function renderMbSearch() {
     if (link.value.trim()) mbSearch({ release: link.value.trim() });
   };
   const res = mb.results;
+  const waiting = (text) => h("div", { class: "loading mb-waiting" }, h("span", { role: "status" }, text),
+    h("button", { class: "btn", type: "button", onclick: mbStopPressed }, "Stop"));
   let list;
-  if (mb.busy === "sound") list = h("p", { class: "loading" }, "Listening to your songs, then asking AcoustID… (a few seconds per song)");
-  else if (mb.busy) list = h("p", { class: "loading" }, `Asking ${sourceName()}…`);
+  if (mb.busy === "sound") list = waiting("Listening to your songs, then asking AcoustID… (a few seconds per song)");
+  else if (mb.busy) list = waiting(`Asking ${sourceName()}…`);
   else if (mb.error) list = h("div", { class: "error-box" }, mb.error,
     mb.needsAcoustID ? h("button", { class: "btn mb-connect", type: "button", onclick: () => openSettings("connections", "acoustid-box") }, "Connect AcoustID") : null);
   else if (res && !res.candidates.length) {
@@ -225,6 +261,7 @@ function renderMbSearch() {
         h("span", { class: `mb-score ${c.score >= 85 ? "good" : c.score >= 60 ? "ok" : "low"}`, title: "How well this release fits these files" }, `${c.score}%`),
         h("span", { class: "mb-chev" }, icon("chevron"))))));
   }
+  else if (mb.stopped) list = h("p", { class: "mb-empty" }, "Stopped. Search again whenever you like.");
   const sound = mb.sound;
   const unknown = sound ? sound.files.filter((f) => f.status !== "identified") : [];
   const catalogOnly = mb.source && mb.source !== "auto";
@@ -234,7 +271,7 @@ function renderMbSearch() {
       h("span", {}, sound
         ? `Recognised ${sound.identified} of ${plural(sound.total, "song")}.${unknown.length ? ` Not recognised: ${unknown.slice(0, 3).map((f) => relativeToFolder(f.path)).join(", ")}${unknown.length > 3 ? ` +${unknown.length - 3} more` : ""}.` : ""}`
         : "Works even on untagged files. Codetta fingerprints each song here and sends only that code to AcoustID.")),
-    h("button", { class: "btn", type: "button", disabled: !!mb.busy, "aria-busy": String(mb.busy === "sound"), onclick: mbIdentify },
+    h("button", { class: "btn", type: "button", disabled: mb.busy === "sound", "aria-busy": String(mb.busy === "sound"), onclick: mbIdentify },
       mb.busy === "sound" ? "Listening…" : sound ? "Listen again" : "Listen")) : null;
   setKids(body,
     h("p", { class: "mb-lead" }, `Find the release for ${mb.target.label}. Pick the exact edition (year, country, format), then review every change before it's written.`),
@@ -245,10 +282,10 @@ function renderMbSearch() {
     h("form", { class: "mb-search", onsubmit: search },
       h("label", { class: "field" }, h("span", { class: "field-label" }, "Album"), album),
       h("label", { class: "field" }, h("span", { class: "field-label" }, "Artist"), artist),
-      h("button", { class: "btn", type: "submit", disabled: mb.busy }, icon("search"), "Search")),
+      h("button", { class: "btn", type: "submit", disabled: mb.busy === "sound" }, icon("search"), "Search")),
     catalogOnly ? null : h("form", { class: "mb-link", onsubmit: useLink },
       h("label", { class: "field" }, h("span", { class: "field-label" }, "Or paste a release link"), link),
-      h("button", { class: "btn", type: "submit", disabled: mb.busy }, "Use link")),
+      h("button", { class: "btn", type: "submit", disabled: mb.busy === "sound" }, "Use link")),
     list);
   const credit = { deezer: ["Deezer", "https://www.deezer.com"], itunes: ["iTunes", "https://music.apple.com"],
     discogs: ["Discogs", "https://www.discogs.com"] }[mb.source] || ["MusicBrainz", "https://musicbrainz.org"];
@@ -354,7 +391,7 @@ function mbPreview(delay = 200) {
   mb.timer = setTimeout(async () => {
     const token = ++mb.token;
     try {
-      const p = await api("POST", "/api/musicbrainz/preview", mbBody({ fresh: mb.refresh && !mb.proposal }));
+      const p = await mbAsk("/api/musicbrainz/preview", mbBody({ fresh: mb.refresh && !mb.proposal }));
       if (token !== mb.token) return;
       mb.proposal = p;
       if (mb.refresh) mb.release = p.release.id;
@@ -377,7 +414,7 @@ function mbValue(values) {
 function renderMbReview() {
   const body = $("#mb-body");
   const p = mb.proposal;
-  const back = mb.refresh ? null : h("button", { class: "btn", type: "button", onclick: () => { mb.release = null; mb.busy = false; renderMbSearch(); } }, "Back");
+  const back = mb.refresh ? null : h("button", { class: "btn", type: "button", onclick: () => { mbStop(); mb.release = null; renderMbSearch(); } }, "Back");
   if (!p) {
     setKids(body, mb.error ? h("div", { class: "error-box" }, mb.error)
       : h("p", { class: "loading" }, mb.refresh ? "Asking MusicBrainz what's new…" : "Reading the release from MusicBrainz…"));
@@ -490,7 +527,7 @@ function renderMbReview() {
         h("div", { class: "mb-cand-artist", dir: "auto" }, r.artist),
         h("div", { class: "mb-cand-meta" }, mbMeta(r)),
         h("div", { class: "mb-release-links" },
-          mb.refresh ? null : h("button", { class: "link-btn", type: "button", onclick: () => { mb.release = null; mb.busy = false; renderMbSearch(); } }, "Choose another release"),
+          mb.refresh ? null : h("button", { class: "link-btn", type: "button", onclick: () => { mbStop(); mb.release = null; renderMbSearch(); } }, "Choose another release"),
           r.source === "musicbrainz" && connectionOn("musicbrainz") && !mb.refresh ? h("button", { class: "link-btn", type: "button", "aria-expanded": String(!!mb.showEditions),
             onclick: () => { mb.showEditions = !mb.showEditions; renderMbReview(); if (mb.showEditions) loadEditions(r.id); } }, "Other editions") : null,
           h("a", { href: r.url, target: "_blank", rel: "noopener noreferrer" }, "View on MusicBrainz")))),

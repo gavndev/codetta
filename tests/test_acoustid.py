@@ -409,3 +409,34 @@ def test_request_link_also_reads_the_documented_shape(tmp_path):
     acc = AcoustIDAccount(tmp_path / "acoustid.json", api, client="app")
     acc.request_link("server")
     assert acc.state == "pending" and acc.out()["link"]["code"] == "AB12-CD34"
+
+
+def test_a_stopped_search_lets_the_next_one_through(make_client, monkeypatch):
+    """Stop, then Listen: MusicBrainz is asked one thing at a time, and three times when it's busy, so
+    a search nobody waits for any more must not keep Listen waiting."""
+    import threading
+    import time
+
+    answers, busy = FakeMB.__call__, threading.Event()
+
+    def fetch(self, url):
+        if "slow" in url:
+            busy.set()
+            exc = ProviderError("MusicBrainz is busy")
+            exc.transient, exc.retry_after = True, 15
+            raise exc
+        return answers(self, url)
+
+    monkeypatch.setattr(FakeMB, "__call__", fetch)
+    c = make_client()
+    got = []
+    search = threading.Thread(target=lambda: got.append(c.post(
+        "/api/musicbrainz/search", json={"folder": FOLDER, "album": "slow", "ticket": "t1"})))
+    start = time.monotonic()
+    search.start()
+    assert busy.wait(5)
+    assert c.post("/api/musicbrainz/stop", json={"tickets": ["t1", "not-a-ticket"]}).status_code == 204
+    data = c.post("/api/musicbrainz/identify", json={"folder": FOLDER, "ticket": "t2"}).json()
+    search.join(5)
+    assert data["identified"] == 3 and data["candidates"][0]["id"] == REL
+    assert got[0].status_code == 409 and time.monotonic() - start < 10  # not the 30 seconds of retries

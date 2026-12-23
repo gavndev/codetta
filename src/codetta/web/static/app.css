@@ -1800,6 +1800,8 @@ dialog.sheet.wide { width: min(760px, calc(100vw - 32px)); }
 .mb-sound-text { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--muted); min-width: 0; }
 .mb-sound-text strong { color: var(--text); font-size: 14px; }
 .mb-sound .btn { flex: none; }
+.mb-waiting { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.mb-waiting .btn { flex: none; }
 .mb-heard { font-size: 12px; color: var(--success); font-weight: 500; }
 
 /* ---- Find in MusicBrainz: hollow button with a MusicBrainz-coloured gradient edge ---- */

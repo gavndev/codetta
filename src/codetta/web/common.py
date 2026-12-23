@@ -813,6 +813,11 @@ class PushSettingsIn(BaseModel):
 class MBTarget(BaseModel):
     paths: list[str] = Field(default=[], max_length=MAX_PATHS_PER_REQUEST)  # these files...
     folder: str | None = Field(default=None, max_length=MAX_PATH_CHARS)  # ...or the audio files directly in this folder (one album)
+    ticket: str = Field("", max_length=64)  # the page's own random name for this request, to stop it by
+
+
+class MBStopIn(BaseModel):
+    tickets: list[str] = Field(max_length=20)
 
 
 class MBSearchIn(MBTarget):

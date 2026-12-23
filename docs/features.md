@@ -442,7 +442,7 @@ whole match is one undoable entry in Activity. Tags are stored the way
 MusicBrainz Picard writes them.
 
 **Untagged or mystery files?** Turn on the AcoustID connection and press
-**Listen** in the match dialog. Codetta fingerprints each track on your server
+**Listen** in the match dialog (no need to wait for its first search). Codetta fingerprints each track on your server
 (only that short code and the length go to [AcoustID](https://acoustid.org)),
 finds the releases holding most of them, and pairs every file with its exact
 recording, whatever its name or track number says. From January 1, 2027

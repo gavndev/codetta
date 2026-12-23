@@ -22,20 +22,26 @@ tags and what you do with them stay there.
 ## Offline unless you opt in
 
 Out of the box Codetta never connects to the internet. Online features are
-*connections*, each off until you turn it on (on the first-run card or in
-**Account → Connections**), each saying exactly what it sends:
+*connections*, each off until you turn it on (in the first setup steps or in
+**Settings**), each saying exactly what it sends:
 
 | Connection | Sends | To |
 |---|---|---|
-| MusicBrainz | the album and artist names you search for, and the release IDs you pick | musicbrainz.org, coverartarchive.org |
-| Deezer | the album and artist names you search for, and the IDs of albums you pick | api.deezer.com, its image server |
+| MusicBrainz | the album and artist names you search for, and the release IDs you pick. The features you switch on ask by themselves too: the Inbox and Auto-match for the albums they work on, Library health for updates to matched albums, and artist pages to find the right artist | musicbrainz.org, coverartarchive.org |
+| Deezer | the album and artist names you search for, the IDs of albums you pick, the names of artists whose pictures Codetta shows, and the artist playing when Autoplay needs more songs | api.deezer.com, its image server |
 | iTunes | the album and artist names you search for, and the IDs of albums you pick | itunes.apple.com, is1-ssl.mzstatic.com |
 | Discogs | the album and artist names you search for, the IDs of releases you pick, and your Discogs token (in a header, to Discogs only) | api.discogs.com, i.discogs.com |
-| AcoustID | a fingerprint of each track's sound (a short code, never the audio) and its length, when you press Listen | api.acoustid.org |
-| LRCLIB lyrics | a track's artist, title, album and length, when you press Find lyrics | lrclib.net |
+| AcoustID | a fingerprint of each track's sound (a short code, never the audio) and its length, when you press Listen or the Inbox identifies a song by sound, with your AcoustID account's key if you connected one | api.acoustid.org |
+| LRCLIB lyrics | a track's artist, title, album and length, when you press Find lyrics or open the lyrics of a playing song that has none | lrclib.net |
+| Apple Music animated covers | the album and artist names of albums in your library, and requests for each album's page and video | itunes.apple.com, music.apple.com, mvod.itunes.apple.com |
+| Popular songs | the MusicBrainz recording IDs of the songs on an album you open in Home (to Deezer: the album and artist names instead) | api.listenbrainz.org, api.deezer.com |
+| Wikipedia bios | the Wikidata ID of the artist, album or genre you open | wikidata.org, wikipedia.org |
+| ListenBrainz | the MusicBrainz IDs of the artists playing, when Autoplay needs more songs; with your token, what you play | listenbrainz.org |
+| Last.fm | what you play (title, artist, album and when), once you've connected your account | ws.audioscrobbler.com |
+| AudioMuse-AI | the title and artist of the song playing, when Autoplay needs more songs | your AudioMuse-AI server |
 | Soulseek (slskd) | your searches, to your own slskd (which asks other Soulseek users) | your slskd server |
 | Lidarr | which folders changed; Codetta also reads Lidarr's folders and settings | your Lidarr server |
-| Music server | only a request to scan, when files change | your Navidrome, Jellyfin, Emby or Plex |
+| Music server | only a request to scan, when files change. If you link your account under Favourites in sync, also your favourites and searches for those songs | your Navidrome, Jellyfin, Emby, Plex or Lyrion |
 | Phone notifications | the title and text of each notification you chose to send (like an album name waiting in the inbox), and your token if the service needs one | ntfy.sh or your own ntfy, your Gotify server, or the webhook address you set |
 | Update check | nothing about you: it asks GitHub for the latest version, twice a day | api.github.com |
 
@@ -46,8 +52,11 @@ apps to do this); nothing identifies you.
 ## Your data
 
 Everything Codetta keeps lives in your config folder: your account (with a
-scrypt-hashed password), sessions, Activity, Tag Presets, the search
-index, and the settings you choose. Delete the folder and it's gone.
+scrypt-hashed password) and those of the people you add, sessions, Activity,
+Tag Presets, the search index, and the settings you choose. Your favourites,
+ratings, playlists and what you've played (which Stats and mixes are made from)
+are there too, separate for each person and never shown to the others, unless
+someone shares a playlist. Delete the folder and it's gone.
 
 ## Security
 

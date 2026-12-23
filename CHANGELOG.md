@@ -4,9 +4,13 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 ## 0.24.1 (unreleased)
 
-Security fixes, mostly for a Codetta you share with other people, and favourites sync for people with thousands of them. Updating is a good idea if you've added anyone in Settings → People, or have restored a backup.
+Security fixes, mostly for a Codetta you share with other people, favourites sync for people with thousands of them, and a match window you can hurry along. Updating is a good idea if you've added anyone in Settings → People, or have restored a backup.
 
 - **Fix: favourites sync works with thousands of favourites** ([#50](https://github.com/gavndev/codetta/issues/50)). With more than about 2,300 favourite songs, Navidrome's list was longer than Codetta read, and the sync stopped with "The server sent something that isn't JSON". Codetta now reads the whole list, and if an answer really does get cut off, it says so. Nothing was added or removed by the syncs that failed. Thanks to [jpfieber](https://github.com/jpfieber) for tracking it down to the line.
+
+- **Don't wait for MusicBrainz.** Match starts with a search by name, and until it finished you couldn't do anything else. Now you can press Listen straight away to identify the songs by sound, paste a link or search for something else, and there's a Stop button. Codetta really stops, too: a slow search no longer holds up what you ask next.
+
+- **The privacy, security and FAQ pages say what Codetta does today.** A few features had outgrown them. The privacy page now lists every connection you can switch on and what it sends.
 
 - **Security: listeners could look into the Inbox and Recently deleted.** Listeners only get to see your library, but a specially written address, a saved queue or a music app could show them names, tags and songs waiting in the Inbox or in Recently deleted. They couldn't change anything there. Every way in is closed now.
 

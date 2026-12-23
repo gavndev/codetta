@@ -731,3 +731,32 @@ def test_favourites_in_sync_in_settings(page):
     assert "212 favourites in both" in text and "3 added here, 12 added in Navidrome, 1 removed in Navidrome" in text
     card.locator("summary").click()
     assert "Snow · Band" in card.inner_text() and card.evaluate("(e) => e.scrollWidth <= e.clientWidth + 1")
+
+
+def test_a_search_for_a_match_can_be_stopped(page):
+    """Match opens with a search. Listen and Stop both work while it's under way, on screen and not covered."""
+    asked = []
+    page.route("**/api/musicbrainz/search", lambda r: asked.append(("search", r)))  # never answered
+    page.route("**/api/musicbrainz/identify", lambda r: asked.append(("identify", r)))
+    page.route("**/api/musicbrainz/stop", lambda r: (asked.append(("stop", r)), r.fulfill(status=204)))
+    page.evaluate("""async (folder) => {
+        const at = (file) => new URL(file, document.querySelector('script[type=module]').src).href;
+        const { state } = await import(at('js/state.js'));
+        for (const c of state.connections.connections) if (['musicbrainz', 'acoustid'].includes(c.id)) c.enabled = true;
+        const { openMusicBrainzFor } = await import(at('js/musicbrainz.js'));
+        openMusicBrainzFor({ body: { folder }, label: 'this folder' });
+    }""", ALBUM)
+    stop, listen = page.locator(".mb-waiting .btn"), page.locator(".mb-sound .btn")
+    stop.wait_for()
+    listen.click()  # straight past the search
+    page.get_by_text("Listening to your songs").wait_for()
+    assert listen.is_disabled()
+    if os.environ.get("LAYOUT_SHOTS"):
+        page.screenshot(path=f"{os.environ['LAYOUT_SHOTS']}/stop-{page.context.browser.browser_type.name}-{page.layout}.png")
+    stop.click()
+    page.get_by_text("Stopped. Search again").wait_for()
+    assert listen.is_enabled() and not stop.count()
+    page.wait_for_timeout(100)
+    assert sorted(a for a, _ in asked) == ["identify", "search", "stop", "stop"]
+    tickets = {r.request.post_data_json["ticket"] for a, r in asked if a != "stop"}
+    assert tickets == {t for a, r in asked if a == "stop" for t in r.request.post_data_json["tickets"]} and len(tickets) == 2

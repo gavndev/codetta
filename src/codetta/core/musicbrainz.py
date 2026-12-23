@@ -25,7 +25,9 @@ import time
 import unicodedata
 import urllib.parse
 from collections import OrderedDict
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 
 from codetta.core.providers import ProviderError
@@ -208,6 +210,30 @@ MAX_RETRY_WAIT = 15.0  # never wait longer than this for one "Retry-After"
 MB_TIMEOUT = 20  # big releases with credits can take MusicBrainz well over 8 seconds
 
 
+class Stopped(Exception):
+    """The person pressed Stop. Not a ProviderError: nothing went wrong, so nothing else should be tried."""
+
+
+_stop: ContextVar[threading.Event | None] = ContextVar("stop", default=None)
+
+
+@contextmanager
+def stoppable(event: threading.Event) -> Iterator[None]:
+    """What's asked of MusicBrainz in here ends with Stopped soon after ``event`` is set. Requests go one at
+    a time and a busy MusicBrainz is asked three times, so one nobody waits for any more would hold up the next."""
+    before = _stop.set(event)
+    try:
+        yield
+    finally:
+        _stop.reset(before)
+
+
+def check_stopped() -> None:
+    event = _stop.get()
+    if event is not None and event.is_set():
+        raise Stopped
+
+
 class MusicBrainz:
     def __init__(self, fetch: Fetcher, base: str = MB_BASE, min_interval: float = 1.0,
                  clock: Callable[[], float] = time.monotonic, sleep: Callable[[float], None] = time.sleep) -> None:
@@ -220,6 +246,13 @@ class MusicBrainz:
         self._cache: OrderedDict[str, object] = OrderedDict()
         self._cache_lock = threading.Lock()
 
+    def _pause(self, seconds: float) -> None:
+        event = _stop.get()
+        if event is None:
+            self._sleep(seconds)
+        elif event.wait(seconds):
+            raise Stopped
+
     def _get(self, path: str, params: dict[str, str], fresh: bool = False) -> object:
         url = f"{self.base}/{path}?{urllib.parse.urlencode({**params, 'fmt': 'json'})}"
         with self._cache_lock:
@@ -230,17 +263,19 @@ class MusicBrainz:
             for attempt in range(1, len(RETRY_WAITS) + 2):
                 wait = self._last + self.min_interval - self._clock()
                 if wait > 0:
-                    self._sleep(wait)
+                    self._pause(wait)
+                check_stopped()
                 try:
                     data = self.fetch(url)
                     break
                 except ProviderError as exc:
+                    check_stopped()
                     # Busy (503/429), timed out or dropped: MusicBrainz is often briefly overloaded.
                     # Back off (as long as it asks, within reason) and try again, a few times.
                     if not getattr(exc, "transient", False) or attempt > len(RETRY_WAITS):
                         raise
                     asked = getattr(exc, "retry_after", None)
-                    self._sleep(min(MAX_RETRY_WAIT, asked) if asked else RETRY_WAITS[attempt - 1])
+                    self._pause(min(MAX_RETRY_WAIT, asked) if asked else RETRY_WAITS[attempt - 1])
                 finally:
                     self._last = self._clock()
         with self._cache_lock:
