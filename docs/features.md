@@ -1108,7 +1108,8 @@ Working through a big existing library? Point Codetta's music folder at it and u
 instead: it fixes albums where they are, without copying anything through the inbox.
 
 **Import** music straight from your computer or phone with the Import button,
-or drag files onto the page. They land in the inbox and take the same route.
+or drag files onto the page. Whole folders work too, with the folders inside them
+(on an iPhone from iOS 18.4). They land in the inbox and take the same route.
 
 <p align="center">
   <img src="media/inbox.webp" alt="The inbox with four downloaded songs: three matched to their albums, one of them already in the library, one not found. Reviewing Hyperballad and writing its tags from Björk's Post" width="900">

@@ -10,6 +10,8 @@ Security fixes, mostly for a Codetta you share with other people, favourites syn
 
 - **Don't wait for MusicBrainz.** Match starts with a search by name, and until it finished you couldn't do anything else. Now you can press Listen straight away to identify the songs by sound, paste a link or search for something else, and there's a Stop button. Codetta really stops, too: a slow search no longer holds up what you ask next.
 
+- **Import whole folders from your phone.** Quick import and Import and match could only take a whole folder on a computer. Phones get **Choose a folder** too now: an album or a folder of albums, with the folders inside kept as they are. On an iPhone it needs iOS 18.4 or later.
+
 - **The privacy, security and FAQ pages say what Codetta does today.** A few features had outgrown them. The privacy page now lists every connection you can switch on and what it sends.
 
 - **Security: listeners could look into the Inbox and Recently deleted.** Listeners only get to see your library, but a specially written address, a saved queue or a music app could show them names, tags and songs waiting in the Inbox or in Recently deleted. They couldn't change anything there. Every way in is closed now.

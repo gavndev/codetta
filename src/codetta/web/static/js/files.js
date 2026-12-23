@@ -510,6 +510,10 @@ export function quickImportFolder() {
   return f && !f.search && !f.yours && !f.mb && f.path && !isSpecialPath(f.path) ? f.path : null;
 }
 
+// Can this browser pick a whole folder? iPhones can since iOS 18.4. Before that they had "webkitdirectory" but
+// ignored it, so a phone is asked for something else that arrived with 18.4 (iterator helpers) as well.
+const canPickFolder = (input) => "webkitdirectory" in input && (!isPhone() || typeof globalThis.Iterator?.prototype?.map === "function");
+
 /** ``quick``: straight into the open folder, as they are (no matching, nothing moved after). */
 export function pickImport({ quick = false } = {}) {
   const to = quick ? quickImportFolder() : null;
@@ -522,8 +526,7 @@ export function pickImport({ quick = false } = {}) {
   files.addEventListener("change", take(files, false));
   folder.addEventListener("change", take(folder, true));
   document.body.append(files, folder);
-  const canFolder = "webkitdirectory" in folder && !isPhone();
-  if (!canFolder) { files.click(); return; }
+  if (!canPickFolder(folder)) { files.click(); return; }
   ask({ title: "Import music", message: "Pick some files, or a whole folder (an album, or several).",
     confirmLabel: "Choose a folder", cancelLabel: "Choose files" }).then((wantFolder) => {
     if (wantFolder !== null) (wantFolder ? folder : files).click(); // tapped outside: neither
