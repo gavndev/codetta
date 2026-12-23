@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import http.client
 import json
 import re
 import secrets
@@ -56,6 +57,7 @@ CHECK_EVERY_SECONDS = 3600
 RETRY_SECONDS = 120.0  # a scan that failed is tried once more after this; failing twice notifies
 CLIENT = "codetta"
 SUBSONIC_VERSION = "1.16.1"
+ANSWER_LIMIT = 100_000_000  # bytes read of one answer: a favourite song is about 2 kB in getStarred2, and people have thousands
 
 
 class ServerError(Exception):
@@ -75,9 +77,16 @@ def http_request(method: str, url: str, headers: dict, body: bytes | None, timeo
     req = urllib.request.Request(url, data=body, method=method, headers=headers)
     try:
         with own_server_opener.open(req, timeout=timeout) as resp:  # noqa: S310 (the admin's own server)
-            return resp.status, resp.read(5_000_000)
+            raw = resp.read(ANSWER_LIMIT + 1)
+            if len(raw) > ANSWER_LIMIT:  # never half an answer: it would look like a broken one
+                raise ServerError(f"The server's answer is over {ANSWER_LIMIT // 1_000_000} MB, more than Codetta reads.")
+            if resp.length:  # what's still missing of what it said it would send
+                raise ServerError("The connection to the server broke off in the middle of its answer.")
+            return resp.status, raw
     except urllib.error.HTTPError as exc:
         return exc.code, exc.read(100_000) if exc.fp else b""
+    except http.client.IncompleteRead as exc:
+        raise ServerError("The connection to the server broke off in the middle of its answer.") from exc
     except (urllib.error.URLError, OSError, ValueError) as exc:
         reason = getattr(exc, "reason", exc)
         raise ServerError(f"Couldn't reach the server: {reason}") from exc

@@ -311,3 +311,54 @@ def test_a_change_goes_over_soon(client):
     assert not c.fav._due("")
     a.tried -= favsync.EVERY
     assert c.fav._due("")
+
+
+@pytest.fixture
+def real_server():
+    """Navidrome behind real HTTP, as Codetta meets it (the tests above answer in memory)."""
+    import http.server
+    import threading
+    nd = Navidrome()
+    nd.short = 0  # leave this many bytes off the end of each answer
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            status, body = nd("GET", URL + self.path, {}, None)
+            self.send_response(status)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body[:len(body) - nd.short])
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield nd, f"http://127.0.0.1:{server.server_port}"
+    server.shutdown()
+    server.server_close()
+
+
+def test_thousands_of_favourites_are_read_whole(real_server):
+    """#50: 2,713 favourites made a 5.9 MB answer, and Codetta stopped reading at 5 MB."""
+    from codetta.core.mediaserver import SubsonicClient, http_request
+    nd, url = real_server
+    for i in range(3000):
+        nd.songs[f"x{i}"] = {"id": f"x{i}", "title": f"Song {i}", "artist": "Band", "album": "Long", "albumId": "al-Long", "comment": "x" * 2100}
+        nd.star("gav", "s", f"x{i}")
+    there = favsync.There(SubsonicClient(url, "gav", "pw", http_request), None)
+    starred = there.starred()
+    assert len(starred) == 3000 and ("s", "x2999") in starred
+
+
+def test_an_answer_that_is_cut_off_says_so(real_server, monkeypatch):
+    from codetta.core import mediaserver
+    nd, url = real_server
+    client = mediaserver.SubsonicClient(url, "gav", "pw", mediaserver.http_request)
+    nd.short = 5
+    with pytest.raises(ServerError, match="broke off"):
+        client.call("ping")
+    nd.short = 0
+    monkeypatch.setattr(mediaserver, "ANSWER_LIMIT", 20)
+    with pytest.raises(ServerError, match="more than Codetta reads"):
+        client.call("ping")

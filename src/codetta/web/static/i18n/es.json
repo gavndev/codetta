@@ -2252,6 +2252,8 @@
   "The server is busy checking other sign-ins. Try again in a moment.": "El servidor está ocupado revisando otros inicios de sesión. Inténtalo de nuevo en un momento.",
   "The server said {status}.": "El servidor respondió {status}.",
   "The server said: {code}": "El servidor dijo: {code}",
+  "The connection to the server broke off in the middle of its answer.": "La conexión con el servidor se cortó a mitad de su respuesta.",
+  "The server's answer is over {size} MB, more than Codetta reads.": "La respuesta del servidor supera los {size} MB, más de lo que Codetta lee.",
   "The server sent something that isn't JSON. Is the address pointing at {name}?": "El servidor envió algo que no es JSON. ¿La dirección apunta a {name}?",
   "The server turned down the username or password.": "El servidor rechazó el usuario o la contraseña.",
   "The server's address should look like http://navidrome:4533 or http://192.168.1.50:8096": "La dirección del servidor debería ser como http://navidrome:4533 o http://192.168.1.50:8096",
