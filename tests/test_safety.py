@@ -361,7 +361,7 @@ def test_disk_full_while_copying(engine, fixture_copy, monkeypatch):
     def disk_full(*args, **kwargs):
         raise OSError(28, "No space left on device")
 
-    monkeypatch.setattr("codetta.core.engine.shutil.copy2", disk_full)
+    monkeypatch.setattr("codetta.core.engine._fast_copy", disk_full)
 
     with pytest.raises(MetadataError, match="No space left"):
         engine.update_tags(path, {"title": "Changed"})
