@@ -2,7 +2,7 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
-## 0.24.1 (unreleased)
+## 0.24.1 (2026-12-23)
 
 Security fixes, mostly for a Codetta you share with other people, favourites sync for people with thousands of them, and a match window you can hurry along. Updating is a good idea if you've added anyone in Settings → People, or have restored a backup.
 
