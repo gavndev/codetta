@@ -633,9 +633,13 @@ class WriteBatch:
 _no_reflink_devs: set[int] = set()
 
 
+
 def _fast_copy(source: Path, dest: Path) -> None:
-    """Copy ``source`` to ``dest`` using a copy-on-write reflink when the filesystem supports it
-    (Btrfs, XFS, bcachefs on Linux), falling back to ``shutil.copy2`` elsewhere."""
+    """Copy a file using reflinks when supported, without requiring xattr support."""
+    def copy_basic_metadata() -> None:
+        st = source.stat()
+        shutil.copymode(source, dest)
+        os.utime(dest, ns=(st.st_atime_ns, st.st_mtime_ns))
     if os.name == "posix":
         dev = None
         try:
@@ -647,12 +651,14 @@ def _fast_copy(source: Path, dest: Path) -> None:
                 import fcntl
                 with open(source, "rb") as sf, open(dest, "wb") as df:
                     fcntl.ioctl(df.fileno(), 0x40049409, sf.fileno())  # Linux FICLONE
-                shutil.copystat(source, dest)
-                return
             except (ImportError, OSError):
                 if len(_no_reflink_devs) < 64:
                     _no_reflink_devs.add(dev)
-    shutil.copy2(source, dest)
+            else:
+                copy_basic_metadata()
+                return
+    shutil.copyfile(source, dest)
+    copy_basic_metadata()
 
 
 def _copy_ownership(source: Path, dest: Path) -> None:

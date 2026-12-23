@@ -12,6 +12,7 @@ from codetta.core.engine import (
     MetadataError,
     TrackMetadata,
     UnsupportedFormatError,
+    _fast_copy,
 )
 from tests.conftest import SAMPLE_CHANNELS, SAMPLE_DURATIONS, EXPECTED_TAGS, SAMPLE_FILES, SAMPLE_RATES
 
@@ -297,7 +298,10 @@ def test_freeform_tags_allowed_on_vorbis_formats(engine, fixture_copy):
     assert result.tags["mood"] == ["Chill"]
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root ignores file permissions")
+@pytest.mark.skipif(
+    hasattr(os, "geteuid") and os.geteuid() == 0,
+    reason="root ignores file permissions",
+)
 def test_read_only_file_is_refused(engine, fixture_copy):
     path = fixture_copy("sample.flac")
     path.chmod(0o444)
@@ -580,3 +584,29 @@ def test_an_empty_file_says_it_is_empty(tmp_path):
     junk.write_bytes(b"not audio at all, just some text")
     with pytest.raises(UnsupportedFormatError):
         MetadataEngine().load_metadata(junk)
+
+# --- _fast_copy: extended attribute failures ------------------------------------------------
+
+def test_fast_copy_works_without_xattr_support(tmp_path, monkeypatch):
+    """File copying must work when extended attribute operations fail."""
+    source = tmp_path / "source.flac"
+    dest = tmp_path / "dest.flac"
+
+    source.write_bytes(b"test audio data")
+    source.chmod(0o640)
+
+    timestamp = 1_700_000_000_000_000_000
+    os.utime(source, ns=(timestamp, timestamp))
+
+    def fail_copystat(*args, **kwargs):
+        raise OSError(5, "I/O error: extended attributes unavailable")
+
+    monkeypatch.setattr(shutil, "copystat", fail_copystat)
+
+    _fast_copy(source, dest)
+
+    assert dest.read_bytes() == source.read_bytes()
+    assert dest.stat().st_mtime_ns == timestamp
+
+    if os.name != "nt":
+        assert dest.stat().st_mode & 0o777 == 0o640

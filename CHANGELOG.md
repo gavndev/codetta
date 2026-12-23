@@ -12,6 +12,8 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 - **Fix: an album that couldn't be tagged was filed anyway.** It now stays in the Inbox, says why, and you can try again.
 
+- **Fix: editing tags on some network and cloud mounts.** Saving failed where the drive can't handle a file's extended attributes, as with some rclone and FUSE mounts. They're now kept where the drive can and left out where it can't, when tagging and when moving files between drives. Thanks to [Music47ell](https://github.com/Music47ell) for [the fix](https://github.com/gavndev/codetta/pull/57).
+
 ## 0.24.2 (2026-12-23)
 
 One new setting, for artists who are credited under more than one name.
