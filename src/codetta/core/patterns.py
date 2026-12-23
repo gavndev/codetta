@@ -447,6 +447,7 @@ _SCOPED = frozenset({"set", "get", "unset", "noop", "setmulti", "delete", "copy"
 
 _CALL = re.compile(r"\$([A-Za-z_][A-Za-z0-9_]*)\(")
 _PICARD_TAG = re.compile(r"%([A-Za-z_][A-Za-z0-9_]{0,62})%")
+_QUOTED = re.compile(r"'[^'\n]+'\s*[,)]")  # a whole value of a function in quotes
 _CODETTA_TAG = re.compile(r"\{[^{}%$]+\}")
 
 
@@ -507,6 +508,10 @@ def parse(pattern: str) -> tuple:
                 flush()
                 parts.append(Tag(m.group(1), every=True))
                 pos = m.end()
+            elif c == "'" and in_call and picard and not pattern.startswith("''", pos) \
+                    and (parts or "".join(text).strip() or not _QUOTED.match(pattern, pos)):
+                text.append(c)  # Picard has no quotes: Guns N' Roses. Only a whole value in them is Codetta's.
+                pos += 1
             elif c == "'" and in_call:
                 end = pattern.find("'", pos + 1)
                 if end < 0:
@@ -742,6 +747,16 @@ def _render(parts: tuple, ctx: _Ctx, top: bool) -> tuple[str, bool]:
                 v = ctx.kept.get(name, "") if p.name == "get" else store.get(name, "")
                 missing = missing or not v
                 out.append(v)
+        elif p.name in ("if", "if2"):
+            # Only the side that's used is worked out, as in Picard: a $set in the other one mustn't happen.
+            if p.name == "if":
+                side = 1 if _render(p.args[0], ctx, False)[0] else 2
+                v = _render(p.args[side], ctx, False)[0] if len(p.args) > side else ""
+            else:
+                v = next((x for a in p.args if (x := _render(a, ctx, False)[0])), "")
+            v = v[:MAX_RESULT]
+            missing = missing or not v
+            out.append(v)
         else:
             args = [_render(a, ctx, False)[0] for a in p.args]
             try:

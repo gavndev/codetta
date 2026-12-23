@@ -411,3 +411,29 @@ def test_loops_never_run_away():
 def test_picards_functions_that_arent_here_say_so():
     with pytest.raises(_p.PatternError, match=r"Picard's \$performer isn't in Codetta"):
         _p.parse("$performer(guitar)")
+
+
+def test_only_the_side_of_an_if_thats_used_is_worked_out():
+    """#56: every line of a script like this one ran its $set, so all albums went to the last artist's folder."""
+    script = """$if($rsearch(%albumartist%,^AC.DC.*),$set(_folder_artist,ACDC))
+$if($rsearch(%albumartist%,^Guns .* Roses),$set(_folder_artist,Guns N' Roses),$set(_other,yes))
+$if($rsearch(%albumartist%,^William Coulter.*),$set(_folder_artist,William Coulter))"""
+    hidden = lambda artist: _p.run_tagger([script], {"albumartist": [artist]})[1]  # noqa: E731
+    assert hidden("A.J. Croce") == {"_other": "yes"}
+    assert hidden("AC/DC") == {"_folder_artist": "ACDC", "_other": "yes"}
+    assert hidden("Guns N\u2019 Roses") == {"_folder_artist": "Guns N' Roses"}
+    assert hidden("William Coulter & Friends") == {"_folder_artist": "William Coulter", "_other": "yes"}
+    assert _ev("$set(x,1)$if2(%a%,$set(x,2)no)%x%", {"a": ["yes"]}) == "yes1"
+    assert _ev("$if(%a%,$if(%none%,$set(x,1),$set(x,2)))%x%", {"a": ["yes"]}) == "2"
+
+
+def test_an_apostrophe_in_a_picard_script_is_just_that():
+    """#56: the ones in Guns N' Roses and O'Connor paired up as quotes, and the lines between were lost."""
+    script = """$if($rsearch(%albumartist%,^Guns .* Roses),$set(_folder_artist,Guns N' Roses))
+$if($rsearch(%albumartist%,.*Hank Williams.*),$set(_folder_artist,Hank Williams))
+$if($rsearch(%albumartist%,^Sin.*ad O.*Connor),$set(_folder_artist,Sin\u00e9ad O'Connor))"""
+    for artist, folder in (("Guns N\u2019 Roses", "Guns N' Roses"), ("Hank Williams Jr.", "Hank Williams"), ("Sin\u00e9ad O\u2019Connor", "Sin\u00e9ad O'Connor")):
+        assert _p.run_tagger([script], {"albumartist": [artist]})[1] == {"_folder_artist": folder}
+    assert _ev("$if(%a%,'Til Tuesday)", {"a": ["x"]}) == "'Til Tuesday"
+    assert _ev("$if(%a%,'Live, 1999',Studio)", {"a": ["x"]}) == "Live, 1999"  # Codetta's quotes still work around a whole value
+    assert _ev("$if(%a%,Guns N'' Roses)", {"a": ["x"]}) == "Guns N' Roses"  # and its '' is still an apostrophe

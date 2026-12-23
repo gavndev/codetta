@@ -197,9 +197,13 @@ def register(app, shared) -> None:
             applied = res.get("release")  # the full summary of what was written
             if res["failed"]:
                 notes.append("1 song couldn't be tagged" if res["failed"] == 1 else f"{res['failed']} songs couldn't be tagged")
+                why = next((r["error"] for r in res["results"] if not r["ok"] and r.get("error")), "")
+                if why:
+                    notes.append(why)
         if g.upgrade and not notes:
             notes.extend(set_aside(g.upgrade))
-        if inbox.settings.organize or g.upgrade:
+        # Not tagged: it stays in the inbox, to try again. Filed now, it would go by its old tags.
+        if (inbox.settings.organize or g.upgrade) and not (applied and res["failed"]):
             org = organize_apply(OrganizeIn(paths=g.paths))
             ok = [r for r in org["results"] if r["ok"]]
             if ok:
