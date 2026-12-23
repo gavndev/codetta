@@ -2,6 +2,10 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **Fix metadata editing on filesystems without extended-attribute support.** File copying no longer relies on extended attributes when preserving permissions and timestamps, avoiding I/O errors on filesystems such as some FUSE/rclone mounts.
+
 ## 0.24.2 (2026-12-23)
 
 One new setting, for artists who are credited under more than one name.
