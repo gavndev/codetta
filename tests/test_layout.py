@@ -782,3 +782,32 @@ def test_a_whole_folder_can_be_imported(page, tmp_path, quick):
         chooser.value.set_files(tmp_path / "New Album")
     assert sorted(q["path"][0] for q in sent) == ["New Album/CD1/01 One.flac", "New Album/CD2/01 Two.flac"]
     assert [q.get("to") for q in sent] == ([[ALBUM]] * 2 if quick else [None] * 2)
+
+
+def test_searching_settings_on_a_phone_keeps_the_box_in_sight(page):
+    """The results come under the search box, best first; Back from one finds them again."""
+    if page.layout not in {"phone", "phone-app"}:
+        pytest.skip("a computer has the box beside the results")
+    page.evaluate("document.querySelector('#open-settings').click()")
+    box = page.locator("#set-search")
+    box.wait_for()
+    page.wait_for_timeout(500)
+    box.tap()
+    box.fill("album")
+    first = page.locator(".set-result").first
+    first.wait_for()
+    page.wait_for_timeout(500)
+    assert covered(page.locator(".set-search")) == "" and rect(first)["top"] >= rect(box)["bottom"]
+    assert first.locator(".switch-title").inner_text().lower().startswith("album")
+    box.fill("albmu")  # a slip of the finger
+    page.wait_for_timeout(300)
+    assert first.locator(".switch-title").inner_text().lower().startswith("album")
+    first.tap()
+    page.wait_for_timeout(700)
+    assert covered(page.locator("#set-title")) == ""
+    page.locator("#set-back").tap()
+    page.wait_for_timeout(700)
+    assert box.input_value() == "albmu" and covered(first) == ""
+    page.locator("#set-clear").tap()
+    page.wait_for_timeout(300)
+    assert page.locator(".set-result").count() == 0 and covered(page.locator(".set-nav-item").first) == ""

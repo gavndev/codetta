@@ -356,7 +356,8 @@
           <button class="btn primary set-done phone-only" type="button" data-close>Done</button>
         </div>
         <label class="set-search"><span class="visually-hidden">Search settings</span>
-          <input type="search" id="set-search" placeholder="Search settings" autocomplete="off" spellcheck="false" enterkeyhint="search"></label>
+          <input type="search" id="set-search" placeholder="Search settings" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
+          <button type="button" class="set-clear" id="set-clear" aria-label="Clear search" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 6 8 8M14 6l-8 8"/></svg></button></label>
         <div class="set-nav-list" id="set-nav-list" role="list"></div>
       </nav>
       <div class="set-main" id="set-main">

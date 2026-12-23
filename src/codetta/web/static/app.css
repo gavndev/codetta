@@ -5679,3 +5679,16 @@ body:has(.az-scrubber:not([hidden]):not(.az-off)) .browser { padding-right: max(
 .fs-missing { margin: 6px 0 0; padding-inline-start: 18px; overflow-wrap: anywhere; font-size: 13.5px; }
 .fs-more summary { min-height: 36px; display: flex; align-items: center; cursor: pointer; color: var(--muted); }
 @media (max-width: 760px) { .fs-more summary { min-height: 44px; } }
+
+/* Searching Settings: the box can be cleared, and on a phone the results take the sections' place under it. */
+.set-search { position: relative; display: block; flex: none; }
+.set-search input { padding-right: 44px; -webkit-appearance: none; appearance: none; }
+.set-search input::-webkit-search-cancel-button { display: none; }
+.set-clear { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 44px; height: 100%; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.set-clear[hidden] { display: none; }
+.set-clear svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.set-result mark { background: none; color: var(--spot); }
+@media (max-width: 760px) {
+  dialog.settings.searching .set-nav-list { display: none; }
+  .set-nav > .set-results { flex: 1; min-height: 0; align-content: start; overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(var(--keyboard, 0px) + 60px); animation: none; }
+}

@@ -4,6 +4,8 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 ## 0.24.3 (unreleased)
 
+- **Searching Settings works on a phone.** The search box stays in sight with the results right under it, the best match first. Small typos are fine, and Back returns to your results.
+
 - **Fix: albums filed under the wrong artist** ([#56](https://github.com/gavndev/codetta/issues/56)). If your tagger or naming script uses `$set` inside `$if`, it was set even when the condition didn't match, so a list of folder names sent every album to the last one. Only the side that applies runs now, as in Picard. Albums already filed in the wrong place can be put back with Undo in Activity. Thanks to [jpfieber](https://github.com/jpfieber) for the report, scripts and all.
 
 - **Fix: apostrophes in Picard scripts.** Two names like "Guns N' Roses" and "Sinéad O'Connor" in one script were read as a pair of quotes, and every line between them was skipped.

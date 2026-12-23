@@ -337,7 +337,8 @@ async function showSection(id, target = null) {
   set.current = id;
   const d = dialog();
   d.classList.toggle("in-section", !!id);
-  $("#set-results").hidden = true;
+  // On a phone the results sit under the search box: a setting opened from them slides over, and Back finds them again.
+  if (!isPhone() || !$("#set-search").value.trim()) hideResults();
   for (const sec of d.querySelectorAll(".set-section")) sec.hidden = sec.dataset.section !== id;
   $("#set-title").textContent = id ? tr((SECTIONS.find((s) => s.id === id) || sectionOf(id)).title) : "";
   for (const b of $("#set-nav-list").children) b.setAttribute("aria-current", b.dataset.section === id ? "page" : "false");
@@ -353,7 +354,7 @@ function go(id, target = null) {
     history.pushState({ settings: id }, "");
     set.depth += 1;
   }
-  $("#set-search").value = "";
+  if (!isPhone()) $("#set-search").value = "";
   // A search result inside a folded group (like Library health's checks): unfold it first.
   for (let el = target?.closest?.("details"); el; el = el.parentElement?.closest("details")) el.open = true;
   showSection(id, target);
@@ -375,6 +376,8 @@ export async function openSettings(section = null, target = null) {
     set.current = null;
     set.depth = 0;
     $("#set-search").value = "";
+    $("#set-clear").hidden = true;
+    hideResults();
     renderNav();
     renderConnections();
     loadConnections().then(renderConnections); // pick up changes from other devices
@@ -407,26 +410,60 @@ function onPop() {
 
 // ---- Search ----------------------------------------------------------------------------------------------
 
+function hideResults() {
+  $("#set-results").hidden = true;
+  setKids($("#set-results"));
+  dialog().classList.remove("searching");
+}
+
+const plain = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+const wordsOf = (text) => plain(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
+/** Whether two words are one slip apart: a letter wrong, missing, extra, or two swapped. */
+function nearly(a, b) {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  const rest = (x, y) => a.slice(i + x) === b.slice(i + y);
+  return rest(1, 1) || rest(1, 0) || rest(0, 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && rest(2, 2));
+}
+
+/** How well a setting fits what was typed: 0 not at all, 3 in its name, 2 in the words people use for it,
+ *  1 only somewhere in its text. Every word has to fit, at the start of a word ("art" isn't in "start"). */
+function fits(typed, name, keys, text, loose) {
+  const at = (w, words) => words.some((x) => x.startsWith(w) || (loose && w.length > 3 && (nearly(w, x) || nearly(w, x.slice(0, w.length)))));
+  let score = 3;
+  for (const w of typed) {
+    const s = at(w, name) ? 3 : at(w, keys) ? 2 : at(w, text) ? 1 : 0;
+    if (!s) return 0;
+    score = Math.min(score, s);
+  }
+  return score + (score === 3 && name[0]?.startsWith(typed[0]) ? 1 : 0); // its name starts with it: first of all
+}
+
+/** The name with the letters that were typed marked. */
+function marked(name, typed) {
+  const out = [];
+  for (const part of name.split(/([^\p{L}\p{N}]+)/u)) {
+    const w = typed.filter((x) => plain(part).startsWith(x)).sort((a, b) => b.length - a.length)[0];
+    if (w && plain(part).length === part.length) out.push(h("mark", {}, part.slice(0, w.length)), part.slice(w.length));
+    else out.push(part);
+  }
+  return out;
+}
+
+let searching = 0;
 async function search(q) {
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const typed = wordsOf(q), mine = ++searching;
   const results = $("#set-results");
   const d = dialog();
-  if (!words.length) { showSection(set.current || (isPhone() ? null : "general")); return; }
-  await Promise.all(SECTIONS.map((s) => draw(s.id)));
-  const found = [];
-  const mine = new Set(SECTIONS.map((x) => x.id));
-  for (const sec of [...d.querySelectorAll(".set-section")].filter((x) => mine.has(x.dataset.section))) {
-    const cands = [...sec.querySelectorAll("[data-keys], .switch-row, .conn-row, label.field")]
-      .filter((el) => !el.closest("[hidden]:not(.set-section)") && el.textContent.trim());
-    const hit = cands.filter((el) => {
-      const text = `${el.textContent} ${el.dataset.keys || ""}`.toLowerCase();
-      return words.every((w) => text.includes(w));
-    });
-    for (const el of hit) {
-      if (hit.some((o) => o !== el && el.contains(o))) continue; // the most specific match only
-      found.push({ section: sec.dataset.section, el });
-    }
+  if (!typed.length) {
+    hideResults();
+    if (!isPhone()) showSection(set.current || "general");
+    return;
   }
+  await Promise.all(SECTIONS.map((s) => draw(s.id)));
+  if (mine !== searching) return; // more was typed meanwhile
   const titleOf = (el) => {
     const head = el.dataset.keys && el.previousElementSibling?.matches("h3.set-group") ? el.previousElementSibling : null;
     if (head) return head.textContent;
@@ -436,14 +473,36 @@ async function search(q) {
     while (prev && !prev.matches("h3.set-group")) prev = prev.previousElementSibling;
     return prev?.textContent || tr(sectionOf(el.closest(".set-section").dataset.section).title);
   };
-  for (const sec of d.querySelectorAll(".set-section")) sec.hidden = true;
-  d.classList.add("in-section");
-  $("#set-title").textContent = tr("Search");
+  const ids = new Set(SECTIONS.map((x) => x.id));
+  const all = [...d.querySelectorAll(".set-section")].filter((x) => ids.has(x.dataset.section)).flatMap((sec) =>
+    [...sec.querySelectorAll("[data-keys], .switch-row, .conn-row, label.field")]
+      .filter((el) => !el.closest("[hidden]:not(.set-section)") && el.textContent.trim())
+      .map((el) => { const name = titleOf(el); return { section: sec.dataset.section, el, name, words: [wordsOf(name), wordsOf(el.dataset.keys || ""), wordsOf(el.textContent)] }; }));
+  const find = (loose) => {
+    const hit = all.map((x) => ({ ...x, score: fits(typed, ...x.words, loose) })).filter((x) => x.score);
+    return hit.filter((x) => !hit.some((o) => o !== x && x.el.contains(o.el) && o.score >= x.score)) // the most specific match only
+      .sort((a, b) => b.score - a.score); // equals stay in the order of the pages
+  };
+  let found = find(false);
+  if (!found.length) found = find(true); // a slip of the finger
+  if (found.some((x) => x.score > 1)) found = found.filter((x) => x.score > 1); // named that way: not every text that mentions it
+  // A whole page of settings by its name comes first ("listen": Listening).
+  const pages = SECTIONS.map((x) => ({ page: true, section: x.id, name: tr(x.title), sub: tr(x.sub || "") })).filter((x) => fits(typed, wordsOf(x.name), [], [], false));
+  found = [...pages, ...found];
+  // On a phone they take the place of the sections, right under the box you're typing in.
+  const phone = isPhone(), host = phone ? $(".set-nav") : $("#set-body");
+  if (results.parentElement !== host) host[phone ? "append" : "prepend"](results);
+  if (!phone) {
+    for (const sec of d.querySelectorAll(".set-section")) sec.hidden = true;
+    $("#set-title").textContent = tr("Search");
+  }
+  d.classList.add("searching");
   results.hidden = false;
+  results.scrollTop = 0;
   setKids(results, found.length ? h("div", { class: "set-card" }, found.slice(0, 30).map((f) => h("button", {
-    type: "button", class: "set-result", onclick: () => { $("#set-search").value = ""; go(f.section, f.el); } },
-  h("span", { class: "switch-text" }, h("span", { class: "switch-title" }, titleOf(f.el)),
-    h("span", { class: "switch-sub" }, tr((SECTIONS.find((x) => x.id === f.section) || sectionOf(f.section)).title))), icon("chevron"))))
+    type: "button", class: "set-result", onclick: () => go(f.section, f.el || null) },
+  h("span", { class: "switch-text" }, h("span", { class: "switch-title" }, marked(f.name, typed)),
+    h("span", { class: "switch-sub" }, f.page ? f.sub : tr((SECTIONS.find((x) => x.id === f.section) || sectionOf(f.section)).title))), icon("chevron"))))
     : h("p", { class: "hint set-lead" }, `Nothing in Settings matches “${q}”.`));
 }
 
@@ -461,8 +520,19 @@ export function setupSettings() {
     if (set.depth > 1) history.back();
     else showSection(null);
   });
+  const box = $("#set-search"), clear = $("#set-clear");
   let timer = null;
-  $("#set-search").addEventListener("input", (e) => { clearTimeout(timer); timer = setTimeout(() => search(e.target.value.trim()), 120); });
+  box.addEventListener("focus", () => SECTIONS.forEach((s) => draw(s.id))); // ready before the first letter
+  box.addEventListener("input", () => { clear.hidden = !box.value; clearTimeout(timer); timer = setTimeout(() => search(box.value.trim()), 80); });
+  box.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && isPhone()) box.blur(); // puts the keyboard away
+    if (e.key === "Escape" && box.value) { e.preventDefault(); e.stopPropagation(); clear.click(); }
+  });
+  clear.addEventListener("click", () => { box.value = ""; clear.hidden = true; clearTimeout(timer); search(""); box.focus(); });
+  // Scrolling the results puts the keyboard away, and until then the list ends above it.
+  $("#set-results").addEventListener("touchmove", () => { if (document.activeElement === box) box.blur(); }, { passive: true });
+  const vv = window.visualViewport;
+  vv?.addEventListener("resize", () => { if (d.open) d.style.setProperty("--keyboard", `${Math.max(0, Math.round(window.innerHeight - vv.height))}px`); });
   $("#open-settings").addEventListener("click", () => openSettings());
   $("#cc-update").addEventListener("click", () => openSettings("about"));
 }
