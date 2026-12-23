@@ -2,7 +2,9 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
-## 0.24.3 (unreleased)
+## 0.24.3 (2026-12-23)
+
+Fixes for filing, tagging and tidying up, and a Settings search that works on a phone.
 
 - **Searching Settings works on a phone.** The search box stays in sight with the results right under it, the best match first. Small typos are fine, and Back returns to your results.
 
