@@ -42,6 +42,8 @@ DISC_FOLDER = re.compile(r"^(cd|disc|disk)[\s_.-]*\d+\b", re.IGNORECASE)
 MAX_GROUPS = 500
 MAX_SCAN_FOLDERS = 5000  # one look at the inbox never walks more folders than this (e.g. a symlink to "/")
 SETTLE_SECONDS = 120  # an album is looked up once its files have been still this long
+RECEIVING = ".codetta-import-*"  # a song Codetta itself is receiving (core/importer.py)
+RECEIVING_SECONDS = 600  # one untouched for longer was left behind (the server went down while it came in)
 
 
 @dataclass
@@ -116,6 +118,17 @@ def signature(library: Library, paths: list[str], now: float | None = None) -> t
     return h.hexdigest()[:16], newest
 
 
+def receiving(library: Library, key: str) -> bool:
+    """Is an import still bringing songs into this album (or its disc folders)? On a slow connection one
+    song can take longer than SETTLE_SECONDS, and the album isn't whole until it's in."""
+    try:
+        folder = library.resolve(key)
+        return any(time.time() - f.stat().st_mtime < RECEIVING_SECONDS
+                   for pattern in (RECEIVING, f"*/{RECEIVING}") for f in folder.glob(pattern))
+    except OSError:  # it arrived (and got its real name) while looking: the next look sees it whole
+        return True
+
+
 class InboxStore:
     """Settings and per-album state, saved to inbox.json."""
 
@@ -175,6 +188,7 @@ class InboxStore:
                            or (unchanged and g.status == DOWNLOADING and now - g.updated >= self.settle_seconds))
                 if not settled and (g is None or g.status == DOWNLOADING or not unchanged):
                     settled = self._arrived(paths)  # only asked about albums that look unfinished
+                settled = settled and not receiving(library, key)
                 # A filed album that was moved out (dest) and is back under the same folder name is a
                 # new download (fetched again, or another edition): it needs matching like any other.
                 refetched = g is not None and g.status == FILED and bool(g.dest)

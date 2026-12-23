@@ -12,6 +12,8 @@ Security fixes, mostly for a Codetta you share with other people, favourites syn
 
 - **Import whole folders from your phone.** Quick import and Import and match could only take a whole folder on a computer. Phones get **Choose a folder** too now: an album or a folder of albums, with the folders inside kept as they are. On an iPhone it needs iOS 18.4 or later.
 
+- **Fix: a slow import could be matched half finished.** When one song took more than two minutes to upload, the Inbox could take the songs that had already arrived for the whole album. It now waits for the ones still on their way.
+
 - **The privacy, security and FAQ pages say what Codetta does today.** A few features had outgrown them. The privacy page now lists every connection you can switch on and what it sends.
 
 - **Security: listeners could look into the Inbox and Recently deleted.** Listeners only get to see your library, but a specially written address, a saved queue or a music app could show them names, tags and songs waiting in the Inbox or in Recently deleted. They couldn't change anything there. Every way in is closed now.
