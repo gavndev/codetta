@@ -406,6 +406,10 @@ for a reissue, a format, a country, and the standard edition over deluxe ones
 unless your files match. Preferences only reorder the choices; they never make
 an uncertain match look certain.
 
+**Artist names**, in the same place, decides how a match writes artists: as each release credits them, by
+their own MusicBrainz name (so "Maître Gims" and "Gims" are both GIMS, in one folder), or in a language you
+pick. It counts from the next match on; match an album again to rename its artists.
+
 **Loose songs** (a single download, a YouTube rip) are matched as songs, to the
 album they came from. Junk like "(Official Audio)", "[Explicit]" or "ft. …" is
 cleaned off before searching. If MusicBrainz is down or doesn't know an album

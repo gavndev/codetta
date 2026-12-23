@@ -738,6 +738,8 @@ class EditionPrefsIn(BaseModel):
     country: str | None = Field(None, max_length=2)
     avoid_deluxe: bool | None = None
     store: str | None = Field(None, max_length=2)  # the iTunes store; "" = the preferred country's
+    artist_names: Literal["credited", "standard", "language"] | None = None
+    artist_language: str | None = Field(None, max_length=6)  # "en", "ja", "pt_BR"
 
 
 class TrashIn(BaseModel):

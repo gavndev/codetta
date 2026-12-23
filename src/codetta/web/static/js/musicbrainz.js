@@ -338,19 +338,37 @@ export async function editionSettings() {
   const stores = [["", "Same as preferred country"], ...countries.filter(([v]) => v && v !== "XW")];
   if (p.store && !stores.some(([v]) => v === p.store)) stores.push([p.store, p.store]);
   const store = h("select", { name: "store" }, stores.map(([v, l]) => h("option", { value: v, selected: (p.store || "") === v }, l)));
+  // How artists are named in the tags a match writes (core/musicbrainz.py name_artists).
+  const names = h("select", { name: "artist_names" }, [["credited", "As the release credits them"], ["standard", "Their own name"],
+    ["language", "In a language"]].map(([v, l]) => h("option", { value: v, selected: (p.artist_names || "credited") === v }, l)));
+  const langs = [["en", "English"], ["es", "Spanish"], ["fr", "French"], ["de", "German"], ["it", "Italian"], ["pt", "Portuguese"],
+    ["pt_BR", "Portuguese (Brazil)"], ["nl", "Dutch"], ["sv", "Swedish"], ["pl", "Polish"], ["tr", "Turkish"], ["ja", "Japanese"],
+    ["ko", "Korean"], ["zh", "Chinese"], ["ru", "Russian"], ["uk", "Ukrainian"], ["ar", "Arabic"], ["hi", "Hindi"]];
+  if (p.artist_language && !langs.some(([v]) => v === p.artist_language)) langs.push([p.artist_language, p.artist_language]);
+  const lang = h("select", { name: "artist_language", "aria-label": "Language" },
+    langs.map(([v, l]) => h("option", { value: v, selected: (p.artist_language || "en") === v }, l)));
+  const langField = h("label", { class: "field" }, h("span", { class: "field-label" }, "Language"), lang);
+  const showLang = () => { langField.hidden = names.value !== "language"; };
+  names.addEventListener("change", showLang);
+  showLang();
   const form = h("div", { class: "edition-prefs" },
     sw("original_year", "Use the album's original year", "A 2011 reissue of a 1977 album is tagged and filed as 1977.", p.original_year),
     h("label", { class: "field" }, h("span", { class: "field-label" }, "Preferred format"), format),
     h("label", { class: "field" }, h("span", { class: "field-label" }, "Preferred country"), country),
     sw("avoid_deluxe", "Prefer the standard edition", "Skip deluxe and expanded editions, unless your files match one.", p.avoid_deluxe),
     h("label", { class: "field" }, h("span", { class: "field-label" }, "iTunes store"), store),
-    h("p", { class: "hint" }, "Apple's catalogue differs by country, and some albums are only in some stores. Codetta tries the US store when this one has nothing."));
+    h("p", { class: "hint" }, "Apple's catalogue differs by country, and some albums are only in some stores. Codetta tries the US store when this one has nothing."),
+    h("label", { class: "field" }, h("span", { class: "field-label" }, "Artist names"), names),
+    langField,
+    h("p", { class: "hint" }, "“Their own name” writes Kanye West where a release credits “Kanye”. “In a language” uses MusicBrainz's name for them in it "
+      + "(米津玄師 is Kenshi Yonezu in English); names it doesn't know stay as credited. For albums matched from now on: match an album again to rename its artists."));
   const save = h("button", { class: "btn primary", type: "button" }, "Save");
   save.addEventListener("click", async () => {
     save.disabled = true;
     try {
       await api("PUT", "/api/editions", { original_year: $('[name="original_year"]', form).checked, format: format.value,
-        country: country.value, avoid_deluxe: $('[name="avoid_deluxe"]', form).checked, store: store.value });
+        country: country.value, avoid_deluxe: $('[name="avoid_deluxe"]', form).checked, store: store.value,
+        artist_names: names.value, artist_language: lang.value });
       toast("Saved", "success");
     } catch (err) { toast(err.message, "error"); }
     finally { save.disabled = false; }

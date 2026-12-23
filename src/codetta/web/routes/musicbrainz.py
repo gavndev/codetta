@@ -42,6 +42,7 @@ from codetta.core.musicbrainz import (
     Stopped,
     album_tags,
     check_stopped,
+    name_artists,
     clean_artist,
     clean_title,
     cover_images,
@@ -530,18 +531,23 @@ def register(app, shared) -> None:
             release = refresh_release(infos, body.release, body.fresh) if body.refresh else get_release(mb_release_id(body.release))
         except ProviderError as exc:
             raise HTTPException(502, str(exc)) from exc
-        tracks = release_tracks(release)
+        # The tags are written from a copy with the artists named your way (Settings: Artist names); what's
+        # remembered and compared ("updated on MusicBrainz since") stays MusicBrainz's own, so changing
+        # that setting never looks like a change on MusicBrainz.
+        named = name_artists(release, editions.prefs.artist_names, editions.prefs.artist_language)
+        tracks = release_tracks(named)
         if not tracks:
             raise HTTPException(422, "This release has no track list on MusicBrainz yet.")
         heard = {p: [r for r in ids[:20] if MBID_RE.match(r)] for p, ids in body.recordings.items() if p in metas}
         pairs = pair_files(infos, tracks, {p: t for p, t in body.pairs.items() if p in metas}, heard)
-        album = release_album(release)
+        album = release_album(named)
         wanted = set(mb_default_fields() if body.fields is None else body.fields) & set(MB_FIELDS)
-        summary = summarize(release)
+        summary = summarize(named)
         since, hand, held_total = None, {}, 0
         if body.refresh:
             seen = refresh_store.seen(release["id"])
-            now = fingerprint((t.id, track_tags(release, t, album)) for t in tracks)
+            raw_album = release_album(release)
+            now = fingerprint((t.id, track_tags(release, t, raw_album)) for t in release_tracks(release))
             since = changed_keys(seen, now) if seen is not None else None
             hand = hand_edits(*activity.history(), rels)
         script_album: dict = {}  # what tagger scripts' $set_a keep, shared by this album's songs
@@ -554,7 +560,7 @@ def register(app, shared) -> None:
             meta, pairing = metas[rel], pairs[rel]
             changes, unsupported, held = {}, [], {}
             if pairing.track:
-                for key, new in track_tags(release, pairing.track, album).items():
+                for key, new in track_tags(named, pairing.track, album).items():
                     if key not in wanted:
                         continue
                     if not is_tag_supported(meta.format or "", key):

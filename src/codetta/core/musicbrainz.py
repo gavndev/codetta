@@ -18,6 +18,7 @@ Archive. Data is CC0, so there are no licensing strings attached.
 
 from __future__ import annotations
 
+import copy
 import difflib
 import re
 import threading
@@ -43,7 +44,7 @@ MBID_RE = re.compile(f"^{_MBID}$")
 
 # Everything the review screen needs about a release, in one request.
 RELEASE_INC = "+".join((
-    "artist-credits", "labels", "recordings", "release-groups", "media", "isrcs", "genres",
+    "artist-credits", "aliases", "labels", "recordings", "release-groups", "media", "isrcs", "genres",
     "artist-rels", "recording-level-rels", "work-rels", "work-level-rels",
 ))
 
@@ -172,6 +173,76 @@ def _clip(value: str) -> str:
 
 def _unique(values) -> list[str]:
     return list(dict.fromkeys(_clip(v) for v in values if isinstance(v, str) and v.strip()))
+
+
+# ---- Artist names your way (Picard's "translate" and "standardize" artist names) -----------------
+
+ARTIST_NAMES = ("credited", "standard", "language")
+# Languages not written in Latin letters: a name in another script isn't turned into Latin letters for them.
+NON_LATIN = {"ja", "zh", "ko", "ru", "uk", "be", "bg", "mk", "sr", "el", "ar", "fa", "ur", "he", "yi", "hi", "bn", "pa", "gu",
+             "ta", "te", "kn", "ml", "mr", "ne", "si", "th", "lo", "km", "my", "ka", "hy", "am", "mn", "kk", "ky", "tg"}
+
+
+def _latin(text: str) -> bool:
+    """Every letter in Latin script (accents fine): "Björk" yes, "米津玄師" or "Кино" no."""
+    letters = [c for c in text if c.isalpha()]
+    return bool(letters) and all(unicodedata.name(c, "").startswith("LATIN") for c in letters)
+
+
+def _alias(aliases: list | None, lang: str) -> str:
+    """The artist's name in ``lang`` ("ja", "pt_BR"): their primary alias for that language (the exact
+    locale first, an "Artist name" before a legal name); never a search hint (a common misspelling)."""
+    want = lang.replace("-", "_").lower()
+    base = want.split("_")[0]
+    fits = []
+    for a in aliases or []:
+        if not isinstance(a, dict) or not a.get("name") or a.get("type") == "Search hint":
+            continue
+        locale = str(a.get("locale") or "").lower()
+        if locale and locale.split("_")[0] == base and a.get("primary"):  # as Picard: the name MusicBrainz marks as theirs in it
+            fits.append(a)
+    fits.sort(key=lambda a: (a.get("type") != "Artist name", str(a.get("locale") or "").lower() != want))
+    return str(fits[0]["name"]) if fits else ""
+
+
+def artist_name(credit: dict, how: str, lang: str = "en") -> str:
+    """One credited artist's name, the way you want them written: ``credited`` (as the release
+    credits them), ``standard`` (the artist's own name, not "Kanye" for Kanye West), or ``language``
+    (their name in ``lang`` when MusicBrainz knows it; else, when ``lang`` is written in Latin letters
+    and the name isn't, the Latin one from their sort name, "Yonezu, Kenshi" -> "Kenshi Yonezu")."""
+    artist = credit.get("artist") or {}
+    credited = str(credit.get("name") or artist.get("name") or "")
+    if how == "standard":
+        return str(artist.get("name") or credited)
+    if how == "language":
+        alias = _alias(artist.get("aliases"), lang)
+        if alias:
+            return alias
+        if not _latin(credited) and lang.replace("-", "_").split("_")[0].lower() not in NON_LATIN:
+            sort = str(artist.get("sort-name") or "")
+            if _latin(sort):
+                last, _, first = sort.partition(", ")
+                return f"{first} {last}" if first and "," not in first else sort
+    return credited
+
+
+def name_artists(rel: dict, how: str, lang: str = "en") -> dict:
+    """A copy of the release with every artist credit (the release's, each track's, each recording's)
+    named the way ``how`` says. "credited" changes nothing."""
+    if how not in ("standard", "language"):
+        return rel
+    out = copy.deepcopy(rel)
+
+    def fix(credits: list | None) -> None:
+        for c in credits or []:
+            if isinstance(c, dict):
+                c["name"] = artist_name(c, how, lang)
+    fix(out.get("artist-credit"))
+    for m in out.get("media") or []:
+        for t in (m or {}).get("tracks") or []:
+            fix((t or {}).get("artist-credit"))
+            fix(((t or {}).get("recording") or {}).get("artist-credit"))
+    return out
 
 
 def credit_string(credits: list | None, sort: bool = False) -> str:

@@ -39,6 +39,10 @@ class EditionPrefs:
     country: str = ""  # ISO code ("US", "GB"), "XW" for worldwide, "" for any
     avoid_deluxe: bool = True
     store: str = ""  # Apple's store iTunes is searched in ("DE"); "" = the preferred country's (or the US one)
+    # How artists are named in the tags a match writes (core/musicbrainz.py ``name_artists``):
+    # "credited" (as the release credits them), "standard" (their own name), "language" (in artist_language).
+    artist_names: str = "credited"
+    artist_language: str = "en"
 
 
 class EditionStore:
@@ -58,7 +62,8 @@ class EditionStore:
                         pass  # never stop Codetta from starting over a preference
 
     def set(self, original_year: bool | None = None, format: str | None = None, country: str | None = None,
-            avoid_deluxe: bool | None = None, store: str | None = None, save: bool = True) -> EditionPrefs:
+            avoid_deluxe: bool | None = None, store: str | None = None, artist_names: str | None = None,
+            artist_language: str | None = None, save: bool = True) -> EditionPrefs:
         p = replace(self.prefs)  # all checked before any of it is taken
         if original_year is not None:
             p.original_year = bool(original_year)
@@ -78,6 +83,15 @@ class EditionStore:
             if store and not re.fullmatch(r"[A-Z]{2}", store):
                 raise ValueError("Use a two-letter country code for the iTunes store (like DE or US), or leave it empty")
             p.store = store
+        if artist_names is not None:
+            if artist_names not in ("credited", "standard", "language"):
+                raise ValueError("Artist names are credited, standard or in a language")
+            p.artist_names = artist_names
+        if artist_language is not None:
+            lang = artist_language.strip().replace("-", "_")
+            if not re.fullmatch(r"[a-zA-Z]{2,3}(_[a-zA-Z]{2})?", lang):
+                raise ValueError("Use a language code like en, ja or pt_BR")
+            p.artist_language = lang[:3].lower() + lang[3:].upper() if "_" in lang else lang.lower()
         if save:
             atomic_write(self.file, json.dumps(asdict(p)))
         for k, v in asdict(p).items():

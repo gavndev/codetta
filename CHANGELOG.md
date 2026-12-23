@@ -2,6 +2,12 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.24.2 (2026-12-23)
+
+One new setting, for artists who are credited under more than one name.
+
+- **Artist names your way** ([#52](https://github.com/gavndev/codetta/issues/52)). Releases can credit one artist as "Maître Gims", "Gims" and "GIMS", which split them over several folders. Settings → Library now lets a match write artists as the release credits them (as before), by their own MusicBrainz name, or in a language you pick (米津玄師 can be Kenshi Yonezu). It counts for albums you match from now on: match an album again to rename its artists. Thanks to [Eric-sson](https://github.com/Eric-sson) for asking, with good examples.
+
 ## 0.24.1 (2026-12-23)
 
 Security fixes, mostly for a Codetta you share with other people, favourites sync for people with thousands of them, and a match window you can hurry along. Updating is a good idea if you've added anyone in Settings → People, or have restored a backup.
