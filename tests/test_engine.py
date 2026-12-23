@@ -585,6 +585,7 @@ def test_an_empty_file_says_it_is_empty(tmp_path):
     with pytest.raises(UnsupportedFormatError):
         MetadataEngine().load_metadata(junk)
 
+
 # --- _fast_copy: extended attribute failures ------------------------------------------------
 
 def test_fast_copy_works_without_xattr_support(tmp_path, monkeypatch):
@@ -610,3 +611,49 @@ def test_fast_copy_works_without_xattr_support(tmp_path, monkeypatch):
 
     if os.name != "nt":
         assert dest.stat().st_mode & 0o777 == 0o640
+
+
+def _no_xattrs(monkeypatch):
+    """A mount like rclone's: any question about extended attributes is an I/O error."""
+    def refuse(*args, **kwargs):
+        raise OSError(5, "Input/output error")
+    for name in ("listxattr", "getxattr", "setxattr"):
+        monkeypatch.setattr(os, name, refuse)
+
+
+@pytest.mark.skipif(not hasattr(os, "setxattr"), reason="Linux only")
+def test_tags_are_saved_where_extended_attributes_are_refused(engine, fixture_copy, monkeypatch):
+    path = fixture_copy("sample.flac")
+    path.chmod(0o640)
+    _no_xattrs(monkeypatch)
+    assert engine.update_tags(path, {"title": "Changed"}).tags["title"] == ["Changed"]
+    assert path.stat().st_mode & 0o777 == 0o640
+
+
+@pytest.mark.skipif(not hasattr(os, "setxattr"), reason="Linux only")
+def test_extended_attributes_are_kept_where_they_work(engine, fixture_copy):
+    path = fixture_copy("sample.flac")
+    try:
+        os.setxattr(path, "user.note", b"mine")
+    except OSError:
+        pytest.skip("this disk has no extended attributes")
+    engine.update_tags(path, {"title": "Changed"})
+    assert os.getxattr(path, "user.note") == b"mine"
+
+
+@pytest.mark.skipif(not hasattr(os, "setxattr"), reason="Linux only")
+def test_a_move_between_drives_works_without_extended_attributes(tmp_path, monkeypatch):
+    from codetta.core.organize import _copy_then_remove
+    album = tmp_path / "in" / "Album"
+    (album / "CD1").mkdir(parents=True)
+    (album / "CD1" / "01.flac").write_bytes(b"song")
+    (album / "cover.jpg").symlink_to("CD1/01.flac")
+    os.utime(album / "CD1", (1_700_000_000, 1_700_000_000))
+    single = tmp_path / "in" / "one.flac"
+    single.write_bytes(b"one")
+    _no_xattrs(monkeypatch)
+    _copy_then_remove(album, tmp_path / "Album")
+    _copy_then_remove(single, tmp_path / "one.flac")
+    assert (tmp_path / "Album" / "CD1" / "01.flac").read_bytes() == b"song" and (tmp_path / "Album" / "cover.jpg").is_symlink()
+    assert (tmp_path / "Album" / "CD1").stat().st_mtime == 1_700_000_000
+    assert (tmp_path / "one.flac").read_bytes() == b"one" and not album.exists() and not single.exists()

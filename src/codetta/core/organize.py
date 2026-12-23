@@ -40,7 +40,7 @@ from pathlib import Path
 from codetta.core import patterns
 from codetta.core.atomicwrite import rename_no_replace as _rename_no_replace
 from codetta.core.library import LibraryPathError, is_special
-from codetta.core.engine import SUPPORTED_EXTENSIONS, file_lock
+from codetta.core.engine import SUPPORTED_EXTENSIONS, copy_details, file_lock
 from codetta.core.patterns import PatternError
 
 PRESETS: tuple[tuple[str, str], ...] = (
@@ -610,6 +610,18 @@ def _move_one(root: Root, src: str, dst: str) -> None:
         _copy_then_remove(a, b)
 
 
+def _copy_file(a: Path, b: Path) -> None:
+    shutil.copyfile(a, b, follow_symlinks=False)
+    copy_details(a, b)
+
+
+def _copy_folder(a: Path, b: Path) -> None:
+    b.mkdir()
+    for entry in a.iterdir():
+        (_copy_folder if entry.is_dir() and not entry.is_symlink() else _copy_file)(entry, b / entry.name)
+    copy_details(a, b)  # last: filling it changes its time, and it may be read-only
+
+
 def _copy_then_remove(a: Path, b: Path) -> None:
     """Move across disks: copy to a temporary name next to the target, check
     it, give it its real name, and only then delete the original."""
@@ -617,11 +629,11 @@ def _copy_then_remove(a: Path, b: Path) -> None:
     tmp = b.with_name(f".codetta-move-{os.getpid()}-{secrets.token_hex(4)}{b.suffix[:16]}")
     try:
         if a.is_dir() and not a.is_symlink():
-            shutil.copytree(a, tmp, symlinks=True)
+            _copy_folder(a, tmp)
             if sum(1 for _ in tmp.rglob("*")) != sum(1 for _ in a.rglob("*")):
                 raise OSError("The copy came out incomplete")
         else:
-            shutil.copy2(a, tmp, follow_symlinks=False)
+            _copy_file(a, tmp)
             if tmp.stat().st_size != a.stat().st_size:
                 raise OSError("The copy came out the wrong size")
         try:

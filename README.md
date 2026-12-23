@@ -318,6 +318,7 @@ To everyone who reported a bug, shaped a feature or sent a fix:
 - [ope_poe](https://www.reddit.com/user/ope_poe): asked whether Codetta works with Lyrion Music Server, which became the fifth music server it can tell to rescan, in 0.16.0
 - [Thedevelop3r](https://github.com/Thedevelop3r) (Bilal Amjad): Codetta's first code contribution ([#9](https://github.com/gavndev/codetta/pull/9)), fixing a cover save that failed when tags were saved to the same song at the same moment, and a crash on odd cover links
 - [jpjpjunior](https://github.com/jpjpjunior): speed ideas ([#25](https://github.com/gavndev/codetta/pull/25)) that made covers in music apps, Home and playlists lighter on the server, and fixes for more than one library in the music folder ([#26](https://github.com/gavndev/codetta/issues/26), [#27](https://github.com/gavndev/codetta/pull/27), [#28](https://github.com/gavndev/codetta/pull/28), [#29](https://github.com/gavndev/codetta/pull/29))
+- [Music47ell](https://github.com/Music47ell) (Ahmet ALMAZ): found and fixed why tags couldn't be saved on some network and cloud mounts ([#57](https://github.com/gavndev/codetta/pull/57))
 
 Found a bug or have an idea? [Open an issue](https://github.com/gavndev/codetta/issues) and you could be next on this list.
 

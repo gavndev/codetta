@@ -386,7 +386,7 @@ class MetadataEngine:
                 raise MetadataError(f"Cannot write to folder {Path(path).parent}: {exc.strerror or exc}") from exc
             os.close(fd)
             temp_path = Path(temp_name)
-            _fast_copy(target, temp_path)  # CoW reflink where available, else copy2 (with permissions)
+            _fast_copy(target, temp_path)  # CoW reflink where available, else an ordinary copy (with permissions)
             _copy_ownership(target, temp_path)
 
             write_and_verify(temp_path)
@@ -633,13 +633,22 @@ class WriteBatch:
 _no_reflink_devs: set[int] = set()
 
 
-
-def _fast_copy(source: Path, dest: Path) -> None:
-    """Copy a file using reflinks when supported, without requiring xattr support."""
-    def copy_basic_metadata() -> None:
+def copy_details(source: Path, dest: Path) -> None:
+    """Give ``dest`` the permissions, times and extended attributes of ``source``. Some network and cloud
+    mounts (rclone, FUSE) answer anything about extended attributes with an error: those are left out."""
+    try:
+        shutil.copystat(source, dest, follow_symlinks=False)
+    except OSError:
+        if dest.is_symlink():
+            return  # a copied link has nothing more worth keeping
         st = source.stat()
         shutil.copymode(source, dest)
         os.utime(dest, ns=(st.st_atime_ns, st.st_mtime_ns))
+
+
+def _fast_copy(source: Path, dest: Path) -> None:
+    """Copy ``source`` to ``dest`` using a copy-on-write reflink when the filesystem supports it
+    (Btrfs, XFS, bcachefs on Linux), and an ordinary copy elsewhere. Its details come along."""
     if os.name == "posix":
         dev = None
         try:
@@ -655,10 +664,10 @@ def _fast_copy(source: Path, dest: Path) -> None:
                 if len(_no_reflink_devs) < 64:
                     _no_reflink_devs.add(dev)
             else:
-                copy_basic_metadata()
+                copy_details(source, dest)
                 return
     shutil.copyfile(source, dest)
-    copy_basic_metadata()
+    copy_details(source, dest)
 
 
 def _copy_ownership(source: Path, dest: Path) -> None:
