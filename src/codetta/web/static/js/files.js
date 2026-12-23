@@ -372,7 +372,7 @@ async function deleteEntries(paths, label) {
     message: "It leaves your library and goes to Recently deleted, where it's kept for 30 days. Activity can put it back." }))) return;
   try {
     const r = await api("POST", "/api/files/delete", { paths });
-    toast(r.failed ? `${r.failed} file(s) couldn't be deleted` : `Moved ${label} to Recently deleted. Undo is in Activity.`, r.failed ? "error" : "success");
+    toast(r.failed ? `${r.failed} file(s) couldn't be deleted` : !r.moved ? `Deleted ${label}. Undo is in Activity.` : `Moved ${label} to Recently deleted. Undo is in Activity.`, r.failed ? "error" : "success");
     await afterFileChange(paths);
   } catch (err) { toast(err.message, "error"); }
 }

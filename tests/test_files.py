@@ -77,6 +77,23 @@ def test_delete_goes_to_recently_deleted_and_can_be_undone(setup):
     assert (music / "Artist" / "Album" / "01 Song.flac").exists() and (music / "Artist" / "Album" / "01 Song.lrc").exists()
 
 
+def test_the_folder_you_deleted_or_moved_from_stays(setup):
+    """An artist's last album goes: the artist's folder is still there, just empty."""
+    c, music, _ = setup
+    c.post("/api/files/delete", json={"paths": ["Artist/Album"]})
+    assert (music / "Artist").is_dir() and not (music / "Artist" / "Album").exists()
+    here = c.get("/api/browse", params={"path": "Artist"})
+    assert here.status_code == 200 and here.json()["folders"] == [] and here.json()["tracks"] == []
+    undo_latest(c)
+    c.post("/api/files/move", json={"paths": ["Artist/Album"], "to": "Elsewhere"})
+    assert (music / "Artist").is_dir() and (music / "Elsewhere" / "Album" / "01 Song.flac").exists()
+    # The empty folder can go too, and come back.
+    c.post("/api/files/delete", json={"paths": ["Artist"]})
+    assert not (music / "Artist").exists() and "empty folder" in c.get("/api/activity").json()[0]["message"]
+    undo_latest(c)
+    assert (music / "Artist").is_dir()
+
+
 def test_paths_outside_the_library_are_refused(setup):
     c, _, _ = setup
     for body in ({"paths": ["../x"]}, {"paths": ["@deleted/x"]}, {"paths": [""]}):

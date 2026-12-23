@@ -652,12 +652,12 @@ def _copy_then_remove(a: Path, b: Path) -> None:
         a.unlink()
 
 
-def remove_empty_dirs(root: Root, folders: Iterable[str], library_roots: Iterable[str] = ()) -> None:
-    """Remove folders a move left empty (and their empty parents), never the
-    music folder, the inbox folder, or a mounted/linked library root themselves."""
-    protected = set(library_roots)
+def remove_empty_dirs(root: Root, folders: Iterable[str], library_roots: Iterable[str] = (), keep: Iterable[str] = ()) -> None:
+    """Remove folders a move left empty (and their empty parents), never the music folder, the inbox
+    folder, or a mounted/linked library root themselves, nor the folders in ``keep``."""
+    protected, kept = set(library_roots), set(keep)
     for folder in sorted(set(folders), key=lambda f: -f.count("/")):
-        while not _is_top(folder, protected):
+        while folder not in kept and not _is_top(folder, protected):
             target = _at(root, folder)
             if "/" not in folder:
                 try:
@@ -672,8 +672,9 @@ def remove_empty_dirs(root: Root, folders: Iterable[str], library_roots: Iterabl
             folder = folder.rsplit("/", 1)[0] if "/" in folder else ""
 
 
-def apply_moves(root: Root, moves: list[Move], library_roots: Iterable[str] = ()) -> list[MoveResult]:
-    """Do the planned moves. Each file is moved on its own; one failure doesn't stop the rest."""
+def apply_moves(root: Root, moves: list[Move], library_roots: Iterable[str] = (), keep: Iterable[str] = ()) -> list[MoveResult]:
+    """Do the planned moves. Each file is moved on its own; one failure doesn't stop the rest. Folders
+    left empty go, except those in ``keep``."""
     results = []
     left: list[str] = []
     with _move_lock:
@@ -698,7 +699,7 @@ def apply_moves(root: Root, moves: list[Move], library_roots: Iterable[str] = ()
                     except (OSError, LibraryPathError):
                         pass  # an extra that can't move stays where it is
             results.append(r)
-        remove_empty_dirs(root, left, library_roots)
+        remove_empty_dirs(root, left, library_roots, keep)
     return results
 
 

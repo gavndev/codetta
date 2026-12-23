@@ -69,9 +69,10 @@ def register(app, shared) -> None:
                 m.companions.append((src_stem + suffix, dst_stem + suffix))
         return [m]
 
-    def run_moves(moves: list[Move], kind: str, message: str, changes: list[dict]) -> dict:
-        """Do the moves (nothing is ever overwritten), log them as one undoable entry, refresh."""
-        results = apply_moves(library.resolve, moves, library_roots=library.library_roots())
+    def run_moves(moves: list[Move], kind: str, message: str, changes: list[dict], keep: Iterable[str] = ()) -> dict:
+        """Do the moves (nothing is ever overwritten), log them as one undoable entry, refresh.
+        ``keep``: folders that stay even when this empties them."""
+        results = apply_moves(library.resolve, moves, library_roots=library.library_roots(), keep=keep)
         pairs = [p for r in results if r.ok for p in r.moved]
         failed = [r for r in results if not r.ok]
         if pairs:
@@ -116,7 +117,8 @@ def register(app, shared) -> None:
         what = f"“{rels[0].rsplit('/', 1)[-1]}”" if len(rels) == 1 else f"{len(rels)} items"
         if not moves:
             return {"moved": 0, "failed": 0, "errors": []}
-        return run_moves(moves, "organize", f"Moved {what} to {where}", [{"key": "folder", "old": _parent(rels[0]), "new": to}])
+        return run_moves(moves, "organize", f"Moved {what} to {where}", [{"key": "folder", "old": _parent(rels[0]), "new": to}],
+                         keep=map(_parent, rels))  # the folder it was in stays, even empty: you're probably looking at it
 
     @app.post("/api/files/rename")
     def rename_entry(body: FileRenameIn) -> dict:
@@ -152,11 +154,14 @@ def register(app, shared) -> None:
         """Move files and folders to "Recently deleted" (kept 30 days in the config folder).
         Nothing is erased: Activity can put them back."""
         require_library()
-        return delete_paths(library_entries(body.paths))
+        # The folder they were in stays, even empty: an artist whose last album went is still there.
+        rels = library_entries(body.paths)
+        return delete_paths(rels, keep_folders=[_parent(r) for r in rels])
 
-    def delete_paths(rels: list[str], message: str | None = None, keep: Iterable[str] = ()) -> dict:
+    def delete_paths(rels: list[str], message: str | None = None, keep: Iterable[str] = (), keep_folders: Iterable[str] = ()) -> dict:
         """Move these (checked) library paths to Recently deleted, as one undoable Activity entry.
-        A lyrics file stays when a song in ``keep`` shares its name (an MP3 next to its FLAC)."""
+        A lyrics file stays when a song in ``keep`` shares its name (an MP3 next to its FLAC).
+        ``keep_folders`` stay even when this empties them."""
         ro = library.readonly_roots()
         for rel in rels:
             if library.is_library_root(rel):
@@ -170,13 +175,18 @@ def register(app, shared) -> None:
             m.companions = [(a, b) for a, b in m.companions if os.path.splitext(a)[0] not in kept_stems]
         what = f"“{rels[0].rsplit('/', 1)[-1]}”" if len(rels) == 1 else f"{len(rels)} items"
         out = run_moves(moves, "delete", message or f"Deleted {what} (in Recently deleted for 30 days)",
-                        [{"key": "location", "old": _parent(rels[0]), "new": "(recently deleted)"}])
+                        [{"key": "location", "old": _parent(rels[0]), "new": "(recently deleted)"}], keep=keep_folders)
+        hollow = [rel for rel in rels if library.resolve(rel).is_dir() and not any(m.src.startswith(rel + "/") for m in moves)]
         for rel in rels:  # a deleted folder's empty subfolders go too
             src = library.resolve(rel)
             if src.is_dir():
                 for dirpath, _, _ in sorted(os.walk(src), key=lambda x: -len(x[0])):
                     with contextlib.suppress(OSError):
                         os.rmdir(dirpath)
+        for rel in hollow:  # nothing in it to set aside: undo makes the folder again
+            if not library.resolve(rel).exists():
+                activity.add("delete", f"Deleted the empty folder “{rel.rsplit('/', 1)[-1]}”", undo={"type": "folder", "path": rel, "made": False})
+                lib_index.mark_dirty([rel])
         return out
 
     @app.get("/api/files/info")

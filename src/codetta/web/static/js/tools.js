@@ -705,7 +705,7 @@ export function renderTracks() {
         h("span", {}, "Codetta shows FLAC, MP3, M4A, OGG, Opus, WAV, AIFF, WMA, WavPack, DSF and more.")));
     } else if (!f.folders.length) {
       els.folders.replaceChildren(h("div", { class: "empty" },
-        h("strong", {}, "No audio files here"),
+        h("strong", {}, "No folders or songs here"),
         "Codetta shows FLAC, MP3, M4A, OGG, Opus, WAV, AIFF, WMA, WavPack, DSF and more."));
     }
     return;
