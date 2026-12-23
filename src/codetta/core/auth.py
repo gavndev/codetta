@@ -372,6 +372,9 @@ class LoginRateLimiter:
     from one address, lock it out for 30 s, doubling per extra failure (max 15 min).
     IPv6 addresses count per /64 network (see ``address_group``).
 
+    A failure remembers which name was tried, and signing in only clears that name's: otherwise anyone
+    with an account here could guess someone else's password for ever, signing in as themselves in between.
+
     Memory is bounded: at most ``MAX_TRACKED`` addresses are remembered; the
     least recently failing one is forgotten first (O(1)).
     """
@@ -380,15 +383,15 @@ class LoginRateLimiter:
 
     def __init__(self, free: int = 5, window: float = 15 * 60, base_lock: float = 30, max_lock: float = 15 * 60) -> None:
         self.free, self.window, self.base_lock, self.max_lock = free, window, base_lock, max_lock
-        self._failures: OrderedDict[str, list[float]] = OrderedDict()
+        self._failures: OrderedDict[str, list[tuple[float, str]]] = OrderedDict()
         self._lock = threading.Lock()
 
-    def _recent(self, key: str, now: float) -> list[float]:
+    def _recent(self, key: str, now: float) -> list[tuple[float, str]]:
         """Failures still inside the window (expired ones are dropped). Never adds keys."""
         fails = self._failures.get(key)
         if fails is None:
             return []
-        fails = [t for t in fails if now - t < self.window]
+        fails = [f for f in fails if now - f[0] < self.window]
         if fails:
             self._failures[key] = fails
         else:
@@ -403,19 +406,30 @@ class LoginRateLimiter:
             if len(fails) < self.free:
                 return 0
             lock = min(self.base_lock * 2 ** (len(fails) - self.free), self.max_lock)
-            remaining = fails[-1] + lock - now
+            remaining = fails[-1][0] + lock - now
             return int(remaining) + 1 if remaining > 0 else 0
 
-    def failed(self, key: str) -> None:
+    @staticmethod
+    def _tag(name: str) -> str:
+        """The name tried, as a hash: people sometimes type their password into that box."""
+        return hashlib.sha256(name.strip().casefold().encode("utf-8", "surrogatepass")).hexdigest()[:16]
+
+    def failed(self, key: str, name: str = "") -> None:
         now, key = time.time(), address_group(key)
         with self._lock:
             fails = self._recent(key, now)
-            fails.append(now)
+            fails.append((now, self._tag(name)))
             self._failures[key] = fails
             self._failures.move_to_end(key)  # most recently failing goes last
             while len(self._failures) > self.MAX_TRACKED:
                 self._failures.popitem(last=False)  # forget the least recently failing
 
-    def succeeded(self, key: str) -> None:
+    def succeeded(self, key: str, name: str | None = None) -> None:
+        """Signed in: forget this address's failures for ``name`` (None: all of them)."""
         with self._lock:
-            self._failures.pop(address_group(key), None)
+            key = address_group(key)
+            left = [f for f in self._failures.get(key, []) if name is not None and f[1] != self._tag(name)]
+            if left:
+                self._failures[key] = left
+            else:
+                self._failures.pop(key, None)

@@ -26,6 +26,7 @@ import logging
 import os
 import shutil
 import sqlite3
+import stat
 import tempfile
 import time
 import zipfile
@@ -100,6 +101,7 @@ def make(config_dir: Path, out: Path, app_version: str) -> dict:
         pass
     manifest = {"format": FORMAT, "app_version": app_version, "config_version": configversion.read_version(config_dir),
                 "made": time.time(), "people": people, "files": 0}
+    out.touch(mode=0o600)  # it holds every account and key
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
         for path, name in _files(config_dir):
             if name.endswith(".sqlite3"):
@@ -159,19 +161,38 @@ def check(upload: Path, current_config_version: int) -> Checked:
     return Checked(manifest, names)
 
 
+def _private(path, flags):
+    """Opener for files with accounts and keys in them: readable only by Codetta's own user from the start."""
+    return os.open(path, flags, 0o600)
+
+
+def keep_private(config_dir: Path) -> None:
+    """The settings files hold password hashes and connection keys. Codetta writes them readable only by its
+    own user, but restoring a backup used to leave them open to everyone on the server: close those again."""
+    if os.name == "nt":
+        return
+    for path in (*config_dir.glob("*.json"), *config_dir.glob("people/*/*.json")):
+        try:
+            mode = path.lstat().st_mode
+            if stat.S_ISREG(mode) and mode & 0o077:
+                os.chmod(path, 0o600)
+        except OSError:
+            continue  # someone else's file, or a read-only folder: as it was
+
+
 def stage(upload: Path, config_dir: Path, current_config_version: int) -> dict:
     """Check the upload and unpack it into ``restore-pending/``, ready for ``apply_pending`` at the
     next start. Its manifest, with what it holds."""
     checked = check(upload, current_config_version)
     pending = config_dir / PENDING
     shutil.rmtree(pending, ignore_errors=True)
-    pending.mkdir(parents=True)
+    pending.mkdir(parents=True, mode=0o700)
     try:
         with zipfile.ZipFile(upload) as z:
             for name in checked.names:
                 dest = pending.joinpath(*PurePosixPath(name).parts)
                 dest.parent.mkdir(parents=True, exist_ok=True)
-                with z.open(name) as src, open(dest, "xb") as out:
+                with z.open(name) as src, open(dest, "xb", opener=_private) as out:
                     written = 0
                     while chunk := src.read(1024 * 1024):
                         written += len(chunk)

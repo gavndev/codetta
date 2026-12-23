@@ -91,7 +91,7 @@ from codetta.core.prefs import PrefStore
 from codetta.core.editions import EditionStore
 from codetta.core.engine import MetadataEngine, MetadataError, TrackMetadata
 from codetta.core.index import LibraryIndex
-from codetta.core.library import Library, LibraryPathError, count_contents
+from codetta.core.library import Library, LibraryPathError, count_contents, is_special, music_only
 from codetta.core.musicbrainz import MAX_MB_BYTES, MB_BASE, MB_TIMEOUT, MusicBrainz
 from codetta.core.notifications import Notifications
 from codetta.core.organize import prune_replaced
@@ -199,6 +199,7 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
     except OSError as exc:
         log.error("Couldn't finish restoring your backup: %s. Your settings before it are in the backups folder.", exc)
     config_state = configversion.upgrade(settings.config_dir, VERSION)
+    backup_mod.keep_private(settings.config_dir)
     if settings.index_workers <= 0:
         settings.index_workers = max(1, min(4, (os.cpu_count() or 2) - 1))
     connections = ConnectionStore(
@@ -391,6 +392,7 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
         person = getattr(request.state, "person", None)
         current_person.set(person.id if person is not None else None)
         role = getattr(request.state, "role", "owner")
+        music_only.set(role == "listener")  # library.resolve() then refuses Codetta's own areas, however the path came
         if role not in ("listener", "manager"):
             return
         route = request.scope.get("route")
@@ -398,7 +400,7 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
         allowed = MANAGER_ROUTES if role == "manager" else LISTENER_ROUTES
         if route is None or (method, getattr(route, "path", "")) not in allowed:
             raise HTTPException(403, "Only the owner of this Codetta can do that.")
-        if role == "listener" and any(v.lstrip("/").startswith("@") for v in request.query_params.values()):
+        if role == "listener" and any(is_special(v) for _, v in request.query_params.multi_items()):
             raise HTTPException(403, "Only the owner of this Codetta can see that.")
         people.touch(person.id)
 
@@ -434,7 +436,7 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
 
     @app.middleware("http")
     async def require_sign_in(request: Request, call_next):
-        path = request.url.path
+        path = request.scope["path"]  # the path itself: request.url is put together with the Host header, which the sender picks
         request.state.role, request.state.person = "owner", None
         if settings.auth and not (path in PUBLIC_PATHS or path.startswith(PUBLIC_PREFIXES)):
             who = whois(sessions.lookup(request.cookies.get(SESSION_COOKIE)))
@@ -445,6 +447,14 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
 
     def client_key(request: Request) -> str:
         return request.client.host if request.client else "unknown"
+
+    def from_the_internet(request: Request) -> bool:
+        """Did this come from an internet address, straight here or through a reverse proxy? A proxy in Docker
+        looks like a home address, so what it says about the visitor counts too. Only used to refuse: a made-up
+        header can't open anything."""
+        said = [h for name in ("x-forwarded-for", "x-real-ip", "cf-connecting-ip") for h in request.headers.getlist(name)]
+        seen = [client_key(request), *(a.strip().strip("[]") for h in said for a in h.split(","))]
+        return any(_is_public_address(a) for a in seen)
 
     def start_session(request: Request, response: Response, username: str) -> None:
         token = sessions.create(username)
@@ -532,7 +542,7 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
             raise HTTPException(400, "Sign-in is turned off")
         if not accounts.setup_required:
             raise HTTPException(409, "Codetta is already set up. Sign in instead.")
-        if not settings.allow_public_setup and _is_public_address(client_key(request)):
+        if not settings.allow_public_setup and from_the_internet(request):
             # Someone on the internet must never be able to claim a fresh install.
             log.warning("Refused first-run setup from public address %s", client_key(request))
             raise HTTPException(403, "For safety, set up Codetta from your home network or Tailscale "
@@ -562,15 +572,15 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
         except BusyError as exc:
             raise HTTPException(503, str(exc), headers={"Retry-After": "5"}) from exc
         if person is not None:
-            limiter.succeeded(client_key(request))
+            limiter.succeeded(client_key(request), person.username)
             start_session(request, response, person.username)
             return {"username": person.username}
         if account is None:
-            limiter.failed(client_key(request))
+            limiter.failed(client_key(request), body.username)
             # Never the typed username: people sometimes type their password into that box.
             log.warning("Failed sign-in from %s", client_key(request))
             raise HTTPException(401, "Wrong username or password")
-        limiter.succeeded(client_key(request))
+        limiter.succeeded(client_key(request), account.username)
         if needs_rehash(account.password_hash) and not accounts.managed_by_env:
             try:  # upgrade older, weaker password hashes now that we have the password
                 accounts.set_password(account.username, body.password)
@@ -691,19 +701,19 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
         if who is None:
             raise HTTPException(401, "Sign in required")
         check_rate_limit(request)
-        role, person = who
+        _role, person = who
         try:
-            if role == "listener":
+            if person is not None:  # a listener or a library manager: their own account
                 current_ok = people.check(person.username, body.current_password) is not None
             else:
                 current_ok = accounts.check(user, body.current_password) is not None
         except BusyError as exc:
             raise HTTPException(503, str(exc), headers={"Retry-After": "5"}) from exc
         if not current_ok:
-            limiter.failed(client_key(request))
+            limiter.failed(client_key(request), user)
             raise HTTPException(401, "Your current password is wrong")
         try:
-            if role == "listener":
+            if person is not None:
                 people.set_password(person.id, body.new_password)
             else:
                 accounts.set_password(user, body.new_password)
@@ -876,7 +886,7 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
                 while len(track_memory) > TRACK_MEMORY:
                     track_memory.popitem(last=False)
             return with_folder_art(out)
-        except (MetadataError, OSError) as exc:
+        except (MetadataError, OSError, LibraryPathError) as exc:
             with track_memory_lock:
                 track_memory.pop(rel, None)
             return TrackOut(path=rel, name=name, error=library.message(exc))

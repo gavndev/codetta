@@ -12,6 +12,7 @@ import os
 import re
 import threading
 import unicodedata
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
@@ -42,9 +43,15 @@ SPECIAL = (INBOX, REPLACED, DELETED)  # Codetta's own areas; any other "@name" i
 SYSTEM_FOLDERS = frozenset({"@eaDir", "#recycle", "#snapshot", "@Recycle", "@Recently-Snapshot"})
 
 
+# True while answering a listener (web/app.py's role check, and a music app signed in as one): the
+# areas above aren't theirs to see, whichever way a path arrives (the address, a saved queue, a playlist).
+music_only: ContextVar[bool] = ContextVar("codetta_music_only", default=False)
+
+
 def is_special(relative: str) -> bool:
     """Is ``relative`` in one of Codetta's own areas (the inbox, Recently deleted…), not the library?"""
-    return relative.strip("/").split("/", 1)[0] in SPECIAL
+    # Empty and "." parts mean nothing, to resolve() too: "./@inbox" is the inbox.
+    return next((part for part in relative.split("/") if part not in ("", ".")), "") in SPECIAL
 
 
 def is_skipped(name: str) -> bool:
@@ -100,6 +107,8 @@ class Library:
             raise LibraryPathError(f"Path must stay inside the music folder: {relative!r}")
         if any(len(part.encode("utf-8", "surrogateescape")) > 255 for part in rel.parts):
             raise LibraryPathError("That name is too long: a file or folder name can be at most 255 bytes")
+        if rel.parts and rel.parts[0] in SPECIAL and music_only.get():
+            raise LibraryPathError("Only the music folder is open to you")
         if rel.parts and rel.parts[0] == INBOX:
             if self.inbox is None:
                 raise LibraryPathError("There's no inbox folder set up (CODETTA_INBOX_DIR)")

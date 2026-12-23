@@ -28,7 +28,7 @@ from codetta.core.genres import genre_key
 from codetta.core.people import current_person
 from codetta.core.covers import CoverCache
 from codetta.core.index import sfold
-from codetta.core.library import LibraryPathError, is_special, read_lrc
+from codetta.core.library import LibraryPathError, is_special, music_only, read_lrc
 from codetta.core.loudness import find_ffmpeg
 from codetta.core.subsonic import (
     CONTENT_TYPES,
@@ -908,7 +908,10 @@ def register(app, shared) -> None:
                       and hmac.compare_digest(params["sig"].encode(), image_sig(params.get("id", ""), params.get("size", "")).encode()))
             try:
                 if not signed:  # a signed picture link opens that picture only, without signing in
-                    current_person.set(sign_in(params))
+                    pid = sign_in(params)
+                    current_person.set(pid)
+                    person = people.by_id(pid) if pid else None
+                    music_only.set(person is not None and not person.manager)
             except SubsonicError as exc:
                 if exc.code != MISSING:
                     limiter.failed(key)

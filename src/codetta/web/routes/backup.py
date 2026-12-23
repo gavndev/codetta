@@ -69,6 +69,8 @@ def register(app, shared) -> None:
         """A backup to restore (the request body): checked and unpacked, ready for POST to restore it."""
         upload = config_dir / "restore-upload.zip"
         size = 0
+        upload.unlink(missing_ok=True)
+        upload.touch(mode=0o600)
         out = await asyncio.to_thread(open, upload, "wb")
         try:
             try:
