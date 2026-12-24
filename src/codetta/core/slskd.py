@@ -22,6 +22,7 @@ in the config folder, readable by its owner only.
 
 from __future__ import annotations
 
+import http.client
 import json
 import re
 import threading
@@ -35,6 +36,7 @@ from datetime import datetime
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+from codetta.core.addresses import with_scheme
 from codetta.core.atomicwrite import atomic_write
 from codetta.core.providers import own_server_opener
 
@@ -84,9 +86,7 @@ class SlskdSettings:
 
 
 def clean_url(url: str) -> str:
-    url = url.strip().rstrip("/")
-    if url and not re.match(r"^[a-z][a-z0-9+.-]*://", url, re.I):
-        url = "http://" + url  # "slskd:5030" -> "http://slskd:5030"; any other scheme is left for the caller to refuse
+    url = with_scheme(url)
     if url.endswith("/api/v0"):
         url = url[: -len("/api/v0")]
     return url
@@ -106,7 +106,7 @@ def http_request(method: str, url: str, headers: dict, body: bytes | None, timeo
             return resp.status, resp.read(20_000_000)
     except urllib.error.HTTPError as exc:
         return exc.code, exc.read(100_000) if exc.fp else b""
-    except (urllib.error.URLError, OSError, ValueError) as exc:
+    except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException) as exc:
         reason = getattr(exc, "reason", exc)
         raise SlskdError(f"Couldn't reach slskd: {reason}") from exc
 
@@ -135,7 +135,7 @@ class SlskdClient:
             return None
         try:
             return json.loads(raw)
-        except ValueError as exc:
+        except (ValueError, RecursionError) as exc:
             raise SlskdError("slskd sent something that isn't JSON. Is the address pointing at slskd?") from exc
 
     @staticmethod

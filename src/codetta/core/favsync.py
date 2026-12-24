@@ -28,6 +28,7 @@ import time
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
+from codetta.core.addresses import address_problem
 from codetta.core.atomicwrite import atomic_write
 from codetta.core.index import sfold
 from codetta.core.mediaserver import NotThere, Request, ServerError, SubsonicClient, clean_url, http_request
@@ -255,6 +256,10 @@ class FavouriteSync:
         """Check the sign-in, then keep it. ServerError says what's wrong."""
         account = self.account(pid)
         url = clean_url(url) if not pid else ""
+        problem = address_problem(url) if url else ""
+        if problem:
+            raise ServerError("The port in the server's address should be a number, like :4533" if problem == "port"
+                              else "The server's address should look like http://navidrome:4533 or http://192.168.1.50:4533")
         password = password or (account.password if username == account.username and (pid or url == account.url) else "")
         if not password:
             raise ServerError("Add the password too.")

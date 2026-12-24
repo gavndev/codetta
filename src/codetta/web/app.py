@@ -53,6 +53,7 @@ from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
@@ -426,6 +427,21 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
     app.add_exception_handler(MetadataError, _error(422))
     app.add_exception_handler(PresetNotFoundError, _error(404))
     app.add_exception_handler(PresetError, _error(422))
+
+    BROKEN_TEXT = "That text has a broken character in it. Type it again."
+
+    async def unreadable_text(request: Request, exc: Exception) -> JSONResponse:
+        """Half an emoji (cut off by another program) can't be saved or sent anywhere."""
+        return JSONResponse(status_code=422, content={"detail": BROKEN_TEXT})
+
+    async def invalid_request(request: Request, exc: RequestValidationError) -> JSONResponse:
+        """What's wrong and where, without repeating what was sent: it may be a password."""
+        clean = lambda v: v.encode("utf-8", "replace").decode() if isinstance(v, str) else v  # noqa: E731
+        return JSONResponse(status_code=422, content={"detail": [
+            {"type": e["type"], "loc": [clean(x) for x in e["loc"]], "msg": BROKEN_TEXT if e["type"] == "string_unicode" else clean(e["msg"])} for e in exc.errors()]})
+
+    app.add_exception_handler(UnicodeEncodeError, unreadable_text)
+    app.add_exception_handler(RequestValidationError, invalid_request)
 
     # --- Sign-in --------------------------------------------------------------------------
 

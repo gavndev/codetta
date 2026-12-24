@@ -23,8 +23,8 @@ import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from urllib.parse import urlsplit
 
+from codetta.core.addresses import address_problem
 from codetta.core.atomicwrite import atomic_write
 from codetta.core.mediaserver import Request, ServerError, http_request
 
@@ -47,20 +47,18 @@ class PushSettings:
 def check_url(url: str, webhook: bool = False) -> str:
     """A clean http(s) address, or ValueError with what's wrong (for people)."""
     url = url.strip()
-    if not webhook:
+    if not webhook and not re.fullmatch(r"[a-z][a-z0-9+.-]*:/*", url, re.I):
         url = url.rstrip("/")
     if url and not re.match(r"^[a-z][a-z0-9+.-]*://", url, re.I):
         url = "https://" + url
     if not url:
         return ""
-    parts = urlsplit(url)
-    if parts.scheme not in ("http", "https") or not parts.hostname or parts.username or parts.password \
-            or any(c.isspace() for c in url) or (not webhook and (parts.query or parts.fragment)):
+    # A webhook's address may end in "?token=…"; the others are a server's address and nothing more.
+    problem = address_problem(re.split(r"[?#]", url, maxsplit=1)[0] if webhook and not re.search(r"\s", url) else url)
+    if problem == "port":
+        raise ValueError("The port in that address should be a number, like :8080")
+    if problem:
         raise ValueError("That address should look like https://ntfy.sh or http://192.168.1.50:8080")
-    try:
-        parts.port
-    except ValueError:
-        raise ValueError("The port in that address should be a number, like :8080") from None
     return url
 
 

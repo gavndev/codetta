@@ -14,6 +14,7 @@ owner only. The token is never sent back to the page.
 
 from __future__ import annotations
 
+import http.client
 import json
 import threading
 import urllib.error
@@ -46,7 +47,7 @@ def http_request(method: str, url: str, headers: dict, body: bytes | None, timeo
             return resp.status, resp.read(5_000_000)
     except urllib.error.HTTPError as exc:
         return exc.code, exc.read(100_000) if exc.fp else b""
-    except (urllib.error.URLError, OSError, ValueError) as exc:
+    except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException) as exc:
         reason = getattr(exc, "reason", exc)
         raise AudioMuseError(f"Couldn't reach AudioMuse-AI: {reason}") from exc
 
@@ -72,7 +73,7 @@ class AudioMuseClient:
             raise AudioMuseError(f"AudioMuse-AI said {status}")
         try:
             return json.loads(raw) if raw.strip() else None
-        except ValueError as exc:
+        except (ValueError, RecursionError) as exc:
             raise AudioMuseError("AudioMuse-AI sent something that isn't JSON. Is the address pointing at "
                                  "AudioMuse-AI (usually port 8000)?") from exc
 

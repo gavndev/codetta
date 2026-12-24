@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from urllib.parse import urlsplit
 
 from fastapi import HTTPException
 
+from codetta.core.addresses import address_problem
 from codetta.core.audiomuse import AudioMuse, AudioMuseStore
 from codetta.core.autoplay import SOURCE_NAMES, Autoplay
 from codetta.core.lidarr import clean_url
@@ -71,14 +71,11 @@ def register(app, shared) -> None:
     def put_audiomuse(body: AudioMuseSettingsIn) -> dict:
         url = clean_url(body.url)
         if url:
-            parts = urlsplit(url)
-            if (parts.scheme not in ("http", "https") or not parts.hostname or parts.username or parts.password
-                    or any(c.isspace() for c in url) or parts.query or parts.fragment):
+            problem = address_problem(url)
+            if problem == "port":
+                raise HTTPException(422, "The port in AudioMuse-AI's address should be a number, like :8000")
+            if problem:
                 raise HTTPException(422, "AudioMuse-AI's address should look like http://audiomuse:8000 or http://192.168.1.50:8000")
-            try:
-                parts.port
-            except ValueError:
-                raise HTTPException(422, "The port in AudioMuse-AI's address should be a number, like :8000") from None
         if body.token is not None and body.token.strip():
             token = body.token.strip()
             if any(c.isspace() for c in token) or not token.isprintable():

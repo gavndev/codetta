@@ -25,6 +25,7 @@ readable by its owner only. The API key is never sent back to the page.
 
 from __future__ import annotations
 
+import http.client
 import json
 import posixpath
 import re
@@ -35,6 +36,7 @@ import urllib.request
 from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from codetta.core.addresses import with_scheme
 from codetta.core.atomicwrite import atomic_write
 from codetta.core.providers import own_server_opener
 from codetta.core.library import is_special
@@ -65,15 +67,13 @@ def http_request(method: str, url: str, headers: dict, body: bytes | None, timeo
             return resp.status, resp.read(20_000_000)
     except urllib.error.HTTPError as exc:
         return exc.code, exc.read(100_000) if exc.fp else b""
-    except (urllib.error.URLError, OSError, ValueError) as exc:
+    except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException) as exc:
         reason = getattr(exc, "reason", exc)
         raise LidarrError(f"Couldn't reach Lidarr: {reason}") from exc
 
 
 def clean_url(url: str) -> str:
-    url = url.strip().rstrip("/")
-    if url and not re.match(r"^[a-z][a-z0-9+.-]*://", url, re.I):
-        url = "http://" + url  # "lidarr:8686" -> "http://lidarr:8686"
+    url = with_scheme(url)
     for tail in ("/api/v1", "/api"):
         if url.endswith(tail):
             url = url[: -len(tail)]
@@ -104,7 +104,7 @@ class LidarrClient:
             return None
         try:
             return json.loads(raw)
-        except ValueError as exc:
+        except (ValueError, RecursionError) as exc:
             raise LidarrError("Lidarr sent something that isn't JSON. Is the address pointing at Lidarr?") from exc
 
     def status(self) -> dict:

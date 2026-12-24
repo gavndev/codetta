@@ -40,6 +40,7 @@ import urllib.request
 from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from codetta.core.addresses import with_scheme
 from codetta.core.atomicwrite import atomic_write
 from codetta.core.providers import own_server_opener
 from codetta.core.library import is_special
@@ -87,15 +88,13 @@ def http_request(method: str, url: str, headers: dict, body: bytes | None, timeo
         return exc.code, exc.read(100_000) if exc.fp else b""
     except http.client.IncompleteRead as exc:
         raise ServerError("The connection to the server broke off in the middle of its answer.") from exc
-    except (urllib.error.URLError, OSError, ValueError) as exc:
+    except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException) as exc:
         reason = getattr(exc, "reason", exc)
         raise ServerError(f"Couldn't reach the server: {reason}") from exc
 
 
 def clean_url(url: str) -> str:
-    url = url.strip().rstrip("/")
-    if url and not re.match(r"^[a-z][a-z0-9+.-]*://", url, re.I):
-        url = "http://" + url  # "navidrome:4533" -> "http://navidrome:4533"
+    url = with_scheme(url)
     for tail in ("/rest", "/web", "/web/index.html"):
         if url.endswith(tail):
             url = url[: -len(tail)]
@@ -105,7 +104,7 @@ def clean_url(url: str) -> str:
 def _json(raw: bytes, name: str) -> object:
     try:
         return json.loads(raw) if raw.strip() else None
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:
         raise ServerError(f"The server sent something that isn't JSON. Is the address pointing at {name}?") from exc
 
 

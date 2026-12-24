@@ -6,10 +6,10 @@ import re
 import threading
 import time
 from pathlib import Path
-from urllib.parse import urlsplit
 
 from fastapi import HTTPException
 
+from codetta.core.addresses import address_problem
 from codetta.core.library import is_special
 from codetta.core.inbox import FILED, MATCHING, WAITING
 from codetta.core.inbox import signature as inbox_signature
@@ -281,14 +281,11 @@ def register(app, shared) -> None:
     def put_soulseek_settings(body: SlskdSettingsIn) -> dict:
         url = slskd_clean_url(body.url)
         if url:
-            parts = urlsplit(url)
-            if (parts.scheme not in ("http", "https") or not parts.hostname or parts.username or parts.password
-                    or any(c.isspace() for c in url) or parts.query or parts.fragment):
+            problem = address_problem(url)
+            if problem == "port":
+                raise HTTPException(422, "The port in slskd's address should be a number, like :5030")
+            if problem:
                 raise HTTPException(422, "slskd's address should look like http://slskd:5030 or http://192.168.1.50:5030")
-            try:
-                parts.port  # a port that isn't a number raises
-            except ValueError:
-                raise HTTPException(422, "The port in slskd's address should be a number, like :5030") from None
         if body.api_key is not None and body.api_key.strip():
             key = body.api_key.strip()
             if any(c.isspace() for c in key) or not key.isprintable() or len(key) < 8:

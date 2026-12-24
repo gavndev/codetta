@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from urllib.parse import urlsplit
 
 from fastapi import HTTPException
 
+from codetta.core.addresses import address_problem
 from codetta.core.mediaserver import KINDS, clean_url
 from codetta.web.common import MediaServerSettingsIn
 
@@ -40,14 +40,11 @@ def register(app, shared) -> None:
     def put_media_server_settings(body: MediaServerSettingsIn) -> dict:
         url = clean_url(body.url)
         if url:
-            parts = urlsplit(url)
-            if (parts.scheme not in ("http", "https") or not parts.hostname or parts.username or parts.password
-                    or any(c.isspace() for c in url) or parts.query or parts.fragment):
+            problem = address_problem(url)
+            if problem == "port":
+                raise HTTPException(422, "The port in the server's address should be a number, like :4533")
+            if problem:
                 raise HTTPException(422, "The server's address should look like http://navidrome:4533 or http://192.168.1.50:8096")
-            try:
-                parts.port
-            except ValueError:
-                raise HTTPException(422, "The port in the server's address should be a number, like :4533") from None
         for name in SECRETS:
             value = getattr(body, name)
             if value and (not value.isprintable() or (name == "token" and any(c.isspace() for c in value.strip()))):

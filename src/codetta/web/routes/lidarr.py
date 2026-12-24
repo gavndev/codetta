@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from urllib.parse import urlsplit
 
 from fastapi import HTTPException
 
+from codetta.core.addresses import address_problem
 from codetta.core.lidarr import clean_url
 from codetta.web.common import LidarrSettingsIn
 
@@ -39,14 +39,11 @@ def register(app, shared) -> None:
     def put_lidarr_settings(body: LidarrSettingsIn) -> dict:
         url = clean_url(body.url)
         if url:
-            parts = urlsplit(url)
-            if (parts.scheme not in ("http", "https") or not parts.hostname or parts.username or parts.password
-                    or any(c.isspace() for c in url) or parts.query or parts.fragment):
+            problem = address_problem(url)
+            if problem == "port":
+                raise HTTPException(422, "The port in Lidarr's address should be a number, like :8686")
+            if problem:
                 raise HTTPException(422, "Lidarr's address should look like http://lidarr:8686 or http://192.168.1.50:8686")
-            try:
-                parts.port  # a port that isn't a number raises
-            except ValueError:
-                raise HTTPException(422, "The port in Lidarr's address should be a number, like :8686") from None
         if body.api_key is not None and body.api_key.strip():
             key = body.api_key.strip()
             if any(c.isspace() for c in key) or not key.isprintable() or len(key) < 16:
