@@ -48,7 +48,7 @@ from codetta.core.artwork import (
     write_picture,
 )
 from codetta.core.atomicwrite import fsync_dir
-from codetta.core.tagmap import HIDDEN_ALIASES, ID3_FORMATS, is_tag_supported, tag_view
+from codetta.core.tagmap import HIDDEN_ALIASES, ID3_FORMATS, is_tag_supported, tag_view, tidy_values
 
 __all__ = [
     "SUPPORTED_EXTENSIONS",
@@ -256,6 +256,7 @@ class MetadataEngine:
                 before["tags"] = original.tags  # the tags as they were (for undo), without reading the file twice
             normalized = {key.lower(): _normalize_value(value) for key, value in changes.items()}
             _check_changes(normalized)
+            normalized = _tidy(original.format, normalized)
             if not normalized:
                 return original
 
@@ -284,6 +285,7 @@ class MetadataEngine:
                 before["tags"] = original.tags
             normalized = {key.lower(): _normalize_value(value) for key, value in changes.items()}
             _check_changes(normalized)
+            normalized = _tidy(original.format, normalized)
 
             def write_and_verify(temp: Path) -> None:
                 if normalized:
@@ -456,6 +458,14 @@ class MetadataEngine:
 
 # ID3 reads a genre that is only a number (or "(17)", "RX", "CR") as a numbered genre.
 _ID3_GENRE_CODE = re.compile(r"\(?(\d+|RX|CR)\)?")
+
+
+def _tidy(format_name: str, changes: dict[str, list[str]]) -> dict[str, list[str]]:
+    """``changes`` as this format keeps them ("01" as "1" in an M4A), or MetadataError with what it can't keep."""
+    try:
+        return {key: tidy_values(format_name, key, values) for key, values in changes.items()}
+    except ValueError as exc:
+        raise MetadataError(str(exc)) from None
 
 
 def _open_audio(path: Path):

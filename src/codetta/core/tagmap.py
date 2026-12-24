@@ -14,6 +14,7 @@ works the same on every format.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from mutagen._vorbis import is_valid_key as _is_valid_vorbis_key
@@ -22,7 +23,7 @@ from mutagen.apev2 import is_valid_apev2_key
 from mutagen.asf import ASFBoolAttribute, ASFUnicodeAttribute
 from mutagen.easyid3 import EasyID3
 from mutagen.easymp4 import EasyMP4Tags
-from mutagen.id3 import COMM, MVIN, TIPL, USLT
+from mutagen.id3 import COMM, MVIN, TIPL, USLT, ID3TimeStamp
 
 # Formats grouped by how they store tags. Each family shares one mapping.
 VORBIS_FORMATS = frozenset({"flac", "ogg", "opus", "oggflac", "speex"})  # free-form comments
@@ -667,3 +668,47 @@ def native_name(format_name: str, key: str) -> str | None:
 def native_names(format_name: str, keys) -> dict[str, str | None]:
     """``native_name`` for each key (None: this format can't store it)."""
     return {k: native_name(format_name, k) for k in keys}
+
+
+# --- Values as each format keeps them -------------------------------------------------
+
+# A date as people type it: "2024-5-1", "2024/05", "1999". A time may follow.
+_DATE = re.compile(r"\d{4}(?:[-/.]\d{1,2}(?:[-/.]\d{1,2}(?:[T ]\d{1,2}(?::\d{1,2}){0,2})?)?)?")
+_ID3_DATES = frozenset({"date", "originaldate"})
+_MP4_PAIRS = frozenset({"tracknumber", "discnumber"})  # "3" or "3/12"
+_MP4_NUMBERS = frozenset({"bpm", "movement", "movementtotal"})
+
+
+def tidy_values(format_name: str, key: str, values: list[str]) -> list[str]:
+    """``values`` the way ``format_name`` keeps them, where it's fussier than what people type: MP3-type
+    tags hold a date with two-digit months and days ("2024-5-1" is kept as "2024-05-01"), M4A holds a
+    track number as a number ("01" is kept as "1"). ValueError, with words for people, when it can't keep one at all."""
+    if format_name in ID3_FORMATS and key in _ID3_DATES:
+        out = []
+        for v in values:
+            kept = ID3TimeStamp(v.strip()).text
+            if kept != v:
+                if not _DATE.fullmatch(v.strip()) or [*map(int, re.findall(r"\d+", kept))] != [*map(int, re.findall(r"\d+", v))]:
+                    raise ValueError(f"{format_name.upper()} files keep a date as 2024, 2024-05 or 2024-05-01, so “{v}” can't be saved")
+            out.append(kept)
+        return out
+    if format_name in MP4_FORMATS and key in _MP4_PAIRS:
+        what = "track" if key == "tracknumber" else "disc"
+        out = []
+        for v in values:
+            m = re.fullmatch(r"\s*(\d{1,9})\s*(?:/\s*(\d{1,9})\s*)?", v, re.ASCII)
+            number, total = (int(m[1]), int(m[2] or 0)) if m else (-1, 0)
+            if not 0 <= number <= 65535 or total > 65535:
+                raise ValueError(f"M4A files keep the {what} as a number, like 3 or 3/12, so “{v}” can't be saved")
+            out.append(f"{number}/{total}" if total else str(number))
+        return out
+    if format_name in MP4_FORMATS and key in _MP4_NUMBERS:
+        what = next(f.label for f in FIELDS if f.key == key)
+        out = []
+        for v in values:
+            m = re.fullmatch(r"\s*(\d{1,9})(?:\.0+)?\s*", v, re.ASCII)
+            if not m or int(m[1]) > 65535:
+                raise ValueError(f"M4A files keep “{what}” as a whole number, so “{v}” can't be saved")
+            out.append(str(int(m[1])))
+        return out
+    return values

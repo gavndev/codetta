@@ -657,3 +657,27 @@ def test_a_move_between_drives_works_without_extended_attributes(tmp_path, monke
     assert (tmp_path / "Album" / "CD1" / "01.flac").read_bytes() == b"song" and (tmp_path / "Album" / "cover.jpg").is_symlink()
     assert (tmp_path / "Album" / "CD1").stat().st_mtime == 1_700_000_000
     assert (tmp_path / "one.flac").read_bytes() == b"one" and not album.exists() and not single.exists()
+
+
+# --- Values people type, as each format keeps them ---------------------------
+
+
+@pytest.mark.parametrize(("name", "key", "typed", "kept"), [
+    ("sample.mp3", "date", "2024-5-1", "2024-05-01"), ("sample.wav", "date", "2024/05", "2024-05"), ("sample.mp3", "originaldate", "1999-7", "1999-07"),
+    ("sample.m4a", "tracknumber", "01", "1"), ("sample.m4a", "tracknumber", "03/09", "3/9"), ("sample.m4b", "discnumber", "1/0", "1"),
+    ("sample.m4a", "bpm", "120.0", "120"), ("sample.flac", "tracknumber", "01", "01"), ("sample.mp3", "tracknumber", "01", "01")])
+def test_values_are_tidied_to_what_the_format_keeps(engine, fixture_copy, name, key, typed, kept):
+    assert engine.update_tags(fixture_copy(name), {key: typed}).tags[key] == [kept]
+
+
+@pytest.mark.parametrize(("name", "key", "typed", "says"), [
+    ("sample.mp3", "date", "yesterday", "keep a date as"), ("sample.mp3", "date", "1/5/2024", "keep a date as"),
+    ("sample.m4a", "tracknumber", "abc", "keep the track as a number"), ("sample.m4a", "discnumber", "70000", "keep the disc as a number"),
+    ("sample.m4a", "bpm", "120.5", "whole number")])
+def test_values_a_format_cant_keep_are_explained(engine, fixture_copy, name, key, typed, says):
+    path = fixture_copy(name)
+    before = sha256(path)
+    with pytest.raises(MetadataError, match=says) as err:
+        engine.update_tags(path, {key: typed, "title": "x"})
+    assert f"“{typed}”" in str(err.value) and "int()" not in str(err.value)
+    assert sha256(path) == before
