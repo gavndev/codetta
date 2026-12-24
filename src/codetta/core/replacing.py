@@ -66,6 +66,12 @@ def pair_songs(old: dict[str, dict], new: dict[str, dict]) -> dict[str, str]:
     return pairs
 
 
+def sounds_like(track: dict) -> str:
+    """One song's quality in a word or two: "MP3 320", "FLAC", "Hi-Res FLAC" ("" when it can't be told)."""
+    q = audio_quality.quality(track)
+    return _label(q) if q else ""
+
+
 def _label(q: dict) -> str:
     """"MP3 320", "FLAC", "Hi-Res FLAC"."""
     if q["tier"] == "lossy":

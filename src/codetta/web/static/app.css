@@ -2214,7 +2214,17 @@ body:has(.now-playing:not([hidden])) .browser { padding-bottom: 120px; }
 .inbox-chip.searching { animation: pulse 1.2s ease-in-out 4; }
 .sk-files { margin-top: 6px; font-size: 12px; color: var(--muted); }
 .sk-files summary { cursor: pointer; min-height: 28px; display: flex; align-items: center; }
-.sk-files ol { margin: 4px 0 0; padding-left: 20px; max-height: 180px; overflow: auto; }
+.sk-looks > summary { width: fit-content; font-size: 14px; font-weight: 600; color: var(--spot); } /* it opens: it should look like it */
+.sk-looks > summary:hover { text-decoration: underline; }
+.sk-look { max-width: 560px; }
+@media (max-width: 760px) { .sk-look-songs li { flex-wrap: wrap; gap: 2px 12px; } .sk-look-name { flex: 1 1 100%; } }
+.sk-look p { margin: 4px 0; font-size: 13px; color: var(--text); }
+.sk-look .sk-look-bad { color: var(--danger); }
+.sk-look-songs { list-style: none; margin: 6px 0 0; padding: 0; }
+.sk-look-songs li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 6px 0; border-top: 1px solid var(--rule); font-size: 13px; }
+.sk-look-name { min-width: 0; color: var(--text); overflow-wrap: anywhere; }
+.sk-look-facts { flex: none; font-variant-numeric: tabular-nums; }
+.sk-look-songs .broken .sk-look-facts { color: var(--danger); }
 .sk-cands { list-style: none; margin: 10px 0 0; padding: 0; border-top: 1px solid var(--rule); }
 .sk-cands li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--rule); }
 .sk-cands li.current { opacity: 0.65; }

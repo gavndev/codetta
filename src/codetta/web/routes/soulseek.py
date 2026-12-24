@@ -9,7 +9,9 @@ from pathlib import Path
 
 from fastapi import HTTPException
 
+from codetta.core import replacing
 from codetta.core.addresses import address_problem
+from codetta.core.engine import SUPPORTED_EXTENSIONS
 from codetta.core.library import is_special
 from codetta.core.inbox import FILED, MATCHING, WAITING
 from codetta.core.inbox import signature as inbox_signature
@@ -59,12 +61,17 @@ from codetta.web.common import (
 )
 
 
+MAX_LOOK = 500  # songs read to show what a download brought
+
+
 def register(app, shared) -> None:
     connections = shared.connections
     inbox = shared.inbox
     inbox_file = shared.inbox_file
     inbox_start = shared.inbox_start
+    lib_index = shared.lib_index
     library = shared.library
+    mb_read = shared.mb_read
     notices = shared.notices
     require_library = shared.require_library
     settings = shared.settings
@@ -386,6 +393,42 @@ def register(app, shared) -> None:
         found = {split_name(f["filename"]) for f in job.candidates[index].get("files", [])}
         return {"files": [{"name": split_name(f["filename"]), "size": f.get("size") or 0, "length": f.get("length"),
                            "found": split_name(f["filename"]) in found} for f in files]}
+
+    @app.get("/api/slskd/jobs/{job_id}/look")
+    def soulseek_look(job_id: str) -> dict:
+        """What came, song by song, read from the files themselves: length, quality, size, and any that can't
+        be read. For an upgrade, also how it compares with the album it replaces (#64)."""
+        require_library()
+        job = sk_job(job_id)
+        g = inbox.groups.get(job.inbox_key) if job.inbox_key else None
+        if g is None or job.status != SK_ARRIVED:
+            raise HTTPException(409, "This download isn't in the inbox (yet).")
+        paths = g.paths[:MAX_LOOK]
+        _, metas, broken = mb_read(paths)
+        new = {p: replacing.as_track(m) for p, m in metas.items()}
+
+        def size(rel: str) -> int:
+            try:
+                return library.resolve(rel).stat().st_size
+            except (LibraryPathError, OSError):
+                return 0
+
+        songs = [{"name": split_name(p), "title": (new[p]["tags"].get("title") or [""])[0] if p in new else "",
+                  "length": new[p]["duration"] if p in new else None, "size": size(p),
+                  "quality": replacing.sounds_like(new[p]) if p in new else "", "broken": p in broken} for p in paths]
+        out: dict = {"songs": songs, "have": None}
+        if job.upgrade:
+            try:
+                top = library.resolve(job.upgrade)
+                rels = sorted(library.relative(f) for f in top.rglob("*") if f.suffix.lower() in SUPPORTED_EXTENSIONS)[:MAX_LOOK]
+            except (LibraryPathError, OSError):
+                rels = []
+            old = {p: t for p, (_, _, t) in lib_index.stored(rels).items() if not t.get("error")}
+            if old:
+                pairs = replacing.pair_songs(old, new)
+                out["have"] = {"songs": len(rels), "quality": replacing.compare([old[a] for a in pairs], [new[b] for b in pairs.values()]),
+                               "missing": [(old[p]["tags"].get("title") or [split_name(p)])[0] for p in sorted(old) if p not in pairs]}
+        return out
 
     @app.post("/api/slskd/jobs/{job_id}/import")
     def soulseek_import(job_id: str, body: SlskdImportIn | None = None) -> dict:

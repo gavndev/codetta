@@ -3,7 +3,8 @@
 
 import { $, ask, closeDialog, h, icon, openDialog, playOut, replay, restoreWorking, setKids, working } from "./dom.js";
 import { api } from "./api.js";
-import { els, first, plural, state, toast } from "./state.js";
+import { els, first, fmtDuration, plural, state, toast } from "./state.js";
+import { t as tr } from "./i18n.js";
 import {
   folderCache, hashFor, isSearch, loadFolder, mbKey, MBX, navigate, renderFilterChips,
 } from "./browse.js";
@@ -770,6 +771,40 @@ function skFiles(j, c) {
       sel.error ? h("span", { class: "field-error" }, sel.error) : null));
 }
 
+const skLooks = new Map(); // request + source -> what came, read once (or the error)
+
+/** "Have a look": every song that came with its length, quality and size, and how it compares with the album
+ *  it would replace (#64). Read from the files when it's opened. */
+function skLook(j, c) {
+  const key = `${j.id}:${c?.index}:${j.inbox.paths.length}`;
+  const box = h("div", { class: "sk-look" });
+  const draw = () => {
+    const d = skLooks.get(key);
+    if (!d) { setKids(box, h("p", { class: "loading" }, "Reading the files…")); return; }
+    if (d.error) { setKids(box, h("p", { class: "field-error" }, d.error)); return; }
+    const { have } = d, bad = d.songs.filter((s) => s.broken).length;
+    setKids(box,
+      bad ? h("p", { class: "sk-look-bad" }, bad === 1 ? "1 file can't be read. It may be damaged." : `${bad} files can't be read. They may be damaged.`) : null,
+      have?.quality ? h("p", {}, { better: "Better quality", worse: "Lower quality", same: "Same quality", other: "Another format" }[have.quality.verdict],
+        h("span", { translate: "no" }, ` · ${have.quality.old} → ${have.quality.new}`)) : null,
+      have?.missing.length ? h("p", { class: "sk-look-bad" }, "Not in this download:", " ",
+        h("span", { dir: "auto", translate: "no" }, have.missing.slice(0, 8).join(", ") + (have.missing.length > 8 ? "…" : ""))) : null,
+      h("ol", { class: "sk-look-songs" }, d.songs.map((s) => h("li", { class: s.broken ? "broken" : "" },
+        h("span", { class: "sk-look-name", dir: "auto", translate: "no" }, s.title || s.name),
+        h("span", { class: "sk-look-facts" }, s.broken ? "Can't be read" : [s.length ? fmtDuration(s.length) : "", s.quality, s.size ? skSize(s.size) : ""].filter(Boolean).join("\u00a0· "))))));
+  };
+  const load = async () => {
+    if (skLooks.has(key)) return;
+    skLooks.set(key, null);
+    try { skLooks.set(key, await api("GET", `/api/slskd/jobs/${j.id}/look`)); } catch (err) { skLooks.set(key, { error: err.message }); }
+    if (skLooks.size > 30) skLooks.delete(skLooks.keys().next().value);
+    if ($("#soulseek-dialog").open) renderSoulseek(); // the window may have been redrawn meanwhile
+  };
+  draw();
+  return h("details", { class: "sk-files sk-looks", "data-key": `${j.id}:came`, ontoggle: (e) => { if (e.currentTarget.open) load(); } },
+    h("summary", {}, tr("Have a look: {x}", { x: plural(j.inbox.paths.length, "song") })), box);
+}
+
 function skItem(j) {
   const c = j.current;
   const g = j.inbox;
@@ -783,7 +818,7 @@ function skItem(j) {
   let chipClass = j.status === "arrived" ? "matching" : j.status === "imported" ? "filed" : ["nothing", "failed"].includes(j.status) ? "error" : j.status;
   const actions = [];
   if (reviewable) {
-    chip = j.upgrade ? "Ready to replace" : "Have a look";
+    chip = j.upgrade ? "Ready to replace" : "Downloaded";
     chipClass = "review";
     actions.push(btn(j.upgrade ? "Replace album" : "Import", (e) => skImport(j, e.currentTarget), true, "import"),
       btn("Blocklist & try next", (e) => skAction("POST", url("next"), { block: true }, () => toast("Blocklisted. Trying the next one…"), e.currentTarget), false, "next"),
@@ -811,9 +846,8 @@ function skItem(j) {
       h("div", { class: "inbox-status" },
         h("span", { class: `inbox-chip ${chipClass}` }, SK_ACTIVE.includes(j.status) || chipClass === "matching"
           ? h("span", { class: "live-dot", "aria-hidden": "true" }) : null, chip),
-        j.note ? h("span", { class: "inbox-note" }, j.note) : null),
-      reviewable && c ? h("details", { class: "sk-files", "data-key": `${j.id}:came` }, h("summary", {}, `What came: ${plural(c.files.length, "file")}`),
-        h("ol", {}, c.files.map((n) => h("li", { dir: "auto" }, n)))) : null,
+        j.note && !(reviewable && j.note === "Downloaded: have a look") ? h("span", { class: "inbox-note" }, j.note) : null), // (the line below is the look)
+      reviewable ? skLook(j, c) : null,
       sk.picking === j.id || j.status === "choosing" ? skCandidates(j) : null),
     h("div", { class: "inbox-actions" }, actions));
 }

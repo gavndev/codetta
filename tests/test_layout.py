@@ -886,3 +886,29 @@ def test_the_tag_filters_buttons_fit(page):
     for button in page.locator("#filter-dialog .sheet-foot .btn").all():
         r = button.bounding_box()
         assert r["x"] >= 0 and r["x"] + r["width"] <= 320, r
+
+
+def test_a_soulseek_download_can_be_looked_at_first(page):
+    """#64: "Have a look" opens the songs that came, and stays open when the window redraws."""
+    cand = {"username": "seller", "folder": "f", "name": "Quiet Harbour", "tracks": 2, "size": 5e7, "quality": "FLAC", "lossless": True, "free_slot": True,
+            "speed": 1, "queue": 0, "score": 1, "index": 0, "tried": True}
+    job = {"id": "j1", "query": "q", "status": "arrived", "note": "Downloaded: have a look", "progress": 1, "eta": None, "created": 1, "updated": 1, "upgrade": "A/B",
+           "current": {**cand, "files": ["1.flac", "2.flac"]}, "candidates": [cand],
+           "inbox": {"key": "@inbox/x", "status": "ready", "title": "Quiet Harbour", "artist": "Someone", "release": None, "score": 97, "note": "",
+                     "paths": ["@inbox/x/1.flac", "@inbox/x/2.flac"], "recordings": {}, "dest": ""}}
+    page.route("**/api/slskd", lambda r: r.fulfill(json={"enabled": True, "configured": True, "url": "", "has_key": True, "locked": {}, "settings": {}, "inbox": {"folder": "@inbox"},
+        "blocked": 0, "check": None, "jobs": [job]}))
+    page.route("**/api/slskd/jobs/j1/look", lambda r: r.fulfill(json={"songs": [
+        {"name": "1.flac", "title": "A Rather Long Title That Has To Wrap On A Phone (Remastered)", "length": 201, "size": 3e7, "quality": "Hi-Res FLAC", "broken": False},
+        {"name": "2.flac", "title": "", "length": None, "size": 10, "quality": "", "broken": True}],
+        "have": {"songs": 3, "quality": {"old": "MP3 192", "new": "FLAC", "verdict": "better"}, "missing": ["Lost Song"]}}))
+    page.evaluate("""async () => { (await import(new URL('js/search.js', document.querySelector('script[type=module]').src).href)).openSoulseek(); }""")
+    look = page.locator(".sk-files")
+    look.locator("summary").click()
+    look.locator(".sk-look-songs li").first.wait_for()
+    text = look.inner_text()
+    assert look.get_attribute("open") is not None  # still open, though the window was drawn again
+    for part in ("1 file can't be read", "MP3 192 → FLAC", "Lost Song", "3:21", "Hi-Res FLAC", "30 MB"):
+        assert part in text, (part, text)
+    body = page.locator("#soulseek-body")
+    assert body.evaluate("(b) => b.scrollWidth <= b.clientWidth")

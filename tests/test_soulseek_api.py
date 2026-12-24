@@ -217,6 +217,23 @@ def test_search_download_review_import(client, music):  # noqa: F811
     assert next(j for j in res["jobs"] if j["id"] == job["id"])["status"] == "imported"
 
 
+def test_a_look_at_what_came_before_you_decide(client, music, tmp_path):  # noqa: F811
+    """#64: every song with its length, quality and size, the damaged ones named, next to the album it replaces."""
+    c, _ = client()
+    connect(c)
+    assert c.get("/api/slskd/jobs/nope/look").status_code == 404
+    job = c.post("/api/slskd/search", json={"query": "Coda Tester Fixture Album", "upgrade": ALBUM_DIR}).json()["job"]
+    job = wait_for(c, job["id"], reviewable)
+    look = c.get(f"/api/slskd/jobs/{job['id']}/look").json()
+    assert len(look["songs"]) == len(job["inbox"]["paths"]) and look["songs"][0]["length"] and look["songs"][0]["size"] > 0
+    assert look["songs"][0]["quality"] == "FLAC" and not any(s["broken"] for s in look["songs"])
+    assert look["have"]["songs"] == len(look["songs"]) and look["have"]["missing"] == []
+    assert look["have"]["quality"]["verdict"] == "same"
+    (tmp_path / "downloads" / job["inbox"]["paths"][0].split("/", 1)[1]).write_bytes(b"not music")
+    look = c.get(f"/api/slskd/jobs/{job['id']}/look").json()
+    assert [s["broken"] for s in look["songs"]].count(True) == 1 and look["songs"][0]["name"] and len(look["have"]["missing"]) == 1
+
+
 def test_automatic_mode_files_by_itself(client, music, tmp_path):  # noqa: F811
     c, fake = client()
     fake.source = shutil.move(music / ALBUM_DIR, tmp_path / "seller")  # the seller's copy isn't in this library

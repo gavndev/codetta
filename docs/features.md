@@ -1161,7 +1161,9 @@ Codetta ranks every folder other users share by how well it matches, quality
 slots, queue and speed, and downloads the best one into your inbox. If a
 download fails or stalls, it moves on to the next. When it arrives, the
 **Soulseek** sheet shows what came (format, tracks, who sent it, the
-MusicBrainz match), and you choose: **Import**, **Blocklist & try next**
+MusicBrainz match). **Have a look** lists every song with its length, quality
+and size, compares an upgrade with the copy you have, and names files that
+can't be read. Then you choose: **Import**, **Blocklist & try next**
 (deletes the download, never offers that folder again) or **Choose another**.
 Turn off *Review each download* to let exact matches file themselves.
 
