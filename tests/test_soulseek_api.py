@@ -213,8 +213,10 @@ def test_search_download_review_import(client, music):  # noqa: F811
     assert job["current"]["username"] == "seller" and job["current"]["quality"]
     assert job["inbox"]["release"]["title"]  # matched on MusicBrainz, but waits for a review (the default)
     assert not (music / NEW).exists()
-    kinds = [n["kind"] for n in c.get("/api/notifications").json()["items"]]
-    assert "soulseek" in kinds
+    end = time.time() + 5  # the notification comes just after the album is ready
+    while "soulseek" not in [n["kind"] for n in c.get("/api/notifications").json()["items"]]:
+        assert time.time() < end
+        time.sleep(0.05)
     res = c.post(f"/api/slskd/jobs/{job['id']}/import").json()
     assert res["status"] == "filed" and res["moved_to"] == NEW
     assert (music / NEW / "01 Opening.flac").exists()

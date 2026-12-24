@@ -51,6 +51,16 @@ def rest(c, method, user, pw, **extra):
     return r.json()["subsonic-response"] if r.headers["content-type"].startswith("application/json") else r
 
 
+def opening_song(c, user, pw):
+    """The song's ID, once music apps can see it: their view of the library may be a few seconds old, and on
+    a slow machine it's first made while the library is still being read."""
+    end = time.time() + 15
+    while not (found := rest(c, "search3", user, pw, query="opening")["searchResult3"].get("song")):
+        assert time.time() < end, "music apps never saw the song"
+        time.sleep(0.1)
+    return found[0]["id"]
+
+
 def test_adding_and_signing_in(env):
     owner, sam = env["owner"], env["sam"]
     assert sam.get("/api/auth/status").json()["role"] == "listener"
@@ -119,7 +129,7 @@ def test_music_apps_sign_in_as_each_person(env):
     assert user["username"] == "sam" and not user["adminRole"] and user["downloadRole"] and user["streamRole"]
     assert rest(owner, "getUser", "owner", owner_pw)["user"]["adminRole"]
     assert rest(owner, "startScan", "sam", pw)["error"]["code"] == 50
-    song_id = rest(owner, "search3", "sam", pw, query="opening")["searchResult3"]["song"][0]["id"]
+    song_id = opening_song(owner, "sam", pw)
     assert rest(owner, "star", "sam", pw, id=song_id)["status"] == "ok"
     assert rest(owner, "getStarred2", "sam", pw)["starred2"].get("song")
     assert not rest(owner, "getStarred2", "owner", owner_pw)["starred2"].get("song")
@@ -255,7 +265,7 @@ def test_an_album_you_dont_track_plays_but_leaves_no_trace(env):
     assert owner.get("/api/yours/scrobble").json()["untracked"] == []
     lb.calls.clear()
     assert sam.post("/api/played", json={"path": SONG}).status_code == 200
-    song_id = rest(owner, "search3", "sam", pw, query="opening")["searchResult3"]["song"][0]["id"]  # still found
+    song_id = opening_song(owner, "sam", pw)  # still found
     assert rest(owner, "stream", "sam", pw, id=song_id).status_code == 200  # and still plays
     assert rest(owner, "scrobble", "sam", pw, id=song_id, submission="false")["status"] == "ok"
     assert not rest(owner, "getNowPlaying", "sam", pw)["nowPlaying"].get("entry")
@@ -274,7 +284,7 @@ def test_nobody_sees_what_someone_else_is_playing(env):
     owner, sam = env["owner"], env["sam"]
     owners = owner.put("/api/subsonic", json={"enabled": True}).json()
     pw = sam.get("/api/me/music-apps").json()["password"]
-    song_id = rest(owner, "search3", "sam", pw, query="opening")["searchResult3"]["song"][0]["id"]
+    song_id = opening_song(owner, "sam", pw)
 
     def now(user, password):
         return [(e["username"], e["playerName"]) for e in rest(owner, "getNowPlaying", user, password)["nowPlaying"].get("entry", [])]
