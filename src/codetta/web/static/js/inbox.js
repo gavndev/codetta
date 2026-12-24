@@ -105,7 +105,7 @@ function reviewInboxGroup(g) {
   const top = $("#inbox-body").scrollTop;
   closeDialog($("#inbox-dialog"));
   openMusicBrainzFor({ body: { paths: g.paths }, label: `“${g.title || g.key.split("/").pop()}”` }, {
-    release: g.release?.id, recordings: g.recordings,
+    release: g.release?.id, recordings: g.recordings, genres: !!inboxState.data?.settings.genres,
     // Written, or backed out of: the Inbox comes back where you left it, for the next album.
     onClose: async () => { await openInbox(); $("#inbox-body").scrollTop = top; },
     onWritten: (release) => inboxAction("/api/inbox/accept", { key: g.key, release, tagged: true }, (res) => {

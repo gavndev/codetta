@@ -434,6 +434,11 @@ export function inboxSettingsFields(s, folders, external = { available: false })
     confidenceChooser("inbox"),
     h("label", { class: "switch-row" },
       h("span", { class: "switch-text" },
+        h("span", { class: "switch-title" }, "Add genres from MusicBrainz"),
+        h("span", { class: "switch-sub" }, "Up to three community genres per album, replacing the genre in your files. Albums without any keep theirs.")),
+      h("input", { type: "checkbox", role: "switch", name: "inbox-genres", checked: s.genres })),
+    h("label", { class: "switch-row" },
+      h("span", { class: "switch-text" },
         h("span", { class: "switch-title" }, "Check for new music every 15 minutes"),
         h("span", { class: "switch-sub" }, "Off: Codetta only looks when you open the Inbox (so idle disks can sleep).")),
       h("input", { type: "checkbox", role: "switch", name: "inbox-watch", checked: s.watch })),
@@ -450,6 +455,7 @@ export function readInboxFields(root) {
     auto: $('[name="inbox-auto"]', root).checked,
     watch: $('[name="inbox-watch"]', root).checked,
     organize: $('[name="inbox-organize"]', root)?.checked ?? true,
+    genres: $('[name="inbox-genres"]', root)?.checked ?? false,
   };
 }
 

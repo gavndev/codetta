@@ -52,6 +52,7 @@ class InboxSettings:
     auto: bool = False  # file confident matches without asking
     organize: bool = True  # move filed albums into the library with the Organize pattern
     watch: bool = False  # check the inbox every 15 minutes (off: only when you open it)
+    genres: bool = False  # write MusicBrainz's community genres too (#59)
 
 
 @dataclass
@@ -152,6 +153,7 @@ class InboxStore:
             self.settings = InboxSettings(
                 folder=str(s.get("folder") or ""), auto=bool(s.get("auto")),
                 organize=s.get("organize") is not False, watch=bool(s.get("watch")),
+                genres=bool(s.get("genres")),
             )
         for g in (data.get("groups") or {}).values() if isinstance(data, dict) else []:
             try:

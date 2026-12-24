@@ -2,6 +2,10 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **Genres for everything the Inbox files** ([#59](https://github.com/gavndev/codetta/issues/59)). Settings → Inbox → Add genres from MusicBrainz writes the community genres with each match, so albums can file themselves without a review just to tick that box. It's off by default. Thanks to [novanai](https://github.com/novanai) for the idea.
+
 ## 0.24.4 (2026-12-24)
 
 Codetta's numbers on your Homepage, and a fix for filing a big Inbox.

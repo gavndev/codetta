@@ -95,8 +95,9 @@ ID_LABELS = {
 ALL_FIELDS = tuple(k for _, _, keys in FIELD_GROUPS for k in keys)
 
 
-def default_fields() -> list[str]:
-    return [k for k in ALL_FIELDS if k not in DEFAULT_OFF]
+def default_fields(genres: bool = False) -> list[str]:
+    """What a match writes unless told otherwise; with ``genres``, the community genres too."""
+    return [k for k in ALL_FIELDS if k not in DEFAULT_OFF or (genres and k == "genre")]
 
 
 def parse_release_id(text: str) -> str | None:

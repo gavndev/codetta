@@ -1108,6 +1108,10 @@ has to have the same number of tracks, before anything is written. Covers come w
 (the Cover Art Archive first, then the album's other editions, Deezer or iTunes, and finally the
 cover already in the files), so there's nothing extra to approve for them.
 
+**Add genres from MusicBrainz** (in the inbox's settings, off by default) writes the community
+genres, up to three per album, with every match the inbox files, by itself or when you tap File. In a
+review they start ticked. They replace the genre in your files; an album without any keeps its own.
+
 Working through a big existing library? Point Codetta's music folder at it and use **Auto-match**
 instead: it fixes albums where they are, without copying anything through the inbox.
 

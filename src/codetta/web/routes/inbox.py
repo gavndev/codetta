@@ -193,7 +193,8 @@ def register(app, shared) -> None:
         release = release or (g.release or {}).get("id")
         notes, moved_to, applied = [], None, None
         if release and not tagged:  # after a review, the tags are already written as chosen there
-            res = mb_apply(MBProposalIn(paths=g.paths, release=release, recordings=recordings or g.recordings))
+            res = mb_apply(MBProposalIn(paths=g.paths, release=release, recordings=recordings or g.recordings,
+                                        genres=inbox.settings.genres))
             applied = res.get("release")  # the full summary of what was written
             if res["failed"]:
                 notes.append("1 song couldn't be tagged" if res["failed"] == 1 else f"{res['failed']} songs couldn't be tagged")
@@ -404,7 +405,7 @@ def register(app, shared) -> None:
                              "path": str(settings.inbox_dir) if settings.inbox_dir else None},
                 "downloading": sum(g.status == DOWNLOADING for g in groups),
                 "settings": {"folder": folder, "auto": inbox.settings.auto, "organize": inbox.settings.organize,
-                             "watch": inbox.settings.watch},
+                             "watch": inbox.settings.watch, "genres": inbox.settings.genres},
                 "folder_exists": exists,
                 "online": connections.enabled("musicbrainz"),
                 "running": running, "counts": counts,
@@ -444,6 +445,7 @@ def register(app, shared) -> None:
                 inbox.groups.clear()
             inbox.settings.folder, inbox.settings.auto = folder, body.auto
             inbox.settings.organize, inbox.settings.watch = body.organize, body.watch
+            inbox.settings.genres = body.genres
             try:
                 inbox.save()
             except OSError as exc:

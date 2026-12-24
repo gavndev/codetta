@@ -150,6 +150,44 @@ def test_auto_files_confident_matches(make_client, music):
     assert (music / "Coda Tester" / "Fixture Album (2024)" / "02 Middle.mp3").exists()
 
 
+def test_genres_are_written_only_when_asked_for(make_client):
+    """Settings → Inbox → Add genres from MusicBrainz (#59): off, a match leaves the genre alone."""
+    c = make_client()
+    path = f"{ALBUM_DIR}/01.flac"
+    c.patch("/api/tracks", json={"paths": [path], "changes": {"genre": "Mine"}})
+    r = c.put("/api/inbox/settings", json={"folder": "Downloads", "auto": True, "organize": False})
+    assert r.json()["settings"]["genres"] is False
+    assert settle(c)["groups"][0]["status"] == "filed"
+    assert c.get("/api/track", params={"path": path}).json()["tags"]["genre"] == ["Mine"]
+
+
+@pytest.mark.parametrize("auto", [True, False])
+def test_genres_come_with_inbox_matches_when_switched_on(make_client, auto):
+    """Filed by itself or with a tap on File, and ticked when you review it instead (#59)."""
+    c = make_client()
+    path = f"{ALBUM_DIR}/01.flac"
+    c.patch("/api/tracks", json={"paths": [path], "changes": {"genre": "Mine"}})
+    c.put("/api/inbox/settings", json={"folder": "Downloads", "auto": auto, "organize": False, "genres": True})
+    data = settle(c)
+    assert data["settings"]["genres"] is True
+    g = data["groups"][0]
+    if not auto:
+        assert g["status"] == "ready"
+        body = {"paths": g["paths"], "release": REL}
+        assert "genre" not in c.post("/api/musicbrainz/preview", json=body).json()["fields"]  # outside the Inbox
+        assert "genre" in c.post("/api/musicbrainz/preview", json={**body, "genres": True}).json()["fields"]
+        g = c.post("/api/inbox/accept", json={"key": g["key"]}).json()
+    assert g["status"] == "filed"
+    assert c.get("/api/track", params={"path": path}).json()["tags"]["genre"] == ["Pop", "Indie Rock"]
+
+
+def test_the_genres_setting_is_remembered(make_client, tmp_path):
+    from codetta.core.inbox import InboxStore
+    c = make_client()
+    c.put("/api/inbox/settings", json={"folder": "Downloads", "genres": True})
+    assert InboxStore(tmp_path / "config" / "inbox.json").settings.genres is True
+
+
 def test_an_album_with_songs_missing_says_so(make_client, music):
     """A download that stopped halfway: the card says how many of the album's songs are there,
     instead of only "not sure"."""

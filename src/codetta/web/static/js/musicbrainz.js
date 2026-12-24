@@ -80,14 +80,14 @@ const sourceName = () => (mb.source === "auto" && !connectionOn("musicbrainz") ?
 
 /** Open the match dialog for any set of files; ``release`` jumps straight to its review.
  *  ``refresh``: the files' own release fetched again, showing only what changed on MusicBrainz since. */
-export function openMusicBrainzFor(target, { release = null, recordings = {}, onWritten = null, onClose = null, source = "auto", refresh = false } = {}) {
+export function openMusicBrainzFor(target, { release = null, recordings = {}, onWritten = null, onClose = null, source = "auto", refresh = false, genres = false } = {}) {
   mbStop();
   $("#mb-dialog").addEventListener("close", mbStop); // the same listener is only ever added once
   Object.assign(mb, {
     stopped: false, target, source, query: { album: "", artist: "", link: "" }, results: null, error: null,
     release: null, proposal: null, pairs: {}, fields: null, mode: "overwrite", cover: refresh ? "none" : "missing",
     openGroups: new Set(), openFiles: new Set(), recordings: recordings || {}, sound: null, onWritten,
-    refresh, replaceHand: false,
+    refresh, replaceHand: false, genres,
   });
   $("#mb-title").textContent = refresh ? "Updates from MusicBrainz" : source !== "auto" ? `Match on ${SOURCE_NAMES[source]}`
     : connectionOn("musicbrainz") ? "Match on MusicBrainz" : "Match album";
@@ -396,6 +396,7 @@ function mbBody(extra = {}) {
     pairs: Object.fromEntries(Object.entries(mb.pairs).map(([p, t]) => [p, t || null])),
     recordings: mb.recordings,
     fields: mb.fields ? [...mb.fields] : null,
+    genres: mb.genres, // ticked from the start (the Inbox's setting)
     refresh: mb.refresh, replace_hand: mb.replaceHand,
     ...extra,
   };

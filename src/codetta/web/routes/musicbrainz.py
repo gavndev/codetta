@@ -541,7 +541,7 @@ def register(app, shared) -> None:
         heard = {p: [r for r in ids[:20] if MBID_RE.match(r)] for p, ids in body.recordings.items() if p in metas}
         pairs = pair_files(infos, tracks, {p: t for p, t in body.pairs.items() if p in metas}, heard)
         album = release_album(named)
-        wanted = set(mb_default_fields() if body.fields is None else body.fields) & set(MB_FIELDS)
+        wanted = set(mb_default_fields(body.genres) if body.fields is None else body.fields) & set(MB_FIELDS)
         summary = summarize(named)
         since, hand, held_total = None, {}, 0
         if body.refresh:
