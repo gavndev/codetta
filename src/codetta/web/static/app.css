@@ -2089,7 +2089,6 @@ body:has(.now-playing:not([hidden])) .browser { padding-bottom: 120px; }
   position: absolute; top: 2px; right: 0; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px;
   background: var(--spot); color: var(--on-color); font-size: 10px; font-weight: 800; line-height: 16px; text-align: center;
 }
-.inbox-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .inbox-list { border-top: 1.5px solid var(--text); }
 /* One group at a time (#61): the row stays in sight down a long list, and swipes sideways on a phone. */
 .sheet-body > .inbox-tabs.order-toggle { max-width: none; } /* to both edges of the sheet */
@@ -2214,8 +2213,6 @@ body:has(.now-playing:not([hidden])) .browser { padding-bottom: 120px; }
 .inbox-chip.searching { animation: pulse 1.2s ease-in-out 4; }
 .sk-files { margin-top: 6px; font-size: 12px; color: var(--muted); }
 .sk-files summary { cursor: pointer; min-height: 28px; display: flex; align-items: center; }
-.sk-looks > summary { width: fit-content; font-size: 14px; font-weight: 600; color: var(--spot); } /* it opens: it should look like it */
-.sk-looks > summary:hover { text-decoration: underline; }
 .sk-look { max-width: 560px; }
 @media (max-width: 760px) { .sk-look-songs li { flex-wrap: wrap; gap: 2px 12px; } .sk-look-name { flex: 1 1 100%; } }
 .sk-look p { margin: 4px 0; font-size: 13px; color: var(--text); }
@@ -2265,29 +2262,19 @@ body:has(.now-playing:not([hidden])) .browser { padding-bottom: 120px; }
   .bang-chip { height: 26px; }
 }
 .search input:focus { box-shadow: none; border-color: transparent; }
-.sk-item { grid-template-columns: 56px minmax(0, 1fr); align-items: start; }
-.sk-item .inbox-actions { grid-column: 2; justify-content: flex-start; }
 @media (max-width: 760px) {
   /* Searching Soulseek: the bar takes the room of the tools it doesn't need. */
-  .sk-item { grid-template-columns: 48px minmax(0, 1fr); }
-  .sk-item .inbox-actions { grid-column: 1 / -1; }
 }
 
 @media (prefers-reduced-motion: reduce) { .search, .search-cancel { transition: none !important; } }
 
 /* Inbox: its tools are proper buttons, apart from the text */
-.inbox-head { align-items: flex-start; flex-wrap: wrap; }
-.inbox-head .mb-lead { flex: 1 1 260px; margin-bottom: 0; }
-.inbox-tools { display: flex; gap: 8px; flex: none; }
 .btn.with-icon { display: inline-flex; align-items: center; gap: 6px; }
 .btn.with-icon svg { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; }
 .btn.with-icon .sk-logo { stroke: none; }
-.inbox-head + .inbox-list { margin-top: 14px; }
 .inbox-status .src-badge { align-self: center; margin-top: 0; }
 #filter-dialog .sheet-foot { flex-wrap: wrap; } /* three buttons are too wide side by side on a small phone, or in Spanish */
 @media (max-width: 760px) {
-  .inbox-tools { flex: 1 1 100%; }
-  .inbox-tools .btn { flex: 1; justify-content: center; height: 44px; }
 }
 
 /* Download progress (inbox items still arriving, Soulseek downloads) */
@@ -3172,11 +3159,6 @@ dialog:focus { outline: none; }
 @media (max-width: 760px) { .trash-item { flex-wrap: wrap; } .trash-actions { width: 100%; justify-content: flex-end; } }
 .link-btn.danger-text { color: var(--danger); }
 .sheet.small.confirm:has(.trash-list), .sheet.small.confirm:has(.care-sheet) { width: min(640px, calc(100vw - 24px)); max-width: none; }
-.inbox-chip.owned { border: 0; cursor: pointer; font-family: inherit; background: color-mix(in oklab, #d97706 16%, transparent); color: #b45309; }
-:root[data-theme="dark"] .inbox-chip.owned { color: #fbbf24; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .inbox-chip.owned { color: #fbbf24; } }
-.inbox-chip.copy-better { background: color-mix(in oklab, var(--success) 14%, transparent); color: var(--success); }
-.inbox-chip.copy-worse { background: var(--danger-soft); color: var(--danger); }
 .copy-what { font-weight: 500; text-transform: none; letter-spacing: 0; }
 .copy-ask dl { display: block; padding: 0; margin: 0 0 12px; border-top: 1px solid var(--border); }
 .copy-ask .copy-row { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
@@ -5735,3 +5717,108 @@ body:has(.az-scrubber:not([hidden]):not(.az-off)) .browser { padding-right: max(
 #set-dashboard .sk-settings, #set-dashboard .sk-fields { gap: 12px; }
 #set-dashboard .hint, #set-dashboard .field { margin: 0; }
 .set-section > .set-block { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; } /* a wrapped part of a page, spaced as the page is */
+
+/* ---- The Inbox, one answer a row (js/inbox.js): what it is, what to know, what to do. The rest is a tap away ---- */
+.inbox-section { margin-top: 22px; }
+.inbox-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; margin-bottom: 4px; }
+.inbox-section-head h3 { display: flex; align-items: baseline; gap: 8px; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+.inbox-n { font-size: 14px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+.inbox-section-head .link-btn { min-height: 44px; }
+.inbox-section .inbox-list { border-top: 1px solid var(--rule); }
+.inbox-section .inbox-item { align-items: start; }
+.inbox-section .inbox-item:last-child { border-bottom: 0; }
+.ibx .inbox-actions { flex-wrap: nowrap; }
+.inbox-more svg { width: 18px; height: 18px; fill: none; stroke: currentColor; }
+.inbox-hint { margin: 2px 0 0; font-size: 12.5px; }
+.inbox-hint:empty { display: none; }
+.inbox-arriving .dl-progress { max-width: none; }
+.inbox-arriving .sk-progress { height: 6px; border-radius: 3px; }
+.inbox-arriving .dl-progress-text { font-size: 13px; }
+.inbox-section .inbox-chip { white-space: nowrap; }
+.inbox-section .inbox-toggle { min-height: 32px; margin-bottom: -6px; padding-left: 0; font-size: 13px; }
+.inbox-songs { grid-column: 1 / -1; }
+.inbox-songs ul { list-style: none; margin: 0; padding: 2px 12px; border-radius: 10px; background: var(--hover); }
+.inbox-songs li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; font-size: 14px; }
+.inbox-songs li + li { border-top: 1px solid var(--rule); }
+.inbox-song { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inbox-song-state { flex: none; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.inbox-songs .waiting .inbox-song { color: var(--muted); }
+.inbox-songs .done .inbox-song-state { color: var(--success); }
+.inbox-songs .failed .inbox-song-state { color: var(--danger); }
+@media (max-width: 760px) {
+  .inbox-section .inbox-item { grid-template-columns: 56px minmax(0, 1fr) auto; }
+  .inbox-section .inbox-item .mb-thumb { width: 56px; height: 56px; }
+  .inbox-section .inbox-actions { grid-column: auto; }
+  .inbox-more { width: 44px; height: 44px; }
+  .inbox-section .inbox-toggle { min-height: 44px; margin-bottom: -12px; }
+}
+.sheet-tools { display: flex; gap: 4px; margin-left: auto; margin-right: 4px; }
+:is(#inbox-body, #soulseek-body) .inbox-section { margin-top: 26px; }
+:is(#inbox-body, #soulseek-body) .inbox-section:first-child { margin-top: 6px; }
+:is(#inbox-body, #soulseek-body) .inbox-section-head { min-height: 28px; margin-bottom: 2px; }
+:is(#inbox-body, #soulseek-body) .inbox-section-head h3 { font-size: 13px; font-weight: 600; letter-spacing: 0; color: var(--muted); }
+:is(#inbox-body, #soulseek-body) .inbox-section-head .inbox-n { font-size: 13px; opacity: 0.8; }
+:is(#inbox-body, #soulseek-body) .inbox-list { border-top: 0; }
+:is(#inbox-body, #soulseek-body) .ibx { grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 0 14px; padding: 10px 0; border-bottom: 0; }
+:is(#inbox-body, #soulseek-body) .ibx + .ibx { border-top: 1px solid var(--rule); }
+:is(#inbox-body, #soulseek-body) .ibx.filed, :is(#inbox-body, #soulseek-body) .ibx.skipped { opacity: 1; }
+:is(#inbox-body, #soulseek-body) .ibx .mb-thumb { width: 56px; height: 56px; border-radius: 8px; }
+.ibx-cover { display: grid; }
+.ibx .inbox-main { min-width: 0; }
+.ibx-open { display: grid; gap: 2px; width: 100%; min-height: 56px; align-content: center; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+button.ibx-open { cursor: pointer; }
+:is(#inbox-body, #soulseek-body) .ibx .inbox-toggle { min-height: 56px; margin: 0; font-size: inherit; }
+.ibx .inbox-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 15px; line-height: 1.3; }
+.ibx-sub { display: flex; gap: 0.35em; min-width: 0; white-space: nowrap; font-size: 13.5px; color: var(--muted); }
+.ibx-sub > span { overflow: hidden; text-overflow: ellipsis; }
+.ibx-sub > .ibx-n { flex: none; }
+.ibx-says { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 13px; line-height: 1.35; font-weight: 550; color: var(--muted); overflow-wrap: anywhere; }
+.ibx-says.good { color: var(--success); }
+.ibx-says.warn { color: var(--warning); }
+.ibx-says.bad { color: var(--danger); }
+.ibx.filed .ibx-says { font-weight: 400; }
+.ibx.filed .ibx-says span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ibx-says svg { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: 0.7; transform: rotate(90deg); transition: transform var(--dur) var(--ease-out); }
+[aria-expanded="true"] .ibx-says svg { transform: rotate(-90deg); }
+@media (prefers-reduced-motion: reduce) { .ibx-says svg { transition: none; } }
+:is(#inbox-body, #soulseek-body) .ibx .inbox-actions { grid-column: auto; gap: 2px; }
+:is(#inbox-body, #soulseek-body) .ibx .inbox-actions .btn { position: relative; height: 34px; min-height: 0; padding: 0 14px; border: 0; box-shadow: none; background: var(--hover); color: var(--text); font-weight: 600; }
+:is(#inbox-body, #soulseek-body) .ibx .inbox-actions .btn.primary { background: var(--accent-soft); color: var(--spot); }
+:is(#inbox-body, #soulseek-body) .ibx .inbox-actions .btn::after { content: ""; position: absolute; inset: -5px 0; } /* 44px to a finger */
+.ibx .inbox-more { color: var(--muted); }
+.ibx-more { grid-column: 1 / -1; display: grid; gap: 14px; margin: 10px 0 8px; padding: 14px; border-radius: 14px; background: var(--hover); }
+.ibx-more dl { display: grid; gap: 8px; margin: 0; }
+.ibx-fact { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 12px; font-size: 13.5px; line-height: 1.45; }
+.ibx-fact dt { color: var(--muted); }
+.ibx-fact dd { margin: 0; overflow-wrap: anywhere; }
+.ibx-fact .src-badge { display: inline-block; margin: 0; white-space: nowrap; }
+.ibx-more .link-btn { position: relative; display: inline; min-height: 0; padding: 0; margin: 0; font-size: inherit; }
+.ibx-more .link-btn::after { content: ""; position: absolute; inset: -12px -8px; }
+.ibx-choice { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ibx-choice .btn { height: 44px; padding: 0 6px; justify-content: center; font-size: 14px; }
+.ibx-more .inbox-songs ul { padding: 0; border-radius: 0; background: none; border-top: 1px solid var(--rule); }
+.ibx-more .inbox-songs .link-btn { margin: 8px 0 0; font-size: 13.5px; }
+.inbox-all { min-height: 44px; padding: 0; font-size: 13.5px; }
+.inbox-empty { display: grid; justify-items: center; gap: 6px; padding: 40px 0 48px; text-align: center; }
+.inbox-empty h3 { font-size: 17px; font-weight: 650; }
+.inbox-empty .btn { margin-top: 12px; }
+.inbox-empty-icon { color: var(--muted); }
+.inbox-empty-icon svg { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 1.3; }
+#inbox-body:has(+ #inbox-foot[hidden]), #soulseek-body:has(+ #soulseek-foot[hidden]) { padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+@media (max-width: 760px) { :is(#inbox-body, #soulseek-body) .ibx { gap: 0 12px; } :is(#inbox-body, #soulseek-body) .ibx .inbox-more { width: 36px; margin-right: -8px; } .sheet-tools .icon-btn { width: 44px; height: 44px; } .sheet-tools { margin-right: 0; gap: 0; } }
+/* Flat, like the rows: the choices in an album's details, and Soulseek's search box. */
+.ibx-more .btn, .ibx-more .btn.small { border: 0; box-shadow: none; background: var(--surface); color: var(--text); font-weight: 600; }
+.ibx-more .btn:hover { background: color-mix(in oklab, var(--text) 8%, var(--surface)); }
+#soulseek-body .sk-search { margin-bottom: 18px; padding-left: 8px; border: 0; border-radius: 14px; background: var(--hover); }
+#soulseek-body .sk-search .btn { height: 36px; margin: 4px; padding: 0 16px; border: 0; border-radius: 10px; box-shadow: none; background: var(--accent-soft); color: var(--spot); font-weight: 600; }
+#soulseek-body .sk-search input { height: 44px; }
+#soulseek-body .sk-search .bang-chip { box-shadow: none; }
+.ibx .dl-progress { margin-top: 6px; }
+.ibx .dl-progress .sk-progress { height: 6px; border-radius: 3px; }
+.ibx-more .sk-cands { margin: 0; border-top: 0; }
+.ibx-more .sk-cands > li:first-child { padding-top: 0; }
+.ibx-more dl:empty { display: none; }
+.ibx-more .sk-cands li:last-child { border-bottom: 0; }
+.ibx-more .sk-look { max-width: none; }
+.ibx-more .sk-look > .link-btn { margin-top: 8px; }
+.sk-item.focus { background: none; }

@@ -2,6 +2,14 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.25.1 (2026-12-24)
+
+- **A lighter Inbox.** Each album is one short row that says the one thing you need to know, like "Ready to file" or "Better than yours: MP3 320 → FLAC", with one button. Tap the row for the match, your copy next to the new one, and its songs. The rest is behind ⋯, and the tabs appear once the Inbox holds six albums or more.
+
+- **The Soulseek window works the same way.** One row and one button for each request, and it tells you by itself when the copy you have is better than the one that came.
+
+- **Autoplay asks Deezer again** after it was too busy to answer, instead of going without its similar artists until a restart.
+
 ## 0.25.0 (2026-12-24)
 
 Mostly your requests: a clearer Inbox, replacing an album with a better copy, and a Soulseek window that shows what it downloaded.

@@ -9,7 +9,7 @@ import {
   folderCache, hashFor, isSearch, loadFolder, mbKey, MBX, navigate, renderFilterChips,
 } from "./browse.js";
 import {
-  allVisibleSelected, folderCovers, renderFolderHead, renderFolders, renderTracks, setSelectMode,
+  allVisibleSelected, folderCovers, openToolsMenu, renderFolderHead, renderFolders, renderTracks, setSelectMode,
   toggleSelectAllVisible,
 } from "./tools.js";
 import { refreshActivity } from "./activity.js";
@@ -478,6 +478,7 @@ export function skFindButton(where) {
 
 export async function openSoulseek(focus = null) {
   sk.focus = focus;
+  if (focus) sk.open.add(focus); // from its notification: straight to what it's about
   sk.picking = null;
   openDialog($("#soulseek-dialog"));
   if (!sk.data) setKids($("#soulseek-body"), h("p", { class: "loading" }, "Loading…"));
@@ -526,8 +527,9 @@ const skFiled = (res) => toast(res.status === "filed" ? `Filed in ${res.moved_to
   res.status === "filed" ? "success" : "error");
 
 async function skImport(j, el) {
+  const worse = j.upgrade && skLooks.get(skLookKey(j))?.have?.quality?.verdict === "worse";
   if (j.upgrade && !await ask({
-    title: "Replace the album?",
+    title: worse ? "Replace it with a lower quality?" : "Replace the album?", danger: worse,
     message: `The copy in ${j.upgrade} is moved out of your library and kept for 30 days in Codetta's config folder (Activity can undo it until then), and this download takes its place.`,
     confirmLabel: "Replace",
   })) return;
@@ -772,16 +774,26 @@ function skFiles(j, c) {
 }
 
 const skLooks = new Map(); // request + source -> what came, read once (or the error)
+const skLookKey = (j) => `${j.id}:${j.current?.index}:${j.inbox.paths.length}`;
 
-/** "Have a look": every song that came with its length, quality and size, and how it compares with the album
- *  it would replace (#64). Read from the files when it's opened. */
-function skLook(j, c) {
-  const key = `${j.id}:${c?.index}:${j.inbox.paths.length}`;
+async function skLoadLook(j) {
+  const key = skLookKey(j);
+  if (skLooks.has(key)) return;
+  skLooks.set(key, null);
+  try { skLooks.set(key, await api("GET", `/api/slskd/jobs/${j.id}/look`)); } catch (err) { skLooks.set(key, { error: err.message }); }
+  if (skLooks.size > 30) skLooks.delete(skLooks.keys().next().value);
+  if ($("#soulseek-dialog").open) renderSoulseek(); // the window may have been redrawn meanwhile
+}
+
+/** What came: every song that came with its length, quality and size, and how it compares with the album
+ *  it would replace (#64). Read from the files when its row is opened. */
+function skLook(j) {
   const box = h("div", { class: "sk-look" });
   const draw = () => {
-    const d = skLooks.get(key);
+    const d = skLooks.get(skLookKey(j));
     if (!d) { setKids(box, h("p", { class: "loading" }, "Reading the files…")); return; }
     if (d.error) { setKids(box, h("p", { class: "field-error" }, d.error)); return; }
+    const all = sk.allSongs.has(j.id) || d.songs.length <= LOOK_SHOWN + 1;
     const { have } = d, bad = d.songs.filter((s) => s.broken).length;
     setKids(box,
       bad ? h("p", { class: "sk-look-bad" }, bad === 1 ? "1 file can't be read. It may be damaged." : `${bad} files can't be read. They may be damaged.`) : null,
@@ -789,80 +801,104 @@ function skLook(j, c) {
         h("span", { translate: "no" }, ` · ${have.quality.old} → ${have.quality.new}`)) : null,
       have?.missing.length ? h("p", { class: "sk-look-bad" }, "Not in this download:", " ",
         h("span", { dir: "auto", translate: "no" }, have.missing.slice(0, 8).join(", ") + (have.missing.length > 8 ? "…" : ""))) : null,
-      h("ol", { class: "sk-look-songs" }, d.songs.map((s) => h("li", { class: s.broken ? "broken" : "" },
+      h("ol", { class: "sk-look-songs" }, (all ? d.songs : d.songs.slice(0, LOOK_SHOWN)).map((s) => h("li", { class: s.broken ? "broken" : "" },
         h("span", { class: "sk-look-name", dir: "auto", translate: "no" }, s.title || s.name),
-        h("span", { class: "sk-look-facts" }, s.broken ? "Can't be read" : [s.length ? fmtDuration(s.length) : "", s.quality, s.size ? skSize(s.size) : ""].filter(Boolean).join("\u00a0· "))))));
-  };
-  const load = async () => {
-    if (skLooks.has(key)) return;
-    skLooks.set(key, null);
-    try { skLooks.set(key, await api("GET", `/api/slskd/jobs/${j.id}/look`)); } catch (err) { skLooks.set(key, { error: err.message }); }
-    if (skLooks.size > 30) skLooks.delete(skLooks.keys().next().value);
-    if ($("#soulseek-dialog").open) renderSoulseek(); // the window may have been redrawn meanwhile
+        h("span", { class: "sk-look-facts" }, s.broken ? "Can't be read" : [s.length ? fmtDuration(s.length) : "", s.quality, s.size ? skSize(s.size) : ""].filter(Boolean).join("\u00a0· "))))),
+      d.songs.length > LOOK_SHOWN + 1 ? h("button", { class: "link-btn", type: "button", onclick: () => { sk.allSongs[all ? "delete" : "add"](j.id); draw(); } },
+        all ? tr("Show less") : tr("Show all {n}", { n: d.songs.length.toLocaleString() })) : null);
   };
   draw();
-  return h("details", { class: "sk-files sk-looks", "data-key": `${j.id}:came`, ontoggle: (e) => { if (e.currentTarget.open) load(); } },
-    h("summary", {}, tr("Have a look: {x}", { x: plural(j.inbox.paths.length, "song") })), box);
+  skLoadLook(j);
+  return box;
 }
 
+const LOOK_SHOWN = 5;
+
+/** The one thing to know about a request: [tone, words]. The rest is a tap away. */
+function skSays(j, reviewable) {
+  if (reviewable) {
+    const d = skLooks.get(skLookKey(j)), bad = (d?.songs || []).filter((x) => x.broken).length, q = d?.have?.quality;
+    if (bad) return ["bad", bad === 1 ? "1 file can't be read" : tr("{n} files can't be read", { n: bad })];
+    if (q?.verdict === "worse") return ["warn", "Your copy is better"];
+    if (q?.verdict === "better") return ["good", tr("Better than yours: {old} → {new}", q)];
+    if (j.inbox.status === "nomatch") return ["warn", "Not found online"];
+    return ["good", j.upgrade ? "Ready to replace yours" : "Ready to import"];
+  }
+  return {
+    searching: ["", "Searching…"], choosing: ["warn", j.candidates.length === 1 ? "1 copy found: pick it" : tr("{n} copies found: pick one", { n: j.candidates.length })],
+    downloading: ["", j.note || "Waiting for the sender"], fetched: ["", "Downloaded, on its way to the Inbox"], arrived: ["", "Looking it up…"], imported: ["good", "In your library"],
+    nothing: ["bad", "Nothing found"], failed: ["bad", j.note || "Couldn't get it"], cancelled: ["", "Cancelled"],
+  }[j.status] || ["", j.note || SK_LABELS[j.status] || j.status];
+}
+
+/** One request, one short row, like the Inbox: what it is, what to know, what to do. */
 function skItem(j) {
   const c = j.current;
   const g = j.inbox;
   const url = (p) => `/api/slskd/jobs/${j.id}/${p}`;
   const btn = (label, onclick, primary = false, act = null) => h("button", { class: `btn small${primary ? " primary" : ""}`, type: "button", onclick,
     "data-act": act ? `sk-${act}:${j.id}` : null }, label);
-  const link = (label, onclick, act = null) => h("button", { class: "link-btn inbox-skip", type: "button", onclick,
-    "data-act": act ? `sk-${act}:${j.id}` : null }, label);
   const reviewable = j.status === "arrived" && g && ["ready", "review", "nomatch", "local", "error"].includes(g.status);
-  let chip = SK_LABELS[j.status] || j.status;
-  let chipClass = j.status === "arrived" ? "matching" : j.status === "imported" ? "filed" : ["nothing", "failed"].includes(j.status) ? "error" : j.status;
-  const actions = [];
-  if (reviewable) {
-    chip = j.upgrade ? "Ready to replace" : "Downloaded";
-    chipClass = "review";
-    actions.push(btn(j.upgrade ? "Replace album" : "Import", (e) => skImport(j, e.currentTarget), true, "import"),
-      btn("Blocklist & try next", (e) => skAction("POST", url("next"), { block: true }, () => toast("Blocklisted. Trying the next one…"), e.currentTarget), false, "next"),
-      btn("Check tags", () => skReviewTags(j)));
-  }
-  if (SK_ACTIVE.includes(j.status)) actions.push(btn("Cancel", (e) => skAction("POST", url("cancel"), null, null, e.currentTarget), false, "cancel"));
-  if (["nothing", "failed", "cancelled"].includes(j.status)) actions.push(btn("Search again", () => skSearch(j.query, j.upgrade), true));
-  if (j.status === "imported" && g?.dest) actions.push(btn("Open", () => { closeDialog($("#soulseek-dialog")); navigate(g.dest); }, true));
-  if (j.candidates.length > 1 && ["downloading", "arrived", "failed"].includes(j.status)) {
-    actions.push(link(sk.picking === j.id ? "Hide the others" : `Choose another (${j.candidates.length - 1})`,
-      () => { sk.picking = sk.picking === j.id ? null : j.id; renderSoulseek(); }));
-  }
-  if (["imported", "nothing", "failed", "cancelled", "arrived"].includes(j.status)) actions.push(link("Remove", (e) => skAction("DELETE", `/api/slskd/jobs/${j.id}`, null, null, e.currentTarget), "remove"));
-  const bar = j.status === "downloading" && j.progress > 0 ? progressBar(j.progress, etaText(j.eta)) : null;
-  return h("div", { class: `inbox-item sk-item ${j.status}`, "data-job": j.id },
-    reviewable && g.release?.id && sk.data.enabled && connectionOn("musicbrainz") ? mbThumb(g.release.id)
-      : h("span", { class: "mb-thumb mb-noart sk-thumb", "aria-hidden": "true" }, icon("slskd")),
+  if (reviewable && j.upgrade) skLoadLook(j); // is yours better? That decides everything, so the row says it
+  if (j.status === "choosing" && !sk.asked.has(j.id)) { sk.asked.add(j.id); sk.open.add(j.id); } // it's waiting for you: opened once
+  const others = j.candidates.length > 1 && ["downloading", "arrived", "failed"].includes(j.status);
+  const [tone, says] = skSays(j, reviewable);
+  const isOpen = sk.open.has(j.id);
+  const show = (on = !sk.open.has(j.id)) => { sk.open[on ? "add" : "delete"](j.id); if (!on && sk.picking === j.id) sk.picking = null; renderSoulseek(); };
+  const next = (el) => skAction("POST", url("next"), { block: true }, () => toast("Blocklisted. Trying the next one…"), el);
+  const pickOther = () => { sk.picking = sk.picking === j.id ? null : j.id; sk.open.add(j.id); renderSoulseek(); };
+  const main = reviewable ? btn(j.upgrade ? "Replace…" : "Import", (e) => skImport(j, e.currentTarget), true, "import")
+    : j.status === "choosing" ? (isOpen ? null : btn("Pick", () => show(true), true))
+      : SK_ACTIVE.includes(j.status) ? null
+        : ["nothing", "failed", "cancelled"].includes(j.status) ? btn("Search again", () => skSearch(j.query, j.upgrade), true)
+          : j.status === "imported" && g?.dest ? btn("Open", () => { closeDialog($("#soulseek-dialog")); navigate(g.dest); }) : null;
+  const more = (el) => [
+    reviewable ? { icon: "next", label: "Try the next copy", title: "Turn this one down for good, and get the next best", run: () => next(el) } : null,
+    others ? { icon: "rows", label: tr("Pick another copy ({n})", { n: j.candidates.length - 1 }), run: pickOther } : null,
+    reviewable ? { icon: "tag", label: "Check tags", title: "Review the match and its tags first", run: () => skReviewTags(j) } : null,
+    SK_ACTIVE.includes(j.status) ? { icon: "close", label: "Cancel", run: () => skAction("POST", url("cancel"), null, null, el) } : null,
+    ["imported", "nothing", "failed", "cancelled", "arrived"].includes(j.status)
+      ? { icon: "trash", label: "Remove", title: "Take it off this list", run: () => skAction("DELETE", `/api/slskd/jobs/${j.id}`, null, null, el) } : null,
+  ].filter(Boolean);
+  const row = (label, ...what) => h("div", { class: "ibx-fact" }, h("dt", {}, label), h("dd", {}, ...what));
+  const name = reviewable && g.title ? g.title : c?.name || j.query, id = `skx-${j.id}`;
+  const thumb = reviewable && g.release?.id && sk.data.enabled && connectionOn("musicbrainz") ? mbThumb(g.release.id)
+    : h("span", { class: "mb-thumb mb-noart sk-thumb", "aria-hidden": "true" }, icon("slskd"));
+  const artist = (reviewable || j.status === "imported") && g?.artist;
+  const loading = j.status === "downloading" && j.progress > 0;
+  return h("div", { class: `inbox-item ibx sk-item ${j.status}`, "data-job": j.id },
+    h("div", { class: "ibx-cover", onclick: () => show() }, thumb),
     h("div", { class: "inbox-main" },
-      h("div", { class: "inbox-title", dir: "auto" }, reviewable && g.title ? g.title : c?.name || j.query,
-        reviewable && g.artist ? h("span", { class: "inbox-artist" }, ` · ${g.artist}`) : null),
-      h("div", { class: "mb-cand-meta" }, c ? [c.quality, plural(c.tracks, "song"), skSize(c.size), `from ${c.username}`].join("\u00a0· ") : `“${j.query}”`,
-        j.upgrade ? ` · replaces ${j.upgrade}` : ""),
-      reviewable && g.release ? h("div", { class: "mb-cand-meta" }, `MusicBrainz: ${mbMeta(g.release)}${g.score != null ? ` · ${g.score}% match` : ""}`) : null,
-      bar,
-      h("div", { class: "inbox-status" },
-        h("span", { class: `inbox-chip ${chipClass}` }, SK_ACTIVE.includes(j.status) || chipClass === "matching"
-          ? h("span", { class: "live-dot", "aria-hidden": "true" }) : null, chip),
-        j.note && !(reviewable && j.note === "Downloaded: have a look") ? h("span", { class: "inbox-note" }, j.note) : null), // (the line below is the look)
-      reviewable ? skLook(j, c) : null,
-      sk.picking === j.id || j.status === "choosing" ? skCandidates(j) : null),
-    h("div", { class: "inbox-actions" }, actions));
+      h("button", { class: "ibx-open inbox-toggle", type: "button", "aria-expanded": String(isOpen), "aria-controls": id, "data-act": `sk-open:${j.id}`, onclick: () => show() },
+        h("span", { class: "inbox-title", dir: "auto" }, name),
+        c || artist ? h("span", { class: "ibx-sub" }, artist ? h("span", { dir: "auto", translate: "no" }, g.artist) : null,
+          c ? h("span", { class: "ibx-n" }, artist ? "·\u00a0" : null, plural(reviewable ? g.paths.length : c.tracks, "song")) : null) : null,
+        loading ? null : h("span", { class: `ibx-says ${tone}` }, h("span", {}, says), icon("chevron"))),
+      loading ? progressBar(j.progress, etaText(j.eta)) : null),
+    h("div", { class: "inbox-actions" }, main, more(null).length ? h("button", { class: "icon-btn inbox-more", type: "button", "aria-label": tr("More for {name}", { name }), "data-act": `sk-more:${j.id}`,
+      onclick: (e) => openToolsMenu(e.currentTarget, more(e.currentTarget)) }, icon("more")) : null),
+    isOpen ? h("div", { class: "ibx-more", id },
+      h("dl", {},
+        c ? row("Copy", [c.quality, skSize(c.size)].filter(Boolean).join("\u00a0· ")) : null,
+        c ? row("From", h("span", { dir: "auto", translate: "no" }, c.username)) : null,
+        reviewable && g.release ? row("Match", g.score != null ? h("strong", {}, `${g.score}%`) : null, g.score != null ? "\u00a0· " : null, mbMeta(g.release)) : null,
+        j.upgrade ? row("Replaces", h("span", { dir: "auto", translate: "no" }, j.upgrade)) : null,
+        j.note && j.note !== says && j.note !== "Downloaded: have a look" ? row("Note", j.note) : null,
+        c && j.query !== name ? row("Search", h("span", { dir: "auto", translate: "no" }, j.query)) : null),
+      sk.picking === j.id || j.status === "choosing" ? skCandidates(j) : null,
+      reviewable ? skLook(j) : null) : null);
 }
 
 function renderSoulseek() {
   const d = sk.data;
   const body = $("#soulseek-body");
-  const close = h("button", { class: "btn", type: "button", "data-close": true }, "Close");
   if (!d.enabled || !d.configured) {
     setKids(body,
       h("p", { class: "mb-lead" }, "Connect your slskd to find music on Soulseek. It's in Settings → Connections → Soulseek (slskd)."),
       h("button", { class: "btn primary", type: "button", onclick: () => {
         closeDialog($("#soulseek-dialog")); openSettings("connections", "slskd-box");
       } }, "Open Connections"));
-    setKids($("#soulseek-foot"), h("span", { class: "spacer" }), close);
+    $("#soulseek-foot").hidden = true;
     return;
   }
   // The window redraws every couple of seconds while something is busy. The search box is made
@@ -870,7 +906,7 @@ function renderSoulseek() {
   if (!sk.form) {
     sk.form = h("form", { class: "sk-search" },
       h("span", { class: "bang-chip" }, icon("slskd"), "slskd"),
-      h("input", { type: "search", name: "q", placeholder: "Artist and album (* is a wildcard)", "aria-label": "Search Soulseek", maxlength: "300",
+      h("input", { type: "search", name: "q", placeholder: "Artist and album", title: "* stands for anything", "aria-label": "Search Soulseek", maxlength: "300",
         autocomplete: "off", spellcheck: "false", enterkeyhint: "search" }),
       h("button", { class: "btn primary", type: "submit" }, "Search"));
     sk.form.addEventListener("submit", (e) => { e.preventDefault(); skSearch(sk.form.q.value, ""); });
@@ -885,13 +921,13 @@ function renderSoulseek() {
     form,
     d.jobs.length ? h("div", { class: "inbox-list sk-list" }, d.jobs.map(skItem))
       : h("p", { class: "hint" }, "Type !slskd in the search bar (or use Find in slskd on an album). Codetta picks the best copy, downloads it into your inbox, and asks you before it joins your library."));
+  $("#soulseek-foot").hidden = !d.blocked;
   setKids($("#soulseek-foot"),
     d.blocked ? h("button", { class: "link-btn", type: "button", onclick: async () => {
       if (await ask({ title: "Clear the blocklist?", message: `${plural(d.blocked, "folder")} you turned down can be offered again.`, confirmLabel: "Clear" })) {
         skAction("DELETE", "/api/slskd/blocklist");
       }
-    } }, `Clear blocklist (${d.blocked})`) : null,
-    h("span", { class: "spacer" }), close);
+    } }, `Clear blocklist (${d.blocked})`) : null);
   for (const el of body.querySelectorAll("details[data-key]")) if (open.has(el.dataset.key)) el.open = true;
   restoreWorking(body);
   body.scrollTop = scroll;

@@ -1097,22 +1097,25 @@ Point Codetta at the folder new music lands in (downloads, rips; mount it at
 downloads have finished arriving, finds each on MusicBrainz (by tags, or by
 sound with AcoustID) and files it into your library with your Organize
 pattern. Confident matches can file themselves; the rest wait for a quick
-review. Each item says what was found ("Ready", "Not sure", "Not found") and
-whether you already have that album. Albums already in your library are never
-overwritten unless you say so, and **Remove** clears something you don't want.
+review. Each album says the one thing you need to know ("Ready to file", "Check the match: 72%",
+"Your copy is better") and has one button. Tap the album for the rest: the match, the copy you have,
+its songs and where it is. Albums already in your library are never overwritten unless you say so,
+and **Remove** (behind ⋯) clears something you don't want.
 
 **An album you already have** waits for you, even with automatic filing on. The Inbox compares the two
-copies ("Better quality: MP3 320 → FLAC", or a warning when the new one is worse) and you choose:
+copies ("Better than yours: MP3 320 → FLAC", or "Your copy is better") and you choose. The button is **Replace…**
+when the new copy sounds better. When it doesn't, **Choose** shows both side by side, with these three:
 
 - **Replace…** sets the old copy aside and files the new one. Favourites, ratings, play counts and playlist
   places move to the new songs, for everyone who listens. You're told first if the old copy has songs the
   new one doesn't. The old copy is kept for 30 days, and undoing both steps in Activity puts everything back.
 - **Keep both** files it next to the one you have.
+- **Keep mine** moves the new one to Recently deleted, for 30 days.
 
 Songs you're missing from an album aren't a second copy, so they're filed as usual.
 
-With more than one kind of album in there, a row of tabs shows one group at a time, with how many are in
-each: Still arriving, Waiting, Looking up, Not sure, Ready, Problem, Filed. **Ready** files them all in one
+Once it holds six albums or more, a row of tabs shows one group at a time, with how many are in
+each: On the way, Ready to file, Check match, Not found, Problem, Filed. **Ready to file** files them all in one
 go, and **Problem** tries them all again. A match that came from Deezer, iTunes or Discogs says so.
 
 **How sure Codetta must be** (in the inbox's settings, and in Auto-match) decides which matches
@@ -1129,7 +1132,7 @@ review they start ticked. They replace the genre in your files; an album without
 Working through a big existing library? Point Codetta's music folder at it and use **Auto-match**
 instead: it fixes albums where they are, without copying anything through the inbox.
 
-**Import** music straight from your computer or phone with the Import button,
+**Import** music straight from your computer or phone with the + button in the Inbox,
 or drag files onto the page. Whole folders work too, with the folders inside them
 (on an iPhone from iOS 18.4). They land in the inbox and take the same route.
 
@@ -1159,12 +1162,13 @@ If you run [slskd](https://github.com/slskd/slskd), turn on the **Soulseek
 Codetta ranks every folder other users share by how well it matches, quality
 (lossless first, then 320 kbps by default; or lossless only), free upload
 slots, queue and speed, and downloads the best one into your inbox. If a
-download fails or stalls, it moves on to the next. When it arrives, the
-**Soulseek** sheet shows what came (format, tracks, who sent it, the
-MusicBrainz match). **Have a look** lists every song with its length, quality
-and size, compares an upgrade with the copy you have, and names files that
-can't be read. Then you choose: **Import**, **Blocklist & try next**
-(deletes the download, never offers that folder again) or **Choose another**.
+download fails or stalls, it moves on to the next. The **Soulseek** window shows
+each request as one row with one button. When a download arrives, the row says
+the thing to know: ready to import, better or worse than the copy you have, or
+that a file can't be read. Tap it for the rest: who sent it, the match, and every
+song with its length, quality and size. Then choose: **Import** (or **Replace…**
+for an upgrade), or behind ⋯, **Try the next copy** (deletes the download, never
+offers that folder again), **Pick another copy** or **Check tags**.
 Turn off *Review each download* to let exact matches file themselves.
 
 **Share a folder in slskd.** Soulseek is give-and-take: many users won't send

@@ -143,6 +143,21 @@ def test_listenbrainz_needs_a_musicbrainz_artist_id():
     assert r["source"] == "library"
 
 
+def test_deezer_too_busy_for_related_artists_is_asked_again():
+    """Deezer's "quota exceeded" comes as an ordinary answer. It was remembered as "no related artists"."""
+    busy = [True]
+
+    def fetch(url):
+        if "/search/artist" in url:
+            return {"data": [{"id": 7, "name": "Juno Park", "nb_fan": 90000}]}
+        return {"error": {"code": 4, "message": "Quota limit exceeded"}} if busy[0] else {"data": [{"id": 8, "name": "Ines Calder"}]}
+
+    ap = make(on={"deezer"}, fetch=fetch)
+    assert "Ines Calder" not in {artist_of(p) for p in ap.next_tracks([SEED], n=4)["paths"]}
+    busy[0] = False
+    assert "Ines Calder" in {artist_of(p) for p in ap.next_tracks([SEED], n=4)["paths"]}
+
+
 def test_deezer_related_artists_by_name_and_answers_are_remembered():
     asked = []
 

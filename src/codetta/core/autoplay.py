@@ -410,6 +410,8 @@ class Autoplay:
                 self._cache.move_to_end(key)
                 return self._cache[key]
         value = make()
+        if isinstance(value, dict) and "error" in value:
+            return value  # too busy just now (Deezer says so in an ordinary answer): asked again next time
         with self._lock:
             self._cache[key] = value
             while len(self._cache) > 200:

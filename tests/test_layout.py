@@ -846,13 +846,15 @@ def test_the_inbox_shows_one_group_at_a_time(page):
       await (await import(src)).openInbox();
     }""")
     tabs = page.locator(".inbox-tabs button")
-    assert tabs.all_inner_texts() == ["All 6", "Still arriving 1", "Not sure 1", "Ready 2", "Problem 1", "Filed 1"]
+    assert tabs.all_inner_texts() == ["All 6", "On the way 1", "Ready to file 2", "Check match 1", "Problem 1", "Filed 1"]
     assert page.locator(".inbox-item").count() == 6
     foot = page.locator("#inbox-foot .btn.primary")
-    tabs.nth(3).click()
+    assert page.locator(".inbox-section h3").count() == 3  # together: On the way, Needs you, Filed
+    tabs.nth(2).click()
+    assert page.locator(".inbox-section h3").count() == 0
     assert page.locator(".inbox-item").count() == 2 and foot.inner_text() == "File 2 confident matches"
     tabs.nth(4).click()
-    assert page.locator(".inbox-title").all_inner_texts() == ["Broken · Someone"] and foot.inner_text() == "Try again on 1 problem"
+    assert page.locator(".inbox-title").all_inner_texts() == ["Broken"] and foot.inner_text() == "Try again on 1 problem"
     page.wait_for_timeout(400)
     assert covered(tabs.nth(4)) == ""  # swiped into sight on a phone
     now["d"] = _inbox([g for g in INBOX if g[1] != "error"])
@@ -860,6 +862,81 @@ def test_the_inbox_shows_one_group_at_a_time(page):
     page.locator(".inbox-tab-empty").wait_for()  # it stays on the tab, and says it's empty
     assert page.locator(".inbox-tabs [aria-pressed=true]").inner_text() == "Problem 0"
     assert page.evaluate("document.querySelector('#inbox-body').scrollWidth <= document.querySelector('#inbox-body').clientWidth")
+
+
+def test_an_inbox_row_says_one_thing_and_the_rest_is_a_tap_away(page):
+    """A worse copy of an album you have filled a phone's screen with four labels. Now: one line, and your choices."""
+    d = _inbox([("Slime Season 2", "review")])
+    note = "You already have this one. Replace it, or keep both."
+    d["groups"][0].update(artist="Young Thug", score=100, files=22, note=note, paths=[f"{ALBUM}/{i:02} Song {i}.flac" for i in range(1, 23)],
+        release={"id": "itunes:9", "source": "itunes", "title": "Slime Season 2", "date": "2024", "country": "XW", "formats": "Digital Media", "track_count": 22,
+                 "labels": ["YSL Records"], "type": "Album"},
+        owned={"folder": "A/B", "tracks": 21, "same": 21, "only_old": 0, "quality": {"old": "Hi-Res FLAC", "new": "FLAC", "verdict": "worse"}})
+    page.route("**/api/inbox", lambda route: route.fulfill(json=d))
+    sent = []
+    page.route("**/api/inbox/accept", lambda route: (sent.append(route.request.post_data_json), route.fulfill(json={
+        "status": "filed", "moved_to": "A/B", "note": "", "inbox": d})))
+    page.evaluate("""async () => (await import(new URL('js/inbox.js', document.querySelector('script[type=module]').src).href)).openInbox()""")
+    row = page.locator(".inbox-item")
+    row.wait_for()
+    page.wait_for_timeout(500)
+    if os.environ.get("SHOTS"):
+        page.evaluate("document.documentElement.dataset.theme = 'dark'")
+    shot = lambda n: os.environ.get("SHOTS") and page.screenshot(path=f"{os.environ['SHOTS']}/ibx-{page.layout}-{n}.png")  # noqa: E731
+    shot("row")
+    assert row.locator(".ibx-says").inner_text() == "Your copy is better" and row.bounding_box()["height"] < 100
+    row.locator(".inbox-actions .btn").click()
+    more = row.locator(".ibx-more")
+    more.wait_for()
+    page.wait_for_timeout(300)
+    shot("open")
+    text = more.inner_text()
+    for part in ("100%", "YSL Records", "21 songs", "Hi-Res FLAC", "22 songs", "Show all 22"):
+        assert part in text, part
+    assert note not in text and more.locator("li").count() == 5
+    assert page.evaluate("document.querySelector('#inbox-body').scrollWidth <= document.querySelector('#inbox-body').clientWidth")
+    more.get_by_role("button", name="Show all 22").click()
+    assert more.locator("li").count() == 22
+    assert [b.strip() for b in more.locator(".ibx-choice .btn").all_inner_texts()] == ["Keep mine", "Keep both", "Replace…"]
+    more.get_by_role("button", name="Keep mine").click()
+    page.get_by_text("Recently deleted for 30 days").wait_for()  # it asks first
+    page.locator("#confirm-dialog").get_by_role("button", name="Cancel").click()
+    page.wait_for_timeout(400)
+    more.get_by_role("button", name="Keep both").click()
+    page.wait_for_function("() => document.querySelector('.toast')")
+    assert sent == [{"key": "@inbox/Slime Season 2"}]
+    assert row.locator(".ibx-more").is_visible()  # still open after the redraw
+    row.locator(".inbox-toggle").click()
+    assert not row.locator(".ibx-more").is_visible()
+
+
+def test_a_copy_you_have_asks_which_one_stays(page):
+    """#62: better, and Replace is the button; worse, and it's behind the dots with a warning."""
+    d = _inbox([("Better", "review"), ("Worse", "review")])
+    note = "You already have this one. Replace it, or keep both."
+    for g, verdict, old, new in zip(d["groups"], ("better", "worse"), ("MP3 320", "FLAC"), ("FLAC", "MP3 192"), strict=True):
+        g.update(note=note, owned={"folder": "A/B", "tracks": 9, "same": 8, "only_old": 1, "quality": {"old": old, "new": new, "verdict": verdict}})
+    sent = []
+    page.route("**/api/inbox", lambda route: route.fulfill(json=d))
+    page.route("**/api/inbox/accept", lambda route: (sent.append(route.request.post_data_json), route.fulfill(json={
+        "status": "filed", "moved_to": "A/B", "note": "", "replaced": True, "inbox": d})))
+    page.evaluate("""async () => (await import(new URL('js/inbox.js', document.querySelector('script[type=module]').src).href)).openInbox()""")
+    better, worse = page.locator(".inbox-item").all()
+    assert "MP3 320 → FLAC" in better.inner_text() and note not in better.inner_text() and "check match" not in better.inner_text().lower()
+    assert better.locator(".inbox-actions .btn").inner_text() == "Replace…" and worse.locator(".inbox-actions .btn").inner_text() == "Choose"
+    assert page.evaluate("document.querySelector('#inbox-body').scrollWidth <= document.querySelector('#inbox-body').clientWidth")
+    better.locator(".btn").click()
+    box = page.locator(".copy-ask")
+    box.wait_for()
+    assert "1 song you have isn't in the new copy" in box.inner_text()
+    page.get_by_role("button", name="Replace", exact=True).click()
+    box.wait_for(state="hidden")
+    assert sent == [{"key": "@inbox/Better", "replace": True}]
+    worse.locator(".inbox-more").click()
+    menu = page.get_by_role("menuitem")
+    assert [x.split("\n")[0] for x in menu.all_inner_texts()][:2] == ["Keep both", "Replace…"]
+    menu.nth(1).click()
+    page.get_by_text("Replace it with a lower quality?").wait_for()
 
 
 def test_a_long_list_is_drawn_in_boxes(page):
@@ -903,15 +980,58 @@ def test_a_soulseek_download_can_be_looked_at_first(page):
         {"name": "2.flac", "title": "", "length": None, "size": 10, "quality": "", "broken": True}],
         "have": {"songs": 3, "quality": {"old": "MP3 192", "new": "FLAC", "verdict": "better"}, "missing": ["Lost Song"]}}))
     page.evaluate("""async () => { (await import(new URL('js/search.js', document.querySelector('script[type=module]').src).href)).openSoulseek(); }""")
-    look = page.locator(".sk-files")
-    look.locator("summary").click()
+    row = page.locator(".sk-item")
+    row.locator(".ibx-says", has_text="1 file can't be read").wait_for()  # read by itself: it decides whether to replace yours
+    page.wait_for_timeout(400)
+    assert row.bounding_box()["height"] < 130
+    shot = lambda n: os.environ.get("SHOTS") and page.screenshot(path=f"{os.environ['SHOTS']}/skx-{page.layout}-{n}.png")  # noqa: E731
+    shot("row")
+    row.locator(".inbox-toggle").click()
+    look = page.locator(".sk-look")
     look.locator(".sk-look-songs li").first.wait_for()
-    text = look.inner_text()
-    assert look.get_attribute("open") is not None  # still open, though the window was drawn again
-    for part in ("1 file can't be read", "MP3 192 → FLAC", "Lost Song", "3:21", "Hi-Res FLAC", "30 MB"):
+    page.wait_for_timeout(200)
+    shot("open")
+    text = row.inner_text()
+    for part in ("seller", "A/B", "MP3 192 → FLAC", "Lost Song", "3:21", "Hi-Res FLAC", "30 MB", "Can't be read"):
         assert part in text, (part, text)
     body = page.locator("#soulseek-body")
     assert body.evaluate("(b) => b.scrollWidth <= b.clientWidth")
+    # One button, whole, and the rest in a menu: five of them once squeezed "Replace album" down to "ce a".
+    buttons = row.locator(".inbox-actions .btn")
+    assert buttons.all_inner_texts() == ["Replace…"] and buttons.evaluate("(b) => b.scrollWidth <= b.clientWidth")
+    row.locator(".inbox-more").click()
+    assert [x.split("\n")[0] for x in page.get_by_role("menuitem").all_inner_texts()] == ["Try the next copy", "Check tags", "Remove"]
+
+
+def test_soulseek_rows_fit_whatever_they_are_doing(page):
+    """Searching, picking, downloading, failed, filed: each a short row, and a request that waits for you is open."""
+    cand = {"username": "a-very-long-user-name-from-soulseek", "folder": "f", "name": "Slime Season 2 (2015) [24B-48kHz] Young Thug", "tracks": 22, "size": 5e8,
+            "quality": "FLAC 16-bit/44.1 kHz", "lossless": True, "free_slot": True, "speed": 1e6, "queue": 0, "score": 1, "tried": False, "files": ["1.flac"]}
+    base = {"query": "Young Thug Slime Season 2", "note": "", "progress": 0, "eta": None, "created": 1, "updated": 1, "upgrade": "", "current": None, "candidates": [], "inbox": None}
+    now = {**cand, "index": 0}
+    jobs = [{**base, "id": "a", "status": "searching"}, {**base, "id": "b", "status": "choosing", "candidates": [now, {**cand, "index": 1}]},
+            {**base, "id": "c", "status": "downloading", "progress": 0.4, "eta": 200, "current": now, "candidates": [now, {**cand, "index": 1}]},
+            {**base, "id": "d", "status": "failed", "note": "The sender went offline.", "current": now},
+            {**base, "id": "e", "status": "imported", "current": now, "inbox": {"key": "k", "status": "filed", "title": "Slime Season 2", "artist": "Young Thug",
+                "release": None, "score": 99, "note": "", "paths": [], "recordings": {}, "dest": "Young Thug/Slime Season 2"}}]
+    page.route("**/api/slskd", lambda r: r.fulfill(json={"enabled": True, "configured": True, "url": "", "has_key": True, "locked": {}, "settings": {}, "inbox": {"folder": "@inbox"},
+        "blocked": 0, "check": None, "jobs": jobs}))
+    page.evaluate("""async () => { (await import(new URL('js/search.js', document.querySelector('script[type=module]').src).href)).openSoulseek(); }""")
+    rows = page.locator(".sk-item")
+    rows.first.wait_for()
+    page.wait_for_timeout(400)
+    if os.environ.get("SHOTS"):
+        page.screenshot(path=f"{os.environ['SHOTS']}/skx-{page.layout}-mix.png")
+    assert rows.count() == 5 and page.locator(".sk-item .ibx-more").count() == 1 and page.locator(".sk-item.choosing .sk-cands > li").count() == 2
+    assert "40%" in rows.nth(2).inner_text() and "The sender went offline." in rows.nth(3).inner_text()
+    assert page.evaluate("""() => { const b = document.querySelector('#soulseek-body'); return b.scrollWidth <= b.clientWidth
+        && [...b.querySelectorAll('.inbox-actions .btn, .sk-cands .btn')].every((x) => x.scrollWidth <= x.clientWidth); }""")
+    rows.nth(2).locator(".inbox-more").click()
+    page.get_by_role("menuitem", name="Pick another copy (1)").click()
+    assert rows.nth(2).locator(".sk-cands > li").count() == 2
+    rows.nth(1).locator(".inbox-toggle").click()
+    assert not rows.nth(1).locator(".ibx-more").count()  # closed stays closed, though it still waits
+    assert rows.nth(1).locator(".inbox-actions .btn").inner_text() == "Pick"
 
 
 @pytest.mark.parametrize("page", ["phone"], indirect=True)
