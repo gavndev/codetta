@@ -478,3 +478,14 @@ def test_a_download_removed_from_the_inbox_ends_its_request(client):
     assert job["status"] == "cancelled" and "left the inbox" in job["note"]
     assert c.delete(f"/api/slskd/jobs/{job['id']}").status_code == 200  # and it can be taken off the list
 
+
+def test_an_arrived_download_can_be_taken_off_the_list(client):
+    # The wrong album arrived and is waiting for review: the page offers Remove, so the API must take it.
+    c, _ = client()
+    connect(c)
+    job = c.post("/api/slskd/search", json={"query": "Coda Tester Fixture Album"}).json()["job"]
+    job = wait_for(c, job["id"], reviewable)
+    assert job["status"] == "arrived"
+    assert c.delete(f"/api/slskd/jobs/{job['id']}").status_code == 200
+    assert all(j["id"] != job["id"] for j in c.get("/api/slskd").json()["jobs"])
+
