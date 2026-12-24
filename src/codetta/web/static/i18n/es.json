@@ -2585,6 +2585,7 @@
   "Webhook address": "Dirección del webhook",
   "Week": "Semana",
   "Welcome, {username}! Your library is now protected.": "¡Bienvenido, {username}! Tu biblioteca ya está protegida.",
+  "Codetta lost track of this download. Search for it again.": "Codetta perdió el rastro de esta descarga. Búscala de nuevo.",
   "Have a look: {x}": "Échale un vistazo: {x}",
   "Reading the files…": "Leyendo los archivos…",
   "1 file can't be read. It may be damaged.": "1 archivo no se puede leer. Puede estar dañado.",

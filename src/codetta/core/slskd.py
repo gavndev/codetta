@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import http.client
 import json
+import logging
 import re
 import threading
 import time
@@ -57,6 +58,7 @@ LOSSLESS = {"flac", "wav", "aif", "aiff", "ape", "wv", "dsf", "alac"}
 MAX_CANDIDATES = 25
 MAX_JOBS = 50
 QUIET_SAVE_SECONDS = 30  # progress-only changes reach the disk at most this often
+LOST = "Codetta lost track of this download. Search for it again."
 DONE = (IMPORTED, NOTHING, CANCELLED)  # finished for good: their file lists aren't needed any more
 STALL_SECONDS = 15 * 60  # a download that hasn't moved for this long gives way to the next candidate
 ARRIVE_SECONDS = 10 * 60  # finished in slskd but not in the inbox after this long: something's mounted wrong
@@ -604,6 +606,9 @@ class Soulseek:
                 except SlskdError as exc:
                     failed = True
                     self.store.update(job, quiet=True, note=f"{exc} (trying again)")
+                except Exception:  # one odd request must never hold up the others (#65)
+                    logging.getLogger(__name__).exception("Soulseek: a request stopped")
+                    self.store.update(job, status=FAILED, note=LOST)
         except SlskdError as exc:
             failed = True
             for job in jobs:
@@ -686,7 +691,7 @@ class Soulseek:
 
     def _transfers(self, job: Job) -> list[dict]:
         cand = job.current
-        wanted = {f["filename"] for f in cand["files"]}
+        wanted = {f["filename"] for f in cand.get("files", [])}
         source = self._snapshot.get(cand["username"], []) if self._snapshot is not None \
             else self.client().downloads(cand["username"])
         # slskd keeps finished transfers in its list until they're cleared, so an earlier try at
@@ -717,6 +722,9 @@ class Soulseek:
 
     def _tick_download(self, job: Job) -> None:
         cand = job.current
+        if not cand or "files" not in cand:  # saved like this by 0.24.4 and older (#65)
+            self.store.update(job, status=FAILED, note=LOST)
+            return
         transfers = self._transfers(job)
         total = sum(int(f.get("size") or 0) for f in cand["files"]) or 1
         done = sum(int(t.get("bytesTransferred") or 0) for t in transfers)

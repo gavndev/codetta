@@ -7,6 +7,7 @@ import shutil
 import threading
 import time
 import urllib.parse
+import uuid
 
 import pytest
 from fastapi.testclient import TestClient
@@ -32,6 +33,7 @@ class DownloadingSlskd(FakeSlskd):
                                      for n in names]} for i, u in enumerate(sellers)])
         self.source, self.dl, self.fail = source, downloads, set(fail)
         self.hold = False  # True: searches stay open until the test closes them
+        self.peek = None  # called as a download is asked for
         self.deliver = True  # False: slskd says it's done, but the files aren't in the inbox yet
 
     def __call__(self, method, url, headers, body):
@@ -40,6 +42,8 @@ class DownloadingSlskd(FakeSlskd):
         if method == "POST" and path == "/searches":
             self.searches[json.loads(body)["id"]]["done"] = not self.hold
         if method == "POST" and path.startswith("/transfers/downloads/"):
+            if self.peek:
+                self.peek()
             user = path.rsplit("/", 1)[1]
             if user in self.fail:
                 self.finish(user, "Completed, Rejected")
@@ -261,6 +265,38 @@ def test_blocklist_and_try_next(client, tmp_path):
     again = wait_for(c, again["id"], lambda j: j["status"] != "searching")
     assert [x["username"] for x in again["candidates"]] == ["second"]
     assert c.delete("/api/slskd/blocklist").json()["blocked"] == 0
+
+
+def test_a_refresh_while_the_source_is_swapped_doesnt_end_the_request(client):
+    """#65: the page asks for news between the old download leaving the inbox and the next one starting.
+    That ended the request and dropped its file list, then it went on downloading without one."""
+    c, fake = client(sellers=("first", "second"))
+    connect(c)
+    job = c.post("/api/slskd/search", json={"query": "Coda Tester Fixture Album"}).json()["job"]
+    job = wait_for(c, job["id"], reviewable)
+    seen = []
+    fake.peek = lambda: seen.append(next(j["status"] for j in c.get("/api/slskd").json()["jobs"] if j["id"] == job["id"]))
+    assert c.post(f"/api/slskd/jobs/{job['id']}/next", json={"block": False}).status_code == 200
+    assert seen == ["arrived"]
+    job = wait_for(c, job["id"], reviewable)
+    assert job["current"]["username"] == "second" and job["current"]["files"]
+
+
+def test_a_request_that_lost_its_files_lets_go_and_holds_nobody_up(client, tmp_path):
+    """#65: Cancel said "Request failed (500)", and no search after it went on. Saved like this by 0.24.4."""
+    ids = [str(uuid.uuid4()) for _ in range(2)]
+    source = {"username": "first", "folder": "f", "name": "n", "tracks": 1, "size": 1, "quality": "FLAC", "lossless": True,
+              "free_slot": True, "speed": 1, "queue": 0, "score": 1}
+    (tmp_path / "config").mkdir(exist_ok=True)
+    (tmp_path / "config" / "slskd.json").write_text(json.dumps({"settings": {"url": "http://slskd:5030", "api_key": "codetta-test-key-0001", "choose": False},
+        "jobs": {i: {"id": i, "query": f"stuck {i}", "status": "downloading", "pick": 0, "candidates": [source]} for i in ids}}))
+    c, _ = client()
+    assert c.post(f"/api/slskd/jobs/{ids[0]}/cancel").status_code == 200
+    job = c.post("/api/slskd/search", json={"query": "Coda Tester Fixture Album"}).json()["job"]
+    wait_for(c, job["id"], reviewable)
+    jobs = {j["id"]: j for j in c.get("/api/slskd").json()["jobs"]}
+    assert jobs[ids[0]]["status"] in ("cancelled", "failed")
+    assert jobs[ids[1]]["status"] == "failed" and "Search for it again" in jobs[ids[1]]["note"]
 
 
 def test_failed_seller_falls_through(client):

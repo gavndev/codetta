@@ -81,6 +81,7 @@ def register(app, shared) -> None:
 
     sk_worker: dict = {"thread": None, "check": None}
     sk_wake = threading.Event()
+    sk_swapping: set[str] = set()  # requests between two sources: out of the inbox, but not over
 
     def sk_ready() -> None:
         if not connections.enabled("slskd"):
@@ -250,7 +251,9 @@ def register(app, shared) -> None:
                     inbox.update(g.key, source=job.id, upgrade=g.upgrade or job.upgrade)
                 filed, moved_to = g is not None and g.status == FILED, g.dest if g is not None else ""
             if g is None:
-                soulseek_store.update(job, status=SK_CANCELLED, note="It left the inbox before it was imported")
+                with soulseek_store.lock:  # still so? (another source may have been picked meanwhile)
+                    if job.status == SK_ARRIVED and job.id not in sk_swapping:
+                        soulseek_store.update(job, status=SK_CANCELLED, note="It left the inbox before it was imported")
             elif filed:
                 soulseek_store.update(job, status=SK_IMPORTED, note=f"Filed in {moved_to}" if moved_to else "Filed")
 
@@ -347,6 +350,7 @@ def register(app, shared) -> None:
             raise HTTPException(409, "Nothing has been downloaded for this request yet.")
         if body.block:
             soulseek.blocklist(cur["username"], cur["folder"])
+        sk_swapping.add(job.id)
         try:
             if job.status in (SK_DOWNLOADING, SK_FETCHED):  # fetched: in the inbox, but not found there yet
                 soulseek.cancel_transfers(job)
@@ -354,6 +358,8 @@ def register(app, shared) -> None:
             soulseek.next_candidate(job, f"Blocklisted {cur['name']} from {cur['username']}." if body.block else "")
         except SlskdError as exc:
             raise HTTPException(502, str(exc)) from exc
+        finally:
+            sk_swapping.discard(job.id)
         sk_clear_leftovers(job)
         sk_start()
         return soulseek_out()
@@ -365,6 +371,7 @@ def register(app, shared) -> None:
         job = sk_job(job_id)
         if body.index >= len(job.candidates):
             raise HTTPException(404, "That result is gone")
+        sk_swapping.add(job.id)
         try:
             if job.status in (SK_DOWNLOADING, SK_FETCHED):  # fetched: in the inbox, but not found there yet
                 soulseek.cancel_transfers(job)
@@ -375,6 +382,8 @@ def register(app, shared) -> None:
             soulseek.start(job, body.index)
         except SlskdError as exc:
             raise HTTPException(502, str(exc)) from exc
+        finally:
+            sk_swapping.discard(job.id)
         sk_clear_leftovers(job)
         sk_start()
         return soulseek_out()
