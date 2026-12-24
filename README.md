@@ -66,12 +66,10 @@ next to [Navidrome](https://www.navidrome.org/), Jellyfin or Plex (they pick up 
 straight away), or on its own: everything stays on your server.
 
 > [!NOTE]
-> **Codetta is in beta.** The latest, 0.22, gives your file and folder names the functions
-> people know from foobar2000 and Picard (`$swapprefix`, `$left`, `$if`…), adds **Fill a tag** to
-> build one tag from the others, and makes more than one library in your music folder work
-> properly, and 0.22.1 keeps same-named artists and albums in separate folders. 0.21 was
-> about bringing your stuff and keeping it safe: moving from Navidrome, your
-> Last.fm history, backup and restore, and keeping the best copy of your duplicates.
+> **Codetta is in beta.** The latest, 0.25, is about new music coming in: a lighter Inbox where each
+> album says the one thing you need to know, and replacing an album with a better copy without losing
+> its favourites and play counts. 0.24 syncs favourites with Navidrome both ways, and puts Codetta on
+> your Homepage dashboard.
 > Everything is in the [changelog](CHANGELOG.md). Codetta is careful with your files and used daily
 > on real libraries, but keep a backup of your music, as you would with any tool that edits files.
 
