@@ -173,6 +173,7 @@ function playerSongMenu(t, el, at) {
     { icon: "download", label: "Download", run: () => downloadFile(t.path) },
     isListener() ? null : "-",
     isListener() ? null : { icon: "pencil", label: "Edit tags", run: () => openEditor([t.path]) },
+    isListener() ? null : { icon: "info", label: "Get info", run: () => showInfo(t.path) }, // where the file is
     isListener() ? null : { icon: "more", label: "More…", run: () => openContextMenu(at.x, at.y, trackMenu(t)) },
   ];
 }
@@ -194,6 +195,7 @@ function queueSongMenu(t, qi, panel, at) {
     { icon: "download", label: "Download", run: () => downloadFile(t.path) },
     isListener() ? null : "-",
     isListener() ? null : { icon: "pencil", label: "Edit tags", run: away(() => openEditor([t.path])) },
+    isListener() ? null : { icon: "info", label: "Get info", run: away(() => showInfo(t.path)) },
   ];
 }
 

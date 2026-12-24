@@ -22,6 +22,8 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 - **Fix: "View on MusicBrainz" could open Apple Music** ([#60](https://github.com/gavndev/codetta/issues/60)). When a match comes from iTunes, Deezer or Discogs, the link now says so, and so does the album in the Inbox. Thanks to [jpfieber](https://github.com/jpfieber) for the report.
 
+- **Get info in Home's menus** ([#55](https://github.com/gavndev/codetta/issues/55)). A song's menu in Home and in Up next now has **Get info** too, which says where the file is.
+
 - **Tags are tidied instead of refused.** An MP3 takes the date 2024-5-1 (as 2024-05-01) and an M4A takes track 01 (as 1). When a format really can't keep a value, Codetta says why in plain words, and on a computer the list of changes no longer covers the reason.
 
 - **Fix: a mistyped server address could end in "Internal Server Error".** Navidrome, slskd, Lidarr, AudioMuse-AI and the other connections now all say what an address should look like.
