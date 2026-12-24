@@ -148,7 +148,7 @@ def test_busy_and_unreachable_answers_are_marked_worth_retrying(monkeypatch):
         raise urllib.error.HTTPError(req.full_url, 500, "oops", email.message.Message(), None)
 
     monkeypatch.setattr(providers._opener, "open", hiccup)
-    with pytest.raises(ProviderError, match="500") as err:
+    with pytest.raises(ProviderError, match=r"^MusicBrainz answered with an error \(500\)") as err:
         providers.http_get("https://musicbrainz.org/ws/2/x", "UA", service="MusicBrainz")
     assert err.value.transient  # usually gone a few seconds later (#58)
 

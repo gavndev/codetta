@@ -739,3 +739,27 @@ def test_file_all_gives_up_when_musicbrainz_is_down(make_client, music, monkeypa
     res = c.post("/api/inbox/accept-ready").json()
     assert (res["filed"], res["waiting"], res["total"]) == (0, 5, 5) and len(asked) == 3
     assert {g["status"] for g in res["inbox"]["groups"]} == {"ready"}
+
+
+def test_albums_that_cant_be_filed_never_stop_file_all(make_client, music, monkeypatch):
+    """Several in a row that fail for reasons of their own aren't MusicBrainz being down: all are tried."""
+    _three_albums(music)
+    for n in (4, 5):
+        shutil.copytree(music / ALBUM_DIR, (music / ALBUM_DIR).with_name(f"Copy {n}"))
+    c = make_client()
+    c.put("/api/inbox/settings", json={"folder": "Downloads", "organize": False})
+    groups = settle(c)["groups"]
+    real, tried = MetadataEngine.update_tags_and_artwork, []
+    real_tags = MetadataEngine.update_tags
+
+    def fails(run):
+        def write(self, path, *args, **kwargs):
+            tried.append(str(path).split("/Downloads/")[1].split("/")[0])
+            if len(set(tried)) <= 4:
+                raise RuntimeError("something odd")
+            return run(self, path, *args, **kwargs)
+        return write
+    monkeypatch.setattr(MetadataEngine, "update_tags_and_artwork", fails(real))
+    monkeypatch.setattr(MetadataEngine, "update_tags", fails(real_tags))
+    res = c.post("/api/inbox/accept-ready").json()
+    assert len(set(tried)) == len(groups) == 5 and res["filed"] == 1 and res["total"] == 5

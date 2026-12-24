@@ -476,7 +476,8 @@ def register(app, shared) -> None:
             except HTTPException as exc:
                 if exc.status_code in (404, 409):  # gone, or already being filed (by itself or another tap)
                     continue
-                waiting, why, in_a_row = waiting + 1, why or str(exc.detail), in_a_row + 1
+                waiting, why = waiting + 1, why or str(exc.detail)
+                in_a_row = in_a_row + 1 if exc.status_code == 502 else 0  # 502: the lookup itself failed
                 if in_a_row >= 3:  # it's down, not a hiccup: don't wait for it once per album
                     waiting += len(keys) - n - 1
                     break

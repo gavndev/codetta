@@ -121,6 +121,11 @@ class _SameServerRedirects(urllib.request.HTTPRedirectHandler):
 own_server_opener = urllib.request.build_opener(_SameServerRedirects)
 
 
+def _named(service: str) -> str:
+    """The service's name to start a sentence with: "The lyrics service", and MusicBrainz stays MusicBrainz."""
+    return service[:1].upper() + service[1:]
+
+
 def http_get(url: str, user_agent: str, *, accept: str = "application/json", max_bytes: int = MAX_RESPONSE_BYTES,
              service: str = "the lyrics service", allow_http: bool = False, timeout: float = TIMEOUT,
              headers: dict | None = None) -> bytes | None:
@@ -137,14 +142,14 @@ def http_get(url: str, user_agent: str, *, accept: str = "application/json", max
         if exc.code == 404:
             return None
         if exc.code in (429, 502, 503, 504):
-            raise ProviderError(f"{service.capitalize()} is busy right now. Try again in a moment.",
+            raise ProviderError(f"{_named(service)} is busy right now. Try again in a moment.",
                                 transient=True, retry_after=_retry_after(exc)) from exc
         # A 500 is usually a hiccup that's gone a few seconds later: worth another try too.
-        raise ProviderError(f"{service.capitalize()} answered with an error ({exc.code})", transient=exc.code == 500) from exc
+        raise ProviderError(f"{_named(service)} answered with an error ({exc.code})", transient=exc.code == 500) from exc
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         raise ProviderError(f"Couldn't reach {service}. Is the server online?", transient=True) from exc
     if len(data) > max_bytes:
-        raise ProviderError(f"{service.capitalize()} sent an unexpectedly large answer")
+        raise ProviderError(f"{_named(service)} sent an unexpectedly large answer")
     return data
 
 
@@ -170,17 +175,17 @@ def http_post_json(url: str, user_agent: str, form: dict[str, str], *, service: 
         except (ValueError, AttributeError, OSError):
             detail, code = None, None
         if exc.code in (429, 503):
-            raise ProviderError(f"{service.capitalize()} is busy right now. Try again in a moment.") from exc
-        raise ProviderError(f"{service.capitalize()} answered with an error ({detail or exc.code})",
+            raise ProviderError(f"{_named(service)} is busy right now. Try again in a moment.") from exc
+        raise ProviderError(f"{_named(service)} answered with an error ({detail or exc.code})",
                             code=code if isinstance(code, int) else None) from exc
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         raise ProviderError(f"Couldn't reach {service}. Is the server online?") from exc
     if len(data) > max_bytes:
-        raise ProviderError(f"{service.capitalize()} sent an unexpectedly large answer")
+        raise ProviderError(f"{_named(service)} sent an unexpectedly large answer")
     try:
         return json.loads(data)
     except ValueError as exc:
-        raise ProviderError(f"{service.capitalize()} sent something that isn't JSON") from exc
+        raise ProviderError(f"{_named(service)} sent something that isn't JSON") from exc
 
 
 def http_send_json(url: str, user_agent: str, payload: object, *, service: str,
@@ -195,16 +200,16 @@ def http_send_json(url: str, user_agent: str, payload: object, *, service: str,
             data = res.read(max_bytes + 1)
     except urllib.error.HTTPError as exc:
         if exc.code in (429, 503):
-            raise ProviderError(f"{service.capitalize()} is busy right now. Try again in a moment.") from exc
-        raise ProviderError(f"{service.capitalize()} answered with an error ({exc.code})") from exc
+            raise ProviderError(f"{_named(service)} is busy right now. Try again in a moment.") from exc
+        raise ProviderError(f"{_named(service)} answered with an error ({exc.code})") from exc
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         raise ProviderError(f"Couldn't reach {service}. Is the server online?") from exc
     if len(data) > max_bytes:
-        raise ProviderError(f"{service.capitalize()} sent an unexpectedly large answer")
+        raise ProviderError(f"{_named(service)} sent an unexpectedly large answer")
     try:
         return json.loads(data)
     except ValueError as exc:
-        raise ProviderError(f"{service.capitalize()} sent something that isn't JSON") from exc
+        raise ProviderError(f"{_named(service)} sent something that isn't JSON") from exc
 
 
 def http_get_json(url: str, user_agent: str, *, max_bytes: int = MAX_RESPONSE_BYTES,
@@ -218,7 +223,7 @@ def http_get_json(url: str, user_agent: str, *, max_bytes: int = MAX_RESPONSE_BY
     try:
         return json.loads(data)
     except ValueError as exc:
-        raise ProviderError(f"{service.capitalize()} sent something that isn't JSON") from exc
+        raise ProviderError(f"{_named(service)} sent something that isn't JSON") from exc
 
 
 class LRCLib:
