@@ -77,6 +77,17 @@ def register(app, shared) -> None:
         with undo_lock:
             return undo_locked(entry_id)
 
+    def hand_back(record: dict, moves: list) -> None:
+        """A replaced album is back: so are its favourites, plays and playlist places, from wherever the
+        copy that took over is now (in the library, or back in the inbox)."""
+        back = {b for _, b in moves}
+        heirs = [h for h in record.get("heirs") or [] if h[2] in back]
+        if heirs:
+            for store in shared.listening_hub.all():
+                store.move([(at, old) for new, src, old in heirs for at in (new, src)])
+                for now, was in record.get("albums") or []:
+                    store.move_album(now, was)
+
     def undo_locked(entry_id: int) -> dict:
         entry = activity.get(entry_id)
         if entry is None:
@@ -97,6 +108,7 @@ def register(app, shared) -> None:
         if moves:
             lib_index.mark_dirty(p for pair in moves for p in pair if not is_special(p))
             art_cache.clear()
+        hand_back(entry["undo"], moves)
         done = [r for r in outcome.results if r.ok]
         skipped = [r for r in outcome.results if r.skipped]
         failed = [r for r in outcome.results if not r.ok and not r.skipped]

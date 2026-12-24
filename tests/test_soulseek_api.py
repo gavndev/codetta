@@ -217,8 +217,9 @@ def test_search_download_review_import(client, music):  # noqa: F811
     assert next(j for j in res["jobs"] if j["id"] == job["id"])["status"] == "imported"
 
 
-def test_automatic_mode_files_by_itself(client, music):  # noqa: F811
-    c, _ = client()
+def test_automatic_mode_files_by_itself(client, music, tmp_path):  # noqa: F811
+    c, fake = client()
+    fake.source = shutil.move(music / ALBUM_DIR, tmp_path / "seller")  # the seller's copy isn't in this library
     connect(c)
     c.put("/api/slskd/settings", json={"url": "slskd:5030", "review": False, "choose": False})
     job = c.post("/api/slskd/search", json={"query": "Coda Tester Fixture Album"}).json()["job"]

@@ -9,9 +9,12 @@ from pathlib import Path
 
 from fastapi import HTTPException
 
+from codetta.core import replacing
+from codetta.core.engine import SUPPORTED_EXTENSIONS
 from codetta.core.library import is_special
 from codetta.core.catalogs import is_catalog_id, release_id_from
 from codetta.core.inbox import (
+    DISC_FOLDER,
     DOWNLOADING,
     FILED,
     LOCAL,
@@ -32,6 +35,7 @@ from codetta.core.matching import LEVELS, MatchingStore, confident, why_unsure
 from codetta.core.organize import Move, apply_moves, prune_replaced
 from codetta.core.slskd import IMPORTED as SK_IMPORTED
 from codetta.core.slskd import SlskdError, folder_progress
+from codetta.core.subsonic import album_id_of, fingerprint
 from codetta.web.common import (
     _name,
     InboxActionIn,
@@ -44,6 +48,8 @@ from codetta.web.common import (
     MBTarget,
     OrganizeIn,
 )
+
+MAX_COPY = 2000  # songs compared between two copies of an album: more than any box set has
 
 
 def register(app, shared) -> None:
@@ -154,6 +160,8 @@ def register(app, shared) -> None:
             settled = settle(status=READY if exact else REVIEW, title=best["title"], artist=best["artist"],
                              release=best, score=best["score"], recordings=recordings,
                              note="" if exact else why_unsure(best, files, title))
+            if settled and exact and ask_about_copy(g):
+                return
             if settled and exact and inbox_auto(key):
                 inbox_file(key, automatic=True)
         except HTTPException as exc:
@@ -173,7 +181,7 @@ def register(app, shared) -> None:
     inbox_filing_lock = threading.Lock()
 
     def inbox_file(key: str, release: str | None = None, recordings: dict | None = None, automatic: bool = False,
-                   tagged: bool = False) -> dict:
+                   tagged: bool = False, replace: bool = False) -> dict:
         """File one album. A second request for the same album while it's being filed (a double
         tap, or "File all" while it's filing itself) is turned away instead of running twice."""
         with inbox_filing_lock:
@@ -181,17 +189,25 @@ def register(app, shared) -> None:
                 raise HTTPException(409, "This album is already being filed.")
             inbox_filing.add(key)
         try:
-            return inbox_file_locked(key, release, recordings, automatic, tagged)
+            return inbox_file_locked(key, release, recordings, automatic, tagged, replace)
         finally:
             with inbox_filing_lock:
                 inbox_filing.discard(key)
 
-    def inbox_file_locked(key: str, release: str | None, recordings: dict | None, automatic: bool, tagged: bool = False) -> dict:
+    def inbox_file_locked(key: str, release: str | None, recordings: dict | None, automatic: bool, tagged: bool = False,
+                          replace: bool = False) -> dict:
         g = inbox.groups.get(key)
         if g is None:
             raise HTTPException(404, "That album is no longer in the inbox")
         release = release or (g.release or {}).get("id")
-        notes, moved_to, applied = [], None, None
+        notes, moved_to, applied, aside = [], None, None, None
+        old = None
+        if replace:
+            old = inbox_owned(g, fresh=True)
+            if not old or not old["same"]:
+                raise HTTPException(409, "The copy you had isn't in your library any more, so there's nothing to replace.")
+        elif g.upgrade:
+            old = {"folder": g.upgrade}
         if release and not tagged:  # after a review, the tags are already written as chosen there
             res = mb_apply(MBProposalIn(paths=g.paths, release=release, recordings=recordings or g.recordings,
                                         genres=inbox.settings.genres))
@@ -201,10 +217,14 @@ def register(app, shared) -> None:
                 why = next((r["error"] for r in res["results"] if not r["ok"] and r.get("error")), "")
                 if why:
                     notes.append(why)
-        if g.upgrade and not notes:
-            notes.extend(set_aside(g.upgrade))
+        if old and not notes:
+            aside = set_aside(old["folder"], old.get("paths"))
+            notes.extend(aside["problems"])
+            if aside["problems"]:  # all of it, or none: never half an album moved out of the way
+                put_back(aside)
         # Not tagged: it stays in the inbox, to try again. Filed now, it would go by its old tags.
-        if (inbox.settings.organize or g.upgrade) and not (applied and res["failed"]):
+        # Nor beside the album it was to replace, when that one couldn't be moved.
+        if (inbox.settings.organize or old) and not (applied and res["failed"]) and not (aside and aside["problems"]):
             org = organize_apply(OrganizeIn(paths=g.paths))
             ok = [r for r in org["results"] if r["ok"]]
             if ok:
@@ -215,6 +235,12 @@ def register(app, shared) -> None:
                 notes.append(f"{stuck} file(s) couldn't move: a file with that name is already in your library (a duplicate?)")
             if untagged:
                 notes.append(f"{untagged} file(s) have no artist or album tags yet, so they stayed in the inbox")
+            if aside and ok:
+                take_over(aside, ok)
+            elif aside:
+                put_back(aside)
+                notes.append("The album you had is still in place")
+        inbox_owned_cache.clear()
         status = FILED if not notes else INBOX_ERROR
         # Filed by itself: no notification (that's what you asked for). One that couldn't be filed
         # is in the summary at the end of the round (inbox_summary).
@@ -226,38 +252,80 @@ def register(app, shared) -> None:
         job = soulseek_store.jobs.get(g.source) if g.source else None
         if job is not None and status == FILED:
             soulseek_store.update(job, status=SK_IMPORTED, note=f"Filed in {moved_to}" if moved_to else "Filed")
-        return {"status": status, "moved_to": moved_to, "note": "; ".join(notes)}
+        return {"status": status, "moved_to": moved_to, "note": "; ".join(notes), "replaced": bool(aside and moved_to)}
 
-    def set_aside(folder: str) -> list[str]:
-        """An upgrade: move the album it replaces out of the library, into the
-        config folder ("@replaced"), as one undoable activity entry. Returns problems."""
+    def set_aside(folder: str, songs: list[str] | None = None) -> dict:
+        """Move the album being replaced out of the library, into the config folder ("@replaced"),
+        as one undoable activity entry. With ``songs``, only those (and what goes with them) when the
+        folder holds other music too. Returns its moves, the entry's ID and any problems."""
+        out: dict = {"folder": folder, "problems": [], "moved": [], "entry": None, "tracks": {}}
         try:
             top = library.resolve(folder)
         except LibraryPathError as exc:
-            return [str(exc)]
-        if is_special(folder) or not folder or not top.is_dir():
-            return []  # nothing there (any more): the download is simply new
-        if library.is_library_root(folder):
-            return ["A mounted or linked library folder can't be moved aside"]
+            return {**out, "problems": [str(exc)]}
+        if is_special(folder) or not top.is_dir() or (not folder and not songs):
+            return out  # nothing there (any more): the download is simply new
         if library.in_readonly_library(folder):
-            return ["That library is read-only, so the old album was left alone"]
+            return {**out, "problems": ["That library is read-only, so the old album was left alone"]}
+        root = not folder or library.is_library_root(folder)
+        if root and not songs:
+            return {**out, "problems": ["A mounted or linked library folder can't be moved aside"]}
+        rels: list[str] = []
+        if not root:
+            rels = [library.relative(Path(d) / n) for d, _, names in os.walk(top) for n in names]
+        music = {r for r in rels if Path(r).suffix.lower() in SUPPORTED_EXTENSIONS}
+        if songs and (root or music - set(songs)):  # other albums live here too: they, and their cover, stay
+            rels, music = list(songs), set(songs)
+        out["tracks"] = {p: t for p, (_, _, t) in lib_index.stored(sorted(music)).items() if not t.get("error")}
         stamp = time.strftime("%Y%m%d-%H%M%S")
-        moves = []
-        for dirpath, _, names in os.walk(top):
-            for name in names:
-                rel = library.relative(Path(dirpath) / name)
-                moves.append(Move(rel, f"@replaced/{stamp}/{rel}", "move"))
+        moves = [Move(rel, f"@replaced/{stamp}/{rel}", "move") for rel in rels]
         results = apply_moves(library.resolve, moves, library_roots=library.library_roots())
         moved = [pair for r in results if r.ok for pair in r.moved]
         failed = [r for r in results if not r.ok]
         if moved:
-            activity.add("organize", f"Set aside {_name(folder)} for its upgrade", ok=not failed,
-                         files=[a for a, _ in moved], changes=[{"key": "location", "old": folder, "new": "(replaced)"}],
-                         errors=[{"path": r.src, "error": r.error or ""} for r in failed],
-                         undo={"type": "moves", "moves": [list(p) for p in moved]})
+            entry = activity.add("organize", f"Set aside {_name(folder) or 'an album'} for its upgrade", ok=not failed,
+                                 files=[a for a, _ in moved], changes=[{"key": "location", "old": folder, "new": "(replaced)"}],
+                                 errors=[{"path": r.src, "error": r.error or ""} for r in failed],
+                                 undo={"type": "moves", "moves": [list(p) for p in moved]})
+            out.update(moved=moved, entry=entry["id"])
             lib_index.mark_dirty([a for a, _ in moved])
             art_cache.clear()
-        return [f"{len(failed)} file(s) of the old album couldn't be moved aside"] if failed else []
+        if failed:
+            out["problems"] = [f"{len(failed)} file(s) of the old album couldn't be moved aside"]
+        return out
+
+    def put_back(aside: dict) -> None:
+        """The new copy couldn't be filed after all: the old album goes back where it was."""
+        if not aside["moved"]:
+            return
+        results = apply_moves(library.resolve, [Move(b, a, "move") for a, b in aside["moved"]],
+                              library_roots=library.library_roots())
+        back = [pair for r in results if r.ok for pair in r.moved]
+        failed = [r for r in results if not r.ok]
+        activity.add("undo", f"Put {_name(aside['folder']) or 'an album'} back: its new copy couldn't be filed", ok=not failed,
+                     files=[b for _, b in back], errors=[{"path": r.src, "error": r.error or ""} for r in failed],
+                     undo={"type": "moves", "moves": [list(p) for p in back]} if back else None, undoes=aside["entry"])
+        lib_index.mark_dirty([b for _, b in back])
+        art_cache.clear()
+
+    def take_over(aside: dict, filed: list[dict]) -> None:
+        """Everyone's favourites, ratings, plays and playlist places go from the old songs to the new
+        ones. Kept with the entry in Activity, so undoing the replacement hands them back."""
+        old = aside["tracks"]
+        came_from = {r["dst"]: r["src"] for r in filed}
+        _, metas, _ = mb_read(list(came_from))
+        new = {p: replacing.as_track(m) for p, m in metas.items()}
+        kept_at = dict(aside["moved"])
+        pairs = {a: b for a, b in replacing.pair_songs(old, new).items() if a in kept_at}
+        fps = {b: fingerprint(new[b]["tags"], new[b]["duration"] or 0) for b in pairs.values()}
+        albums = {album_id_of(a, old[a].get("tags") or {}): album_id_of(b, new[b]["tags"]) for a, b in pairs.items()}
+        for store in shared.listening_hub.all():
+            store.move([(kept_at[a], b) for a, b in pairs.items()], fps)
+            for was, now in albums.items():
+                store.move_album(was, now)
+        if aside["entry"] is not None and pairs:
+            activity.amend_undo(aside["entry"], heirs=[[b, came_from[b], a] for a, b in pairs.items()],
+                                albums=[[now, was] for was, now in albums.items()])
 
     def inbox_run() -> None:
         done: list[str] = []
@@ -346,14 +414,40 @@ def register(app, shared) -> None:
 
     inbox_owned_cache: dict[tuple, tuple[float, dict | None]] = {}
 
-    def inbox_owned(g) -> dict | None:
-        """Is this album already in the library (same release, or same album and artist)? Reads the
-        search index only; remembered for a minute so the Inbox can refresh often."""
+    inbox_tracks_cache: dict[str, tuple[str, dict[str, dict]]] = {}
+
+    def inbox_tracks(g) -> dict[str, dict]:
+        """The songs of an album in the inbox, read once for as long as its files stay the same."""
+        hit = inbox_tracks_cache.get(g.key)
+        if hit is None or hit[0] != g.signature:
+            _, metas, _ = mb_read(g.paths[:MAX_COPY])
+            hit = inbox_tracks_cache[g.key] = (g.signature, {p: replacing.as_track(m) for p, m in metas.items()})
+            for key in [k for k in inbox_tracks_cache if k not in inbox.groups]:
+                inbox_tracks_cache.pop(key, None)
+        return hit[1]
+
+    def ask_about_copy(g) -> bool:
+        """Songs you already have never file themselves a second time: the album waits for you to say
+        whether it replaces the copy you have. (The rest of an album you have part of files as usual.)"""
+        if g.upgrade:
+            return False  # asked for as a replacement from the start
+        old = inbox_owned(g, fresh=True)
+        if not old or not old["same"]:
+            return False
+        inbox.update(g.key, status=REVIEW, note="You already have this one. Replace it, or keep both.")
+        return True
+
+    def inbox_owned(g, fresh: bool = False, until: float | None = None) -> dict | None:
+        """Is this album already in the library (same release, or same album and artist)? Where, how many
+        of its songs are the same ones, how many it would take away, and which copy sounds better.
+        Remembered for a minute so the Inbox can refresh often; past ``until`` no more files are read."""
         rid = (g.release or {}).get("id") or ""
-        ck = (g.key, rid, g.title, g.artist)
+        ck = (g.key, g.signature, rid, g.title, g.artist)
         hit = inbox_owned_cache.get(ck)
-        if hit and time.monotonic() - hit[0] < 60:
+        if hit and not fresh and time.monotonic() - hit[0] < 60:
             return hit[1]
+        if fresh:
+            lib_index._flush_dirty()  # an album filed a moment ago counts too
         found: set[str] = set()
         if rid and not is_catalog_id(rid):
             found = lib_index.paths_where("musicbrainz_albumid", rid)
@@ -365,22 +459,32 @@ def register(app, shared) -> None:
         found = {p for p in found if not is_special(p) and p not in mine and not (base and p.startswith(base + "/"))}
         # The index can be behind files moved or deleted outside Codetta: only files still there count.
         still = set()
-        for p in list(found)[:400]:
+        for p in list(found)[:MAX_COPY]:
             try:
                 if library.resolve(p).is_file():
                     still.add(p)
             except (LibraryPathError, OSError, ValueError):
                 pass
-        if len(still) < min(len(found), 400):
+        if len(still) < min(len(found), MAX_COPY):
             lib_index.request_rescan()
         found = still
         out = None
         if found:
-            folders: dict[str, int] = {}
-            for p in found:
-                folders[p.rsplit("/", 1)[0] if "/" in p else ""] = folders.get(p.rsplit("/", 1)[0] if "/" in p else "", 0) + 1
-            folder, n = max(folders.items(), key=lambda kv: kv[1])
-            out = {"folder": folder, "tracks": n}
+            folders: dict[str, list[str]] = {}
+            for p in sorted(found):
+                folder = p.rsplit("/", 1)[0] if "/" in p else ""
+                if "/" in folder and DISC_FOLDER.match(folder.rsplit("/", 1)[1]):
+                    folder = folder.rsplit("/", 1)[0]  # "Album/CD1" and "Album/CD2" are one album
+                folders.setdefault(folder, []).append(p)
+            folder, paths = max(folders.items(), key=lambda kv: len(kv[1]))
+            out = {"folder": folder, "tracks": len(paths), "paths": paths, "same": 0, "only_old": 0, "quality": None}
+            if until is not None and time.monotonic() > until and inbox_tracks_cache.get(g.key, ("",))[0] != g.signature:
+                return out  # a very full inbox: the comparison comes with the next look
+            old = {p: t for p, (_, _, t) in lib_index.stored(paths).items()}
+            new = inbox_tracks(g)
+            pairs = replacing.pair_songs(old, new)
+            out.update(same=len(pairs), only_old=len(paths) - len(pairs),
+                       quality=replacing.compare([old[a] for a in pairs], [new[b] for b in pairs.values()]))
         inbox_owned_cache[ck] = (time.monotonic(), out)
         if len(inbox_owned_cache) > 500:
             inbox_owned_cache.clear()
@@ -388,6 +492,12 @@ def register(app, shared) -> None:
 
     def inbox_out() -> dict:
         transfers = inbox_transfers()
+        until = time.monotonic() + 1.5
+
+        def owned_out(g) -> dict | None:
+            old = inbox_owned(g, until=until) if g.status not in (FILED, DOWNLOADING) else None
+            return {k: v for k, v in old.items() if k != "paths"} if old else None
+
         with inbox.lock:
             groups = sorted(inbox.groups.values(), key=lambda g: (g.status == FILED, -g.updated if g.status == FILED else 0, g.key))
             counts = {}
@@ -412,7 +522,7 @@ def register(app, shared) -> None:
                 "groups": [{"key": g.key, "files": len(g.paths), "paths": g.paths[:1000], "status": g.status,
                             "title": g.title, "artist": g.artist, "release": g.release, "score": g.score,
                             "recordings": g.recordings, "note": g.note, "dest": g.dest,
-                            "owned": inbox_owned(g) if g.status not in (FILED, DOWNLOADING) else None,
+                            "owned": owned_out(g),
                             "transfer": folder_progress(transfers, {p.rsplit("/", 1)[-1] for p in g.paths})
                                         if transfers and g.status == DOWNLOADING else None} for g in groups],
             }
@@ -461,7 +571,7 @@ def register(app, shared) -> None:
             release = release_id_from(body.release)
             if not release:
                 raise HTTPException(422, "That isn't a MusicBrainz release.")
-        result = inbox_file(body.key, release, body.recordings or None, tagged=body.tagged)
+        result = inbox_file(body.key, release, body.recordings or None, tagged=body.tagged, replace=body.replace)
         return {**result, "inbox": inbox_out()}
 
     @app.post("/api/inbox/accept-ready")
@@ -473,6 +583,9 @@ def register(app, shared) -> None:
         filed, waiting, why, in_a_row = 0, 0, "", 0
         for n, k in enumerate(keys):
             try:
+                g = inbox.groups.get(k)
+                if g is not None and ask_about_copy(g):
+                    continue  # one you have (maybe filed a moment ago, from the same batch)
                 filed += inbox_file(k)["status"] == FILED
                 in_a_row = 0
             except HTTPException as exc:

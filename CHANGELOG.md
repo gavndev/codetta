@@ -8,6 +8,10 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 - **Tabs in the Inbox** ([#61](https://github.com/gavndev/codetta/issues/61)). Still arriving, Not sure, Ready, Problem and the rest each get a tab with how many albums are in it, so a full Inbox is easier to work through. On the Problem tab, one button tries them all again. Thanks to [jpfieber](https://github.com/jpfieber) for the idea.
 
+- **Replace an album with a better copy** ([#62](https://github.com/gavndev/codetta/issues/62)). When you already have an album that lands in the Inbox, it says how the two compare, like "Better quality: MP3 320 → FLAC", or warns you when the new one is worse. Then you choose: replace it, or keep both. Favourites, play counts and playlists move to the new songs for everyone who listens, and the old copy is kept for 30 days. An album you have never files itself a second time. Thanks to [jpfieber](https://github.com/jpfieber) for the idea.
+
+- **Fix: upgrading an album through Soulseek lost its favourites.** Hearts, play counts and playlist places went away with the old files. They now move to the new ones. Many of those lost this way before come back by themselves: songs you had played, or hearted in a music app.
+
 - **Long lists scroll smoothly.** Folders and song lists with hundreds or thousands of songs stuttered, on phones most of all, and took a moment to open. Both are much quicker now.
 
 - **Fix: "View on MusicBrainz" could open Apple Music** ([#60](https://github.com/gavndev/codetta/issues/60)). When a match comes from iTunes, Deezer or Discogs, the link now says so, and so does the album in the Inbox. Thanks to [jpfieber](https://github.com/jpfieber) for the report.

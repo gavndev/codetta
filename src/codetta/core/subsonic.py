@@ -160,6 +160,20 @@ def fingerprint(tags: dict, duration: float) -> str:
                         str(round(duration or 0))])
 
 
+def album_id_of(path: str, tags: dict) -> str:
+    """The album a song belongs to: its MusicBrainz release, else its artist and name, else its folder."""
+    mb_album = _mbid(tags, "musicbrainz_albumid")
+    name = _first(tags, "album")
+    lead = (_all(tags, "albumartist") or _all(tags, "artist")[:1] or ["Unknown artist"])[0]
+    if mb_album:
+        key = f"mb\x1f{mb_album}"
+    elif name:
+        key = f"{sfold(lead)}\x1f{sfold(name)}"
+    else:
+        key = f"\x1ffolder\x1f{path.rsplit('/', 1)[0] if '/' in path else ''}"
+    return make_id("a", key)
+
+
 CONTRIBUTOR_ROLES = ("composer", "lyricist", "producer", "engineer", "mixer", "arranger", "remixer", "conductor", "djmixer")
 VARIOUS = {"various artists", "various", "va"}
 
@@ -260,14 +274,7 @@ class Catalog:
         album_name = _first(tags, "album")
         album_artists = _all(tags, "albumartist") or _all(tags, "artist")[:1] or ["Unknown artist"]
         lead = album_artists[0]
-        mb_album = _mbid(tags, "musicbrainz_albumid")
-        if mb_album:
-            key = f"mb\x1f{mb_album}"
-        elif album_name:
-            key = f"{sfold(lead)}\x1f{sfold(album_name)}"
-        else:
-            key = f"\x1ffolder\x1f{folder}"
-        album_id = make_id("a", key)
+        album_id = album_id_of(path, tags)
         song = Song(make_id("s", path), path, track, size or 0, (mtime or 0) / 1e9, album_id, artist_id(lead), _cat=self)
         song.fp = fingerprint(tags, track.get("duration") or 0)
         song.added = self._added.get(path) or song.mtime

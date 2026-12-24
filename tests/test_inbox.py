@@ -1,6 +1,7 @@
 """Import inbox, first-run steps and What's new. A fake MusicBrainz; never the internet."""
 
 import shutil
+import sqlite3
 import time
 
 import pytest
@@ -11,6 +12,7 @@ from codetta.core.engine import MetadataEngine
 from codetta.core.inbox import find_groups
 from codetta.core.library import Library
 from codetta.core.providers import ProviderError
+from codetta.core.subsonic import fingerprint
 from codetta.web.app import Settings, create_app
 from tests.conftest import FIXTURES_DIR
 from tests.test_musicbrainz import ALBUM, OTHER, PASSWORD, REL, FakeMB, summary_source
@@ -513,7 +515,179 @@ def test_an_album_you_already_have_is_labelled(make_client, music):
         time.sleep(0.05)
     c.put("/api/inbox/settings", json={"folder": "Downloads"})
     g = settle(c)["groups"][0]
-    assert g["owned"] == {"folder": "Library/Have it", "tracks": 3}
+    assert {k: g["owned"][k] for k in ("folder", "tracks", "same", "only_old")} == {
+        "folder": "Library/Have it", "tracks": 3, "same": 3, "only_old": 0}
+    assert g["owned"]["quality"]["verdict"] == "same" and "paths" not in g["owned"]
+
+
+OLD = "Library/Old copy"
+FILED = "Coda Tester/Fixture Album (2024)"
+SAM_PW = "listening along 1"
+
+
+def have_a_copy(music, folder=OLD):
+    """The same album, all MP3, already in the library (the one in the inbox has a FLAC and an M4A)."""
+    (music / folder).mkdir(parents=True, exist_ok=True)
+    for n, title in enumerate(("Opening", "Middle", "Closing"), 1):
+        dest = music / folder / f"{n} {title}.mp3"
+        shutil.copy2(FIXTURES_DIR / "sample.mp3", dest)
+        MetadataEngine().update_tags(dest, {"title": title, "tracknumber": str(n), "discnumber": None,
+                                            "album": "Fixture Album", "artist": "Coda Tester", "albumartist": "Coda Collective"})
+    (music / folder / "cover.jpg").write_bytes(b"old cover")
+
+
+def indexed(c):
+    end = time.time() + 10
+    while c.get("/api/library-health/summary").json()["indexing"]:
+        assert time.time() < end
+        time.sleep(0.05)
+    return c
+
+
+def hearts(c, *songs, folder=""):
+    end = time.time() + 10
+    while True:  # an album that just moved shows once the index has read it
+        out = c.post("/api/yours/hearts", json={"songs": list(songs), "folders": [folder] if folder else []}).json()
+        if not folder or out["albums"] or time.time() > end:
+            return out
+        time.sleep(0.05)
+
+
+def playlist_paths(c, name):
+    pl = next(p for p in c.get("/api/yours").json()["playlists"] if p["name"] == name)
+    return [t["path"] for t in c.get("/api/yours", params={"view": "playlist", "id": pl["id"]}).json()["tracks"]]
+
+
+def test_replacing_an_album_keeps_everyones_favourites_and_undo_gives_them_back(make_client, music, tmp_path):
+    have_a_copy(music)
+    (tmp_path / "downloads").mkdir()
+    shutil.move(music / ALBUM_DIR, tmp_path / "downloads" / "New copy")
+    c = indexed(make_client())
+    assert c.post("/api/people", json={"username": "sam", "password": SAM_PW}).status_code == 200
+    sam = TestClient(c.app)
+    assert sam.post("/api/auth/login", json={"username": "sam", "password": SAM_PW}).status_code == 200
+    was = [f"{OLD}/1 Opening.mp3", f"{OLD}/2 Middle.mp3", f"{OLD}/3 Closing.mp3"]
+    now = [f"{FILED}/01 Opening.flac", f"{FILED}/02 Middle.mp3", f"{FILED}/03 Closing.m4a"]
+    for who, song in ((c, was[0]), (sam, was[2])):
+        assert who.post("/api/yours/star", json={"paths": [song]}).status_code == 200
+        assert who.post("/api/playlists", json={"name": "Mine", "paths": [was[1], song]}).status_code == 200
+    assert sam.post("/api/yours/favourite", json={"kind": "album", "folder": OLD}).status_code == 200
+    album = sam.get("/api/yours/album-of", params={"path": OLD}).json()["id"]
+    sam.put("/api/yours/scrobble", json={"album": album, "track": False})
+    c.put("/api/inbox/settings", json={"folder": "@inbox", "auto": True})
+    g = settle(c)["groups"][0]
+    # Even with automatic filing on: it's asked, never doubled.
+    assert g["status"] == "review" and "already have" in g["note"] and not (music / FILED).exists()
+    res = c.post("/api/inbox/accept", json={"key": g["key"], "replace": True}).json()
+    assert res["status"] == "filed" and res["replaced"] and res["moved_to"] == FILED, res
+    assert not (music / OLD).exists() and all((music / p).exists() for p in now)
+    assert len(list((tmp_path / "config" / "replaced").rglob("*.mp3"))) == 3
+    assert hearts(c, *now)["songs"] == [now[0]] and hearts(sam, *now)["songs"] == [now[2]]
+    assert playlist_paths(c, "Mine") == [now[1], now[0]] and playlist_paths(sam, "Mine") == [now[1], now[2]]
+    assert hearts(sam, folder=FILED)["albums"] == {FILED: True} and hearts(c, folder=FILED)["albums"] == {FILED: False}
+    new_album = sam.get("/api/yours/album-of", params={"path": FILED}).json()["id"]
+    assert new_album != album and sam.get("/api/yours/scrobble").json()["untracked"] == [new_album]
+    # Undone (the filing, then the setting aside): the old album is back, with all of it.
+    entries = c.get("/api/activity").json()
+    aside = next(e for e in entries if e["message"].startswith("Set aside"))
+    filing = next(e for e in entries if e["kind"] == "organize" and e["id"] > aside["id"])
+    for e in (filing, aside):
+        assert c.post(f"/api/activity/{e['id']}/undo").json()["failed"] == 0
+    assert (music / OLD / "cover.jpg").read_bytes() == b"old cover"
+    assert hearts(c, *was)["songs"] == [was[0]] and hearts(sam, *was)["songs"] == [was[2]]
+    assert playlist_paths(c, "Mine") == [was[1], was[0]] and playlist_paths(sam, "Mine") == [was[1], was[2]]
+    assert hearts(sam, folder=OLD)["albums"] == {OLD: True}
+    assert sam.get("/api/yours/scrobble").json()["untracked"] == [album]
+
+
+def test_undoing_only_the_setting_aside_gives_favourites_back_too(make_client, music):
+    have_a_copy(music)
+    c = indexed(make_client())
+    c.post("/api/yours/star", json={"paths": [f"{OLD}/1 Opening.mp3"]})
+    c.put("/api/inbox/settings", json={"folder": "Downloads"})
+    c.post("/api/inbox/accept", json={"key": settle(c)["groups"][0]["key"], "replace": True})
+    aside = next(e for e in c.get("/api/activity").json() if e["message"].startswith("Set aside"))
+    assert c.post(f"/api/activity/{aside['id']}/undo").json()["failed"] == 0
+    songs = [f"{OLD}/1 Opening.mp3", f"{FILED}/01 Opening.flac"]
+    assert hearts(c, *songs)["songs"] == songs[:1]
+
+
+def test_favourites_lost_in_an_earlier_upgrade_are_found_again(make_client, music, tmp_path):
+    """Before, they stayed with the file that was set aside (@replaced), out of sight for good."""
+    have_a_copy(music)
+    shutil.rmtree(music / "Downloads")  # one copy of each song: no doubt which one it is
+    c = indexed(make_client(online=False))
+    song = f"{OLD}/1 Opening.mp3"
+    old = f"@replaced/20261201-120000/Was here/{song.rsplit('/', 1)[1]}"
+    c.post("/api/yours/star", json={"paths": [song]})
+    meta = MetadataEngine().load_metadata(music / song)
+    db = sqlite3.connect(tmp_path / "config" / "listening.sqlite3", timeout=10)
+    with db:
+        db.execute("UPDATE marks SET key = ?, fp = ? WHERE key = ?", (old, fingerprint(meta.tags, meta.duration), song))
+    db.close()
+    c.post("/api/yours/star", json={"paths": [f"{OLD}/2 Middle.mp3"]})  # (marks are read again after a change)
+    assert hearts(c, song)["songs"] == []
+    assert c.patch("/api/tracks", json={"paths": [f"{OLD}/3 Closing.mp3"], "changes": {"comment": "x"}}).status_code == 200
+    end = time.time() + 10
+    while hearts(c, song)["songs"] != [song]:
+        assert time.time() < end
+        c.get("/api/yours", params={"view": "albums"})  # Home reads the library again
+        time.sleep(0.05)
+
+
+def test_keeping_both_and_filing_them_all(make_client, music):
+    have_a_copy(music)
+    c = indexed(make_client())
+    c.put("/api/inbox/settings", json={"folder": "Downloads"})
+    key = settle(c)["groups"][0]["key"]
+    assert c.post("/api/inbox/accept-ready").json()["total"] == 0  # File all never makes a second copy
+    res = c.post("/api/inbox/accept", json={"key": key}).json()
+    assert res["status"] == "filed" and not res["replaced"]
+    assert (music / OLD / "1 Opening.mp3").exists() and (music / FILED / "01 Opening.flac").exists()
+
+
+def test_replacing_leaves_other_music_in_the_folder_alone(make_client, music):
+    """Everything by an artist in one folder: only this album's songs make way."""
+    have_a_copy(music, "Library")
+    other = music / "Library" / "Another song.mp3"
+    shutil.copy2(FIXTURES_DIR / "sample.mp3", other)
+    MetadataEngine().update_tags(other, {"title": "Another song", "album": "Another Album", "artist": "Coda Tester"})
+    c = indexed(make_client())
+    c.put("/api/inbox/settings", json={"folder": "Downloads"})
+    g = settle(c)["groups"][0]
+    assert g["owned"]["tracks"] == 3
+    assert c.post("/api/inbox/accept", json={"key": g["key"], "replace": True}).json()["replaced"]
+    assert sorted(p.name for p in (music / "Library").iterdir()) == ["Another song.mp3", "cover.jpg"]
+
+
+def test_the_rest_of_an_album_isnt_a_second_copy(make_client, music):
+    """You have one song of it and download the others: nothing to replace, so it files as usual."""
+    have_a_copy(music)
+    for name in ("2 Middle.mp3", "3 Closing.mp3"):
+        (music / OLD / name).unlink()
+    (music / ALBUM_DIR / "01.flac").unlink()
+    c = indexed(make_client(online=False))
+    c.put("/api/inbox/settings", json={"folder": "Downloads"})
+    g = settle(c)["groups"][0]
+    assert g["owned"]["same"] == 0
+    assert c.post("/api/inbox/accept", json={"key": g["key"], "replace": True}).status_code == 409
+    assert (music / OLD / "1 Opening.mp3").exists()
+
+
+def test_the_old_album_goes_back_when_the_new_one_cant_be_filed(make_client, music):
+    have_a_copy(music)
+    c = indexed(make_client(online=False))
+    c.post("/api/yours/star", json={"paths": [f"{OLD}/1 Opening.mp3"]})
+    c.put("/api/inbox/settings", json={"folder": "Downloads"})
+    g = settle(c)["groups"][0]
+    preview = c.post("/api/organize/preview", json={"paths": g["paths"]}).json()
+    for m in preview["moves"]:
+        (music / m["dst"]).parent.mkdir(parents=True, exist_ok=True)
+        (music / m["dst"]).write_bytes(b"in the way")
+    res = c.post("/api/inbox/accept", json={"key": g["key"], "replace": True}).json()
+    assert res["status"] == "error" and "still in place" in res["note"] and not res["replaced"], res
+    assert (music / OLD / "1 Opening.mp3").exists() and (music / OLD / "cover.jpg").exists()
+    assert hearts(c, f"{OLD}/1 Opening.mp3")["songs"] == [f"{OLD}/1 Opening.mp3"]
 
 
 def test_an_album_removed_outside_codetta_isnt_said_to_be_owned(make_client, music):

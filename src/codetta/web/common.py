@@ -440,6 +440,7 @@ class InboxActionIn(BaseModel):
     release: str | None = Field(default=None, max_length=500)  # file with this release instead of the found one
     recordings: dict[str, list[str]] = Field(default={}, max_length=MAX_PATHS_PER_REQUEST)
     tagged: bool = False  # the review dialog just wrote the tags, as chosen there: don't write them again
+    replace: bool = False  # it takes the place of the copy already in the library, which is set aside
 
 
 class SlskdSettingsIn(BaseModel):

@@ -86,6 +86,16 @@ class ActivityLog:
                 log.exception("Activity listener failed")
         return self._public(entry, self._undone_ids())
 
+    def amend_undo(self, entry_id: int, **more: Any) -> None:
+        """Add to an entry's undo record something only known later (what took a replaced album's place)."""
+        with self._lock:
+            for e in self._entries:
+                if e["id"] == entry_id and e.get("undo"):
+                    e["undo"] = {**e["undo"], **more}
+                    if self.file:
+                        self._rewrite()
+                    return
+
     def recent(self, limit: int = 50, after_id: int = 0) -> list[dict[str, Any]]:
         """Newest first, without the (possibly large) undo records.
 

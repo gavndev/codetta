@@ -1099,7 +1099,17 @@ sound with AcoustID) and files it into your library with your Organize
 pattern. Confident matches can file themselves; the rest wait for a quick
 review. Each item says what was found ("Ready", "Not sure", "Not found") and
 whether you already have that album. Albums already in your library are never
-overwritten, and **Remove** clears something you don't want.
+overwritten unless you say so, and **Remove** clears something you don't want.
+
+**An album you already have** waits for you, even with automatic filing on. The Inbox compares the two
+copies ("Better quality: MP3 320 → FLAC", or a warning when the new one is worse) and you choose:
+
+- **Replace…** sets the old copy aside and files the new one. Favourites, ratings, play counts and playlist
+  places move to the new songs, for everyone who listens. You're told first if the old copy has songs the
+  new one doesn't. The old copy is kept for 30 days, and undoing both steps in Activity puts everything back.
+- **Keep both** files it next to the one you have.
+
+Songs you're missing from an album aren't a second copy, so they're filed as usual.
 
 With more than one kind of album in there, a row of tabs shows one group at a time, with how many are in
 each: Still arriving, Waiting, Looking up, Not sure, Ready, Problem, Filed. **Ready** files them all in one

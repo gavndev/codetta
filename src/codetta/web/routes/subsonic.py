@@ -84,6 +84,8 @@ def register(app, shared) -> None:
             return  # songs not read yet would look "gone": wait for the next build
 
         def gone(path: str) -> bool:
+            if path.startswith("@replaced/"):
+                return True  # another copy took this one's place: that's the one to follow
             if is_special(path):
                 return False  # the inbox and Recently deleted aren't the library: leave them be
             try:

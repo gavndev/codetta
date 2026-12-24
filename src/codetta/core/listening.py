@@ -58,6 +58,8 @@ CREATE TABLE IF NOT EXISTS imported_marks (
     PRIMARY KEY (source, kind, key)) WITHOUT ROWID;
 """
 MAX_PLAYLIST = 10_000
+# Preferences that list albums by ID: kept from ListenBrainz or Last.fm, not counted, not tracked.
+ALBUM_RULES = ("quiet_albums", "lastfm_quiet_albums", "uncounted_albums", "untracked_albums")
 MAX_QUEUE = 5_000
 APP_FOR = 20 * 60  # seconds a song a music app started counts as playing (apps say when it starts, never when it stops)
 HERE_FOR = 90  # and one in Codetta's own player, after it last said so
@@ -346,8 +348,36 @@ class Listening:
 
     # --- Following songs that move --------------------------------------------------------------
 
-    def move(self, pairs: Iterable[tuple[str, str]]) -> None:
-        """Files moved from old to new path: their stars, plays, playlist places, queue and bookmarks follow."""
+    def _move_mark(self, kind: str, old: str, new: str) -> None:
+        # Both have history (a song played under both names): add them together, never lose either.
+        self.db.execute(
+            "UPDATE marks SET plays = plays + (SELECT plays FROM marks WHERE kind = ?1 AND key = ?2), "
+            "starred = COALESCE(starred, (SELECT starred FROM marks WHERE kind = ?1 AND key = ?2)), "
+            "rating = COALESCE(rating, (SELECT rating FROM marks WHERE kind = ?1 AND key = ?2)), "
+            "last_played = MAX(COALESCE(last_played, 0), COALESCE((SELECT last_played FROM marks WHERE kind = ?1 AND key = ?2), 0)) "
+            "WHERE kind = ?1 AND key = ?3 AND EXISTS (SELECT 1 FROM marks WHERE kind = ?1 AND key = ?2)", (kind, old, new))
+        self.db.execute("DELETE FROM marks WHERE kind = ?1 AND key = ?2 AND EXISTS "
+                        "(SELECT 1 FROM marks WHERE kind = ?1 AND key = ?3)", (kind, old, new))
+        self.db.execute("UPDATE marks SET key = ?3 WHERE kind = ?1 AND key = ?2", (kind, old, new))
+        self.db.execute("UPDATE OR IGNORE imported_marks SET key = ?3 WHERE kind = ?1 AND key = ?2", (kind, old, new))
+        self.db.execute("DELETE FROM imported_marks WHERE kind = ?1 AND key = ?2", (kind, old))
+
+    def move_album(self, old: str, new: str) -> None:
+        """An album known by another ID from now on: its heart, rating and plays follow, and where its plays go."""
+        if not old or not new or old == new:
+            return
+        with self._transaction():
+            self._move_mark("a", old, new)
+            self.version += 1
+            self._marks_version += 1
+        for pref in ALBUM_RULES:
+            ids = self.pref(pref)
+            if isinstance(ids, list) and old in ids:
+                self.set_pref(pref, sorted({*ids, new} - {old}))
+
+    def move(self, pairs: Iterable[tuple[str, str]], fps: dict[str, str] | None = None) -> None:
+        """Files moved from old to new path: their stars, plays, playlist places, queue and bookmarks follow.
+        ``fps``: new fingerprints (by new path), when it's another copy of the song that takes over."""
         pairs = [(a, b) for a, b in pairs if a and b and a != b]
         if not pairs:
             return
@@ -355,20 +385,10 @@ class Listening:
         # each statement used to be written to disk on its own (eight per song). And all of them follow, or none.
         with self._transaction():
             for old, new in pairs:
-                # Both have history (a song played under both names): add them together, never lose either.
-                self.db.execute(
-                    "UPDATE marks SET plays = plays + (SELECT plays FROM marks WHERE kind = 's' AND key = ?), "
-                    "starred = COALESCE(starred, (SELECT starred FROM marks WHERE kind = 's' AND key = ?)), "
-                    "rating = COALESCE(rating, (SELECT rating FROM marks WHERE kind = 's' AND key = ?)), "
-                    "last_played = MAX(COALESCE(last_played, 0), COALESCE((SELECT last_played FROM marks WHERE kind = 's' AND key = ?), 0)) "
-                    "WHERE kind = 's' AND key = ? AND EXISTS (SELECT 1 FROM marks WHERE kind = 's' AND key = ?)",
-                    (old, old, old, old, new, old))
-                self.db.execute("DELETE FROM marks WHERE kind = 's' AND key = ? AND EXISTS "
-                                "(SELECT 1 FROM marks WHERE kind = 's' AND key = ?)", (old, new))
-                self.db.execute("UPDATE marks SET key = ? WHERE kind = 's' AND key = ?", (new, old))
+                self._move_mark("s", old, new)
+                if fps and fps.get(new):
+                    self.db.execute("UPDATE marks SET fp = ? WHERE kind = 's' AND key = ?", (fps[new], new))
                 self.db.execute("UPDATE playlist_entries SET path = ? WHERE path = ?", (new, old))
-                self.db.execute("UPDATE OR IGNORE imported_marks SET key = ? WHERE kind = 's' AND key = ?", (new, old))
-                self.db.execute("DELETE FROM imported_marks WHERE kind = 's' AND key = ?", (old,))
                 self.db.execute("UPDATE OR IGNORE plays SET path = ? WHERE path = ?", (new, old))  # the history follows too
                 self.db.execute("DELETE FROM plays WHERE path = ?", (old,))  # (a play both names already had)
                 self.db.execute("DELETE FROM bookmarks WHERE path = ? AND EXISTS (SELECT 1 FROM bookmarks WHERE path = ?)", (new, old))

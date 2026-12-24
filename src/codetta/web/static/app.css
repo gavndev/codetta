@@ -3165,6 +3165,16 @@ dialog:focus { outline: none; }
 .inbox-chip.owned { border: 0; cursor: pointer; font-family: inherit; background: color-mix(in oklab, #d97706 16%, transparent); color: #b45309; }
 :root[data-theme="dark"] .inbox-chip.owned { color: #fbbf24; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .inbox-chip.owned { color: #fbbf24; } }
+.inbox-chip.copy-better { background: color-mix(in oklab, var(--success) 14%, transparent); color: var(--success); }
+.inbox-chip.copy-worse { background: var(--danger-soft); color: var(--danger); }
+.copy-what { font-weight: 500; text-transform: none; letter-spacing: 0; }
+.copy-ask dl { display: block; padding: 0; margin: 0 0 12px; border-top: 1px solid var(--border); }
+.copy-ask .copy-row { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+.copy-row dt { color: var(--muted); }
+.copy-ask .copy-row dd { margin: 0 0 0 auto; font-weight: 600; text-align: right; }
+.copy-ask p { margin: 0 0 8px; }
+.copy-ask .copy-gone { font-size: 14px; color: var(--danger); }
+.copy-ask .copy-where { margin: 0; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 
 /* Auto-match: progress */
 .care-card .health-card-text { min-width: 0; flex: 1; }
