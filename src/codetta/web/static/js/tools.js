@@ -27,7 +27,7 @@ import { albumBackdrop } from "./albumbg.js";
 import { pickImport, quickImportFolder } from "./files.js";
 import { scrubber } from "./scrubber.js";
 import { loadPopular, popularStar } from "./popular.js";
-import { badgesOn, markPlace, qualityBadge, scrobbleItem, yoursLink, renderYoursBody, renderYoursFavourites, renderYoursGenre, renderYoursLibrary, reorderGrip, yoursHead, yoursView } from "./yours.js";
+import { badgesOn, markPlace, qualityBadge, scrobbleItem, yoursLink, renderYoursBody, renderYoursFavourites, renderYoursGenre, renderYoursLibrary, reorderGrip, reordering, yoursHead, yoursView } from "./yours.js";
 import { renderYoursStats } from "./stats.js";
 import { activityKey, renderActivityPage } from "./activitypage.js";
 import { heartButton } from "./hearts.js";
@@ -784,8 +784,8 @@ export function renderTracks() {
     }
     return trackRow(it.t, { oneAlbum, albumArtist, disc: it.disc, editing });
   };
-  drawInBatches(els.tracks, items, build, { head: [head], done: () => { updateRowStates(); syncPlayer(); } });
-  if (items.length > 120) syncPlayer(); // highlight the playing row in the first screenful right away
+  drawInBatches(els.tracks, items, build, { head: [head], first: 40, group: reordering() ? 0 : 20, done: () => { updateRowStates(); syncPlayer(); } });
+  if (items.length > 40) syncPlayer(); // highlight the playing row in the first screenful right away
   loadPopular(); // an album's page in Home: stars beside its most played songs
 }
 

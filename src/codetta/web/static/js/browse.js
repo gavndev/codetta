@@ -1,6 +1,7 @@
 // Routing, browsing folders, the tag filter and selection.
 // Part of Codetta's page; app.js is the entry point (see the note at its top).
 
+import { scrubber } from "./scrubber.js";
 import { $, closeDialog, h, icon, openDialog, playOut, replay, setKids } from "./dom.js";
 import { bestMatches } from "./suggest.js";
 import { api } from "./api.js";
@@ -238,9 +239,11 @@ export async function loadFolder(path, { keepScroll = false } = {}) {
     renderCrumbs(); // not the last folder's path: just Library
     els.folderHead.replaceChildren();
     els.tracks.replaceChildren();
+    scrubber(null); // nor its letters down the side
+    els.folders.classList.remove("as-list", "yours-lib", "yours-grid", "yours-list"); // the last page's columns
     els.folders.replaceChildren(
       h("div", { class: "empty" },
-        h("strong", {}, "Couldn't open this folder"),
+        h("strong", {}, isYoursKey(path) ? "Couldn't open this page" : "Couldn't open this folder"),
         h("span", {}, err.message), h("br"),
         h("a", { href: "#/", class: "btn small empty-back" }, "Back to library")),
     );

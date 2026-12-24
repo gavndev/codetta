@@ -18,7 +18,7 @@ export const LANGUAGES = { en: "English", es: "Español" };
 const KEY = "codetta-lang";
 const ATTRS = ["placeholder", "title", "aria-label", "alt"];
 
-const cat = { code: "en", exact: new Map(), byFirst: new Map(), byLast: new Map(), words: {}, observer: null };
+const cat = { code: "en", exact: new Map(), byFirst: new Map(), byLast: new Map(), whole: new Map(), words: {}, observer: null };
 
 /** A count with its word, in the reader's language: word(3, "track") -> "3 pistas". */
 export function countWord(n, word, many) {
@@ -69,8 +69,9 @@ function addPattern(english, translated) {
 
 /** Translate one text (English in, the reader's language out; unknown texts stay as they are). */
 export function t(text, vars) {
-  if (vars) text = text.replace(/\{([a-z0-9_]+)\}/gi, (m, k) => (k in vars ? String(vars[k]) : m));
-  if (cat.code === "en" || !text) return text;
+  const known = vars && cat.whole.get(text); // the sentence itself is in the catalog: no guessing which it was
+  if (vars) text = (known || text).replace(/\{([a-z0-9_]+)\}/gi, (m, k) => (k in vars ? String(vars[k]) : m));
+  if (known || cat.code === "en" || !text) return text;
   return translateText(text) ?? text;
 }
 
@@ -148,7 +149,7 @@ export async function startI18n() {
   cat.words = data.words || {};
   for (const [english, translated] of Object.entries(data.strings || {})) {
     if (!translated) continue;
-    if (/\{[a-z0-9_]+\}/i.test(english)) addPattern(english, translated);
+    if (/\{[a-z0-9_]+\}/i.test(english)) { addPattern(english, translated); cat.whole.set(english, translated); }
     else cat.exact.set(english, translated);
   }
   // The most specific sentence first: "Nothing to change in {x}: their tags already say this." before

@@ -21,6 +21,7 @@ import { careChoices, previewFullCare, setHealthEnabled } from "./library.js";
 import { pollNotifications } from "./notifications.js";
 import { refreshUpdate } from "./account.js";
 import { motionMode, setMotionMode } from "./motion.js";
+import { t as tr } from "./i18n.js";
 
 // ---- Connections: online features, all opt-in ------------------------------------------------
 //
@@ -374,7 +375,9 @@ export function confidenceChooser(where) {
   const hint = h("span", { class: "hint" });
   const explain = () => {
     const c = CONFIDENCE.find((x) => x.id === select.value) || CONFIDENCE[0];
-    hint.textContent = `${c.sub} Every song still has to line up with the album, and anything Codetta does can be undone in Activity. ${usedBy}`;
+    // A sentence at a time, so each one is found in the reader's language.
+    hint.textContent = [c.sub, "Every song still has to line up with the album, and anything Codetta does can be undone in Activity.", usedBy]
+      .filter(Boolean).map((s) => tr(s)).join(" ");
   };
   select.disabled = true;
   explain();

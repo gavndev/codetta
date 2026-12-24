@@ -793,7 +793,8 @@ function changeList() {
 function renderChangesPopover(folderCount) {
   const pop = $("#changes-pop");
   const ed = state.editor;
-  if (!pendingCount(ed)) { pop.replaceChildren(); return; }
+  // After a save that failed, the reason is right where this would open: it's the one to read.
+  if (!pendingCount(ed) || ed.errors.length) { pop.replaceChildren(); return; }
   const n = ed.paths.length;
   setKids(pop,
     h("div", { class: "pop-head" }, `${plural(pendingCount(ed), "change")}`),

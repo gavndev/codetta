@@ -214,7 +214,9 @@ async function preview() {
   el.count.classList.remove("busy");
   el.save.disabled = !d.count;
   const length = d.count ? `${plural(d.count, "song")} · ${hours(d.secs)}` : "";
-  el.count.textContent = !d.matches ? tr("Nothing in your library matches all of that. Take something away and it fills back up.")
+  const [from, to] = mm.rec.years || [];
+  el.count.textContent = !d.matches && from && to && from > to ? tr("“From” is later than “To”, so no year fits. Swap them round.")
+    : !d.matches ? tr("Nothing in your library matches all of that. Take something away and it fills back up.")
     : d.matches > d.count ? tr("{n} songs match. {length} make the mix.", { n: d.matches.toLocaleString(), length })
     : length;
   el.summary.textContent = d.count ? length : tr("No songs yet");

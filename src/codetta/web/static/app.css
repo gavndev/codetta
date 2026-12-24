@@ -553,6 +553,7 @@ dialog.sheet.small { width: min(420px, calc(100vw - 32px)); }
 /* Rows off-screen are skipped for layout and painting until scrolled to:
    keeps folders with thousands of tracks fast to draw and filter. */
 .track-row:not(.head), .folders.as-list .folder { content-visibility: auto; contain-intrinsic-size: auto 44px; }
+.row-group { content-visibility: auto; contain-intrinsic-size: auto calc(var(--n, 20) * 44px); } /* a long list's rows, by the box */
 .track-row.has-error .col-title { color: var(--danger); }
 
 .badge {
@@ -1536,6 +1537,7 @@ dialog.sheet.closing::backdrop { animation: fade-out 150ms ease forwards; }
 
   .track-row { grid-template-columns: 48px 52px minmax(0, 1fr) auto 52px; min-height: 62px; }
   .track-row:not(.head) { contain-intrinsic-size: auto 62px; }
+  .row-group { contain-intrinsic-size: auto calc(var(--n, 20) * 62px); }
   .track-row.head { display: none; }
   .track-row .col-num, .track-row .col-artist, .track-row .col-album, .track-row .col-fmt { display: none; }
   .track-row .col-title { white-space: normal; padding-top: 8px; padding-bottom: 8px; }
@@ -1873,7 +1875,7 @@ dialog.sheet.wide { width: min(760px, calc(100vw - 32px)); }
   display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 18px 14px 8px;
   border-bottom: 1px solid var(--rule); color: var(--text); font-weight: 700; font-size: 14px;
 }
-.disc-head:first-of-type { padding-top: 10px; }
+:not(.row-group) > .disc-head:first-of-type { padding-top: 10px; }
 .disc-spin { display: inline-grid; color: var(--spot); }
 .disc-spin svg { width: 20px; height: 20px; }
 .disc-sub { color: var(--muted); font-weight: 500; }
@@ -2089,6 +2091,14 @@ body:has(.now-playing:not([hidden])) .browser { padding-bottom: 120px; }
 }
 .inbox-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .inbox-list { border-top: 1.5px solid var(--text); }
+/* One group at a time (#61): the row stays in sight down a long list, and swipes sideways on a phone. */
+.sheet-body > .inbox-tabs.order-toggle { max-width: none; } /* to both edges of the sheet */
+#inbox-foot { flex-wrap: wrap; } /* "Archivar 6 coincidencias seguras" needs a line of its own on a phone */
+.inbox-tabs.order-toggle { position: sticky; top: -4px; z-index: 3; margin: 10px -20px 0; padding: 4px 14px; overflow-x: auto; scrollbar-width: none; background: var(--surface); }
+.inbox-tabs.order-toggle::-webkit-scrollbar { display: none; }
+.inbox-tabs button { flex: none; white-space: nowrap; }
+.inbox-tab-n { font-variant-numeric: tabular-nums; opacity: 0.75; }
+.inbox-tab-empty { padding: 28px 0; text-align: center; color: var(--muted); }
 .inbox-item { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--rule); }
 .inbox-title { font-weight: 650; overflow-wrap: anywhere; }
 .inbox-artist { font-weight: 400; color: var(--muted); }
@@ -2263,6 +2273,8 @@ body:has(.now-playing:not([hidden])) .browser { padding-bottom: 120px; }
 .btn.with-icon svg { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; }
 .btn.with-icon .sk-logo { stroke: none; }
 .inbox-head + .inbox-list { margin-top: 14px; }
+.inbox-status .src-badge { align-self: center; margin-top: 0; }
+#filter-dialog .sheet-foot { flex-wrap: wrap; } /* three buttons are too wide side by side on a small phone, or in Spanish */
 @media (max-width: 760px) {
   .inbox-tools { flex: 1 1 100%; }
   .inbox-tools .btn { flex: 1; justify-content: center; height: 44px; }
@@ -3485,6 +3497,7 @@ dialog.settings::backdrop { background: var(--bg); }
 .set-rows .set-subgroup { margin: 0; padding: 18px 0 4px; }
 .set-card .profile { padding: 14px 0; border-bottom: 0; }
 .set-pad { padding: 14px 0; display: grid; gap: 12px; }
+.set-card.set-pad { padding: 14px 16px; }
 .set-pad > .field { margin: 0; }
 .set-lead { margin: 0; }
 .set-actions { display: flex; justify-content: flex-end; gap: 8px; }
@@ -4420,7 +4433,8 @@ html.app-mode .search-wrap.active { animation: search-out 180ms var(--ease-out);
   box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--border-strong); }
 @media (max-width: 760px) { .reorder-grip { width: 44px; height: 44px; } }
 
-.empty .empty-back { margin-top: 12px; text-decoration: none; display: inline-flex; }
+.folders > .empty { grid-column: 1 / -1; }
+.empty .empty-back { margin-top: 12px; color: var(--text); text-decoration: none; display: inline-flex; }
 /* The editor open beside the list: the selection bar has half the room, so its tools show only their picture. */
 @media (min-width: 761px) {
   body:has(.editor:not([hidden])) .selection-actions .btn:not(#sel-edit):not(#sel-clear) .lbl { display: none; }
