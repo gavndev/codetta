@@ -208,6 +208,10 @@ const ownCover = (p) => {
   return f ? `/api/art?path=${encodeURIComponent(f.path)}&size=250` : null; // a thumbnail, not the original
 };
 
+/** "From Deezer": a match that isn't MusicBrainz's says where it's from. */
+export const sourceBadge = (c) => (c?.source && c.source !== "musicbrainz"
+  ? h("span", { class: `src-badge ${c.source}` }, { deezer: "From Deezer", itunes: "From iTunes", discogs: "From Discogs" }[c.source] || c.source) : null);
+
 export function mbMeta(c) {
   // Any of these can be missing (an older inbox entry may hold only a release's ID, #4).
   return [mbYear(c.date), c.country, c.formats, c.track_count ? plural(c.track_count, "song") : "", (c.labels || [])[0], c.type]
@@ -256,7 +260,7 @@ function renderMbSearch() {
         h("span", { class: "mb-cand-meta" }, mbMeta(c)),
         c.heard != null ? h("span", { class: "mb-heard" }, c.heard === 1 ? `1 of your ${plural(res.total, "song")} is on it` : `${c.heard} of your ${plural(res.total, "song")} are on it`) : null,
         c.current ? h("span", { class: "mb-current" }, h("span", { class: "badge" }, "Your files use this release")) : null,
-        c.source && c.source !== "musicbrainz" ? h("span", { class: `src-badge ${c.source}` }, { deezer: "From Deezer", itunes: "From iTunes", discogs: "From Discogs" }[c.source] || c.source) : null),
+        sourceBadge(c)),
       h("span", { class: "mb-cand-side" },
         h("span", { class: `mb-score ${c.score >= 85 ? "good" : c.score >= 60 ? "ok" : "low"}`, title: "How well this release fits these files" }, `${c.score}%`),
         h("span", { class: "mb-chev" }, icon("chevron"))))));
@@ -549,7 +553,9 @@ function renderMbReview() {
           mb.refresh ? null : h("button", { class: "link-btn", type: "button", onclick: () => { mbStop(); mb.release = null; renderMbSearch(); } }, "Choose another release"),
           r.source === "musicbrainz" && connectionOn("musicbrainz") && !mb.refresh ? h("button", { class: "link-btn", type: "button", "aria-expanded": String(!!mb.showEditions),
             onclick: () => { mb.showEditions = !mb.showEditions; renderMbReview(); if (mb.showEditions) loadEditions(r.id); } }, "Other editions") : null,
-          h("a", { href: r.url, target: "_blank", rel: "noopener noreferrer" }, "View on MusicBrainz")))),
+          h("a", { href: r.url, target: "_blank", rel: "noopener noreferrer" },
+            // A match can come from another catalog: say whose page this opens (#60).
+            { deezer: "View on Deezer", itunes: "View on Apple Music", discogs: "View on Discogs" }[r.source] || "View on MusicBrainz")))),
     mb.showEditions ? editionsList(r.id) : null,
     mb.error ? h("div", { class: "error-box" }, mb.error) : null,
     h("div", { class: "field" }, h("span", { class: "field-label" }, "Include"), groups),

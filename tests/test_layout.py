@@ -824,3 +824,65 @@ def test_the_dashboard_setup_scrolls_inside_its_card(page):
     wide = card.evaluate("(c) => ({ card: c.getBoundingClientRect().right, inner: c.scrollWidth - c.clientWidth, window: innerWidth })")
     assert wide["card"] <= wide["window"] and wide["inner"] <= 0, wide
     assert "••••••" in card.locator(".dash-yaml").inner_text()  # the key itself isn't on screen
+
+
+INBOX = [("Arriving", "downloading"), ("Unsure", "review"), ("Ready one", "ready"), ("Ready two", "ready"), ("Broken", "error"), ("Done", "filed")]
+
+
+def _inbox(statuses):
+    groups = [{"key": f"@inbox/{name}", "title": name, "artist": "Someone", "status": status, "files": 9, "paths": [], "note": "",
+               "score": 90, "release": {"id": f"itunes:{i}", "source": "itunes", "title": name}, "dest": "A/B"} for i, (name, status) in enumerate(statuses)]
+    return {"external": {"available": True, "path": "/inbox"}, "downloading": 0, "running": False, "folder_exists": True, "online": True, "counts": {},
+            "settings": {"folder": "@inbox", "auto": False, "organize": True, "watch": False, "genres": False}, "groups": groups}
+
+
+def test_the_inbox_shows_one_group_at_a_time(page):
+    """#61: a tab for each group that has something in it, with how many, and the button that goes with it."""
+    now = {"d": _inbox(INBOX)}
+    page.route("**/api/inbox", lambda route: route.fulfill(json=now["d"]))
+    page.route("**/api/inbox/retry-problems", lambda route: route.fulfill(json=now["d"]))
+    page.evaluate("""async () => {
+      const src = document.querySelector('script[type=module]').src.replace(/app\\.js.*/, 'js/inbox.js');
+      await (await import(src)).openInbox();
+    }""")
+    tabs = page.locator(".inbox-tabs button")
+    assert tabs.all_inner_texts() == ["All 6", "Still arriving 1", "Not sure 1", "Ready 2", "Problem 1", "Filed 1"]
+    assert page.locator(".inbox-item").count() == 6
+    foot = page.locator("#inbox-foot .btn.primary")
+    tabs.nth(3).click()
+    assert page.locator(".inbox-item").count() == 2 and foot.inner_text() == "File 2 confident matches"
+    tabs.nth(4).click()
+    assert page.locator(".inbox-title").all_inner_texts() == ["Broken · Someone"] and foot.inner_text() == "Try again on 1 problem"
+    page.wait_for_timeout(400)
+    assert covered(tabs.nth(4)) == ""  # swiped into sight on a phone
+    now["d"] = _inbox([g for g in INBOX if g[1] != "error"])
+    foot.click()
+    page.locator(".inbox-tab-empty").wait_for()  # it stays on the tab, and says it's empty
+    assert page.locator(".inbox-tabs [aria-pressed=true]").inner_text() == "Problem 0"
+    assert page.evaluate("document.querySelector('#inbox-body').scrollWidth <= document.querySelector('#inbox-body').clientWidth")
+
+
+def test_a_long_list_is_drawn_in_boxes(page):
+    """Thousands of rows side by side made a phone stutter. After the first screenful they come in boxes,
+    each song once and in order, and choosing them all still counts every one."""
+    page.evaluate("""async () => {
+      const js = document.querySelector('script[type=module]').src.replace(/app\\.js.*/, 'js/');
+      const { state } = await import(js + 'state.js'), { renderTracks } = await import(js + 'tools.js');
+      const one = state.folder.tracks[0];
+      state.folder.tracks = Array.from({ length: 500 }, (_, i) => ({ ...one, path: `x/${i}.flac`, name: `${i}.flac` }));
+      renderTracks();
+    }""")
+    page.locator('.track-row[data-path="x/499.flac"]').wait_for(state="attached")
+    assert page.locator(".row-group").count() == 23  # 40 on their own, then 20 to a box
+    assert page.evaluate("[...document.querySelectorAll('.track-row:not(.head)')].every((r, i) => r.dataset.path === `x/${i}.flac`)")
+    page.evaluate("document.querySelector('.track-row.head input').click()")
+    assert page.locator(".track-row.selected").count() == 500
+
+
+def test_the_tag_filters_buttons_fit(page):
+    page.set_viewport_size({"width": 320, "height": 640})
+    page.evaluate("document.querySelector('#filter-dialog').showModal()")
+    page.wait_for_timeout(500)
+    for button in page.locator("#filter-dialog .sheet-foot .btn").all():
+        r = button.bounding_box()
+        assert r["x"] >= 0 and r["x"] + r["width"] <= 320, r

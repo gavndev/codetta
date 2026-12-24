@@ -1101,6 +1101,10 @@ review. Each item says what was found ("Ready", "Not sure", "Not found") and
 whether you already have that album. Albums already in your library are never
 overwritten, and **Remove** clears something you don't want.
 
+With more than one kind of album in there, a row of tabs shows one group at a time, with how many are in
+each: Still arriving, Waiting, Looking up, Not sure, Ready, Problem, Filed. **Ready** files them all in one
+go, and **Problem** tries them all again. A match that came from Deezer, iTunes or Discogs says so.
+
 **How sure Codetta must be** (in the inbox's settings, and in Auto-match) decides which matches
 count as confident: **Strict** (85% match, the default), **Balanced** (75%) or **Relaxed** (65%).
 Whatever the level, every track still has to pair with the album for certain, and a whole album

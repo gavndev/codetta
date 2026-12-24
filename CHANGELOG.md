@@ -6,6 +6,20 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 - **Genres for everything the Inbox files** ([#59](https://github.com/gavndev/codetta/issues/59)). Settings → Inbox → Add genres from MusicBrainz writes the community genres with each match, so albums can file themselves without a review just to tick that box. It's off by default. Thanks to [novanai](https://github.com/novanai) for the idea.
 
+- **Tabs in the Inbox** ([#61](https://github.com/gavndev/codetta/issues/61)). Still arriving, Not sure, Ready, Problem and the rest each get a tab with how many albums are in it, so a full Inbox is easier to work through. On the Problem tab, one button tries them all again. Thanks to [jpfieber](https://github.com/jpfieber) for the idea.
+
+- **Long lists scroll smoothly.** Folders and song lists with hundreds or thousands of songs stuttered, on phones most of all, and took a moment to open. Both are much quicker now.
+
+- **Fix: "View on MusicBrainz" could open Apple Music** ([#60](https://github.com/gavndev/codetta/issues/60)). When a match comes from iTunes, Deezer or Discogs, the link now says so, and so does the album in the Inbox. Thanks to [jpfieber](https://github.com/jpfieber) for the report.
+
+- **Tags are tidied instead of refused.** An MP3 takes the date 2024-5-1 (as 2024-05-01) and an M4A takes track 01 (as 1). When a format really can't keep a value, Codetta says why in plain words, and on a computer the list of changes no longer covers the reason.
+
+- **Fix: a mistyped server address could end in "Internal Server Error".** Navidrome, slskd, Lidarr, AudioMuse-AI and the other connections now all say what an address should look like.
+
+- **Fix: damaged pictures.** A cover or profile picture that broke off halfway through its download is turned down, instead of being saved to your songs.
+
+- **Smaller fixes.** "Add filter" fits on small phones, the page for a missing folder is laid out properly again, Make a mix says so when "From" is later than "To", and about 140 more texts are in Spanish.
+
 ## 0.24.4 (2026-12-24)
 
 Codetta's numbers on your Homepage, and a fix for filing a big Inbox.

@@ -801,3 +801,21 @@ def test_albums_that_cant_be_filed_never_stop_file_all(make_client, music, monke
     monkeypatch.setattr(MetadataEngine, "update_tags", fails(real_tags))
     res = c.post("/api/inbox/accept-ready").json()
     assert len(set(tried)) == len(groups) == 5 and res["filed"] == 1 and res["total"] == 5
+
+
+def test_every_problem_can_be_tried_again_at_once(make_client, music):
+    """#61: one button for the Problem tab. Only problems are looked up again."""
+    _three_albums(music)
+    fake, answer = FakeMB(), {}
+
+    def broken(url):
+        raise ProviderError("MusicBrainz answered with an error (500)")
+    answer["by"] = broken
+    c = make_client(fake=lambda url: answer.get("by", fake)(url))
+    c.put("/api/inbox/settings", json={"folder": "Downloads"})
+    groups = settle(c)["groups"]
+    assert [g["status"] for g in groups] == ["error"] * 3
+    c.post("/api/inbox/skip", json={"key": groups[0]["key"]})
+    answer["by"] = fake
+    c.post("/api/inbox/retry-problems")
+    assert sorted(g["status"] for g in settle(c)["groups"]) == ["ready", "ready", "skipped"]

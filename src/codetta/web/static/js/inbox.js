@@ -1,7 +1,7 @@
 // The inbox and Soulseek through slskd.
 // Part of Codetta's page; app.js is the entry point (see the note at its top).
 
-import { $, ask, closeDialog, h, icon, openDialog, restoreWorking, setKids, working } from "./dom.js";
+import { $, ask, closeDialog, dragScroll, h, icon, openDialog, restoreWorking, setKids, working } from "./dom.js";
 import { api } from "./api.js";
 import { t as tr } from "./i18n.js";
 import { plural, toast, isListener } from "./state.js";
@@ -10,24 +10,26 @@ import { openSoulseek } from "./search.js";
 import { folderCovers } from "./tools.js";
 import { refreshActivity } from "./activity.js";
 import { connectionOn, inboxLabel, inboxSettingsFields, readInboxFields } from "./setup.js";
-import { mbMeta, mbThumb, openMusicBrainzFor } from "./musicbrainz.js";
+import { mbMeta, mbThumb, openMusicBrainzFor, sourceBadge } from "./musicbrainz.js";
 import { pollNotifications } from "./notifications.js";
 import { pickImport } from "./files.js";
 import { openSettings } from "./settings.js";
 
 // ---- Inbox: new music waiting to be filed -------------------------------------------------------------
 
-const inboxState = { data: null, timer: null, settingsOpen: false };
+const inboxState = { data: null, timer: null, settingsOpen: false, tab: "" }; // tab: the status shown on its own ("" = everything)
 const INBOX_LABELS = {
   downloading: "Still arriving", waiting: "Waiting", matching: "Looking up…", ready: "Ready", review: "Not sure", nomatch: "Not found",
   local: "Files by its tags", filed: "Filed", skipped: "Skipped", error: "Problem",
 };
+// The tabs, in the order an album goes through them (#61).
+const INBOX_TABS = ["downloading", "waiting", "matching", "review", "nomatch", "local", "ready", "error", "filed", "skipped"];
 const inboxPending = (d) => (d?.groups || []).filter((g) => !["filed", "skipped"].includes(g.status)).length;
 // "2 albums and 3 songs": a loose download is one song, not an album.
 const inboxWaitingText = (d) => {
   const left = (d?.groups || []).filter((g) => !["filed", "skipped"].includes(g.status));
   const songs = left.filter((g) => g.files === 1).length;
-  return [left.length - songs ? plural(left.length - songs, "album") : "", songs ? plural(songs, "song") : ""].filter(Boolean).join(" and ");
+  return [left.length - songs ? plural(left.length - songs, "album") : "", songs ? plural(songs, "song") : ""].filter(Boolean).join(` ${tr("and")} `);
 };
 
 export async function refreshInboxBadge(data = null) {
@@ -40,7 +42,8 @@ export async function refreshInboxBadge(data = null) {
   $("#inbox-count").textContent = n > 99 ? "99+" : String(n);
 }
 
-export async function openInbox() {
+export async function openInbox({ keepTab = false } = {}) {
+  if (!keepTab) inboxState.tab = "";
   openDialog($("#inbox-dialog"));
   setKids($("#inbox-body"), h("p", { class: "loading" }, "Looking in your inbox…"));
   setKids($("#inbox-foot"));
@@ -107,7 +110,7 @@ function reviewInboxGroup(g) {
   openMusicBrainzFor({ body: { paths: g.paths }, label: `“${g.title || g.key.split("/").pop()}”` }, {
     release: g.release?.id, recordings: g.recordings, genres: !!inboxState.data?.settings.genres,
     // Written, or backed out of: the Inbox comes back where you left it, for the next album.
-    onClose: async () => { await openInbox(); $("#inbox-body").scrollTop = top; },
+    onClose: async () => { await openInbox({ keepTab: true }); $("#inbox-body").scrollTop = top; },
     onWritten: (release) => inboxAction("/api/inbox/accept", { key: g.key, release, tagged: true }, (res) => {
       toast(res.moved_to ? `Filed in ${res.moved_to}` : "Tagged", res.status === "filed" ? "success" : "error");
     }),
@@ -119,6 +122,25 @@ export function toastFiled(res) {
   const filed = plural(res.filed, "album"), left = res.waiting || 0, look = res.total - res.filed - left;
   if (left) toast(tr("Filed {filed}. {left} left to try again: {why}", { filed, left: left.toLocaleString(), why: res.why }), res.filed ? undefined : "error");
   else toast(look <= 0 ? `Filed ${filed}` : look === 1 ? `Filed ${filed} (1 needs a look)` : `Filed ${filed} (${look} need a look)`, "success");
+}
+
+/** "All 40 · Not sure 3 · Ready 12 · Problem 1": one tab per group that has something in it. The one you're on
+ *  stays when its last album leaves, so the list never jumps to another under your finger. */
+function inboxTabs(groups) {
+  const counts = new Map();
+  for (const g of groups) counts.set(g.status, (counts.get(g.status) || 0) + 1);
+  if (counts.size < 2 && !inboxState.tab) return null;
+  const tab = (status, label, n) => h("button", { type: "button", "aria-pressed": String(inboxState.tab === status), "data-tab": status, onclick: () => {
+    if (inboxState.tab === status) return;
+    inboxState.tab = status;
+    renderInbox();
+    $("#inbox-body").scrollTop = 0;
+    // Once it's laid out, in the reader's language: the labels change length.
+    requestAnimationFrame(() => $("#inbox-body .inbox-tabs [aria-pressed=true]")?.scrollIntoView({ block: "nearest", inline: "center" }));
+  } }, h("span", {}, label), " ", h("span", { class: "inbox-tab-n" }, n.toLocaleString()));
+  return dragScroll(h("div", { class: "order-toggle inbox-tabs", role: "group", "aria-label": "Show one group at a time" },
+    tab("", "All", groups.length),
+    INBOX_TABS.filter((s) => counts.has(s) || s === inboxState.tab).map((s) => tab(s, INBOX_LABELS[s], counts.get(s) || 0))));
 }
 
 function renderInbox() {
@@ -151,6 +173,12 @@ function renderInbox() {
     return;
   }
   const ready = d.groups.filter((g) => g.status === "ready");
+  const problems = d.groups.filter((g) => g.status === "error");
+  if (!d.groups.length) inboxState.tab = "";
+  const shown = inboxState.tab ? d.groups.filter((g) => g.status === inboxState.tab) : d.groups;
+  const oldTabs = $(".inbox-tabs", body); // a redraw keeps the row where it was swiped to, and the keyboard's place
+  const tabsAt = oldTabs?.scrollLeft || 0;
+  const tabFocus = oldTabs?.contains(document.activeElement) ? document.activeElement.dataset.tab : null;
   const pending = inboxPending(d);
   const item = (g) => {
     const name = g.title || g.key.split("/").pop();
@@ -190,9 +218,10 @@ function renderInbox() {
       rel?.id && d.online ? mbThumb(rel.id, 250, own) : mbThumb(null, 250, own),
       h("div", { class: "inbox-main" },
         h("div", { class: "inbox-title", dir: "auto" }, name, g.artist ? h("span", { class: "inbox-artist" }, ` · ${g.artist}`) : null),
-        h("div", { class: "mb-cand-meta" }, [rel ? mbMeta(rel) : "", `${plural(g.files, "file")} in ${inboxLabel(g.key)}`].filter(Boolean).join("\u00a0· ")),
+        h("div", { class: "mb-cand-meta" }, [rel ? mbMeta(rel) : "", tr("{files} in {folder}", { files: plural(g.files, "file"), folder: inboxLabel(g.key) })].filter(Boolean).join("\u00a0· ")),
         h("div", { class: "inbox-status" },
           h("span", { class: `inbox-chip ${g.status}` }, INBOX_LABELS[g.status] || g.status, g.score != null && g.status !== "filed" ? ` · ${g.score}%` : ""),
+          g.status !== "filed" ? sourceBadge(rel) : null,
           g.note && !g.transfer ? h("span", { class: "inbox-note" }, g.note) : null,
           g.owned ? h("button", { class: "inbox-chip owned", type: "button", title: `Open ${g.owned.folder}`,
             onclick: () => { closeDialog($("#inbox-dialog")); navigate(g.owned.folder); } },
@@ -213,7 +242,9 @@ function renderInbox() {
   setKids(body,
     h("div", { class: "inbox-head" },
       h("p", { class: "mb-lead" }, d.groups.length
-        ? `${pending ? inboxWaitingText(d) + " waiting" : "All caught up"} in ${inboxLabel(d.settings.folder)}.${d.downloading ? ` ${plural(d.downloading, "album")} still arriving: Codetta waits until the download finishes.` : ""}${d.settings.auto ? " Confident matches are filed automatically." : ""}`
+        ? [pending ? tr("{x} waiting in {folder}.", { x: inboxWaitingText(d), folder: tr(inboxLabel(d.settings.folder)) }) : tr("All caught up in {folder}.", { folder: tr(inboxLabel(d.settings.folder)) }),
+          d.downloading ? tr("{x} still arriving: Codetta waits until the download finishes.", { x: plural(d.downloading, "album") }) : "",
+          d.settings.auto ? tr("Confident matches are filed automatically.") : ""].filter(Boolean).join(" ")
         : `Nothing new in ${inboxLabel(d.settings.folder)}. When an album lands there, it shows up here.`),
       h("div", { class: "inbox-tools" },
         h("button", { class: "btn small with-icon", type: "button", onclick: pickImport }, icon("upload"), "Import"),
@@ -221,19 +252,29 @@ function renderInbox() {
           icon("slskd"), "Soulseek") : null,
         h("button", { class: "btn small with-icon", type: "button", onclick: () => { closeDialog($("#inbox-dialog")); openSettings("inbox"); } },
           icon("gear"), "Settings"))),
-    d.groups.length ? h("div", { class: "inbox-list" }, d.groups.flatMap((g, i) => {
+    inboxTabs(d.groups),
+    inboxState.tab && !shown.length ? h("p", { class: "inbox-tab-empty" }, "Nothing here right now.") : null,
+    shown.length ? h("div", { class: "inbox-list" }, shown.flatMap((g, i) => {
       const filed = d.groups.filter((x) => x.status === "filed");
       // Filed albums come last: a small heading before the first, with Dismiss all.
-      const first = g.status === "filed" && (i === 0 || d.groups[i - 1].status !== "filed");
+      const first = g.status === "filed" && (i === 0 || shown[i - 1].status !== "filed");
       return first ? [h("div", { class: "inbox-filed-head" }, h("span", {}, `Filed (${filed.length})`),
         filed.length > 1 ? h("button", { class: "link-btn", type: "button", "data-act": "dismiss-all",
           onclick: (e) => inboxAction("/api/inbox/dismiss-all", {}, () => toast(`Dismissed ${plural(filed.length, "filed album")}`, "success"), e.currentTarget) }, "Dismiss all") : null),
         safeItem(g)] : [safeItem(g)];
     })) : null);
+  const tabs = $(".inbox-tabs", body);
+  if (tabs) tabs.scrollLeft = tabsAt;
+  if (tabFocus != null) tabs?.querySelector(`[data-tab="${tabFocus}"]`)?.focus({ preventScroll: true });
+  // The button for what's in front of you: on its own tab, a problem's is "Try again".
+  const retry = inboxState.tab === "error" && problems.length;
+  const file = ready.length && ["", "ready"].includes(inboxState.tab);
   setKids($("#inbox-foot"),
     h("button", { class: "btn", type: "button", "data-act": "check-inbox", onclick: (e) => working(e.currentTarget, loadInbox) }, "Check again"),
     h("span", { class: "spacer" }),
-    ready.length ? h("button", { class: "btn primary", type: "button", "data-act": "accept-ready", onclick: (e) => inboxAction("/api/inbox/accept-ready", {}, (res) =>
+    retry ? h("button", { class: "btn primary", type: "button", "data-act": "retry-problems",
+      onclick: (e) => inboxAction("/api/inbox/retry-problems", {}, null, e.currentTarget) }, `Try again on ${plural(problems.length, "problem")}`)
+      : file ? h("button", { class: "btn primary", type: "button", "data-act": "accept-ready", onclick: (e) => inboxAction("/api/inbox/accept-ready", {}, (res) =>
       toastFiled(res), e.currentTarget) },
       `File ${plural(ready.length, "confident match", "confident matches")}`) : h("button", { class: "btn", type: "button", "data-close": true }, "Close"));
   restoreWorking(body, $("#inbox-foot"));

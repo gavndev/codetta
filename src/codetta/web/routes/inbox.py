@@ -545,4 +545,16 @@ def register(app, shared) -> None:
         inbox_start()
         return inbox_out()
 
+    @app.post("/api/inbox/retry-problems")
+    def inbox_retry_problems() -> dict:
+        """Look up everything that ran into a problem again, in one go."""
+        require_library()
+        with inbox.lock:
+            for key in [k for k, g in inbox.groups.items() if g.status == INBOX_ERROR and k not in inbox_filing]:
+                g = inbox.groups[key]
+                g.status, g.note, g.release, g.score, g.updated = WAITING, "", None, None, time.time()
+            inbox.save()
+        inbox_start()
+        return inbox_out()
+
     shared.share(confident_match=confident_match, inbox=inbox, inbox_file=inbox_file, inbox_start=inbox_start)
