@@ -796,7 +796,7 @@ function skItem(j) {
     actions.push(link(sk.picking === j.id ? "Hide the others" : `Choose another (${j.candidates.length - 1})`,
       () => { sk.picking = sk.picking === j.id ? null : j.id; renderSoulseek(); }));
   }
-  if (["imported", "nothing", "failed", "cancelled"].includes(j.status)) actions.push(link("Remove", (e) => skAction("DELETE", `/api/slskd/jobs/${j.id}`, null, null, e.currentTarget), "remove"));
+  if (["imported", "nothing", "failed", "cancelled", "arrived"].includes(j.status)) actions.push(link("Remove", (e) => skAction("DELETE", `/api/slskd/jobs/${j.id}`, null, null, e.currentTarget), "remove"));
   const bar = j.status === "downloading" && j.progress > 0 ? progressBar(j.progress, etaText(j.eta)) : null;
   return h("div", { class: `inbox-item sk-item ${j.status}`, "data-job": j.id },
     reviewable && g.release?.id && sk.data.enabled && connectionOn("musicbrainz") ? mbThumb(g.release.id)
