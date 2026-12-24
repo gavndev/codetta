@@ -1,6 +1,6 @@
 """Codetta's numbers for a home page like Homepage: how much music, what's playing, what needs a look.
 
-- ``GET``/``PUT /api/dashboard``: the owner's switch and key (Settings → Music apps → Dashboard).
+- ``GET``/``PUT /api/dashboard``: the owner's switch and key (Settings → Music apps & server → Dashboard).
 - ``GET /hooks/dashboard``: the numbers, for whoever holds the key (``Authorization: Bearer …``). The
   browser's sign-in is never used, and the key opens nothing else. Flat and plain on purpose, so any
   dashboard that reads JSON can show them.
@@ -81,7 +81,7 @@ def register(app, shared) -> None:
                 return JSONResponse(status_code=429, content={"detail": f"Too many wrong keys. Try again in {wait} seconds."},
                                     headers={"Retry-After": str(wait)})
             limiter.failed(address)
-            return JSONResponse(status_code=401, content={"detail": "Use the dashboard key from Codetta's Settings → Music apps → Dashboard."})
+            return JSONResponse(status_code=401, content={"detail": "Use the dashboard key from Codetta's Settings → Music apps & server → Dashboard."})
         shared.require_library()
         cat = shared.music_catalog.get()
         return {**totals(cat), **playing(cat), "version": VERSION}

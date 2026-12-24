@@ -8,7 +8,7 @@ you're playing.
 
 ## Homepage
 
-1. In Codetta, open **Settings → Music apps → Dashboard** and switch it on.
+1. In Codetta, open **Settings → Music apps & server → Dashboard** and switch it on.
 2. Press **Copy for Homepage** and paste it into Homepage's `services.yaml`, under one of your groups.
 
 It uses Homepage's own Custom API widget, so there's nothing to install. If Homepage can't reach the
