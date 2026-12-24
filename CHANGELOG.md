@@ -34,7 +34,7 @@ Mostly your requests: a clearer Inbox, replacing an album with a better copy, an
 
 - **Fix: damaged pictures.** A cover or profile picture that broke off halfway through its download is turned down, instead of being saved to your songs.
 
-- **Smaller fixes.** "Add filter" fits on small phones, the page for a missing folder is laid out properly again, Make a mix says so when "From" is later than "To", and about 140 more texts are in Spanish.
+- **Smaller fixes.** A long greeting on Home ("Merry Christmas" and your name) no longer pushes the Stats button onto a row of its own, "Add filter" fits on small phones, the page for a missing folder is laid out properly again, Make a mix says so when "From" is later than "To", and about 140 more texts are in Spanish.
 
 - **Fix: a music app could find an empty library right after Codetta started.** If it asked while Codetta was still reading your music, it was told there was none for a few seconds more.
 

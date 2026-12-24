@@ -912,3 +912,18 @@ def test_a_soulseek_download_can_be_looked_at_first(page):
         assert part in text, (part, text)
     body = page.locator("#soulseek-body")
     assert body.evaluate("(b) => b.scrollWidth <= b.clientWidth")
+
+
+@pytest.mark.parametrize("page", ["phone"], indirect=True)
+def test_a_long_greeting_leaves_stats_beside_it(page):
+    """"Merry Christmas, gavin" pushed the Stats button onto a row of its own, looking lost."""
+    page.evaluate("localStorage.setItem('codetta-layout', 'app'); location.hash = '#yours'")
+    page.reload()
+    page.locator(".yours-hello-stats").wait_for()
+    for hello in ("Hi", "Merry Christmas, gavin", "Merry Christmas, somebody with a long name"):
+        page.locator(".yours-hello h1").evaluate("(h, t) => { h.textContent = t; }", hello)
+        h1, stats = rect(page.locator(".yours-hello h1")), rect(page.locator(".yours-hello-stats"))
+        assert overlap({**h1, "left": 0, "right": 9999}, stats) and stats["left"] >= h1["right"], hello
+        assert abs(stats["right"] - rect(page.locator(".yours-hello"))["right"]) < 1
+        if os.environ.get("SHOTS"):
+            page.screenshot(path=f"{os.environ['SHOTS']}/hello.png")
