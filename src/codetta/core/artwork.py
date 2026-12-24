@@ -21,6 +21,7 @@ opening files and the safe temp-copy write.
 from __future__ import annotations
 
 import base64
+import io
 import struct
 from dataclasses import dataclass
 
@@ -31,6 +32,7 @@ from mutagen.flac import Picture
 from mutagen.id3 import APIC
 from mutagen.mp4 import MP4Cover
 
+from codetta.core.covers import MAX_PIXELS
 from codetta.core.tagmap import APE_FORMATS, ASF_FORMATS, ID3_FORMATS
 
 APE_COVER_KEYS = ("Cover Art (Front)", "Cover Art (Back)", "Cover Art (Other)")
@@ -84,6 +86,23 @@ def parse_image(data: bytes) -> Artwork:
         width, height = _jpeg_size(data)
         return Artwork(data, "image/jpeg", width, height)
     raise ArtworkError("Album art must be a JPEG or PNG image")
+
+
+def is_damaged(data: bytes) -> bool:
+    """True for a picture that breaks off or can't be read, whatever its first bytes say: for pictures people
+    choose themselves, so half a download never becomes a cover. One too big to decode safely isn't judged."""
+    from PIL import Image  # loaded only when it's needed, like covers.py
+
+    try:
+        with Image.open(io.BytesIO(data), formats=("JPEG", "PNG", "WEBP")) as im:
+            if im.width * im.height > MAX_PIXELS:
+                return False
+            im.load()
+    except Image.DecompressionBombError:
+        return False
+    except Exception:  # noqa: BLE001 - Pillow has many ways to say a picture is broken
+        return True
+    return False
 
 
 def _jpeg_size(data: bytes) -> tuple[int | None, int | None]:

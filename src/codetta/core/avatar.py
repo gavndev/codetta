@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
+from codetta.core.artwork import is_damaged
 from codetta.core.atomicwrite import atomic_write
 
 MAX_AVATAR_BYTES = 2 * 1024 * 1024  # the browser sends ~10-30 KB; this is a generous cap
@@ -70,6 +71,8 @@ class AvatarStore:
         mime = detect_image_type(data)
         if mime is None:
             raise AvatarError("Profile pictures must be JPEG, PNG or WebP")
+        if is_damaged(data):
+            raise AvatarError("That picture is damaged or incomplete. Try another copy of it.")
         self.directory.mkdir(parents=True, exist_ok=True)
         old = self._find(username)
         target = self.directory / f"{self._base(username)}.{_TYPES[mime]}"

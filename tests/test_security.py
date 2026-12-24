@@ -99,7 +99,7 @@ def test_chunked_body_without_length_is_refused(client):
 def test_album_art_limit_is_larger_than_json_limit(client):
     big_jpeg = b"\xff\xd8\xff" + b"\x00" * (5 * 1024 * 1024)  # 5 MB: fine for art, too big for JSON
     res = client.put("/api/art", params={"path": "song.flac"}, content=big_jpeg, headers={"Content-Type": "image/jpeg"})
-    assert res.status_code == 200  # reaches the app (it then rejects the fake image itself)
+    assert res.status_code == 422 and "damaged" in res.json()["detail"]  # reaches the app, which turns the fake image down itself
     too_big = client.put("/api/art", params={"path": "song.flac"}, content=b"\x00" * (26 * 1024 * 1024))
     assert too_big.status_code == 413
 

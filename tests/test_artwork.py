@@ -248,3 +248,11 @@ def test_a_new_cover_keeps_the_back_cover_and_booklet(tmp_path, name):
     assert MetadataEngine().read_artwork(f).data == new_front
     MetadataEngine().update_artwork(f, None)  # removing the cover still removes them all
     assert MetadataEngine().read_artwork(f) is None
+
+
+@pytest.mark.parametrize("name", ["cover.jpg", "cover.png"])
+def test_a_picture_that_breaks_off_is_damaged(name):
+    from codetta.core.artwork import is_damaged
+    data = (FIXTURES_DIR / name).read_bytes()
+    assert not is_damaged(data)
+    assert is_damaged(data[: len(data) // 2]) and is_damaged(b"\xff\xd8\xff" + b"\x00" * 500)

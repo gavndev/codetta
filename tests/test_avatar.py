@@ -1,7 +1,10 @@
 """Tests for profile pictures."""
 
+import io
+
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from codetta.core.avatar import AvatarError, AvatarStore, detect_image_type
 from codetta.web.app import Settings, create_app
@@ -9,7 +12,9 @@ from tests.conftest import FIXTURES_DIR
 
 JPEG = (FIXTURES_DIR / "cover.jpg").read_bytes()
 PNG = (FIXTURES_DIR / "cover.png").read_bytes()
-WEBP = b"RIFF\x24\x00\x00\x00WEBPVP8 " + b"\x00" * 24  # minimal WebP header
+_buf = io.BytesIO()
+Image.new("RGB", (16, 16), "teal").save(_buf, "WEBP")
+WEBP = _buf.getvalue()
 
 
 @pytest.mark.parametrize(("data", "mime"), [(JPEG, "image/jpeg"), (PNG, "image/png"), (WEBP, "image/webp"),
@@ -36,7 +41,8 @@ def test_store_any_username(tmp_path, name):
     assert store.get(name)[0] == PNG
 
 
-@pytest.mark.parametrize("data", [b"", b"GIF89a....", b"\xff\xd8\xff" + b"\x00" * (3 * 1024 * 1024)])
+@pytest.mark.parametrize("data", [b"", b"GIF89a....", b"\xff\xd8\xff" + b"\x00" * (3 * 1024 * 1024),
+                                  JPEG[: len(JPEG) // 2]])  # a download that broke off
 def test_store_rejects_bad_uploads(tmp_path, data):
     with pytest.raises(AvatarError):
         AvatarStore(tmp_path).save("listener", data)

@@ -9,7 +9,7 @@ from fastapi import HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 
-from codetta.core.artwork import sniff_image_type
+from codetta.core.artwork import is_damaged, sniff_image_type
 from codetta.core.covers import CoverCache
 from codetta.core.engine import MetadataError
 from codetta.core.health import IMAGE_EXT
@@ -290,6 +290,8 @@ def register(app, shared) -> None:
         if len(path) > MAX_PATHS_PER_REQUEST:
             raise HTTPException(422, f"Too many files in one request (max {MAX_PATHS_PER_REQUEST})")
         image = await request.body()  # size already capped by GuardMiddleware
+        if sniff_image_type(image) in ("image/jpeg", "image/png") and await run_in_threadpool(is_damaged, image):
+            raise HTTPException(422, "That picture is damaged or incomplete. Try another copy of it.")
         return await run_in_threadpool(_change_art, _unique(path), image)
 
     @app.delete("/api/art", response_model=list[UpdateResult])
