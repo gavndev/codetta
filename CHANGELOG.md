@@ -14,6 +14,10 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 - **Have a look at a Soulseek download** ([#64](https://github.com/gavndev/codetta/issues/64)). Before you import it, or let it replace an album, open **Have a look**: every song with its length, quality and size, how it compares with the copy you have, and any file that can't be read. Thanks to [jpfieber](https://github.com/jpfieber) for the report.
 
+- **Organize uses the artist folder you have** ([#66](https://github.com/gavndev/codetta/issues/66)). An album by "CAN" now goes into your `Can` folder, instead of starting a second one that a Mac or a Windows share can't tell apart. It works for every folder in the pattern, and the preview shows the real one. Organizing a whole folder can still change how it's spelled. Thanks to [jpfieber](https://github.com/jpfieber) for the report.
+
+- **Fix: one Soulseek request could hold up all the others** ([#65](https://github.com/gavndev/codetta/issues/65)). Picking another source at the wrong moment left a request that couldn't be cancelled ("Request failed (500)"), and no other search went on after it. A request already stuck like this lets go by itself. Thanks to [jpfieber](https://github.com/jpfieber) for the report.
+
 - **Long lists scroll smoothly.** Folders and song lists with hundreds or thousands of songs stuttered, on phones most of all, and took a moment to open. Both are much quicker now.
 
 - **Fix: "View on MusicBrainz" could open Apple Music** ([#60](https://github.com/gavndev/codetta/issues/60)). When a match comes from iTunes, Deezer or Discogs, the link now says so, and so does the album in the Inbox. Thanks to [jpfieber](https://github.com/jpfieber) for the report.

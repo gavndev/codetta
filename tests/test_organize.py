@@ -31,6 +31,66 @@ ALBUM = dict(albumartist="Coda Collective", artist="Coda Tester", album="Fixture
              tracknumber="3/12", discnumber="1/1", date="2024-05-01")
 
 
+# --- Folders that differ only in capitals (#66) ---
+
+
+def _song(root, rel):
+    path = root / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"x")
+    return rel
+
+
+def _can(rel, artist="CAN", album="Anthology", title="Test Track"):
+    return src(rel, **{**ALBUM, "albumartist": artist, "album": album, "title": title})
+
+
+def test_an_album_joins_the_artist_folder_you_have(tmp_path):
+    _song(tmp_path, "Can/Sacrilege (1997)/01 A.flac")
+    (m,) = plan_moves(tmp_path, [_can(_song(tmp_path, "In/a.flac"))], DEFAULT_PATTERN)
+    assert m.status == "move" and m.dst == "Can/Anthology (2024)/03 Test Track.flac"
+    # Every level, not just the artist, and it's already home once it's there.
+    _song(tmp_path, "Can/ANTHOLOGY (2024)/01 A.flac")
+    (m,) = plan_moves(tmp_path, [_can("In/a.flac")], DEFAULT_PATTERN)
+    assert m.dst == "Can/ANTHOLOGY (2024)/03 Test Track.flac"
+    (m,) = plan_moves(tmp_path, [_can(_song(tmp_path, m.dst))], DEFAULT_PATTERN)
+    assert m.status == "same"
+
+
+def test_accents_stored_another_way_are_the_same_folder(tmp_path):
+    nfd = "Bjo\u0308rk"
+    _song(tmp_path, f"{nfd}/Post (1995)/01 A.flac")
+    (m,) = plan_moves(tmp_path, [_can(_song(tmp_path, "In/a.flac"), artist="BJ\u00d6RK")], DEFAULT_PATTERN)
+    assert m.dst.startswith(f"{nfd}/")
+
+
+def test_both_spellings_there_the_exact_one_wins(tmp_path):
+    _song(tmp_path, "Can/A/01 A.flac")
+    _song(tmp_path, "CAN/B/01 B.flac")
+    moves = plan_moves(tmp_path, [_can(_song(tmp_path, "In/a.flac")), _can(_song(tmp_path, "In/b.flac"), artist="Can", title="B"),
+                                  _can(_song(tmp_path, "In/c.flac"), artist="can", title="C")], DEFAULT_PATTERN)
+    assert [m.dst.split("/")[0] for m in moves] == ["CAN", "Can", "CAN"]
+
+
+def test_a_whole_folder_can_still_change_its_spelling(tmp_path):
+    a, b = (_song(tmp_path, f"kendrick lamar/DAMN/{n}.flac") for n in "ab")
+    one, two = _can(a, "Kendrick Lamar", "DAMN", "A"), _can(b, "Kendrick Lamar", "DAMN", "B")
+    assert {m.dst.split("/")[0] for m in plan_moves(tmp_path, [one, two], DEFAULT_PATTERN)} == {"Kendrick Lamar"}
+    assert plan_moves(tmp_path, [one], DEFAULT_PATTERN)[0].dst.startswith("kendrick lamar/")  # b would stay behind
+    # Songs of both spellings in one folder: it keeps the name it has.
+    moves = plan_moves(tmp_path, [one, _can(b, "kendrick lamar", "DAMN", "B")], DEFAULT_PATTERN)
+    assert {m.dst.split("/")[0] for m in moves} == {"kendrick lamar"}
+    apply_moves(tmp_path, plan_moves(tmp_path, [one, two], DEFAULT_PATTERN))
+    assert len(list((tmp_path / "Kendrick Lamar").rglob("*.flac"))) == 2 and not (tmp_path / "kendrick lamar").exists()
+
+
+def test_two_new_spellings_at_once_make_one_folder(tmp_path):
+    (tmp_path / "Can").mkdir()  # no songs in it: still the folder that's there
+    moves = plan_moves(tmp_path, [_can(_song(tmp_path, "In/a.flac")), _can(_song(tmp_path, "In/b.flac"), "Neu!", title="B"),
+                                  _can(_song(tmp_path, "In/c.flac"), "NEU!", title="C")], DEFAULT_PATTERN)
+    assert [m.dst.split("/")[0] for m in moves] == ["Can", "Neu!", "Neu!"]
+
+
 # --- Patterns ----------------------------------------------------------------------------------
 
 

@@ -33,6 +33,7 @@ import secrets
 import shutil
 import threading
 import unicodedata
+from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -461,6 +462,59 @@ def script_changes(scripts: list[str], src: Source, album: dict | None = None, s
     return out
 
 
+def _fold(name: str) -> str:
+    """How a Mac or an SMB share sees a name: "Can" and "CAN" are one folder, however an accent is stored."""
+    return unicodedata.normalize("NFC", unicodedata.normalize("NFC", name).casefold())
+
+
+def _folders_as_they_are(root: Root, wanted: dict[str, str]) -> dict[str, str]:
+    """``wanted`` (song -> new path) with each folder spelled as it already is on disk, so an album by
+    "CAN" joins the "Can" folder instead of starting a second one (#66). A spelling that's there keeps
+    itself. A folder still gets a new spelling when every song in it moves and none asks for the old one."""
+    out: dict[str, str] = {}
+
+    def empties(folder: str) -> bool:
+        base, any_audio = _at(root, folder), False
+        for dirpath, _, files in os.walk(base):
+            for f in files:
+                if os.path.splitext(f)[1].lower() in SUPPORTED_EXTENSIONS:
+                    any_audio = True
+                    if f"{folder}/{(Path(dirpath) / f).relative_to(base).as_posix()}" not in wanted:
+                        return False
+        return any_audio
+
+    def settle(parent: str, items: list[tuple[str, list[str]]]) -> None:
+        groups: dict[str, list[tuple[str, list[str]]]] = {}
+        for rel, parts in items:
+            if len(parts) == 1:
+                out[rel] = f"{parent}{parts[0]}"
+            else:
+                groups.setdefault(_fold(parts[0]), []).append((rel, parts))
+        if not groups:
+            return
+        there: dict[str, list[str]] = {}
+        try:
+            with os.scandir(_at(root, parent.rstrip("/"))) as entries:
+                for e in entries:
+                    if (key := _fold(e.name)) in groups and e.is_dir():
+                        there.setdefault(key, []).append(e.name)
+        except (OSError, LibraryPathError):
+            pass  # a folder that isn't there yet
+        for key, group in groups.items():
+            names, asked = sorted(there.get(key, [])), Counter(parts[0] for _, parts in group)
+            usual = asked.most_common(1)[0][0]
+            if names and (len(names) > 1 or names[0] in asked or not empties(parent + names[0])):
+                usual = names[0]
+            into: dict[str, list[tuple[str, list[str]]]] = {}
+            for rel, parts in group:
+                into.setdefault(parts[0] if parts[0] in names else usual, []).append((rel, parts[1:]))
+            for name, rest in into.items():
+                settle(f"{parent}{name}/", rest)
+
+    settle("", [(rel, dst.split("/")) for rel, dst in wanted.items()])
+    return out
+
+
 def plan_moves(root: Root, sources: list[Source], pattern: str,
                library_roots: Iterable[str] = (), scripts: list[str] = ()) -> list[Move]:
     """Where each file would go. Reads nothing but names; writes nothing.
@@ -486,9 +540,11 @@ def plan_moves(root: Root, sources: list[Source], pattern: str,
     folder_songs: dict[Path, dict[str, str]] = {}  # songs already in each destination folder
     needs_names = any(t.split("|")[0].strip().lower() in ("albumartist", "artist", "album")
                       for t in _TOKEN.findall(pattern))
+    wanted: dict[str, str] = {}
+    unplaced: dict[str, Move] = {}
     for s in sources:
         if needs_names and not s.placeable():
-            moves.append(Move(s.rel, s.rel, "keep", "Not enough tags to place it (no artist or album), so it stays where it is"))
+            unplaced[s.rel] = Move(s.rel, s.rel, "keep", "Not enough tags to place it (no artist or album), so it stays where it is")
             continue
         src_lib = s.library
         if not src_lib and roots and "/" in s.rel:
@@ -499,16 +555,22 @@ def plan_moves(root: Root, sources: list[Source], pattern: str,
         try:
             dst = render(pattern, s_eff, album_key(s_eff) in multi)
         except PatternError as exc:
-            moves.append(Move(s.rel, s.rel, "error", str(exc)))
+            unplaced[s.rel] = Move(s.rel, s.rel, "error", str(exc))
             continue
         if src_lib and not pattern_has_library and not pattern_targets_root:
             dst = f"{src_lib}/{dst}"
-
+        wanted[s.rel] = dst
+    wanted = _folders_as_they_are(root, wanted)
+    for s in sources:
+        if s.rel in unplaced:
+            moves.append(unplaced[s.rel])
+            continue
+        dst = wanted[s.rel]
         src_path, dst_path = _at(root, s.rel), _at(root, dst)
         if dst == s.rel:
             moves.append(Move(s.rel, dst, "same"))
             continue
-        key = dst.casefold()  # SMB and macOS shares don't tell "a" from "A"
+        key = _fold(dst)  # SMB and macOS shares don't tell "a" from "A"
         if key in claimed:
             moves.append(Move(s.rel, dst, "conflict", f"Same new name as {claimed[key].rsplit('/', 1)[-1]}"))
             continue
@@ -523,7 +585,7 @@ def plan_moves(root: Root, sources: list[Source], pattern: str,
         claimed[key] = s.rel
         moves.append(Move(s.rel, dst, "move"))
 
-    taken = {m.dst.casefold() for m in moves if m.status in ("move", "same")}
+    taken = {_fold(m.dst) for m in moves if m.status in ("move", "same")}
     # Sidecars (song.lrc) follow their audio file.
     for m in moves:
         if m.status != "move":
@@ -533,9 +595,9 @@ def plan_moves(root: Root, sources: list[Source], pattern: str,
         for suffix in SIDECAR_SUFFIXES:
             side = _at(root, src_stem + suffix)
             new = dst_stem + suffix
-            if side.is_file() and not os.path.lexists(_at(root, new)) and new.casefold() not in taken:
+            if side.is_file() and not os.path.lexists(_at(root, new)) and _fold(new) not in taken:
                 m.companions.append((src_stem + suffix, new))
-                taken.add(new.casefold())
+                taken.add(_fold(new))
 
     # The album's other files (cover.jpg, booklet.pdf, logs, scans/) move along
     # when every audio file in their folder goes to one new folder.
@@ -570,7 +632,7 @@ def plan_moves(root: Root, sources: list[Source], pattern: str,
             if os.path.lexists(_at(root, new)) or new.casefold() in taken:
                 continue  # never overwrite; it just stays where it is
             carrier.companions.append((rel, new))
-            taken.add(new.casefold())
+            taken.add(_fold(new))
     return moves
 
 
