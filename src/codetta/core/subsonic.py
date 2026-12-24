@@ -626,7 +626,8 @@ class CatalogCache:
     """The catalogue, rebuilt when the index changes (checked at most every few seconds).
 
     Only the very first build makes a request wait; later rebuilds run on a background thread
-    while requests keep getting the previous catalogue."""
+    while requests keep getting the previous catalogue. An empty one isn't worth keeping: an app that
+    asks while Codetta is still starting gets the music as soon as it's found, not seconds later."""
 
     def __init__(self, rows, signature, every: float = 5.0, on_build=None, added=None,
                  scanning=None, scan_every: float = 30.0) -> None:
@@ -664,13 +665,18 @@ class CatalogCache:
             due = cat is not None and not self._building and now - self._checked > interval
             if due:
                 self._checked = now
-        if cat is None:
+        def missing(cat) -> bool:
+            return cat is None or (not cat.songs and self.signature() != self._sig)
+
+        if missing(cat):
             with self._init_lock:
                 with self._lock:
                     cat = self._catalog
-                if cat is None:
+                if missing(cat):  # not if another request just built it
                     built = self._build(self.signature())
                     if built is None:
+                        if cat is not None:
+                            return cat
                         raise SubsonicError(0, "Codetta couldn't read the library for music apps. The server log has the details.")
                     with self._lock:
                         self._checked = time.monotonic()

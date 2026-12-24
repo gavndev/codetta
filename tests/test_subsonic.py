@@ -449,6 +449,32 @@ def test_one_odd_track_number_never_freezes_the_library():
     assert cache._sig == 3
 
 
+def test_an_app_that_asks_while_codetta_starts_isnt_left_with_an_empty_library():
+    """The first request came before the first scan had found anything: "no music" was then kept for seconds."""
+    from codetta.core.subsonic import CatalogCache
+    files, sig, builds, broken = [], [0], [], [False]
+
+    def rows():
+        builds.append(1)
+        if broken[0]:
+            raise RuntimeError("boom")
+        return list(files)
+
+    cache = CatalogCache(rows, lambda: sig[0], every=60.0, scanning=lambda: True, scan_every=60.0)
+    assert not cache.get().songs
+    cache.get()
+    assert len(builds) == 1  # still nothing new: not read again on every request
+    files.append(("A/1.flac", 1, 1, {"tags": {"title": ["X"]}}))
+    sig[0] = 1
+    broken[0] = True
+    assert not cache.get().songs  # couldn't read it just now: an empty answer, not an error
+    broken[0] = False
+    assert len(cache.get().songs) == 1  # the very next request has the music
+    sig[0] = 2
+    cache.get()
+    assert len(builds) == 3  # with music in it, it's kept for its usual while
+
+
 def test_arvio_music_tab(client):
     """Every call ARVIO's Music tab makes (its SubsonicSource.kt, token sign-in, JSON), read the way it reads them."""
     pw = turn_on(client)
@@ -563,7 +589,7 @@ def test_catalog_cache_serializes_initial_build_and_throttles_while_scanning():
         builds.append(1)
         started.set()
         release.wait(timeout=2)
-        return []
+        return [("A/1.flac", 1, 1, {"tags": {"title": ["X"]}})]  # an empty library is looked at again at once
 
     sig = [1]
     is_scanning = [True]

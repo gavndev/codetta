@@ -36,6 +36,8 @@ Mostly your requests: a clearer Inbox, replacing an album with a better copy, an
 
 - **Smaller fixes.** "Add filter" fits on small phones, the page for a missing folder is laid out properly again, Make a mix says so when "From" is later than "To", and about 140 more texts are in Spanish.
 
+- **Fix: a music app could find an empty library right after Codetta started.** If it asked while Codetta was still reading your music, it was told there was none for a few seconds more.
+
 ## 0.24.4 (2026-12-24)
 
 Codetta's numbers on your Homepage, and a fix for filing a big Inbox.
