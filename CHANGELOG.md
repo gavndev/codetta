@@ -20,6 +20,8 @@ Mostly your requests: a clearer Inbox, replacing an album with a better copy, an
 
 - **Fix: one Soulseek request could hold up all the others** ([#65](https://github.com/gavndev/codetta/issues/65)). Picking another source at the wrong moment left a request that couldn't be cancelled ("Request failed (500)"), and no other search went on after it. A request already stuck like this lets go by itself. Thanks to [jpfieber](https://github.com/jpfieber) for the report.
 
+- **Remove a Soulseek download you don't want** ([#65](https://github.com/gavndev/codetta/issues/65)). A download waiting for your review now has **Remove** as well, which takes it off the list. Its files stay in the Inbox. Thanks to [jay23606](https://github.com/jay23606) for building it ([#67](https://github.com/gavndev/codetta/pull/67)).
+
 - **Long lists scroll smoothly.** Folders and song lists with hundreds or thousands of songs stuttered, on phones most of all, and took a moment to open. Both are much quicker now.
 
 - **Fix: "View on MusicBrainz" could open Apple Music** ([#60](https://github.com/gavndev/codetta/issues/60)). When a match comes from iTunes, Deezer or Discogs, the link now says so, and so does the album in the Inbox. Thanks to [jpfieber](https://github.com/jpfieber) for the report.
