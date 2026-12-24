@@ -5692,3 +5692,13 @@ body:has(.az-scrubber:not([hidden]):not(.az-off)) .browser { padding-right: max(
   dialog.settings.searching .set-nav-list { display: none; }
   .set-nav > .set-results { flex: 1; min-height: 0; align-content: start; overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(var(--keyboard, 0px) + 60px); animation: none; }
 }
+
+/* The finished Homepage setup (js/dashboard.js), scrolling in its own box. */
+.dash-yaml { margin: 0; padding: 12px 14px; max-height: 260px; overflow: auto; border-radius: 10px; border: 1px solid var(--border); background: var(--bg);
+  color: var(--text); font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; max-width: 100%; }
+#set-dashboard .sk-settings, #set-dashboard .sk-fields { display: grid; grid-template-columns: minmax(0, 1fr); } /* its long lines scroll, the card stays put */
+#set-dashboard { padding-block: 12px; }
+#set-dashboard > .sk-settings { margin: 0; padding: 0; border: 0; }
+#set-dashboard .sk-settings, #set-dashboard .sk-fields { gap: 12px; }
+#set-dashboard .hint, #set-dashboard .field { margin: 0; }
+.set-section > .set-block { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; } /* a wrapped part of a page, spaced as the page is */

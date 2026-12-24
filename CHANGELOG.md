@@ -4,7 +4,9 @@ All notable changes to Codetta. Versions follow [Semantic Versioning](https://se
 
 ## 0.24.4 (2026-12-24)
 
-One fix, for filing a big Inbox.
+Codetta's numbers on your Homepage, and a fix for filing a big Inbox.
+
+- **Codetta on your dashboard** ([#49](https://github.com/gavndev/codetta/issues/49)). Settings → Music apps → Dashboard gives you a finished setup to paste into [Homepage](https://gethomepage.dev): your songs and albums, what's waiting in the Inbox, what Library health would like you to check, and what you're playing. It has a key of its own that can only read those numbers. Any other dashboard that reads JSON can use it too.
 
 - **Fix: one MusicBrainz error stopped "File all"** ([#58](https://github.com/gavndev/codetta/issues/58)). The other albums are now filed all the same, and one that couldn't be stays ready to try again, with the reason. Codetta also asks MusicBrainz again after such an error, and remembers what it looked up for a big inbox, so filing rarely has to ask twice. Thanks to [jpfieber](https://github.com/jpfieber) for the report.
 

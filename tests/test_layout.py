@@ -356,7 +356,6 @@ def test_the_strip_behind_the_clock_never_gets_in_the_way(page):
     check_player(page)
 
 
-
 WRAPPED = {
     "year": 2026, "preview": True, "open_until": "2027-01-31", "through": "2026-12-16", "complete": False, "since": "2026-01-01",
     "short": False, "sources": {"imported": 900, "here": 300}, "hidden": False,
@@ -811,3 +810,17 @@ def test_searching_settings_on_a_phone_keeps_the_box_in_sight(page):
     page.locator("#set-clear").tap()
     page.wait_for_timeout(300)
     assert page.locator(".set-result").count() == 0 and covered(page.locator(".set-nav-item").first) == ""
+
+
+@pytest.mark.parametrize("page", ["phone", "desktop"], indirect=True)
+def test_the_dashboard_setup_scrolls_inside_its_card(page):
+    """Settings → Music apps → Dashboard shows a setup with long lines: they scroll in their own box, and
+    the card stays as wide as the others."""
+    page.evaluate("""async () => { await fetch('/api/dashboard', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on: true }) });
+      const src = document.querySelector('script[type=module]').src.replace(/app\\.js.*/, 'js/settings.js'); (await import(src)).openSettings('apps'); }""")
+    card = page.locator("#set-dashboard")
+    card.locator(".dash-yaml").wait_for()
+    page.wait_for_timeout(500)
+    wide = card.evaluate("(c) => ({ card: c.getBoundingClientRect().right, inner: c.scrollWidth - c.clientWidth, window: innerWidth })")
+    assert wide["card"] <= wide["window"] and wide["inner"] <= 0, wide
+    assert "••••••" in card.locator(".dash-yaml").inner_text()  # the key itself isn't on screen

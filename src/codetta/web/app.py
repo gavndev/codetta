@@ -166,6 +166,7 @@ from codetta.web.routes import (
     presets,
     soulseek,
     stats as stats_routes,
+    dashboard as dashboard_routes,
     status,
     support,
     tags,
@@ -175,7 +176,7 @@ from codetta.web.security import GuardMiddleware, SelectiveGZip
 
 # The order matters a little: an area can use what earlier areas share right away,
 # and reaches later ones through shared.later(...).
-ROUTES = (status, popular_routes, push_routes, library, musicbrainz, tags, organize, onboarding, inbox, care, soulseek, lidarr_routes, mediaserver_routes, replaygain_routes, discogs_routes, acoustid_routes, autoplay_routes, artists_routes, listening_routes, people_routes, playlists_routes, subsonic_routes, stats_routes, explore, health, tools,
+ROUTES = (status, popular_routes, push_routes, library, musicbrainz, tags, organize, onboarding, inbox, care, soulseek, lidarr_routes, mediaserver_routes, replaygain_routes, discogs_routes, acoustid_routes, autoplay_routes, artists_routes, listening_routes, people_routes, playlists_routes, subsonic_routes, stats_routes, explore, health, dashboard_routes, tools,
           files, cue_routes, support, activity, presets, motion_routes, navidrome_routes, favsync_routes, backup_routes)
 # Also importable from here, as before the split.
 __all__ = ["ACTIVITY_VALUE_CHARS", "VERSION", "Settings", "_is_public_address", "_to_track_out", "app", "create_app"]
@@ -430,7 +431,9 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
 
     # Everything needs a signed-in session except the page shell, its static
     # files, the sign-in endpoints themselves, and the health check.
-    PUBLIC_PATHS = {"/", "/api/health", "/api/changelog"}  # the changelog is the public CHANGELOG.md
+    # The changelog is the public CHANGELOG.md. /hooks/dashboard has a key of its own that only reads
+    # its numbers (routes/dashboard.py), and never uses the browser's session.
+    PUBLIC_PATHS = {"/", "/api/health", "/api/changelog", "/hooks/dashboard"}
     # /rest/ is the music-app API: it signs in with its own app password on every request.
     PUBLIC_PREFIXES = ("/static/", "/api/auth/", "/rest/")
 

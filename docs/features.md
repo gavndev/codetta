@@ -113,7 +113,7 @@ Everything Codetta does. First the whole list, a line each; tap one to read more
 - [Install it on your phone](#made-for-your-phone-too), with a layout made for listening
 - [A desktop layout](#on-a-desktop) like a music app's, and a [portable version](desktop.md) for your computer
 - [Alexa](alexa.md): play your library on an Echo
-- What's playing, on your Homepage dashboard
+- [Your totals and what's playing](#on-your-dashboard), on Homepage or another dashboard
 
 **For everyone at home**
 
@@ -1118,6 +1118,11 @@ or drag files onto the page. Whole folders work too, with the folders inside the
 <p align="center">
   <img src="media/inbox.webp" alt="The inbox with four downloaded songs: three matched to their albums, one of them already in the library, one not found. Reviewing Hyperballad and writing its tags from Björk's Post" width="900">
 </p>
+
+## On your dashboard
+
+Codetta's totals, the Inbox, Library health and what you're playing, on
+[Homepage](https://gethomepage.dev) or any dashboard that reads JSON. [How to set it up](dashboard.md).
 
 ## Soulseek through slskd
 

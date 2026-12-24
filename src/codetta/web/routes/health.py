@@ -179,6 +179,8 @@ def register(app, shared) -> None:
             "ignored_total": len(ignored),
         }
 
+    shared.share(health_count=lambda: len(health_visible()[1]) if health_store.enabled else 0)  # for a dashboard
+
     @app.get("/api/library-health/summary")
     def get_health_summary() -> dict:
         """Just the count (for the card on the Library page)."""
