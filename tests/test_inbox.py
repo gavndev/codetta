@@ -10,6 +10,7 @@ from codetta.core import changelog
 from codetta.core.engine import MetadataEngine
 from codetta.core.inbox import find_groups
 from codetta.core.library import Library
+from codetta.core.providers import ProviderError
 from codetta.web.app import Settings, create_app
 from tests.conftest import FIXTURES_DIR
 from tests.test_musicbrainz import ALBUM, OTHER, PASSWORD, REL, FakeMB, summary_source
@@ -686,3 +687,55 @@ def test_an_album_that_cant_be_tagged_stays_in_the_inbox_and_says_why(make_clien
     assert "couldn't be tagged" in res["note"] and "The disk said no" in res["note"]
     assert sorted(p.relative_to(music) for p in music.rglob("*") if p.is_file()) == before
     assert c.post("/api/inbox/accept", json={"key": g["key"]}).json()["status"] == "filed"  # Try again
+
+
+def _three_albums(music):
+    for n in (2, 3):
+        shutil.copytree(music / ALBUM_DIR, (music / ALBUM_DIR).with_name(f"Copy {n}"))
+
+
+def test_one_musicbrainz_error_never_stops_file_all(make_client, music, monkeypatch):
+    """#58: 32 albums were ready, MusicBrainz answered one with a 500, and the rest were left unfiled."""
+    from codetta.core import musicbrainz
+    monkeypatch.setattr(musicbrainz.MusicBrainz, "_pause", lambda self, seconds: None)  # no waiting here
+    monkeypatch.setattr(musicbrainz, "CACHED_ANSWERS", 0)  # it has to be asked again, as in a big inbox
+    _three_albums(music)
+    fake, answer = FakeMB(), {}
+    c = make_client(fake=lambda url: answer.get("by", fake)(url))
+    c.put("/api/inbox/settings", json={"folder": "Downloads", "organize": False})
+    assert [g["status"] for g in settle(c)["groups"]] == ["ready"] * 3
+    asked = []
+
+    def hiccup(url):
+        asked.append(url)
+        if len(asked) == 1:
+            raise ProviderError("MusicBrainz answered with an error (500)")
+        return fake(url)
+    answer["by"] = hiccup
+    res = c.post("/api/inbox/accept-ready").json()
+    assert (res["filed"], res["waiting"], res["total"]) == (2, 1, 3) and "500" in res["why"]
+    assert sorted(g["status"] for g in res["inbox"]["groups"]) == ["filed", "filed", "ready"]
+    res = c.post("/api/inbox/accept-ready").json()  # and again, once it's over
+    assert (res["filed"], res["waiting"]) == (1, 0)
+
+
+def test_file_all_gives_up_when_musicbrainz_is_down(make_client, music, monkeypatch):
+    from codetta.core import musicbrainz
+    monkeypatch.setattr(musicbrainz.MusicBrainz, "_pause", lambda self, seconds: None)
+    monkeypatch.setattr(musicbrainz, "CACHED_ANSWERS", 0)
+    _three_albums(music)
+    for n in (4, 5):
+        shutil.copytree(music / ALBUM_DIR, (music / ALBUM_DIR).with_name(f"Copy {n}"))
+    fake, answer = FakeMB(), {}
+    c = make_client(fake=lambda url: answer.get("by", fake)(url))
+    c.put("/api/inbox/settings", json={"folder": "Downloads", "organize": False})
+    settle(c)
+    asked = []
+
+    def down(url):
+        asked.append(url)
+        raise ProviderError("Couldn't reach MusicBrainz")
+    answer["by"] = down
+    res = c.post("/api/inbox/accept-ready").json()
+    assert (res["filed"], res["waiting"], res["total"]) == (0, 5, 5) and len(asked) == 3
+    assert {g["status"] for g in res["inbox"]["groups"]} == {"ready"}

@@ -824,3 +824,14 @@ def test_an_artist_credited_under_another_name_keeps_their_own(make_client):
     assert c.post("/api/musicbrainz/apply", json={"folder": FOLDER, "release": REL}).json()["updated"] == 3
     got = tags(c, "01.flac")
     assert [got[k] for k in ("artist", "artists", "albumartist", "albumartists")] == [["AC Slater"]] * 4
+
+
+def test_a_big_inbox_is_still_remembered_when_its_filed():
+    """#58: only the last 64 answers were kept, so albums matched earlier had to be asked for again."""
+    fake = FakeMB()
+    mb = MusicBrainz(fake, min_interval=0)
+    first = mb.release(REL)
+    for n in range(300):
+        mb.search(f"Album {n}", "Someone")
+    asked = len(fake.urls)
+    assert mb.release(REL) == first and len(fake.urls) == asked

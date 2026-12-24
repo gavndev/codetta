@@ -464,17 +464,26 @@ def register(app, shared) -> None:
 
     @app.post("/api/inbox/accept-ready")
     def inbox_file_ready() -> dict:
-        """File every confident match in one go."""
+        """File every confident match in one go. One that can't be filed right now (MusicBrainz had a
+        hiccup) never stops the others: it stays ready to file, and ``why`` says what happened."""
         require_library()
         keys = [g.key for g in list(inbox.groups.values()) if g.status == READY]
-        filed = 0
-        for k in keys:
+        filed, waiting, why, in_a_row = 0, 0, "", 0
+        for n, k in enumerate(keys):
             try:
                 filed += inbox_file(k)["status"] == FILED
+                in_a_row = 0
             except HTTPException as exc:
-                if exc.status_code != 409:  # 409: already being filed, by itself or another tap
-                    raise
-        return {"filed": filed, "total": len(keys), "inbox": inbox_out()}
+                if exc.status_code in (404, 409):  # gone, or already being filed (by itself or another tap)
+                    continue
+                waiting, why, in_a_row = waiting + 1, why or str(exc.detail), in_a_row + 1
+                if in_a_row >= 3:  # it's down, not a hiccup: don't wait for it once per album
+                    waiting += len(keys) - n - 1
+                    break
+            except Exception as exc:  # never let one album stop the others
+                log.warning("Inbox: couldn't file %s: %s", k, exc)
+                waiting, why = waiting + 1, why or "Something went wrong filing it"
+        return {"filed": filed, "total": len(keys), "waiting": waiting, "why": why, "inbox": inbox_out()}
 
     @app.post("/api/inbox/remove")
     def inbox_remove(body: InboxActionIn) -> dict:

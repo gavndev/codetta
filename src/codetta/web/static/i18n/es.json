@@ -914,6 +914,7 @@
   "Filed in {moved_to}": "Archivado en {moved_to}",
   "Filed in {x}": "Archivado en {x}",
   "Filed {x}": "Archivados: {x}",
+  "Filed {filed}. {left} left to try again: {why}": "Archivados: {filed}. Quedan {left} por reintentar: {why}",
   "Filed {x} (1 needs a look)": "Archivados: {x} (1 necesita revisión)",
   "Filed {x} ({filed} need a look)": "Archivados: {x} ({filed} necesitan revisión)",
   "Files ({files})": "Archivos ({files})",

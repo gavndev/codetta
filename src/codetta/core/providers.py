@@ -139,7 +139,8 @@ def http_get(url: str, user_agent: str, *, accept: str = "application/json", max
         if exc.code in (429, 502, 503, 504):
             raise ProviderError(f"{service.capitalize()} is busy right now. Try again in a moment.",
                                 transient=True, retry_after=_retry_after(exc)) from exc
-        raise ProviderError(f"{service.capitalize()} answered with an error ({exc.code})") from exc
+        # A 500 is usually a hiccup that's gone a few seconds later: worth another try too.
+        raise ProviderError(f"{service.capitalize()} answered with an error ({exc.code})", transient=exc.code == 500) from exc
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         raise ProviderError(f"Couldn't reach {service}. Is the server online?", transient=True) from exc
     if len(data) > max_bytes:

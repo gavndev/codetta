@@ -20,11 +20,13 @@ from __future__ import annotations
 
 import copy
 import difflib
+import json
 import re
 import threading
 import time
 import unicodedata
 import urllib.parse
+import zlib
 from collections import OrderedDict
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -278,6 +280,7 @@ def credit_ids(credits: list | None) -> list[str]:
 Fetcher = Callable[[str], object]  # url -> parsed JSON, or None for 404
 RETRY_WAITS = (2.0, 4.0)  # seconds before the 2nd and 3rd try when MusicBrainz is busy or slow
 MAX_RETRY_WAIT = 15.0  # never wait longer than this for one "Retry-After"
+CACHED_ANSWERS = 500  # enough for an inbox of a hundred albums, looked up now and filed later
 MB_TIMEOUT = 20  # big releases with credits can take MusicBrainz well over 8 seconds
 
 
@@ -314,7 +317,7 @@ class MusicBrainz:
         self._clock, self._sleep = clock, sleep
         self._rate_lock = threading.Lock()
         self._last = -1e9
-        self._cache: OrderedDict[str, object] = OrderedDict()
+        self._cache: OrderedDict[str, bytes] = OrderedDict()  # url -> the answer as packed JSON (a tenth of the memory)
         self._cache_lock = threading.Lock()
 
     def _pause(self, seconds: float) -> None:
@@ -327,9 +330,11 @@ class MusicBrainz:
     def _get(self, path: str, params: dict[str, str], fresh: bool = False) -> object:
         url = f"{self.base}/{path}?{urllib.parse.urlencode({**params, 'fmt': 'json'})}"
         with self._cache_lock:
-            if url in self._cache and not fresh:
+            kept = None if fresh else self._cache.get(url)
+            if kept is not None:
                 self._cache.move_to_end(url)
-                return self._cache[url]
+        if kept is not None:
+            return json.loads(zlib.decompress(kept))
         with self._rate_lock:  # one request at a time, at most one per min_interval
             for attempt in range(1, len(RETRY_WAITS) + 2):
                 wait = self._last + self.min_interval - self._clock()
@@ -349,9 +354,10 @@ class MusicBrainz:
                     self._pause(min(MAX_RETRY_WAIT, asked) if asked else RETRY_WAITS[attempt - 1])
                 finally:
                     self._last = self._clock()
+        packed = zlib.compress(json.dumps(data).encode(), 3)
         with self._cache_lock:
-            self._cache[url] = data
-            while len(self._cache) > 64:
+            self._cache[url] = packed
+            while len(self._cache) > CACHED_ANSWERS:
                 self._cache.popitem(last=False)
         return data
 
