@@ -69,7 +69,8 @@
   --shadow: 0 1px 2px rgba(27, 30, 36, 0.05), 0 10px 28px rgba(27, 30, 36, 0.07);
   --shadow-lg: 0 24px 64px rgba(27, 30, 36, 0.18);
   --backdrop: rgba(18, 20, 24, 0.3);
-  --backdrop-window: rgba(18, 20, 24, 0.46); /* behind a window: no blur there, so a deeper dim */
+  --backdrop-window: rgba(18, 20, 24, 0.32);
+  --page-blur: blur(3px); /* behind every window and panel: the same light blur (see "The page behind a window") */
   --side-bg: #eff1f1; /* the desktop's sidebar and panel: a step back from the page */
   --glass: rgba(247, 248, 248, 0.85);
 }
@@ -100,7 +101,7 @@
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 28px rgba(0, 0, 0, 0.35);
     --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.6);
     --backdrop: rgba(0, 0, 0, 0.55);
-    --backdrop-window: rgba(0, 0, 0, 0.68);
+    --backdrop-window: rgba(0, 0, 0, 0.55);
     --side-bg: #0e0f12;
     --glass: rgba(19, 20, 24, 0.82);
   }
@@ -131,7 +132,7 @@
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 28px rgba(0, 0, 0, 0.35);
   --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.6);
   --backdrop: rgba(0, 0, 0, 0.55);
-  --backdrop-window: rgba(0, 0, 0, 0.68);
+  --backdrop-window: rgba(0, 0, 0, 0.55);
   --side-bg: #0e0f12;
   --glass: rgba(19, 20, 24, 0.82);
 }
@@ -1148,6 +1149,13 @@ dialog.sheet {
 }
 dialog.sheet[open] { display: flex; flex-direction: column; }
 dialog::backdrop { background: var(--backdrop); }
+/* The page behind a window, notifications or the account panel: one light blur everywhere. It's the page itself
+   that's blurred, not the backdrop: a backdrop's blur is worked out again for every frame something moves on top
+   of it (scrolling the Inbox: 6 frames a second instead of 60 without a graphics card, and see issue #15).
+   The full-screen player isn't a window. ``under``: a window with another one open over it (dom.js). */
+html:has(dialog[open]:not(.closing, .player-sheet), #notif-backdrop:not([hidden])) :is(.app, #now-playing, #resume-pill),
+dialog.under { filter: var(--page-blur); }
+.app { transition: filter var(--dur) ease; }
 dialog.sheet::backdrop, dialog.confirm::backdrop { background: var(--backdrop-window); }
 
 .sheet-head {
@@ -2462,7 +2470,7 @@ dialog.cc {
   width: var(--cc-width, 420px); max-width: none; max-height: calc(100dvh - var(--cc-top, 64px) - 12px);
   padding: 0; border: 0; background: transparent; overflow: visible; color: var(--text);
 }
-dialog.cc::backdrop { background: rgba(0, 0, 0, 0.16); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+dialog.cc::backdrop { background: rgba(0, 0, 0, 0.16); }
 dialog.cc[open]::backdrop { animation: cc-fade 300ms ease both; }
 dialog.cc.closing::backdrop { animation: cc-fade 200ms ease reverse both; }
 @keyframes cc-fade { from { opacity: 0; } }
@@ -2594,6 +2602,7 @@ dialog.cc.closing .cc-panel { animation: cc-out 240ms cubic-bezier(0.4, 0, 1, 1)
   .sheet-body .inbox-list, .sheet-body .mb-cands, .health-settings { background: transparent; }
 }
 @media (prefers-reduced-transparency: reduce) {
+  :root { --page-blur: none; }
   dialog.sheet, .notif-panel, .notif-pop, .toast, .suggest, .bang-suggest, .selection-bar, .now-playing, .changes-pop, .cc-panel {
     background: var(--surface-raised); -webkit-backdrop-filter: none; backdrop-filter: none;
   }
@@ -4498,7 +4507,7 @@ html.app-mode .search-wrap.active { animation: search-out 180ms var(--ease-out);
 /* ---- Album art, full size (js/coverview.js) ---- */
 dialog.cover-view { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
   background: transparent; color: #fff; overflow: hidden; }
-dialog.cover-view::backdrop { background: rgba(0, 0, 0, 0.86); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+dialog.cover-view::backdrop { background: rgba(0, 0, 0, 0.74);
   animation: fade-in 200ms ease both; }
 dialog.cover-view[open] { animation: glass-pop 260ms var(--spring) both; }
 dialog.cover-view.closing { animation: fade-out 160ms ease forwards; }
@@ -5204,7 +5213,7 @@ dialog.settings, .cc-panel { box-shadow: inset 0 1px 0 var(--edge-hi), 0 30px 80
 
 /* The account panel dimmed and softened the page behind it; notifications didn't. Both do now,
    the same amount. */
-.notif-backdrop { position: fixed; inset: 0; z-index: 119; background: rgba(0, 0, 0, 0.16); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.notif-backdrop { position: fixed; inset: 0; z-index: 119; background: rgba(0, 0, 0, 0.16); }
 .notif-panel { border-radius: 22px; padding: 8px; background: color-mix(in oklab, var(--surface-raised) 86%, transparent);
   -webkit-backdrop-filter: saturate(180%) blur(30px); backdrop-filter: saturate(180%) blur(30px);
   border-color: color-mix(in oklab, var(--border-strong) 60%, transparent); }

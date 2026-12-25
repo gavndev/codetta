@@ -191,8 +191,19 @@ export function ownShape(img) {
 /** The shape of a cover (width / height) from what the server knows, kept within shapes worth drawing. */
 export const coverRatio = (art) => (art?.width && art?.height ? Math.min(3.2, Math.max(0.45, art.width / art.height)) : 1);
 
+/** The open windows, oldest first: one with another over it is blurred like the page is (``under`` in app.css). */
+let windows = [];
+function stackWindow(dialog, open) {
+  windows = windows.filter((d) => d !== dialog && d.open);
+  dialog.classList.remove("under");
+  if (open) windows.push(dialog);
+  windows.forEach((d, i) => d.classList.toggle("under", i < windows.length - 1));
+}
+document.addEventListener("close", (e) => { if (e.target instanceof HTMLDialogElement) stackWindow(e.target, false); }, true);
+
 export function closeDialog(dialog) {
   if (!dialog.open || dialog.classList.contains("closing")) return;
+  stackWindow(dialog, false);
   dialog.cancelClose = false;
   playOut(dialog, "closing", () => { if (!dialog.cancelClose) dialog.close(); });
 }
@@ -202,9 +213,11 @@ export function openDialog(dialog) {
     // Reopened while its close animation was still playing: keep it open.
     dialog.cancelClose = true;
     dialog.classList.remove("closing");
+    stackWindow(dialog, true);
     return;
   }
   dialog.showModal();
+  stackWindow(dialog, true);
   // The browser focuses the first control, usually the close button, and Safari then draws a
   // focus ring around it even after a tap. Focus the sheet itself instead (Tab still goes
   // straight to the first control); a field meant to get focus (autofocus) keeps it.

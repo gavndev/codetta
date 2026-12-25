@@ -78,3 +78,19 @@ def test_match_one_track_and_keep_extras(tmp_path):
         bad = c.post("/api/tags/match", json={"paths": ["Future/The Real Me/05.opus"], "track": "Future/The Real Me/05.opus"})
         assert bad.status_code == 422
         assert c.post("/api/tags/match", json={"paths": ["Future/The Real Me/05.opus"], "track": "../x"}).status_code == 422
+
+
+def test_a_bonus_song_without_a_release_id_stays_with_its_album():
+    from codetta.core.subsonic import Catalog
+
+    rel = "ccac3a5a-959e-4549-b0c1-b382fc8a0696"
+    row = lambda path, **tags: (path, 1, 1, {"tags": {k: [v] for k, v in tags.items()}})  # noqa: E731
+    on = {"album": "The Real Me", "albumartist": "Future", "artist": "Future"}
+    cat = Catalog([row("F/T/2-23.wav", title="Bonus", album="The Real Me", artist="Future"), row("F/T/01.flac", title="One", musicbrainz_albumid=rel, **on),
+                   row("F/T/02.flac", title="Two", musicbrainz_albumid=rel, **on)])
+    assert [len(a.songs) for a in cat.albums.values()] == [3]
+    # Another folder's copy, another album in the folder, or two releases side by side: nothing is guessed.
+    other = rel.replace("c", "d")
+    assert len(Catalog([row("F/T/01.flac", title="One", musicbrainz_albumid=rel, **on), row("F/U/01.flac", title="One", **on)]).albums) == 2
+    assert len(Catalog([row("F/T/01.flac", title="One", musicbrainz_albumid=rel, **on), row("F/T/02.flac", title="Two", musicbrainz_albumid=other, **on),
+                        row("F/T/03.flac", title="Three", **on)]).albums) == 3

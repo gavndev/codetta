@@ -160,9 +160,16 @@ def fingerprint(tags: dict, duration: float) -> str:
                         str(round(duration or 0))])
 
 
-def album_id_of(path: str, tags: dict) -> str:
-    """The album a song belongs to: its MusicBrainz release, else its artist and name, else its folder."""
-    mb_album = _mbid(tags, "musicbrainz_albumid")
+def _beside(path: str, tags: dict) -> tuple[str, str, str]:
+    """Folder, album artist and album: what a song shares with the rest of its album, matched or not."""
+    lead = (_all(tags, "albumartist") or _all(tags, "artist")[:1] or [""])[0]
+    return path.rsplit("/", 1)[0] if "/" in path else "", sfold(lead), sfold(_first(tags, "album"))
+
+
+def album_id_of(path: str, tags: dict, release: str = "") -> str:
+    """The album a song belongs to: its MusicBrainz release, else its artist and name, else its folder.
+    ``release``: the one the album's other songs in its folder have, for a song without one."""
+    mb_album = _mbid(tags, "musicbrainz_albumid") or release
     name = _first(tags, "album")
     lead = (_all(tags, "albumartist") or _all(tags, "artist")[:1] or ["Unknown artist"])[0]
     if mb_album:
@@ -250,12 +257,21 @@ class Catalog:
         self._artist_seen: dict[str, set[str]] = {}
         self._all_sorted: tuple[list[Artist], list[Album], list[Song]] | None = None
         self.built = time.time()
+        rows = list(rows)
+        # A bonus song that isn't on the matched release has no release ID: it's still on the album it lies with.
+        releases: dict[tuple[str, str, str], set[str]] = {}
+        for path, _size, _mtime, track in rows:
+            tags = track.get("tags") or {}
+            if release := _mbid(tags, "musicbrainz_albumid"):
+                releases.setdefault(_beside(path, tags), set()).add(release)
+        self._releases = {k: next(iter(v)) for k, v in releases.items() if len(v) == 1 and k[2]}
         for path, size, mtime, track in rows:
             if track.get("error"):
                 continue
             self._add(path, size, mtime, track)
         self._finish()
         self._artist_seen.clear()
+        self._releases.clear()
 
     def _artist(self, name: str, mbid: str = "", sort: str = "") -> Artist:
         aid = artist_id(name)
@@ -274,7 +290,7 @@ class Catalog:
         album_name = _first(tags, "album")
         album_artists = _all(tags, "albumartist") or _all(tags, "artist")[:1] or ["Unknown artist"]
         lead = album_artists[0]
-        album_id = album_id_of(path, tags)
+        album_id = album_id_of(path, tags, self._releases.get(_beside(path, tags), ""))
         song = Song(make_id("s", path), path, track, size or 0, (mtime or 0) / 1e9, album_id, artist_id(lead), _cat=self)
         song.fp = fingerprint(tags, track.get("duration") or 0)
         song.added = self._added.get(path) or song.mtime

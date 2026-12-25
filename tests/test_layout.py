@@ -1081,3 +1081,32 @@ def test_snow_settles_on_the_player_and_stays_thin(page):
     assert bank.count() == 1
     page.evaluate("fest.setFestive(false)")
     assert bank.count() == 0
+
+
+def test_every_window_blurs_the_page_the_same(page):
+    """One light blur behind all of them, notifications and the account panel too, made by blurring the page:
+    a blurred backdrop is worked out again for every frame that scrolls over it (#15)."""
+    blur = "() => getComputedStyle(document.querySelector('.app')).filter"
+    page.add_style_tag(content=".app { transition: none !important; }")
+    assert page.evaluate(blur) == "none"
+    page.evaluate("""async () => { const at = document.querySelector('script[type=module]').src;
+      (await import(new URL('js/coverview.js', at).href)).openCoverView('/api/art?path=x', { title: 'x' }); }""")
+    page.evaluate("() => document.querySelectorAll('dialog[open]').forEach((d) => d.close())")
+    seen = page.evaluate("""() => [...document.querySelectorAll('dialog')].map((d) => { d.showModal();
+      const got = [d.id || d.className, getComputedStyle(document.querySelector('.app')).filter, getComputedStyle(d, '::backdrop').backdropFilter || 'none'];
+      d.close(); return got; })""")
+    assert len(seen) > 20
+    for name, behind, backdrop in seen:
+        assert (behind, backdrop) == ("none" if name == "player-dialog" else "blur(3px)", "none"), name
+    page.evaluate("document.querySelector('#notif-btn').click()")
+    page.locator("#notif-panel").wait_for()
+    assert page.evaluate(blur) == "blur(3px)"
+    page.keyboard.press("Escape")
+    page.wait_for_function("() => getComputedStyle(document.querySelector('.app')).filter === 'none'")
+    # A question over a window: the window goes back a step too, and comes forward again after.
+    page.evaluate("""async () => { const at = document.querySelector('script[type=module]').src, dom = await import(new URL('js/dom.js', at).href);
+      dom.openDialog(document.querySelector('#settings-dialog')); dom.openDialog(document.querySelector('#confirm-dialog')); }""")
+    window = "() => getComputedStyle(document.querySelector('#settings-dialog')).filter"
+    assert page.evaluate(window) == "blur(3px)"
+    page.evaluate("document.querySelector('#confirm-dialog').close()")
+    page.wait_for_function("() => getComputedStyle(document.querySelector('#settings-dialog')).filter === 'none'")
