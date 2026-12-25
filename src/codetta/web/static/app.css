@@ -1975,9 +1975,10 @@ textarea.org-pattern { display: block; width: 100%; min-height: 40px; resize: ve
   --np-w: min(580px, calc(100vw - 32px));
   position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 90;
   width: var(--np-w); height: 68px; transform: translateX(-50%);
-  border-radius: 34px; overflow: hidden;
+  border-radius: 34px;
   background: var(--surface-raised); border: 1px solid var(--border-strong); box-shadow: var(--shadow-lg);
 }
+.np-clip { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
 .np-inner { display: flex; align-items: center; gap: 12px; height: 100%; padding: 0 10px 0 10px; }
 .np-art {
   width: 48px; height: 48px; flex: none; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
@@ -4263,6 +4264,7 @@ dialog.player-sheet.ps-app {
     border: 0; border-top: 1px solid var(--border); border-radius: 0; overflow: visible; box-shadow: none; background: var(--surface-raised);
     -webkit-backdrop-filter: none; backdrop-filter: none; animation: none; }
   html.desk .now-playing[hidden] { display: none; }
+  html.desk .np-clip { overflow: visible; }
   html.desk .now-playing.np-enter, html.desk .now-playing.np-leave, html.desk .now-playing.np-swap, html.desk .now-playing.np-enter .np-inner, html.desk .now-playing.np-enter .np-seek { animation: none; }
   html.desk .np-inner { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 24px; padding: 0 18px; }
   html.desk .np-left, html.desk .np-mid, html.desk .np-right { display: flex; align-items: center; gap: 12px; min-width: 0; }
@@ -5375,6 +5377,11 @@ html[data-festive] .ps-app .ps-seek::-moz-range-progress { height: 6px; backgrou
 [data-theme="dark"] .festive-snow i { box-shadow: 0 0 4px rgba(255, 255, 255, 0.5); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .festive-snow i { box-shadow: 0 0 4px rgba(255, 255, 255, 0.5); } }
 @keyframes festive-fall { to { transform: translate3d(var(--drift), calc(100vh + 24px), 0); } }
+
+/* …and settling on the player: a thin cap of it along the top edge (festive.js draws the shape). */
+.festive-bank { position: absolute; left: -1px; top: -1px; width: calc(100% + 2px); height: 1px; overflow: visible; pointer-events: none; z-index: 1; }
+.festive-bank path { fill: #fbfdff; stroke: rgba(70, 95, 130, 0.3); stroke-width: 0.6; stroke-linejoin: round; }
+.np-leave .festive-bank { opacity: 0; transition: opacity 120ms ease; }
 
 @media (prefers-reduced-motion: reduce) {
   html[data-festive] .search::before, html[data-festive] .search::after { animation: none; }

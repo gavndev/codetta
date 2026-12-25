@@ -1064,10 +1064,11 @@ function npBuild() {
     e.vol.style.setProperty("--pos", `${e.vol.value}%`);
     try { localStorage.setItem("codetta-volume", e.vol.value); } catch { /* private mode */ }
   });
-  box.replaceChildren(h("div", { class: "np-inner" },
+  // Clipped to the bar's round ends here, not on the bar itself: snow can sit on top of that (festive.js).
+  box.replaceChildren(h("div", { class: "np-clip" }, h("div", { class: "np-inner" },
     h("div", { class: "np-left" }, e.expand, e.art, e.info, e.heart),
     h("div", { class: "np-mid" }, e.shuffle, e.prev, e.play, e.next, e.auto, e.time),
-    h("div", { class: "np-right" }, e.fmt, e.sleep, e.panel, h("span", { class: "np-more np-volico", "aria-hidden": "true" }, icon("volume")), e.vol, e.close)), e.seek);
+    h("div", { class: "np-right" }, e.fmt, e.sleep, e.panel, h("span", { class: "np-more np-volico", "aria-hidden": "true" }, icon("volume")), e.vol, e.close)), e.seek));
   box.setAttribute("role", "region");
   box.setAttribute("aria-label", "Now playing");
   npSwipes(box);

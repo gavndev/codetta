@@ -514,6 +514,12 @@ def test_a_song_picked_up_from_another_device_waits_in_one_small_pill(page):
         if tabbar.is_visible():
             assert not overlap(rect(pill), rect(tabbar))
         assert rect(pill)["right"] - rect(pill)["left"] < 360  # it hugs its words
+    # The holiday snow settles on it too, without getting in the way.
+    page.evaluate("""async () => { window.fest = await import(document.querySelector('script[type=module]').src.replace(/app\\.js.*/, 'js/festive.js'));
+      fest.setFestive(true); fest.setSnow(true); }""")
+    page.locator("#resume-pill > .festive-bank path").wait_for(state="attached")
+    assert covered(pill) == "" and rect(page.locator("#resume-pill > .festive-bank path"))["top"] < rect(pill)["top"]
+    page.evaluate("fest.setSnow(false); fest.setFestive(false)")
     pill.click()
     player(page).wait_for(state="visible")
     page.wait_for_timeout(400)
@@ -1047,3 +1053,31 @@ def test_a_long_greeting_leaves_stats_beside_it(page):
         assert abs(stats["right"] - rect(page.locator(".yours-hello"))["right"]) < 1
         if os.environ.get("SHOTS"):
             page.screenshot(path=f"{os.environ['SHOTS']}/hello.png")
+
+
+def test_snow_settles_on_the_player_and_stays_thin(page):
+    """The holiday snow gathers on top of the player: on its edge, out of the way of taps, never deep, and it can be shovelled off."""
+    page.evaluate("""async () => { window.fest = await import(document.querySelector('script[type=module]').src.replace(/app\\.js.*/, 'js/festive.js'));
+      const now = Date.now; window.later = (s) => { Date.now = () => now() + s * 1000; }; fest.setFestive(true); fest.setSnow(true); }""")
+    bank = page.locator("#now-playing > .festive-bank path")
+    if page.evaluate("matchMedia('(prefers-reduced-motion: reduce)').matches"):
+        assert bank.count() == 0
+        return
+    bank.wait_for(state="attached")
+    tall = lambda: rect(player(page))["top"] - rect(bank)["top"]  # noqa: E731
+    first = tall()
+    page.evaluate("() => { later(3600); dispatchEvent(new Event('resize')); document.querySelector('#now-playing').append(document.createComment('')); }")
+    page.wait_for_timeout(300)
+    if os.environ.get("LAYOUT_SHOTS"):
+        page.evaluate("document.documentElement.dataset.theme = 'dark'")
+        page.screenshot(path=f"{os.environ['LAYOUT_SHOTS']}/snow-{page.layout}.png")
+    assert 0 < first < tall() < 9, (first, tall())
+    box, bar = rect(bank), rect(player(page))
+    assert box["left"] >= bar["left"] - 2 and box["right"] <= bar["right"] + 2
+    check_player(page)
+    page.evaluate("fest.setBank(false)")
+    assert bank.count() == 0 and page.locator(".festive-snow").count() == 1
+    page.evaluate("fest.setBank(true)")
+    assert bank.count() == 1
+    page.evaluate("fest.setFestive(false)")
+    assert bank.count() == 0

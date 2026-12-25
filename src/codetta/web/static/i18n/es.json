@@ -4024,6 +4024,9 @@
   "You may have this": "Puede que la tengas",
   "Your copy is better": "Tu copia es mejor",
   "{n} copies found: pick one": "{n} copias encontradas: elige una",
-  "{n} files can't be read": "{n} archivos no se pueden leer"
+  "{n} files can't be read": "{n} archivos no se pueden leer",
+  "Shovel the player": "Quitar la nieve del reproductor",
+  "Let it settle": "Que cuaje",
+  "Snow on the player": "Nieve en el reproductor"
  }
 }

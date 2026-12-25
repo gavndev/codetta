@@ -8,7 +8,7 @@
 export const SYNCED = new Set([
   "codetta-theme", "codetta-lang", "codetta-folder-view", "codetta-layout", "codetta-yours-menu",
   "codetta-advanced", "codetta-album-bg", "codetta-mark-heart", "codetta-mark-star", "codetta-mark-badge", "codetta-motion", "codetta-autoplay", "codetta-autoplay-mode",
-  "codetta-smart-shuffle", "codetta-quality-badges", "codetta-festive", "codetta-festive-snow",
+  "codetta-smart-shuffle", "codetta-quality-badges", "codetta-festive", "codetta-festive-snow", "codetta-festive-bank",
   "codetta-stats-period", "codetta-yours-played",
   "codetta-missing-off", "codetta-missing-show", "codetta-acoustid-notice", "codetta-sort-albums", "codetta-sort-songs",
 ]);

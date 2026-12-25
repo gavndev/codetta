@@ -28,7 +28,7 @@ import { favsyncSettings } from "./favsync.js";
 import { backupSettings } from "./backup.js";
 import { myMusicApps, peopleSettings } from "./people.js";
 import { bellChanged, pushSettings } from "./push.js";
-import { festiveOn, setFestive, setSnow, snowOn } from "./festive.js";
+import { bankOn, festiveOn, setBank, setFestive, setSnow, snowOn } from "./festive.js";
 import { openMixMaker } from "./mixmaker.js";
 
 const ALL_SECTIONS = [
@@ -292,6 +292,7 @@ function drawFestiveEgg() {
   setKids(box, h("span", { class: "festive-egg-on" }, wreath(), "Happy holidays!"),
     h("span", { class: "festive-egg-links" },
       h("button", { class: "link-btn", type: "button", onclick: () => { setSnow(!snowOn()); redraw(); } }, snowOn() ? "Stop the snow" : "Let it snow"),
+      snowOn() ? h("button", { class: "link-btn", type: "button", title: "Snow on the player", onclick: () => { setBank(!bankOn()); redraw(); } }, bankOn() ? "Shovel the player" : "Let it settle") : null,
       h("button", { class: "link-btn", type: "button", onclick: () => { setFestive(false); redraw(); toast("Packed away until next year"); } }, "Put it away")));
 }
 
