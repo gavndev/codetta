@@ -552,7 +552,8 @@ dialog.sheet.small { width: min(420px, calc(100vw - 32px)); }
    Physical left/right (not start/end): plaintext text-align:start would follow the name's own script. */
 .track-row .col-title, .track-row .col-artist, .track-row .col-album, .folder-name, .act-msg,
 .profile-name, .editor-title h2, .editor-title p, .preview-item .name, .raw-value, .mb-file-name,
-.al-msg, .lyrics-preview, .query-chip { text-align: left; }
+.al-msg, .lyrics-preview, .query-chip, .mb-cand-title, .mb-cand-artist, .mb-cand-meta, .mb-diff-val,
+.mbx-card-text, .mbx-artist-text, .mbx-t { text-align: left; }
 .skipped-note { color: var(--warning); cursor: help; }
 .track-row:not(.head) { cursor: pointer; }
 /* Rows off-screen are skipped for layout and painting until scrolled to:
@@ -1766,7 +1767,7 @@ dialog.sheet.wide { width: min(760px, calc(100vw - 32px)); }
 .mb-group-more { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; min-height: 32px; }
 .mb-group-more svg { width: 14px; height: 14px; transition: transform var(--dur-fast) ease; }
 .mb-group.open .mb-group-more svg { transform: rotate(90deg); }
-.mb-group-fields { display: grid; gap: 2px; padding: 0 0 10px 28px; }
+.mb-group-fields { display: grid; gap: 2px; padding: 0; padding-block-end: 10px; padding-inline-start: 28px; }
 .mb-group-fields .check { margin: 0; min-height: 32px; font-size: 13px; }
 .mb-hand { margin: 12px 0 4px; padding: 8px 14px; border: 1px solid var(--border); border-radius: 12px; }
 /* "Organize after writing" is a card of its own between the options and the list: room around it, and inside it. */
@@ -1783,10 +1784,10 @@ dialog.sheet.wide { width: min(760px, calc(100vw - 32px)); }
 .mb-file.ok .mb-file-icon { color: var(--success); }
 .mb-file.check .mb-file-icon, .mb-file.skip .mb-file-icon { color: var(--warning); }
 .mb-file-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; unicode-bidi: plaintext; }
-.mb-file .note { font-size: 12px; color: var(--muted); margin: 4px 0 0 30px; }
+.mb-file .note { font-size: 12px; color: var(--muted); margin: 4px 0 0; margin-inline-start: 30px; }
 .mb-file.check .mb-file-head + .note, .mb-file.skip .mb-file-head + .note { color: var(--warning); }
 .mb-file.error .mb-file-name { color: var(--danger); }
-.mb-diff { margin: 4px 0 0 30px; }
+.mb-diff { margin: 4px 0 0; margin-inline-start: 30px; }
 .mb-diff summary { font-size: 12px; color: var(--accent); cursor: pointer; min-height: 28px; display: inline-flex; align-items: center; }
 .mb-diff-list { margin-top: 4px; }
 .mb-diff-row { display: grid; grid-template-columns: minmax(90px, 30%) minmax(0, 1fr); gap: 10px; padding: 4px 0; font-size: 13px; border-top: 1px solid var(--rule); }
@@ -5877,6 +5878,13 @@ html[dir="rtl"] .mb-file-name,
 html[dir="rtl"] .al-msg,
 html[dir="rtl"] .lyrics-preview,
 html[dir="rtl"] .query-chip,
+html[dir="rtl"] .mb-cand-title,
+html[dir="rtl"] .mb-cand-artist,
+html[dir="rtl"] .mb-cand-meta,
+html[dir="rtl"] .mb-diff-val,
+html[dir="rtl"] .mbx-card-text,
+html[dir="rtl"] .mbx-artist-text,
+html[dir="rtl"] .mbx-t,
 html[dir="rtl"] .switch-title[dir="auto"] { text-align: right; }
 html[dir="rtl"] .picker-head .icon-btn svg { transform: none; }
 html[dir="rtl"] .group:not([open]) > summary::after,
@@ -5888,6 +5896,7 @@ html[dir="rtl"] .sk-search .btn { border-radius: 7px 0 0 7px; margin: -1px 0 -1p
 html[dir="rtl"] .copy-ask .copy-row dd { margin: 0 auto 0 0; }
 html[dir="rtl"] .notice-bar .notice-close { margin: -10px auto -10px -6px; }
 html[dir="rtl"] .mb-find.split .mb-find-inner { border-radius: 0 calc(var(--mb-r) - var(--mb-edge)) calc(var(--mb-r) - var(--mb-edge)) 0; }
+html[dir="rtl"] .mb-find-more { border-radius: calc(var(--mb-r) - var(--mb-edge)) 0 0 calc(var(--mb-r) - var(--mb-edge)); }
 html[dir="rtl"] .mb-edition { border-radius: calc(var(--mb-r) - var(--mb-edge)) 0 0 calc(var(--mb-r) - var(--mb-edge)); }
 html[dir="rtl"] .st-bar { border-radius: 4px 4px 0 0; }
 html[dir="rtl"] .st-hbar-fill { border-radius: 4px 0 0 4px; }
