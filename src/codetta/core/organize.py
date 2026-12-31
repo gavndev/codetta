@@ -216,7 +216,7 @@ class Source:
         key = key.strip().lower()
         key = ALIASES.get(key, key)
         if key in ("tracknumber", "discnumber"):
-            n = _number(_first(self.tags, key))
+            n = _number(self.number_tag(key))
             return str(n) if n is not None else ""
         if key.startswith("_") or key in ("totaldiscs", "disctotal", "totaltracks", "tracktotal", "library",
                                           "track", "disc", "disctrack", "year", "originalyear", "ext", "format", "filename"):

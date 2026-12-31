@@ -576,6 +576,35 @@ def test_the_sleep_timer_opens_in_reach_and_shows_the_time_left(page):
             assert covered(b) == "", b.get_attribute("class")
 
 
+@pytest.mark.parametrize("page", ["phone"], indirect=True)
+def test_player_album_name_opens_its_home_page(page):
+    """From <album> in the full player opens the album's Home page, not its Library folder."""
+    page.locator(".np-info").click()
+    page.locator("#player-dialog .ps-from").wait_for()
+    page.locator("#player-dialog .ps-from").click()
+    end = time.time() + 6
+    while time.time() < end and not page.evaluate("location.hash").startswith("#yours/album/"):
+        page.wait_for_timeout(50)
+    assert page.evaluate("location.hash").startswith("#yours/album/")
+
+
+@pytest.mark.parametrize("page", ["phone", "desktop"], indirect=True)
+def test_four_choices_or_more_are_a_menu(page):
+    """Settings: up to three choices sit side by side, on one line; four or more are a drop-down."""
+    page.evaluate("""async () => { const src = document.querySelector('script[type=module]').src.replace(/app\\.js.*/, 'js/settings.js'); (await import(src)).openSettings('general'); }""")
+    menu = page.locator("#set-general select[aria-label='Album colours']")
+    menu.wait_for()
+    page.wait_for_timeout(400)
+    for seg in page.locator("#settings-dialog .segmented:visible").all():
+        tops = {round(b.bounding_box()["y"]) for b in seg.locator("button").all()}
+        assert seg.locator("button").count() <= 3 and len(tops) == 1
+    box, body = menu.bounding_box(), page.locator("#set-general").bounding_box()
+    assert covered(menu) == "" and box["x"] >= body["x"] and box["x"] + box["width"] <= body["x"] + body["width"]
+    assert box["height"] >= (44 if page.layout == "phone" else 30)
+    menu.select_option("gradient")
+    assert page.evaluate("() => localStorage.getItem('codetta-album-bg')") == "gradient"
+
+
 def test_album_colours_stay_behind_everything_and_go_when_you_leave(page):
     """Album colours (off by default) put a fixed layer of the cover's colours behind Home's album page,
     and borrow the dark or light theme for it. Nothing on the page may end up under the layer, the

@@ -291,6 +291,8 @@ def test_old_id3_number_tags_count_for_organizing(tmp_path):
     move = plan_moves(tmp_path, [track], DEFAULT_PATTERN)[0]
     assert move.dst == "Coda Collective/Fixture Album (2024)/2-03 Test Track.mp3"
     assert render("{track}/{disc}/{totaltracks}/{totaldiscs}", track, multi_disc=True) == "03/2/10/2.mp3"
+    assert render("%tracknumber% - %title%", track, multi_disc=True) == "3 - Test Track.mp3"
+    assert render("%discnumber%/%tracknumber% - %title%", track, multi_disc=True) == "2/3 - Test Track.mp3"
 
 
 def test_apply_logs_and_undoes(client):
