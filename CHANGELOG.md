@@ -2,7 +2,7 @@
 
 All notable changes to Codetta. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.25.8 (2026-12-31)
 
 - **Right-to-left fixes in Match.** The matching dialog's text, field differences and split Match button line up properly in Arabic. Thanks to [Music47ell](https://github.com/Music47ell) ([#79](https://github.com/gavndev/codetta/pull/79)).
 
