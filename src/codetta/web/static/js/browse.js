@@ -627,7 +627,8 @@ function openInHarmony() {
 /** "Match on MusicBrainz" ("Match" on phones), with a chevron for Deezer, iTunes, Discogs and Harmony (a split button). */
 export function mbFindButton(where) {
   const mbOn = connectionOn("musicbrainz");
-  const others = [["deezer", "Match on Deezer"], ["itunes", "Match on iTunes"], ["discogs", "Match on Discogs"]].filter(([s]) => connectionOn(s));
+  const others = [["deezer", "Match on Deezer"], ["itunes", "Match on iTunes"], ["discogs", "Match on Discogs"],
+    ["bandcamp", "Match on Bandcamp"]].filter(([s]) => connectionOn(s));
   const main = h("button", {
     class: "mb-find-inner", type: "button", onclick: () => openMusicBrainz(),
     "aria-label": mbOn ? "Match on MusicBrainz" : "Match album",

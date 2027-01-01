@@ -126,6 +126,25 @@ class _SameServerRedirects(urllib.request.HTTPRedirectHandler):
 own_server_opener = urllib.request.build_opener(_SameServerRedirects)
 
 
+class _CheckedRedirects(urllib.request.HTTPRedirectHandler):
+    """Follow https redirects, but only to addresses the caller allows (Bandcamp's own pages)."""
+
+    def __init__(self, check: Callable[[str], bool]) -> None:
+        super().__init__()
+        self.check = check
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if req.full_url.startswith("https://") and not newurl.startswith("https://"):
+            raise ProviderError("The service tried to redirect to an insecure address")
+        if not self.check(newurl):
+            raise ProviderError("The service tried to redirect somewhere unsafe")
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None and not _same_host(req.full_url, newurl):
+            new.headers.pop("Authorization", None)
+            new.unredirected_hdrs.pop("Authorization", None)
+        return new
+
+
 def _named(service: str) -> str:
     """The service's name to start a sentence with: "The lyrics service", and MusicBrainz stays MusicBrainz."""
     return service[:1].upper() + service[1:]
@@ -133,15 +152,17 @@ def _named(service: str) -> str:
 
 def http_get(url: str, user_agent: str, *, accept: str = "application/json", max_bytes: int = MAX_RESPONSE_BYTES,
              service: str = "the lyrics service", allow_http: bool = False, timeout: float = TIMEOUT,
-             headers: dict | None = None) -> bytes | None:
+             headers: dict | None = None, redirect_check: Callable[[str], bool] | None = None) -> bytes | None:
     """GET a provider URL, size- and time-limited. None means 404 (not found).
 
-    Only https, unless ``allow_http`` (a self-hosted mirror the admin set up)."""
+    Only https, unless ``allow_http`` (a self-hosted mirror the admin set up).
+    ``redirect_check`` (url -> ok?): follow redirects only to addresses it allows."""
     if not (url.startswith("https://") or (allow_http and url.startswith("http://"))):
         raise ProviderError("Providers must use https")
     req = urllib.request.Request(url, headers={**(headers or {}), "User-Agent": user_agent, "Accept": accept})
+    opener = _opener if redirect_check is None else urllib.request.build_opener(_CheckedRedirects(redirect_check))
     try:
-        with _opener.open(req, timeout=timeout) as res:  # nosec B310: http(s) only, fixed provider hosts
+        with opener.open(req, timeout=timeout) as res:  # nosec B310: http(s) only, fixed provider hosts
             data = res.read(max_bytes + 1)
     except urllib.error.HTTPError as exc:
         if exc.code == 404:
@@ -204,11 +225,13 @@ def http_send_json(url: str, user_agent: str, payload: object, *, service: str,
         with _opener.open(req, timeout=TIMEOUT) as res:  # nosec B310: fixed https provider URL
             data = res.read(max_bytes + 1)
     except urllib.error.HTTPError as exc:
-        if exc.code in (429, 503):
-            raise ProviderError(f"{_named(service)} is busy right now. Try again in a moment.") from exc
-        raise ProviderError(f"{_named(service)} answered with an error ({exc.code})") from exc
+        if exc.code in (429, 502, 503, 504):
+            raise ProviderError(f"{_named(service)} is busy right now. Try again in a moment.",
+                                transient=True, retry_after=_retry_after(exc)) from exc
+        raise ProviderError(f"{_named(service)} answered with an error ({exc.code})",
+                            transient=exc.code == 500) from exc
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        raise ProviderError(f"Couldn't reach {service}. Is the server online?") from exc
+        raise ProviderError(f"Couldn't reach {service}. Is the server online?", transient=True) from exc
     if len(data) > max_bytes:
         raise ProviderError(f"{_named(service)} sent an unexpectedly large answer")
     try:

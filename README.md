@@ -91,7 +91,7 @@ tracklist, garbled text, lyrics and ReplayGain.
 ### Match albums on MusicBrainz
 
 Official titles, credits, dates and covers, reviewed file by file. Pick your edition, or match loose
-songs by sound. Discogs, Deezer and iTunes help with what MusicBrainz doesn't have.
+songs by sound. Discogs, Deezer, iTunes and Bandcamp help with what MusicBrainz doesn't have.
 
 <p align="center">
   <img src="docs/media/match.webp" alt="Matching Rumours on MusicBrainz: the releases found, the one picked, then Other editions to switch to a CD edition, with the changes listed per file" width="900">
@@ -111,7 +111,7 @@ own or after a quick look from you.
 - **Organize** renames and moves files with a pattern like `{albumartist}/{album} ({year})/{disctrack} {title}`, with a preview and undo.
 - **Auto-match and Library health** work through what you have: split albums, missing tracks, damaged audio and duplicates.
 - **Replace a song's file** with a better copy, and its tags, cover, plays and playlists stay.
-- **Search** by any tag (`genre: rap year: 2024`), and beyond your library with `!mb`, `!dg`, `!dz` or `!it`.
+- **Search** by any tag (`genre: rap year: 2024`), and beyond your library with `!mb`, `!dg`, `!dz`, `!it` or `!bc`.
 
 ## Listen to it
 

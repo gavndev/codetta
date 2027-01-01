@@ -126,8 +126,8 @@ def register(app, shared) -> None:
             **writable_out(),
             "lyrics_lookup": connections.enabled("lyrics"),
             "musicbrainz": connections.enabled("musicbrainz"),
-            # Album matching works with any of MusicBrainz, Deezer or iTunes switched on.
-            "matching": any(connections.enabled(c) for c in ("musicbrainz", "deezer", "itunes", "discogs")),
+            # Album matching works with any of MusicBrainz, Deezer, iTunes, Discogs or Bandcamp switched on.
+            "matching": any(connections.enabled(c) for c in ("musicbrainz", "deezer", "itunes", "discogs", "bandcamp")),
             "replaygain": shared.meter.available,
             "converts": shared.playable.available,  # songs a browser can't play, as FLAC (core/playable.py)
             # How Autoplay can pick songs here: AudioMuse only while it's connected and set up.

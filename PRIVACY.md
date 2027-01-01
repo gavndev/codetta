@@ -30,6 +30,7 @@ Out of the box Codetta never connects to the internet. Online features are
 | MusicBrainz | the album and artist names you search for, and the release IDs you pick. The features you switch on ask by themselves too: the Inbox and Auto-match for the albums they work on, Library health for updates to matched albums, and artist pages for an artist's albums | musicbrainz.org, coverartarchive.org |
 | Deezer | the album and artist names you search for, the IDs of albums you pick, the names of artists whose pictures Codetta shows, and the artist playing when Autoplay needs more songs | api.deezer.com, its image server |
 | iTunes | the album and artist names you search for, and the IDs of albums you pick | itunes.apple.com, is1-ssl.mzstatic.com |
+| Bandcamp | the album and artist names you search for, the Bandcamp album links or IDs you pick, and requests for those albums' public pages and cover images | bandcamp.com, f4.bcbits.com |
 | Discogs | the album and artist names you search for, the IDs of releases you pick, and your Discogs token (in a header, to Discogs only) | api.discogs.com, i.discogs.com |
 | AcoustID | a fingerprint of each track's sound (a short code, never the audio) and its length, when you press Listen or the Inbox identifies a song by sound, with your AcoustID account's key if you connected one | api.acoustid.org |
 | LRCLIB lyrics | a track's artist, title, album and length, when you press Find lyrics (for one song, an album or the whole library) or open the lyrics of a playing song that has none | lrclib.net |

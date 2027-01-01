@@ -3583,6 +3583,11 @@ dialog:focus { outline: none; }
 .bang-chip.bang-dg { background: linear-gradient(115deg, #1f1f1f, #4a4a4a); }
 .search.banged:has(.bang-dg):focus-within { box-shadow: 0 0 0 2px #4a4a4a; }
 .src-badge.discogs { background: linear-gradient(115deg, #1f1f1f, #4a4a4a); }
+.bang-chip.bang-bc { background: #408294; }
+.search.banged:has(.bang-bc):focus-within { box-shadow: 0 0 0 2px #408294; }
+.src-badge.bandcamp { background: #408294; }
+.brand-logo.bandcamp { fill: #408294; }
+.bang-chip.bang-bc .brand-logo { fill: #fff; }
 
 /* Artist names you can tap (album header, Artist column, player): text until pointed at. */
 .artist-link { all: unset; cursor: pointer; color: inherit; font: inherit; border-radius: 4px; overflow-wrap: anywhere; }

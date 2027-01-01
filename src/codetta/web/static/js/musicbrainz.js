@@ -76,7 +76,7 @@ export async function openMusicBrainz({ source = "auto", refresh = false } = {})
   openMusicBrainzFor(mbTarget(), { source, refresh });
 }
 
-const SOURCE_NAMES = { auto: "MusicBrainz", deezer: "Deezer", itunes: "iTunes", discogs: "Discogs" };
+const SOURCE_NAMES = { auto: "MusicBrainz", deezer: "Deezer", itunes: "iTunes", discogs: "Discogs", bandcamp: "Bandcamp" };
 const sourceName = () => (mb.source === "auto" && !connectionOn("musicbrainz") ? "Deezer and iTunes" : SOURCE_NAMES[mb.source || "auto"]);
 
 /** Open the match dialog for any set of files; ``release`` jumps straight to its review.
@@ -211,7 +211,7 @@ const ownCover = (p) => {
 
 /** "From Deezer": a match that isn't MusicBrainz's says where it's from. */
 export const sourceBadge = (c) => (c?.source && c.source !== "musicbrainz"
-  ? h("span", { class: `src-badge ${c.source}` }, { deezer: "From Deezer", itunes: "From iTunes", discogs: "From Discogs" }[c.source] || c.source) : null);
+  ? h("span", { class: `src-badge ${c.source}` }, { deezer: "From Deezer", itunes: "From iTunes", discogs: "From Discogs", bandcamp: "From Bandcamp" }[c.source] || c.source) : null);
 
 export function mbMeta(c) {
   // Any of these can be missing (an older inbox entry may hold only a release's ID, #4).
@@ -224,7 +224,7 @@ function renderMbSearch() {
   const album = h("input", { type: "text", value: mb.query.album, dir: "auto", autocomplete: "off", spellcheck: "false", "aria-label": "Album" });
   const artist = h("input", { type: "text", value: mb.query.artist, dir: "auto", autocomplete: "off", spellcheck: "false", "aria-label": "Artist" });
   const link = h("input", { type: "text", value: mb.query.link, autocomplete: "off", spellcheck: "false", inputmode: "url",
-    placeholder: "MusicBrainz, Apple Music or Deezer link (or an iTunes ID)", "aria-label": "Release link from MusicBrainz, Apple Music or Deezer" });
+    placeholder: "MusicBrainz, Apple Music, Deezer, Discogs or Bandcamp link (or an iTunes ID)", "aria-label": "Release link from MusicBrainz, Apple Music, Deezer, Discogs or Bandcamp" });
   for (const [input, key] of [[album, "album"], [artist, "artist"], [link, "link"]]) {
     input.addEventListener("input", () => { mb.query[key] = input.value; });
   }
@@ -289,12 +289,12 @@ function renderMbSearch() {
       h("label", { class: "field" }, h("span", { class: "field-label" }, "Album"), album),
       h("label", { class: "field" }, h("span", { class: "field-label" }, "Artist"), artist),
       h("button", { class: "btn", type: "submit", disabled: mb.busy === "sound" }, icon("search"), "Search")),
-    catalogOnly ? null : h("form", { class: "mb-link", onsubmit: useLink },
+    catalogOnly && mb.source !== "bandcamp" ? null : h("form", { class: "mb-link", onsubmit: useLink },
       h("label", { class: "field" }, h("span", { class: "field-label" }, "Or paste a release link"), link),
       h("button", { class: "btn", type: "submit", disabled: mb.busy === "sound" }, "Use link")),
     list);
   const credit = { deezer: ["Deezer", "https://www.deezer.com"], itunes: ["iTunes", "https://music.apple.com"],
-    discogs: ["Discogs", "https://www.discogs.com"] }[mb.source] || ["MusicBrainz", "https://musicbrainz.org"];
+    discogs: ["Discogs", "https://www.discogs.com"], bandcamp: ["Bandcamp", "https://bandcamp.com"] }[mb.source] || ["MusicBrainz", "https://musicbrainz.org"];
   setKids($("#mb-foot"),
     h("span", { class: "mb-credit" }, "Data from ", h("a", { href: credit[1], target: "_blank", rel: "noopener noreferrer" }, credit[0])),
     h("span", { class: "spacer" }),
@@ -549,13 +549,15 @@ function renderMbReview() {
         h("div", { class: "mb-cand-title", dir: "auto" }, r.title, r.disambiguation ? h("span", { class: "mb-dis" }, ` (${r.disambiguation})`) : null),
         h("div", { class: "mb-cand-artist", dir: "auto" }, r.artist),
         h("div", { class: "mb-cand-meta" }, mbMeta(r)),
+        r.unmapped_credits?.length ? h("div", { class: "mb-cand-meta" }, "Unrecognized credits (not written): ",
+          h("span", { dir: "auto", translate: "no" }, r.unmapped_credits.join("; "))) : null,
         h("div", { class: "mb-release-links" },
           mb.refresh ? null : h("button", { class: "link-btn", type: "button", onclick: () => { mbStop(); mb.release = null; renderMbSearch(); } }, "Choose another release"),
           r.source === "musicbrainz" && connectionOn("musicbrainz") && !mb.refresh ? h("button", { class: "link-btn", type: "button", "aria-expanded": String(!!mb.showEditions),
             onclick: () => { mb.showEditions = !mb.showEditions; renderMbReview(); if (mb.showEditions) loadEditions(r.id); } }, "Other editions") : null,
           h("a", { href: r.url, target: "_blank", rel: "noopener noreferrer" },
             // A match can come from another catalog: say whose page this opens (#60).
-            { deezer: "View on Deezer", itunes: "View on Apple Music", discogs: "View on Discogs" }[r.source] || "View on MusicBrainz")))),
+            { deezer: "View on Deezer", itunes: "View on Apple Music", discogs: "View on Discogs", bandcamp: "View on Bandcamp" }[r.source] || "View on MusicBrainz")))),
     mb.showEditions ? editionsList(r.id) : null,
     mb.error ? h("div", { class: "error-box" }, mb.error) : null,
     h("div", { class: "field" }, h("span", { class: "field-label" }, "Include"), groups),
@@ -566,7 +568,7 @@ function renderMbReview() {
       h("fieldset", { class: "field" }, h("legend", { class: "field-label" }, "Cover"),
         segmented("mb-cover", r.has_cover === false ? "none" : mb.cover,
           [["missing", "Where missing"], ["all", "Replace all"], ["none", "Leave"]], (v) => { mb.cover = v; }, r.has_cover === false),
-        r.has_cover === false ? h("p", { class: "hint" }, "This release has no cover art on the Cover Art Archive.") : null,
+        r.has_cover === false ? h("p", { class: "hint" }, "This release has no cover art.") : null,
         r.source === "musicbrainz" && r.has_cover !== false && mb.cover !== "none" ? coverChooser(r.id) : null)),
     p.rules?.on ? rulesChoice(p.rules.on) : null,
     canFile() ? fileChoice() : null,

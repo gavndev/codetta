@@ -719,7 +719,7 @@ def summarize(rel: dict) -> dict:
     types = [rg.get("primary-type")] + list(rg.get("secondary-types") or [])
     caa = rel.get("cover-art-archive") or {}
     rg_id = rg.get("id") if isinstance(rg.get("id"), str) and MBID_RE.match(rg.get("id")) else ""
-    return {
+    summary = {
         "id": rel.get("id"),
         "release_group": rg_id,
         "title": rel.get("title") or "",
@@ -742,6 +742,11 @@ def summarize(rel: dict) -> dict:
         "source": rel.get("_source") or "musicbrainz",
         "cover": rel.get("_cover") or None,
     }
+    raw_unmapped = rel.get("_unmapped_credits")
+    unmapped = _unique(raw_unmapped if isinstance(raw_unmapped, list) else [])[:20]
+    if unmapped:
+        summary["unmapped_credits"] = unmapped
+    return summary
 
 
 @dataclass

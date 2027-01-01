@@ -69,8 +69,8 @@ def register(app, shared) -> None:
         return {**g, "in_library": owned_folder(g["artist"], g["title"]) if g["artist"] else None}
 
     @app.get("/api/catalog/search")
-    def catalog_search(source: Literal["deezer", "itunes", "discogs"], q: str = Query(..., min_length=1, max_length=200)) -> dict:
-        """The !dz and !it bangs: albums on Deezer or iTunes, marked when they're already in the library."""
+    def catalog_search(source: Literal["deezer", "itunes", "discogs", "bandcamp"], q: str = Query(..., min_length=1, max_length=200)) -> dict:
+        """The !dz, !it, !dg and !bc bangs: albums on a catalogue, marked when they're already in the library."""
         require_connection(source)
         if sum(ch.isalnum() for ch in q) < 2:
             raise HTTPException(422, "Type at least two letters or numbers.")

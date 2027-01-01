@@ -62,6 +62,7 @@ class Settings:
     ffmpeg: str | None = None  # ffmpeg, for ReplayGain; None = look on PATH
     discogs: bool | None = None  # the Discogs connection (CODETTA_DISCOGS)
     discogs_token: str | None = None  # CODETTA_DISCOGS_TOKEN: set (and lock) the token
+    bandcamp: bool | None = None  # the Bandcamp connection (CODETTA_BANDCAMP)
     slskd: bool | None = None  # Soulseek through the user's slskd
     slskd_url: str | None = None  # CODETTA_SLSKD_URL / _API_KEY: set (and lock) the connection details
     slskd_api_key: str | None = None
@@ -113,6 +114,7 @@ class Settings:
             ffmpeg=(env("FFMPEG") or "").strip() or None,
             discogs=parse_switch(env("DISCOGS")),
             discogs_token=(env("DISCOGS_TOKEN") or "").strip() or None,
+            bandcamp=parse_switch(env("BANDCAMP")),
             index_workers=int(env("INDEX_WORKERS") or 0) if (env("INDEX_WORKERS") or "0").isdigit() else 0,
             slskd=parse_switch(env("SLSKD")),
             slskd_url=(env("SLSKD_URL") or "").strip() or None,
@@ -1031,8 +1033,8 @@ class MBSearchIn(MBTarget):
     album: str = Field("", max_length=500)
     artist: str = Field("", max_length=500)
     release: str = Field("", max_length=500)  # a release link or ID instead of a search
-    # "auto": MusicBrainz first, Deezer / iTunes when it has nothing good. Or just one of those two.
-    source: Literal["auto", "deezer", "itunes", "discogs"] = "auto"
+    # "auto": MusicBrainz first, Deezer / iTunes / Discogs / Bandcamp when it has nothing good. Or just one source.
+    source: Literal["auto", "deezer", "itunes", "discogs", "bandcamp"] = "auto"
 
 
 class MBProposalIn(MBTarget):

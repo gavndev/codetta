@@ -211,6 +211,12 @@ export const BANGS = {
     missing: "Discogs isn't on. Turn it on in Settings → Connections.",
     run: (q) => catalogSearch("discogs", q),
   },
+  bc: {
+    names: ["bc", "bandcamp"], label: "Bandcamp", icon: "bandcamp", about: "Albums on Bandcamp",
+    placeholder: "Search Bandcamp: artists, albums", available: () => connectionOn("bandcamp"),
+    missing: "Bandcamp isn't on. Turn it on in Settings → Connections.",
+    run: (q) => catalogSearch("bandcamp", q),
+  },
 };
 
 // ---- !dz and !it: albums on Deezer or iTunes, in a sheet -------------------------------------------
@@ -218,7 +224,7 @@ export const BANGS = {
 async function catalogSearch(source, q) {
   const query = q.trim();
   if (!query) return;
-  const name = { deezer: "Deezer", itunes: "iTunes", discogs: "Discogs" }[source];
+  const name = { deezer: "Deezer", itunes: "iTunes", discogs: "Discogs", bandcamp: "Bandcamp" }[source];
   if (!enoughText(query)) { toast(`Type at least two letters or numbers to search ${name}.`, "error"); return; }
   const chip = $("#bang-chip");
   chip?.classList.add("busy");
@@ -243,7 +249,7 @@ async function catalogSearch(source, q) {
         ? h("a", { class: "mbx-owned", href: hashFor(a.in_library), title: `In your library: ${a.in_library}`,
           onclick: () => closeDialog($("#confirm-dialog")) }, icon("check"), "In your library")
         : h("span", { class: "catalog-actions" },
-          a.url ? h("a", { class: "link-btn", href: a.url, target: "_blank", rel: "noopener noreferrer" }, `Open on ${{ deezer: "Deezer", itunes: "Apple Music", discogs: "Discogs" }[source]}`) : null,
+          a.url ? h("a", { class: "link-btn", href: a.url, target: "_blank", rel: "noopener noreferrer" }, `Open on ${{ deezer: "Deezer", itunes: "Apple Music", discogs: "Discogs", bandcamp: "Bandcamp" }[source]}`) : null,
           skReady() ? h("button", { class: "link-btn", type: "button", onclick: () => {
             closeDialog($("#confirm-dialog")); setTimeout(() => findOnSlskd(`${a.artist} ${a.title}`.trim()), 250);
           } }, "Find in slskd") : null)));

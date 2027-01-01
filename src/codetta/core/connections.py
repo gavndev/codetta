@@ -54,6 +54,14 @@ CONNECTIONS: tuple[Connection, ...] = (
         ("itunes.apple.com", "is1-ssl.mzstatic.com"), "ITUNES",
     ),
     Connection(
+        "bandcamp", "Bandcamp",
+        "Album details, tags and covers from Bandcamp artists' pages. No account needed. Unofficial public "
+        "pages, so they may change.",
+        "The album and artist names you search for, the Bandcamp album links or IDs you pick, and requests "
+        "for those albums' public pages and cover images.",
+        ("bandcamp.com", "f4.bcbits.com"), "BANDCAMP",
+    ),
+    Connection(
         "applemotion", "Apple Music animated covers",
         "Moving covers in the player and on album pages. Unofficial, so they could stop working.",
         "The album and artist names of albums you play or open, and requests for the album's page and "

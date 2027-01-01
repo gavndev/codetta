@@ -1,12 +1,12 @@
-"""Deezer and iTunes: extra sources for album details and covers, next to MusicBrainz.
+"""Deezer, iTunes, Discogs and Bandcamp: extra sources for album details and covers, next to MusicBrainz.
 
-Both are free and need no account. They're opt-in connections, used when MusicBrainz is off, down,
-or has nothing for an album (new releases often reach Deezer and iTunes first), and for covers the
-Cover Art Archive doesn't have. Only the album and artist names you search for are sent.
+All are free and need no account (Discogs searching needs a token). They're opt-in connections, used when
+MusicBrainz is off, down, or has nothing for an album (new releases often reach stores and Bandcamp first),
+and for covers the Cover Art Archive doesn't have. Only the album and artist names you search for are sent.
 
 Their albums are turned into the same shape as a MusicBrainz release, so matching, the per-file
-review, safe writing and undo all work the same. Ids look like "deezer:302127" / "itunes:1440857781";
-nothing from these sources is ever written as a MusicBrainz ID.
+review, safe writing and undo all work the same. Ids look like "deezer:302127", "itunes:1440857781",
+"discogs:..." or "bandcamp:<album id>"; nothing from these sources is ever written as a MusicBrainz ID.
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ import urllib.parse
 from collections import OrderedDict
 from collections.abc import Callable
 
+from codetta.core import bandcamp as bandcamp_mod
 from codetta.core import discogs as discogs_mod
 from codetta.core.providers import ProviderError
 
@@ -43,7 +44,7 @@ def deezer_artist(fetch: Callable[[str], object], name: str, lenient: bool = Fal
     top = [a for a in found["data"] if isinstance(a, dict) and a.get("id")][:1]
     return top[0] if lenient and top else None
 ITUNES_API = "https://itunes.apple.com"
-SOURCES = ("deezer", "itunes", "discogs")
+SOURCES = ("deezer", "itunes", "discogs", "bandcamp")
 Fetcher = Callable[[str], object]  # url -> parsed JSON (or None)
 
 
@@ -62,7 +63,10 @@ def catalog_link_id(text: str, itunes: bool = False) -> str | None:
     if m:
         return f"deezer:{m.group(1)}"
     m = re.search(r"discogs\.com/(?:[a-z]{2}/)?(?:[^/\s]+/)?(release|master)/(\d+)", text, re.I)
-    return f"discogs:{'m' if m.group(1).lower() == 'master' else ''}{m.group(2)}" if m else None
+    if m:
+        return f"discogs:{'m' if m.group(1).lower() == 'master' else ''}{m.group(2)}"
+    link = bandcamp_mod.album_link(text)
+    return f"bandcamp:{link.raw_id}" if link else None
 
 
 def is_catalog_id(release_id: str) -> bool:
@@ -70,8 +74,11 @@ def is_catalog_id(release_id: str) -> bool:
 
 
 def catalog_raw_ok(release_id: str) -> bool:
-    """A well-formed catalog ID: digits, or "m" + digits for a Discogs album ("master")."""
+    """A well-formed catalog ID: digits, "m" + digits for a Discogs album ("master"), or Bandcamp's
+    numeric album ID or "artist/slug"."""
     source, _, raw = release_id.partition(":")
+    if source == "bandcamp":
+        return bandcamp_mod.valid_release_id(raw)
     return raw.isdigit() or (source == "discogs" and raw[:1] == "m" and raw[1:].isdigit())
 
 
@@ -88,12 +95,14 @@ def release_id_from(text: str) -> str | None:
 class Catalogs:
     def __init__(self, fetch: Fetcher, enabled: Callable[[str], bool],
                  country: Callable[[], str] | None = None, discogs: discogs_mod.Fetch | None = None,
-                 discogs_token: Callable[[], str] | None = None) -> None:
+                 discogs_token: Callable[[], str] | None = None,
+                 bandcamp: bandcamp_mod.Bandcamp | None = None) -> None:
         self.fetch = fetch
         self.enabled = enabled  # source -> is its connection on?
         self.country = country or (lambda: "")  # the preferred edition country: iTunes' storefront
         self.discogs = discogs  # (url, headers) -> JSON; the token goes in a header, never the address
         self.discogs_token = discogs_token or (lambda: "")
+        self.bandcamp = bandcamp
         self._throttle = discogs_mod.Throttle()
         self._covers: OrderedDict[str, str] = OrderedDict()  # Discogs covers seen in search results
         self._releases: OrderedDict[str, dict] = OrderedDict()  # recent lookups (covers and re-opens)
@@ -120,6 +129,16 @@ class Catalogs:
             out += self._deezer_search(album, artist, limit)
         if self.enabled("itunes") and only in (None, "itunes"):
             out += self._itunes_search(album, artist, limit)
+        if self.enabled("bandcamp") and only in (None, "bandcamp"):
+            if self.bandcamp is not None:
+                try:
+                    out += self._bandcamp_search(album, artist, limit)
+                except ProviderError:
+                    if only == "bandcamp" or not any(self.enabled(s) for s in SOURCES if s != "bandcamp"):
+                        raise  # asked for Bandcamp alone (or it's all there is): say what went wrong
+                    # Searching every source: keep what Deezer / iTunes / Discogs found.
+            elif only == "bandcamp":
+                raise LookupError("Bandcamp isn't set up on this server")
         if self.enabled("discogs") and only in (None, "discogs"):
             if self.discogs_token():
                 try:
@@ -163,6 +182,20 @@ class Catalogs:
         rels = [discogs_mod.summary(r) for r in found]
         rels = [r for r in rels if not album or _similar(r["title"], album)]
         picked = _only_the_artist(rels, album, artist, lambda r: r["title"], lambda r: r["_artist"])[:limit]
+        self._remember_covers(picked)
+        return picked
+
+    def _bandcamp_search(self, album: str, artist: str, limit: int) -> list[dict]:
+        """Bandcamp's free-text search, filtered to this album and artist the way the other sources are."""
+        if self.bandcamp is None:
+            raise LookupError("Bandcamp isn't set up on this server")
+        text = " ".join(p for p in (artist.strip(), album.strip()) if p)
+        if not text:
+            return []
+        found = self.bandcamp.search(text, limit=max(limit * 4, 24))
+        found = [r for r in found if not album or _similar(r.get("title") or "", album)]
+        picked = _only_the_artist(found, album, artist, lambda r: r.get("title") or "",
+                                  lambda r: r.get("_artist") or "")[:limit]
         self._remember_covers(picked)
         return picked
 
@@ -241,7 +274,7 @@ class Catalogs:
         return [{"title": r["title"], "artist": r["_artist"], "url": r["_url"]} for r in self._itunes_search(album, artist, limit)]
 
     def search_text(self, source: str, text: str, limit: int = 24) -> list[dict]:
-        """Albums matching free text on one source (the !dz and !it bangs), as release-shaped dicts."""
+        """Albums matching free text on one source (the !dz, !it, !dg and !bc bangs), as release-shaped dicts."""
         if source not in SOURCES or not self.enabled(source):
             raise LookupError(f"{source.title()} isn't on")
         if source == "discogs":  # one entry per album (a "master"), not every pressing
@@ -256,6 +289,12 @@ class Catalogs:
                     rel["id"] = f"discogs:m{r['id']}"
                     rel["_url"] = f"https://www.discogs.com/master/{r['id']}"
                     out.append(rel)
+            self._remember_covers(out)
+            return out
+        if source == "bandcamp":
+            if self.bandcamp is None:
+                raise LookupError("Bandcamp isn't set up on this server")
+            out = self.bandcamp.search(text.strip(), limit=limit)
             self._remember_covers(out)
             return out
         q = urllib.parse.quote(text.strip())
@@ -275,7 +314,11 @@ class Catalogs:
         source, _, raw = release_id.partition(":")
         if not catalog_raw_ok(release_id) or not self.enabled(source):
             raise LookupError("That album isn't available (is its connection on?)")
-        if source == "discogs":
+        if source == "bandcamp":
+            if self.bandcamp is None:
+                raise LookupError("Bandcamp isn't available on this server")
+            rel = self.bandcamp.release(raw)
+        elif source == "discogs":
             rel = self._discogs_release(raw)
         else:
             rel = self._deezer_release(raw) if source == "deezer" else self._itunes_release(raw)
@@ -283,6 +326,21 @@ class Catalogs:
             self._releases[release_id] = rel
             while len(self._releases) > 32:
                 self._releases.popitem(last=False)
+        return rel
+
+    def release_from_url(self, url: str) -> dict:
+        """The release at a pasted Bandcamp album link (its page is read; search isn't needed)."""
+        if not self.enabled("bandcamp") or self.bandcamp is None:
+            raise LookupError("That album isn't available (is its connection on?)")
+        link = bandcamp_mod.album_link(url)
+        if link is None:
+            raise LookupError("That isn't a Bandcamp album link.")
+        rel = self.bandcamp.album(link.url)
+        with self._lock:
+            self._releases[rel["id"]] = rel
+            while len(self._releases) > 32:
+                self._releases.popitem(last=False)
+        self._remember_covers([rel])
         return rel
 
     def _discogs_release(self, raw: str) -> dict:
@@ -371,9 +429,10 @@ def _media(discs: dict[int, list[dict]], fmt: str, source: str = "catalog") -> l
     for disc in sorted(discs):
         tracks = sorted(discs[disc], key=lambda t: t["position"])
         media.append({"position": disc, "format": fmt, "track-count": len(tracks), "tracks": [
-            {"id": f"{source}-{disc}-{t['position']}", "position": t["position"], "number": str(t["position"]),
+            {"id": t.get("id") or f"{source}-{disc}-{t['position']}", "position": t["position"], "number": str(t["position"]),
              "title": t["title"], "length": t["length"], "artist-credit": t["artist-credit"],
-             "recording": {"id": f"{source}-rec-{disc}-{t['position']}", "title": t["title"], "length": t["length"],
+             "recording": {"id": t.get("recording_id") or f"{source}-rec-{disc}-{t['position']}",
+                           "title": t["title"], "length": t["length"],
                            "isrcs": [t["isrc"]] if t["isrc"] else []}}
             for t in tracks]})
     return media

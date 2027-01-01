@@ -11,7 +11,7 @@ Everything Codetta does. First the whole list, a line each; tap one to read more
 - [Search as you type](#search-your-whole-library): artists, albums, songs, genres, playlists and mixes, typos and accents forgiven
 - [Recent searches](#search-your-whole-library), a tap away in the empty search box
 - [Search by any tag](#search-your-whole-library), and combine them: `genre: rap year: 2024`
-- [Search elsewhere from the same box](#bangs-search-somewhere-else-from-the-same-box): MusicBrainz, Deezer, iTunes, Discogs and Soulseek
+- [Search elsewhere from the same box](#bangs-search-somewhere-else-from-the-same-box): MusicBrainz, Deezer, iTunes, Discogs, Bandcamp and Soulseek
 - [Filter a folder by any tag](#and-the-rest)
 - [A–Z letters](#and-the-rest) down the side of long lists
 - [Quick on big libraries](#and-the-rest), with a search index that keeps itself up to date
@@ -39,7 +39,7 @@ Everything Codetta does. First the whole list, a line each; tap one to read more
 **Match your albums**
 
 - [MusicBrainz](#match-albums-on-musicbrainz): every edition, with each change shown before it's written
-- [Discogs, Deezer and iTunes](#match-albums-on-musicbrainz) for what MusicBrainz doesn't have
+- [Discogs, Deezer, iTunes and Bandcamp](#match-albums-on-musicbrainz) for what MusicBrainz doesn't have
 - [Identify by sound](#match-albums-on-musicbrainz) with AcoustID, whatever the file is called
 - [Choose your editions](#match-albums-on-musicbrainz): original year, format, country, standard over deluxe
 - [Credits, release details, sort names, IDs and genres](#match-albums-on-musicbrainz), each as you choose
@@ -222,9 +222,10 @@ service. Press <kbd>Enter</kbd> to search it:
 - `!dz`: albums on **Deezer** (its search doesn't include release years; a small note says so).
 - `!it`: albums on **iTunes** and Apple Music.
 - `!dg`: albums on **Discogs** (needs your free Discogs token, see below).
+- `!bc`: albums on **Bandcamp** (no account needed; reads Bandcamp's public search and album pages).
 - `!slskd`: **Soulseek**, through your own slskd (see below).
 
-Deezer and iTunes results mark what's already in your library and link to the
+Deezer, iTunes and Bandcamp results mark what's already in your library and link to the
 album there, or start a Find in slskd. Each bang only works when its connection
 is switched on (Settings → Connections), and only the words you type are sent.
 
@@ -504,6 +505,40 @@ format, styles and per-track credits (producer, mixer, engineer, composer,
 lyricist, arranger, remixer). Pasting a link works as it is; searching needs a
 free personal token from discogs.com (Settings → Developers → Generate new
 token), saved in Settings → Connections → Discogs and never shown again.
+
+**Bandcamp** is the fifth source, no account needed: **Match on Bandcamp** (the
+chevron next to Match on MusicBrainz), `!bc` in the search bar (`!bc NarGate VOID`,
+`!bc NarGate` or `!bc VOID`), or paste a Bandcamp album link such as
+`https://nargate.bandcamp.com/album/void` into the Match window. It brings the
+album title and artist, tracklist with positions and lengths, the release date
+Bandcamp publishes for the album, artwork, Bandcamp's own tags and album-wide
+credits whose role labels Codetta recognises (producer, mixer, engineer,
+composer, lyricist, arranger, remixer, conductor). Bandcamp has **no official
+public catalogue API**: Codetta reads the same public search and album pages a
+visitor sees, so those pages may change or stop working without notice.
+
+What Bandcamp's public data does **not expose** (so Codetta leaves these fields
+empty and never fabricates them): label, catalogue number, ISRC, release
+country, release status, a separate original release date and a release
+description. Upload, publish and page-modification dates are not used as release
+dates; the release date comes only from Bandcamp's release-date field (or JSON-LD
+`datePublished` when the embedded data is missing). The search endpoint does not include
+release years or track counts — those appear when the album page is opened for
+review. Per-track credits are not published separately; only album-wide credits
+(and any track artist Bandcamp provides) are used. Track IDs are kept internally
+for matching and are never written to files.
+
+What cannot be reliably interpreted is handled conservatively: Bandcamp's tags
+are free-form community tags, not standardized genres (location-like tags can
+be mixed in), so they're offered as the genre field in the review and are off
+unless you tick them. Credit lines whose role Codetta doesn't recognise are
+shown in the review as unrecognized credits and are not written to tags, since
+Codetta has no generic credits field. The release type is written only when the
+page's structured data says Album, EP or Single; otherwise it is left empty.
+Pasting an album link works even when Bandcamp's search is unavailable; Codetta
+only fetches bandcamp.com pages it has validated (never arbitrary addresses or
+custom Bandcamp domains: use the artist's `.bandcamp.com` album link). Bandcamp
+metadata is never written as MusicBrainz IDs.
 
 <p align="center">
   <img src="media/match.webp" alt="Matching Rumours on MusicBrainz: the releases found, the one picked, then Other editions to switch to a CD edition, with the changes listed per file" width="900">
@@ -1461,14 +1496,13 @@ Songs you're missing from an album aren't a second copy, so they're filed as usu
 
 Once it holds six albums or more, a row of tabs shows one group at a time, with how many are in
 each: On the way, Ready to file, Check match, Not found, Problem, Filed. **All** is everything, in three
-parts. **Ready to file** files them all in one go, and **Problem** tries them all again. A match that came
-from Deezer, iTunes or Discogs says so.
+parts. **Ready to file** files them all in one go, and **Problem** tries them all again. A match that came from Deezer, iTunes, Discogs or Bandcamp says so.
 
 **How sure Codetta must be** (in the inbox's settings, and in Auto-match) decides which matches
 count as confident: **Strict** (85% match, the default), **Balanced** (75%) or **Relaxed** (65%).
 Whatever the level, every track still has to pair with the album for certain, and a whole album
 has to have the same number of tracks, before anything is written. Covers come with every match
-(the Cover Art Archive first, then the album's other editions, Deezer or iTunes, and finally the
+(the Cover Art Archive first, then the album's other editions, Deezer, iTunes or Bandcamp, and finally the
 cover already in the files), so there's nothing extra to approve for them.
 
 **Bring music in with any tool.** Anything that saves files can feed the inbox: a downloader, a

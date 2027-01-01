@@ -19,6 +19,7 @@ Settings (environment variables):
     CODETTA_MUSICBRAINZ   "on"/"off": Match on MusicBrainz + Cover Art Archive
     CODETTA_MUSICBRAINZ_URL  a self-hosted MusicBrainz mirror, e.g. http://mb:5000
                           (no rate limit; http is allowed for this one)
+    CODETTA_BANDCAMP      "on"/"off": Bandcamp album details, tags and covers (Match on Bandcamp, !bc)
     CODETTA_ACOUSTID      "on"/"off": Identify by sound (AcoustID; needs MusicBrainz too)
     CODETTA_ACOUSTID_KEY  your own AcoustID application key instead of Codetta's
     CODETTA_ACOUSTID_USER_KEY  your AcoustID account's key (instead of connecting in Settings)
@@ -58,7 +59,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from codetta.core import backup as backup_mod, changelog, configversion
+from codetta.core import backup as backup_mod, bandcamp as bandcamp_mod, changelog, configversion
 from codetta.core.acoustid import (
     DEFAULT_KEY as ACOUSTID_KEY,
 )
@@ -197,7 +198,7 @@ __all__ = ["ACTIVITY_VALUE_CHARS", "VERSION", "Settings", "_is_public_address", 
 def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_latest_release,
                fetch_json=None, fetch_mb=None, fetch_art=None, post_acoustid=None, acoustid_api=None, run_fpcalc=None,
                slskd_request=None, fetch_catalog=None, lidarr_request=None, fetch_discogs=None,
-               server_request=None, run_ffmpeg=None, audiomuse_request=None, listenbrainz_post=None, lastfm_post=None, fetch_wiki=None,
+               fetch_bandcamp=None, server_request=None, run_ffmpeg=None, audiomuse_request=None, listenbrainz_post=None, lastfm_post=None, fetch_wiki=None,
                push_request=None, post_json=None, fetch_playlist=None) -> FastAPI:
     """``fetch_*`` replace the network in tests: LRCLIB and MusicBrainz take
     (url) -> parsed JSON or None, the Cover Art Archive (url) -> bytes or None,
@@ -219,7 +220,7 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
         settings.config_dir / "connections.json", offline=settings.offline,
         forced={"updates": settings.update_check, "lyrics": settings.lyrics_lookup, "musicbrainz": settings.musicbrainz,
                 "acoustid": settings.acoustid, "slskd": settings.slskd, "lidarr": settings.lidarr,
-                "discogs": settings.discogs, "audiomuse": settings.audiomuse, "listenbrainz": settings.listenbrainz,
+                "discogs": settings.discogs, "bandcamp": settings.bandcamp, "audiomuse": settings.audiomuse, "listenbrainz": settings.listenbrainz,
                 "lastfm": settings.lastfm, "mediaserver": settings.media_server, "push": settings.push,
                 "applemotion": settings.apple_motion, "wikipedia": settings.wikipedia},
     )
@@ -282,6 +283,22 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
 
     def discogs_fetch(url: str, headers: dict):
         return http_get_json(url, user_agent, max_bytes=MAX_MB_BYTES, service="Discogs", headers=headers)
+
+    def bandcamp_fetch(method: str, url: str, body: object):
+        if method == "POST":
+            return http_send_json(url, user_agent, body, service="Bandcamp",
+                                  max_bytes=bandcamp_mod.MAX_SEARCH_BYTES)
+        data = http_get(url, user_agent, accept="text/html", max_bytes=bandcamp_mod.MAX_PAGE_BYTES,
+                        service="Bandcamp", timeout=bandcamp_mod.TIMEOUT,
+                        redirect_check=bandcamp_mod.trusted_url)
+        return None if data is None else data.decode("utf-8", "replace")
+
+    bandcamp = bandcamp_mod.Bandcamp(
+        fetch_bandcamp or bandcamp_fetch,
+        min_interval=0 if fetch_bandcamp else 0.5,
+        retry_waits=() if fetch_bandcamp else bandcamp_mod.RETRY_WAITS,
+        sleep=(lambda _: None) if fetch_bandcamp else time.sleep,
+    )
 
     fpcalc_path = find_fpcalc(settings.fpcalc) or ("fpcalc" if run_fpcalc else None)
     fingerprinter = Fingerprinter(fpcalc_path, **({"run": run_fpcalc} if run_fpcalc else {}))
@@ -1013,7 +1030,7 @@ def create_app(settings: Settings | None = None, fetch_release: Fetcher = fetch_
         catalog_fetch=catalog_fetch, connections=connections, discogs_fetch=fetch_discogs or discogs_fetch,
         discogs_token=discogs_token, download_art=download_art, editions=editions,
         engine=engine, fetch_catalog=fetch_catalog, fingerprinter=fingerprinter, folder_out=folder_out, meter=meter, playable=playable,
-        added_dates=added_dates, hidden=hidden, lib_index=lib_index, library=library, lidarr=lidarr, lrclib=lrclib, media_server=media_server, push=push, mb=mb, mb_mirror=mb_mirror, notices=notices, live_jobs=live_jobs,
+        added_dates=added_dates, bandcamp=bandcamp, hidden=hidden, lib_index=lib_index, library=library, lidarr=lidarr, lrclib=lrclib, media_server=media_server, push=push, mb=mb, mb_mirror=mb_mirror, notices=notices, live_jobs=live_jobs,
         require_library=require_library, result_out=result_out, settings=settings, soulseek=soulseek,
         soulseek_store=soulseek_store, store=store, to_out=to_out, tracks_out=tracks_out, updates=updates,
         wiki_fetch=fetch_wiki or (lambda url: http_get_json(url, user_agent, max_bytes=MAX_MB_BYTES, service="Wikipedia")),

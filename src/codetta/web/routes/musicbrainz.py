@@ -15,6 +15,7 @@ from typing import Literal
 from fastapi import HTTPException, Query
 from fastapi.responses import RedirectResponse, Response
 
+from codetta.core import bandcamp as bandcamp_mod
 from codetta.core.acoustid import FingerprintError, UserKeyNeeded, rank_releases
 from codetta.core.artwork import sniff_image_type
 from codetta.core.catalogs import Catalogs, catalog_link_id, catalog_raw_ok, is_catalog_id
@@ -213,7 +214,8 @@ def register(app, shared) -> None:
 
     catalogs = Catalogs(fetch_catalog or catalog_fetch, connections.enabled,
                         country=lambda: editions.prefs.store or editions.prefs.country,
-                        discogs=shared.discogs_fetch, discogs_token=lambda: shared.discogs_token.token)
+                        discogs=shared.discogs_fetch, discogs_token=lambda: shared.discogs_token.token,
+                        bandcamp=shared.bandcamp)
 
     def require_matching() -> None:
         """Matching needs MusicBrainz, Deezer or iTunes (any one of them)."""
@@ -261,14 +263,22 @@ def register(app, shared) -> None:
         return release, recording
 
     def mb_release_id(text: str) -> str:
-        if is_catalog_id(text.strip()):
-            return text.strip()
+        raw = text.strip()
+        if is_catalog_id(raw):
+            return raw
+        if bandcamp_mod.album_link(raw):  # a Bandcamp album page: its page gives the numeric ID
+            require_connection("bandcamp")
+            try:
+                return catalogs.release_from_url(raw)["id"]
+            except LookupError as exc:
+                raise HTTPException(404, str(exc)) from exc
         linked = catalog_link_id(text, itunes=connections.enabled("itunes"))  # an album link, or an iTunes id
         if linked:
             return linked
         mbid = parse_release_id(text)
         if not mbid:
-            raise HTTPException(422, "Paste a release link from MusicBrainz, Apple Music or Deezer (or a MusicBrainz ID).")
+            raise HTTPException(422, "Paste a release link from MusicBrainz, Apple Music, Deezer, Discogs or Bandcamp "
+                                     "(or a release ID).")
         return mbid
 
     def rip_logs_for(rels: list[str]) -> list:
@@ -342,7 +352,7 @@ def register(app, shared) -> None:
         album = body.album.strip() or most_common(f.album for f in infos)
         artist = body.artist.strip() or most_common(f.albumartist or f.artist for f in infos)
         current = most_common(f.albumid for f in infos if MBID_RE.match(f.albumid))
-        if body.source != "auto":
+        if body.source != "auto" and not (body.source == "bandcamp" and body.release.strip()):
             return catalog_only_search(body.source, infos, album, artist, len(rels))
         mb_error = None
         found = []
